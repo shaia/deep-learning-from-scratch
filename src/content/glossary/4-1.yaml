@@ -1,0 +1,92 @@
+# Module 04 (AlexNet) glossary — English and Hebrew side by side.
+- id: stride
+  term:
+    en: Stride
+    he: פסיעה
+  symbol: '$S$'
+  definition:
+    en: >-
+      The step size $S$ (in pixels) by which a convolutional or pooling window advances across the input. A stride $S > 1$ shrinks the spatial dimensions of the feature map by roughly a factor of $S$ along each axis, cutting computation at early high-resolution layers.
+    he: >-
+      גודל הצעד $S$ (בפיקסלים) שבו חלון הקונבולוציה או האיגום מתקדם על פני הקלט. פסיעה $S > 1$ מקטינה את הממדים המרחביים של מפת המאפיינים בערך פי $S$ בכל ציר, וחוסכת חישוב בשכבות הראשונות ברזולוציה גבוהה.
+  lesson: '4.1'
+
+- id: padding
+  term:
+    en: Padding
+    he: ריפוד
+  symbol: '$P$'
+  definition:
+    en: >-
+      Rings of zeros (width $P$ along each border) added around an input feature map before convolution so kernels can centre on border pixels and control the output size $H_{\mathrm{out}} = \lfloor(H + 2P - K)/S\rfloor + 1$.
+    he: >-
+      טבעות של אפסים (ברוחב $P$ סביב כל שפה) המתווספות למפת המאפיינים לפני קונבולוציה כדי שהגרעינים יוכלו להתמרכז על פיקסלי השפה ולשלוט בגודל הפלט $H_{\mathrm{out}} = \lfloor(H + 2P - K)/S\rfloor + 1$.
+  lesson: '4.1'
+
+- id: overlapping-pooling
+  term:
+    en: Overlapping pooling
+    he: איגום חופף
+  definition:
+    en: >-
+      Spatial pooling whose window size $K$ strictly exceeds its stride $S$ (such as AlexNet's $3\times 3$ max-pooling with stride $2$). Neighbouring windows share cells, so backpropagation must scatter-add gradients whenever one cell wins multiple windows.
+    he: >-
+      איגום מרחבי שגודל החלון שלו $K$ גדול ממש מהפסיעה $S$ (כגון איגום המקסימום $3\times 3$ בפסיעה $2$ של AlexNet). חלונות סמוכים חולקים תאים, ולכן הפיעפוע לאחור חייב לסכום גרדיאנטים כאשר תא אחד מנצח בכמה חלונות.
+  lesson: '4.1'
+
+- id: dropout
+  term:
+    en: Dropout
+    he: Dropout (השמטה אקראית)
+  symbol: '$p$'
+  definition:
+    en: >-
+      A stochastic regularizer that independently silences each hidden unit with probability $p$ on every training step, training a different thinned sub-network each step to suppress co-adaptation and approximate an exponential ensemble at test time.
+    he: >-
+      רגולריזטור אקראי המשתק באופן בלתי תלוי כל יחידה נסתרת בהסתברות $p$ בכל צעד אימון, כך שבכל צעד מתאמנת תת-רשת מדוללת אחרת המדכאת תלות הדדית ומקרבת אנסמבל מעריכי בזמן הבדיקה.
+  lesson: '4.1'
+
+- id: inverted-dropout
+  term:
+    en: Inverted dropout
+    he: Inverted dropout (השמטה הפוכה)
+  symbol: '$\frac{1}{1-p}$'
+  definition:
+    en: >-
+      The standard implementation of dropout that scales surviving activations by $\frac{1}{1-p}$ during training so $\mathbb{E}[\tilde{h}] = h$, leaving inference completely unchanged (no dropping and no rescaling at test time).
+    he: >-
+      המימוש הסטנדרטי של dropout המכפיל אקטיבציות שורדות ב-$\frac{1}{1-p}$ בזמן האימון כדי שיתקיים $\mathbb{E}[\tilde{h}] = h$, וכך שלב ההסקה נשאר זהה לחלוטין (ללא השמטה וללא שינוי קנה מידה בזמן בדיקה).
+  lesson: '4.1'
+
+- id: data-augmentation
+  term:
+    en: Data augmentation
+    he: הגדלת נתונים
+  definition:
+    en: >-
+      Generating fresh training views by applying label-preserving transformations — such as random crops, horizontal flips, and colour jitter — encoding known domain symmetries so a wide network cannot memorize fixed pixel layouts.
+    he: >-
+      יצירת תצוגות אימון חדשות על ידי הפעלת טרנספורמציות משמרות-תווית — כגון חיתוכים אקראיים, שיקופים אופקיים ושינויי צבע — המקודדות סימטריות ידועות של התחום ומונעות מרשת רחבה לשנן מיקומי פיקסלים קבועים.
+  lesson: '4.1'
+
+- id: overfitting
+  term:
+    en: Overfitting
+    he: התאמת יתר
+  definition:
+    en: >-
+      Memorizing training examples (including noise or spurious cues) so training loss drops near zero while validation loss rises or stalls, opening a wide generalization gap between seen and unseen data.
+    he: >-
+      שינון דוגמאות האימון (כולל רעש או רמזים מקריים) כך שהפסד האימון צונח קרוב לאפס בעוד הפסד האימות עולה או נתקע, ונפתח פער הכללה רחב בין נתונים שנראו לנתונים חדשים.
+  lesson: '4.1'
+
+- id: lrn
+  term:
+    en: Local Response Normalization (LRN)
+    he: נרמול תגובה מקומי (LRN)
+  definition:
+    en: >-
+      AlexNet's cross-channel normalization $b_c = a_c / (k + \alpha \sum_j a_j^2)^\beta$ inspired by biological lateral inhibition, suppressing neighbouring feature channels at the same spatial location. Later superseded by batch normalization.
+    he: >-
+      נרמול חוצה-ערוצים של AlexNet לפי $b_c = a_c / (k + \alpha \sum_j a_j^2)^\beta$ בהשראת עכבה צידית ביולוגית, המדכא ערוצים שכנים באותו מיקום מרחבי. הוחלף בהמשך בנרמול אצווה.
+  lesson: '4.1'

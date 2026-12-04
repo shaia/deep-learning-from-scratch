@@ -1,0 +1,316 @@
+# שאלות מבחן למודול 01 (25 נקודות כל אחת, ≥ 13 נקודות פתוחות, סעיף אחרון פתוח עם בדיקת גבולות).
+# מזהים ומבנה תואמים במדויק לקובץ src/content/questions/en/ch1/bagrut.yaml.
+lang: he
+chapter: 1
+questions:
+  - id: Q-1-bagrut-1
+    type: bagrut
+    title: >-
+      שיפוע הסיגמואיד וצמצום האנטרופיה הצולבת
+    prompt: >-
+      מסווג בינארי מוציא הסתברות $\hat{y} = a_2 = \sigma(z_2) = (1 + e^{-z_2})^{-1}$ עבור דוגמת אימון עם תווית $y \in \{0, 1\}$.
+    parts:
+      - label: א
+        type: numeric
+        points: 5
+        objectives: [OBJ-1.1-2]
+        prompt: >-
+          בקלט מסוים, פלט הסיגמואיד שווה ל-$a_2 = 0.25$. חשבו את הערך המדויק של נגזרת הסיגמואיד $\sigma'(z_2)$.
+        answer: 0.1875
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          מדויק: $\sigma'(z_2) = a_2(1 - a_2) = 0.25 \times 0.75 = 0.1875$.
+        wrongFeedback: >-
+          השתמשו בזהות $\sigma'(z) = a(1 - a)$ ישירות עם $a = 0.25$.
+        commonWrong:
+          - value: 0.25
+            feedback: >-
+              $0.25$ הוא $\sigma'(0)$ (כאשר $a = 0.5$); כאשר $a = 0.25$, מתקיים $\sigma'(z) = 0.25 \times 0.75 = 0.1875$.
+      - label: ב
+        type: mc
+        points: 5
+        objectives: [OBJ-1.1-1]
+        prompt: >-
+          נניח שתווית האמת היא $y = 0$, אך הרשת טועה בביטחון רב עם $a_2 = 0.99$. איזו טענה משווה נכונה את $\partial L / \partial z_2$ תחת אנטרופיה צולבת בינארית מול שגיאה ריבועית $L_{\mathrm{MSE}} = \frac{1}{2}(a_2 - y)^2$?
+        choices:
+          - text: >-
+              אנטרופיה צולבת נותנת $+0.99$ (דחיפת תיקון מלאה), בעוד שגיאה ריבועית נותנת $+0.99 \times 0.0099 \approx +0.0098$ (תקועה בגלל רוויית הסיגמואיד).
+            correct: true
+            feedback: >-
+              נכון. אנטרופיה צולבת מצמצמת את $a_2(1 - a_2) = 0.0099$, ואילו שגיאה ריבועית משאירה אותו ומקטינה את הגרדיאנט ביותר מפי $100$.
+          - text: >-
+              שגיאה ריבועית נותנת גרדיאנט גדול יותר משום ש-$(a_2 - y)^2$ מענישה שגיאות גדולות באופן ריבועי.
+            feedback: >-
+              הנגזרת של $\frac{1}{2}(a_2 - y)^2$ לפי $z_2$ היא $(a_2 - y)a_2(1 - a_2)$, הנמחצת על ידי $a_2(1 - a_2) = 0.0099$.
+            misconception: MC-mse-beats-ce
+          - text: >-
+              שתי פונקציות ההפסד נותנות $+0.99$ כי $\sigma'(z_2)$ מצטמצמת בכל פונקציית הפסד גזירה.
+            feedback: >-
+              רק לאנטרופיה צולבת בינארית יש מכנה $a_2(1 - a_2)$ שמצמצם את $\sigma'(z_2)$.
+            misconception: MC-mse-beats-ce
+          - text: >-
+              אנטרופיה צולבת נותנת $-0.99$ משום ש-$y = 0$ הופך את הסימן של $a_2 - y$.
+            feedback: >-
+              $\delta_2 = a_2 - y = 0.99 - 0 = +0.99 > 0$, ולכן ירידת הגרדיאנט מחסרת גרדיאנט חיובי ומורידה את $z_2$ לעבר $0$.
+      - label: ג
+        type: open
+        points: 15
+        objectives: [OBJ-1.1-2]
+        prompt: >-
+          גזרו מהגדרות היסוד את שתי הזהויות: (1) $\sigma'(z) = \sigma(z)(1 - \sigma(z))$, ו-(2) $\delta_2 = \partial L_{\mathrm{BCE}}/\partial z_2 = a_2 - y$ עבור $L_{\mathrm{BCE}} = -[y\ln a_2 + (1 - y)\ln(1 - a_2)]$. בצעו בדיקת גבולות כאשר $a_2 \to 0^+$ וכאשר $a_2 \to 1^-$ עבור $y = 1$.
+        solution:
+          - kind: law
+            text: >-
+              מתחילים מ-$\sigma(z) = (1 + e^{-z})^{-1}$ ומפעילים כלל שרשרת/מנה, ואז מפעילים כלל השרשרת $\delta_2 = (\partial L_{\mathrm{BCE}}/\partial a_2)\,\sigma'(z_2)$.
+          - kind: manipulation
+            text: >-
+              גזירת $\sigma(z)$: $\sigma'(z) = -(1 + e^{-z})^{-2}(-e^{-z}) = \frac{1}{1 + e^{-z}} \cdot \frac{e^{-z}}{1 + e^{-z}} = \sigma(z)(1 - \sigma(z))$.
+          - kind: manipulation
+            text: >-
+              גזירת $L_{\mathrm{BCE}}$ לפי $a_2$: $\frac{\partial L_{\mathrm{BCE}}}{\partial a_2} = -\frac{y}{a_2} + \frac{1 - y}{1 - a_2} = \frac{-y(1 - a_2) + (1 - y)a_2}{a_2(1 - a_2)} = \frac{a_2 - y}{a_2(1 - a_2)}$.
+          - kind: substitution
+            text: >-
+              כפל ב-$\sigma'(z_2) = a_2(1 - a_2)$: $\delta_2 = \frac{a_2 - y}{a_2(1 - a_2)} \cdot a_2(1 - a_2) = a_2 - y$.
+          - kind: limit
+            text: >-
+              בדיקת גבולות עבור $y = 1$: כאשר $a_2 \to 1^-$ (חיזוי נכון), $\delta_2 \to 0$ (העדכונים נעצרים); כאשר $a_2 \to 0^+$ (טעות בטוחה), $\delta_2 \to -1$ (דחיפת תיקון מרבית ללא היתקעות, בניגוד ל-MSE שבה $\delta_2^{\mathrm{MSE}} \to 0$).
+          - kind: result
+            text: >-
+              $\sigma'(z) = \sigma(z)(1 - \sigma(z))$ ו-$\delta_2 = a_2 - y$.
+        rubric:
+          - text: >-
+              גוזרים את $\sigma'(z) = \sigma(z)(1 - \sigma(z))$ בנקיות מתוך $(1 + e^{-z})^{-1}$.
+            weight: 2
+          - text: >-
+              מאחדים את $-\frac{y}{a_2} + \frac{1 - y}{1 - a_2}$ למכנה משותף ומצמצמים את $a_2(1 - a_2)$ מול $\sigma'(z_2)$.
+            weight: 2
+          - text: >-
+              בודקים את שני הגבולות $a_2 \to 1^-$ ו-$a_2 \to 0^+$ עבור $y = 1$.
+
+  - id: Q-1-bagrut-2
+    type: bagrut
+    title: >-
+      מעקב אחרי פיעפוע לאחור דרך שכבה נסתרת בת שתי יחידות
+    prompt: >-
+      נתונה רשת סיגמואיד $1 \to 2 \to 1$ המאומנת באנטרופיה צולבת בינארית על דוגמה יחידה $x = 1$, $y = 1$. שתי היחידות הנסתרות נמצאות כרגע ב-$w_{1,1} = 0, b_{1,1} = 0$ ו-$w_{1,2} = 0, b_{1,2} = 0$, בעוד שלשכבת הפלט יש $W_2 = (2, -2)$ ו-$b_2 = 0$.
+    parts:
+      - label: א
+        type: numeric
+        points: 5
+        objectives: [OBJ-1.1-3]
+        prompt: >-
+          חשבו את אות השגיאה בפלט $\delta_2 = \partial L / \partial z_2$ על דוגמה זו.
+        answer: -0.5
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          שתי היחידות הנסתרות מוציאות $a_{1,1} = a_{1,2} = \sigma(0) = 0.5$, לכן $z_2 = 2(0.5) - 2(0.5) + 0 = 0$, $a_2 = 0.5$, ו-$\delta_2 = 0.5 - 1 = -0.5$.
+        wrongFeedback: >-
+          חשבו $a_1 = (\sigma(0), \sigma(0)) = (0.5, 0.5)$, ואז $z_2 = W_2 \cdot a_1 + b_2 = 0$, $a_2 = 0.5$, ו-$\delta_2 = a_2 - y$.
+      - label: ב
+        type: numeric
+        points: 5
+        objectives: [OBJ-1.1-3]
+        prompt: >-
+          חשבו את הגרדיאנט $\partial L / \partial W_{2,1}$ עבור משקולת הפלט הראשונה.
+        answer: -0.25
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          מדויק: $\partial L / \partial W_{2,1} = \delta_2\,a_{1,1} = (-0.5)(0.5) = -0.25$.
+        wrongFeedback: >-
+          השתמשו בנוסחה $\partial L / \partial W_{2,j} = \delta_2\,a_{1,j}$.
+      - label: ג
+        type: open
+        points: 15
+        objectives: [OBJ-1.1-3]
+        prompt: >-
+          כתבו את משוואות הפיעפוע לאחור הכלליות לשכבה $\ell$, חשבו את $\delta_{1,1}, \delta_{1,2}, \partial L/\partial w_{1,1}, \partial L/\partial w_{1,2}$ עבור רשת זו, הסבירו מדוע שתי היחידות הנסתרות נעות כעת בכיוונים מנוגדים למרות שהתחילו עם משקולות נסתרות שוות, ואמתו שני גבולות ($W_{2,j} = 0$ ו-$a_2 = y$).
+        solution:
+          - kind: law
+            text: >-
+              משוואות הפיעפוע לאחור הכלליות: $\delta^{(\ell)} = (W^{(\ell+1)\top}\delta^{(\ell+1)}) \odot \sigma'(z^{(\ell)})$, $\partial L/\partial W^{(\ell)} = \delta^{(\ell)} a^{(\ell-1)\top}$, ו-$\partial L/\partial b^{(\ell)} = \delta^{(\ell)}$.
+          - kind: substitution
+            text: >-
+              כאן $\delta_2 = -0.5$ ו-$\sigma'(z_{1,j}) = 0.5(1 - 0.5) = 0.25$ עבור $j \in \{1, 2\}$. לכן $\delta_{1,1} = W_{2,1}\delta_2(0.25) = 2(-0.5)(0.25) = -0.25$ ו-$\delta_{1,2} = W_{2,2}\delta_2(0.25) = (-2)(-0.5)(0.25) = +0.25$.
+          - kind: substitution
+            text: >-
+              מאחר ש-$x = 1$, מתקבל $\partial L/\partial w_{1,1} = \delta_{1,1} x = -0.25$ ו-$\partial L/\partial w_{1,2} = \delta_{1,2} x = +0.25$. מכיוון ש-$W_{2,1} = +2$ ו-$W_{2,2} = -2$ כבר שונים זה מזה, הסימטריה נשברה וירידת הגרדיאנט דוחפת את $w_{1,1}$ מעלה ואת $w_{1,2}$ מטה.
+          - kind: limit
+            text: >-
+              בדיקת גבולות: אם $W_{2,j} = 0$, אז $\delta_{1,j} = 0$ ו-$\partial L/\partial w_{1,j} = 0$ (יחידה נסתרת מנותקת מקבלת גרדיאנט אפס); אם $a_2 = y$, אז $\delta_2 = 0$, מה שמאפס כל $\delta^{(\ell)}$ וכל גרדיאנט פרמטרים ברשת.
+          - kind: result
+            text: >-
+              $\delta_{1,1} = -0.25,\; \delta_{1,2} = +0.25,\; \partial L/\partial w_{1,1} = -0.25,\; \partial L/\partial w_{1,2} = +0.25$.
+        rubric:
+          - text: >-
+              מנסחים את הרקורסיה הכללית לעומק L עבור $\delta^{(\ell)}$, $\partial L/\partial W^{(\ell)}$ ו-$\partial L/\partial b^{(\ell)}$.
+            weight: 2
+          - text: >-
+              מחשבים במדויק את $\delta_{1,1} = -0.25$, את $\delta_{1,2} = +0.25$ ואת גרדיאנטי משקולות הקלט.
+            weight: 2
+          - text: >-
+              בודקים את שני הגבולות ($W_{2,j} = 0$ ו-$a_2 = y$).
+
+  - id: Q-1-bagrut-3
+    type: bagrut
+    title: >-
+      שבירת סימטריה וייצוגים נסתרים לא-לינאריים
+    prompt: >-
+      שני חברים לספסל הלימודים מאמנים כל אחד רשת $2 \to 6 \to 1$ על XOR במשך $5\,000$ אפוקים בפיעפוע לאחור מדויק. תלמיד א׳ משתמש בסיגמואיד בשכבה הנסתרת אך מאתחל כל משקולת והטיה ב-$0$. תלמיד ב׳ משתמש במשקולות אקראיות ב-$[-1, +1]$ אך מחליף את הסיגמואיד הנסתר בזהות הלינארית $a_1 = z_1$.
+    parts:
+      - label: א
+        type: mc
+        points: 5
+        objectives: [OBJ-1.1-4]
+        prompt: >-
+          מדוע הרשת של תלמיד א׳ נכשלת להגיע ל-$100\%$ דיוק על XOR?
+        choices:
+          - text: >-
+              כל $6$ היחידות הנסתרות מתחילות זהות, מקבלות גרדיאנטים זהים בכל צעד, ונשארות זהות לצמיתות — מה שמקריס את השכבה הנסתרת ליחידה אחת.
+            correct: true
+            feedback: >-
+              נכון. אתחול באפס לוכד את כל היחידות הנסתרות בסימטריה מדויקת ומחסל את הקיבולת הרב-יחידתית הנדרשת ל-XOR.
+          - text: >-
+              משום ש-$\sigma(0)$ אינה מוגדרת ומייצרת NaN באפוק $1$.
+            feedback: >-
+              $\sigma(0) = 0.5$ מוגדרת היטב וסופית; הכישלון נגרם מסימטריה בין $6$ היחידות הזהות.
+            misconception: MC-zero-init-mlp
+          - text: >-
+              משום ש-$6$ יחידות נסתרות הן מעט מדי כדי לייצג XOR.
+            feedback: >-
+              אפילו $2$ יחידות סיגמואיד נסתרות המאותחלות באקראי מספיקות ל-XOR.
+          - text: >-
+              משום שפיעפוע לאחור אינו יכול לעדכן משקולות פלט כאשר $b_1 = 0$.
+            feedback: >-
+              משקולות הפלט יכולות להתעדכן, אך כל $6$ היחידות הנסתרות מקבלות את אותו עדכון בדיוק ונשארות עותקים זהים זו של זו.
+            misconception: MC-zero-init-mlp
+      - label: ב
+        type: mc
+        points: 5
+        objectives: [OBJ-1.1-4]
+        prompt: >-
+          מדוע גם הרשת של תלמיד ב׳ נכשלת להגיע ל-$100\%$ דיוק על XOR למרות האתחול האקראי?
+        choices:
+          - text: >-
+              שכבה נסתרת לינארית המורכבת עם קדם-אקטיבציית פלט לינארית קורסת לעל-מישור אפיני יחיד $z_2 = (W_2 W_1)x + (W_2 b_1 + b_2)$, שאינו יכול להפריד XOR.
+            correct: true
+            feedback: >-
+              בדיוק. ללא אי-לינאריות בשכבה הנסתרת, שכבות נוספות אינן מוסיפות שום כוח כיפוף גאומטרי.
+          - text: >-
+              משום שלפונקציית הזהות $a_1 = z_1$ יש נגזרת $0$, החוסמת פיעפוע לאחור.
+            feedback: >-
+              לפונקציית הזהות יש נגזרת $1$ בכל מקום; היא מעבירה גרדיאנטים בנקיות אך חסרה כושר ביטוי לא-לינארי.
+            misconception: MC-linear-layers-solve-xor
+          - text: >-
+              משום שמשקולות אקראיות ב-$[-1, +1]$ קטנות מדי עבור XOR.
+            feedback: >-
+              שום קנה מידה של משקולות אינו מאפשר להרכבה לינארית להפריד XOR.
+            misconception: MC-linear-layers-solve-xor
+          - text: >-
+              משום שאנטרופיה צולבת עובדת רק כששתי השכבות משתמשות בסיגמואיד.
+            feedback: >-
+              אנטרופיה צולבת עובדת בכל פעם שהפלט מפיק הסתברויות תקינות; צוואר הבקבוק הוא הקריסה הלינארית.
+      - label: ג
+        type: open
+        points: 15
+        objectives: [OBJ-1.1-4]
+        prompt: >-
+          הוכיחו באינדוקציה שברשת המאותחלת באפס של תלמיד א׳ ($2 \to H \to 1$), כל $H$ היחידות הנסתרות שומרות על פרמטרים זהים לאחר כל מספר $t \ge 0$ של צעדי ירידת גרדיאנט. לאחר מכן תארו גאומטרית מה רשת סיגמואיד *תקינה* המאותחלת באקראי ($2 \to 2 \to 1$) עושה לארבע פינות XOR במרחב הנסתר $(a_{1,1}, a_{1,2})$, ובדקו את הגבולות $H = 1$ והגבול הלינארי.
+        solution:
+          - kind: law
+            text: >-
+              הנחת האינדוקציה בצעד $t$: לכל $j \in \{1, \dots, H\}$ מתקיים $W_{1,j} = u$, $b_{1,j} = \beta$ ו-$W_{2,j} = v$ (ללא תלות ב-$j$).
+          - kind: manipulation
+            text: >-
+              בסיס $t = 0$: $u = (0,0), \beta = 0, v = 0$. צעד האינדוקציה: בכל דוגמה $x_i$, כל יחידה נסתרת מחשבת את אותה אקטיבציה $a_{1,j} = \alpha_i = \sigma(u\cdot x_i + \beta)$, ולכן את אותו $\partial L/\partial W_{2,j} = \frac{1}{m}\sum_i \delta_{2,i}\alpha_i$ ואותו $\delta_{1,j,i} = v\,\delta_{2,i}\alpha_i(1 - \alpha_i)$. לפיכך כל יחידה מקבלת אותו עדכון SGD בדיוק, והשוויון נשמר בצעד $t + 1$.
+          - kind: manipulation
+            text: >-
+              גאומטרית, שתי יחידות סיגמואיד נסתרות שונות (כגון OR רך ו-NAND רך) מעתיקות את שתי פינות $y = 1$ — $(0,1)$ ו-$(1,0)$ — בסמיכות ל-$(1,1)$ במרחב הנסתר, בעוד ש-$(0,0)$ ו-$(1,1)$ נופלות ליד $(0,1)$ ו-$(1,0)$, שם הקו הישר היחיד של נוירון הפלט $W_2 \cdot a_1 + b_2 = 0$ מפריד ביניהן בנקיות.
+          - kind: limit
+            text: >-
+              בדיקת גבולות: קביעת $H = 1$ מקריסה את המרחב הנסתר לקטע חד-ממדי $a_{1,1} \in (0, 1)$, כך שגבול הפלט במרחב הקלט נשאר קו ישר אחד (בלתי אפשרי ל-XOR); בדומה, החלפת $\sigma$ בזהות הלינארית מקריסה את $z_2$ לפונקציה אפינית יחידה $w_{\mathrm{eff}}\cdot x + b_{\mathrm{eff}}$ לכל $H$.
+          - kind: result
+            text: >-
+              אתחול באפס משמר סימטריה $H$-קפולה לנצח ומקריס את השכבה ל-$H = 1$; פתרון XOR דורש גם אתחול שובר-סימטריה וגם יחידות נסתרות לא-לינאריות ($H \ge 2$).
+        rubric:
+          - text: >-
+              מציגים הוכחת אינדוקציה מלאה לכך שהאקטיבציות קדימה והגרדיאנטים לאחור אינם תלויים באינדקס היחידה $j$.
+            weight: 2
+          - text: >-
+              מסבירים גאומטרית כיצד שתי יחידות נסתרות לא-לינאריות שונות מקפלות את ארבע פינות XOR לקואורדינטות פרידות לינארית.
+            weight: 2
+          - text: >-
+              בודקים גם את גבול $H = 1$ וגם את גבול הקריסה של אקטיבציה לינארית.
+
+  - id: Q-1-bagrut-4
+    type: bagrut
+    title: >-
+      אימות פיעפוע לאחור בעזרת הפרשים סופיים מרכזיים
+    prompt: >-
+      לפני הרצת אימון ממושכת על MNIST, אתם מריצים בדיקת גרדיאנט בהפרשים סופיים מרכזיים על פרמטר בודד $\theta$ עם הזזה $\varepsilon = 10^{-5}$. המעבר קדימה מחזיר $L(\theta + \varepsilon) = 0.500012$ ו-$L(\theta - \varepsilon) = 0.499992$.
+    parts:
+      - label: א
+        type: numeric
+        points: 5
+        objectives: [OBJ-1.1-5]
+        prompt: >-
+          חשבו את אומדן ההפרש הסופי המרכזי $g_{\mathrm{num}} = (L(\theta + \varepsilon) - L(\theta - \varepsilon)) / (2\varepsilon)$.
+        answer: 1
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          מדויק: $(0.500012 - 0.499992) / (2 \times 10^{-5}) = 0.000020 / 0.000020 = 1.0$.
+        wrongFeedback: >-
+          חלקו את $L(\theta + \varepsilon) - L(\theta - \varepsilon) = 2 \times 10^{-5}$ ב-$2\varepsilon = 2 \times 10^{-5}$.
+        commonWrong:
+          - value: 2
+            feedback: >-
+              חילקתם ב-$\varepsilon$ במקום ב-$2\varepsilon$.
+      - label: ב
+        type: numeric
+        points: 5
+        objectives: [OBJ-1.1-5]
+        prompt: >-
+          נניח שהמעבר לאחור האנליטי שלכם מחזיר $g_{\mathrm{an}} = 0.25$ במקום $1.0$. חשבו את השגיאה היחסית הסימטרית $\lvert g_{\mathrm{an}} - g_{\mathrm{num}} \rvert / (\lvert g_{\mathrm{an}} \rvert + \lvert g_{\mathrm{num}} \rvert)$.
+        answer: 0.6
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          מדויק: $\lvert 0.25 - 1.0 \rvert / (0.25 + 1.0) = 0.75 / 1.25 = 0.60$, המצביעה על באג מימוש חמור (כגון גורם מיותר של $0.25$ או איבר חסר).
+        wrongFeedback: >-
+          חשבו $\lvert 0.25 - 1.0 \rvert / (0.25 + 1.0)$.
+      - label: ג
+        type: open
+        points: 15
+        objectives: [OBJ-1.1-5]
+        prompt: >-
+          בעזרת פיתוחי טיילור סביב $\theta$, הוכיחו שלהפרש המרכזי $(L(\theta + \varepsilon) - L(\theta - \varepsilon))/(2\varepsilon)$ יש שגיאת קטימה $O(\varepsilon^2)$ בעוד שלהפרש החד-צדדי $(L(\theta + \varepsilon) - L(\theta))/\varepsilon$ יש שגיאת קטימה $O(\varepsilon)$. הסבירו מדוע הפרשים סופיים משמשים לאימות בלבד ולא לאימון, ובדקו את שני הגבולות $\varepsilon \to 0^+$ (אריתמטיקת נקודה צפה) ו-$\varepsilon$ גדול.
+        solution:
+          - kind: law
+            text: >-
+              מפתחים את $L(\theta \pm \varepsilon)$ עד סדר שלישי לפי טיילור: $L(\theta \pm \varepsilon) = L(\theta) \pm \varepsilon L'(\theta) + \frac{\varepsilon^2}{2}L''(\theta) \pm \frac{\varepsilon^3}{6}L'''(\theta) + O(\varepsilon^4)$.
+          - kind: manipulation
+            text: >-
+              הפרש חד-צדדי: $\frac{L(\theta + \varepsilon) - L(\theta)}{\varepsilon} = L'(\theta) + \frac{\varepsilon}{2}L''(\theta) + O(\varepsilon^2)$, שגיאת קטימה $O(\varepsilon)$.
+          - kind: manipulation
+            text: >-
+              הפרש מרכזי: מחסרים את $L(\theta - \varepsilon)$ מתוך $L(\theta + \varepsilon)$ כך שגם $L(\theta)$ וגם $\frac{\varepsilon^2}{2}L''(\theta)$ מתקזזים: $\frac{L(\theta + \varepsilon) - L(\theta - \varepsilon)}{2\varepsilon} = L'(\theta) + \frac{\varepsilon^2}{6}L'''(\theta) + O(\varepsilon^4)$, שגיאת קטימה $O(\varepsilon^2)$.
+          - kind: manipulation
+            text: >-
+              עבור $P$ פרמטרים, הפרשים סופיים דורשים $2P$ מעברים קדימה בכל צעד (פי $O(P)$ איטיים מסריקת פיעפוע לאחור אחת), ולכן הם משמשים רק לאימות נכונות על רשת קטנה או אצווה בודדת ולא לאימון MNIST.
+          - kind: limit
+            text: >-
+              בדיקת גבולות: כאשר $\varepsilon \to 0^+$ בדיוק כפול IEEE-754 (אפסילון מכונה $\approx 2.2 \times 10^{-16}$), קיזוז קטסטרופלי גורם ל-$L(\theta + \varepsilon) - L(\theta - \varepsilon)$ לאבד ספרות משמעותיות ולקרוס ל-$0$; מנגד, עבור $\varepsilon$ גדול (למשל $\varepsilon \sim 1$), איבר העקמומיות $\frac{\varepsilon^2}{6}L'''(\theta)$ גובר על $L'(\theta)$. הבחירה $\varepsilon \approx 10^{-5}$ ממזערת את השגיאה הכוללת סביב $10^{-10}$.
+          - kind: result
+            text: >-
+              הפרשים מרכזיים משיגים שגיאת קטימה $O(\varepsilon^2)$ (מול $O(\varepsilon)$ בחד-צדדי), מה שהופך את $\varepsilon \approx 10^{-5}$ לעד מספרי חד לאימות פיעפוע לאחור.
+        rubric:
+          - text: >-
+              משתמשים בפיתוח טיילור כדי להראות ש-$L''(\theta)$ מתקזז בהפרש המרכזי ($O(\varepsilon^2)$) אך נשאר בחד-צדדי ($O(\varepsilon)$).
+            weight: 2
+          - text: >-
+              משווים בין עלות $O(P)$ מעברים של הפרשים סופיים לבין עלות $O(1)$ של פיעפוע לאחור.
+          - text: >-
+              מנתחים את שני הגבולות: קיזוז בנקודה צפה כאשר $\varepsilon \to 0^+$ ושגיאת עקמומיות עבור $\varepsilon$ גדול.

@@ -1,0 +1,91 @@
+# Module 05 (ResNet) glossary — English and Hebrew side by side.
+- id: degradation-problem
+  term:
+    en: Degradation problem
+    he: בעיית הדגרדציה
+  definition:
+    en: >-
+      The phenomenon where adding layers to a plain deep network causes higher error on the training set itself (not merely on the test set). Because a deeper network can strictly represent a shallower one via identity layers, degradation is an optimization failure rather than overfitting.
+    he: >-
+      התופעה שבה הוספת שכבות לרשת עמוקה רגילה גורמת לשגיאה גבוהה יותר כבר על ערכת האימון עצמה (ולא רק על ערכת המבחן). מאחר שרשת עמוקה יכולה לייצג כל רשת רדודה דרך שכבות זהות, דגרדציה היא כשל אופטימיזציה ולא התאמת יתר.
+  lesson: '5.1'
+
+- id: residual-block
+  term:
+    en: Residual block
+    he: בלוק שארית
+  symbol: '$y = \mathcal{F}(x) + x$'
+  definition:
+    en: >-
+      A building block that learns an additive correction $\mathcal{F}(x)$ and adds its input $x$ back directly, computing $z = \mathcal{F}(x) + x$ (optionally followed by $\mathrm{ReLU}$). Driving $\mathcal{F}(x) \to 0$ recovers the identity mapping effortlessly.
+    he: >-
+      אבן בניין שלומדת תיקון חיבורי $\mathcal{F}(x)$ ומוסיפה חזרה את הקלט $x$ ישירות, תוך חישוב $z = \mathcal{F}(x) + x$ (לרוב לפני $\mathrm{ReLU}$). הקטנת $\mathcal{F}(x) \to 0$ משחזרת את העתקת הזהות ללא מאמץ.
+  lesson: '5.1'
+
+- id: skip-connection
+  term:
+    en: Skip connection
+    he: חיבור קיצור
+  definition:
+    en: >-
+      The identity (or shape-matching shortcut) path that bypasses one or more layers and adds the block's input to its output. In backpropagation it contributes a $+1$ term to the Jacobian, carrying gradients cleanly across arbitrary depth.
+    he: >-
+      נתיב הזהות (או קיצור מתאים-ממדים) שעוקף שכבה אחת או יותר ומוסיף את קלט הבלוק לפלטו. בפיעפוע לאחור הוא תורם איבר $+1$ ליעקוביאן ומוליך גרדיאנטים בצורה נקייה לאורך כל עומק.
+  lesson: '5.1'
+
+- id: batch-normalization
+  term:
+    en: Batch Normalization
+    he: נרמול אצווה
+  symbol: '$\mathrm{BN}(x)$'
+  definition:
+    en: >-
+      A layer that normalises each channel across the mini-batch to zero mean and unit variance, then applies learned scale $\gamma$ and shift $\beta$: $y = \gamma \hat{x} + \beta$. During training its backward pass couples all samples in the batch; at evaluation it switches to fixed running statistics.
+    he: >-
+      שכבה המנרמלת כל ערוץ על פני האצווה לממוצע אפס ושונות יחידה, ואז מפעילה סקאלה $\gamma$ והסטה $\beta$ נלמדות: $y = \gamma \hat{x} + \beta$. באימון המעבר לאחור קושר בין כל הדוגמאות באצווה; בהסקה השכבה עוברת לסטטיסטיקות רצות קבועות.
+  lesson: '5.1'
+
+- id: internal-covariate
+  term:
+    en: Internal covariate shift
+    he: הסטת משתנים פנימית
+  definition:
+    en: >-
+      The original hypothesis of Ioffe & Szegedy (2015) that Batch Normalization helps because it stops lower layers from shifting the input distribution seen by upper layers. Later work (Santurkar et al., 2018) showed BatchNorm mainly works by smoothing the optimization landscape.
+    he: >-
+      ההשערה המקורית של יופה וסגדי (2015) שלפיה נרמול אצווה מועיל מפני שהוא מונע משכבות תחתונות להזיז את התפלגות הקלט של השכבות העליונות. מחקר מאוחר יותר (סנטורקר ואח׳, 2018) הראה שנרמול אצווה פועל בעיקר על ידי החלקת משטח האופטימיזציה.
+  lesson: '5.1'
+
+- id: gradient-shattering
+  term:
+    en: Gradient shattering
+    he: ניפוץ גרדיאנטים
+  definition:
+    en: >-
+      The breakdown in deep plain networks where input gradients decorrelate exponentially with depth into white noise, so nearby inputs receive nearly independent gradient directions. Skip connections slow this decay from exponential to sublinear.
+    he: >-
+      הקריסה ברשתות עמוקות רגילות שבה גרדיאנטי הקלט מאבדים קורלציה באופן מעריכי עם העומק והופכים לרעש לבן, כך שקלטים קרובים מקבלים כיווני גרדיאנט כמעט בלתי תלויים. חיבורי קיצור מאטים את הדעיכה הזו ממעריכית לתת-לינארית.
+  lesson: '5.1'
+
+- id: global-average-pooling
+  term:
+    en: Global Average Pooling
+    he: איגום ממוצע גלובלי
+  symbol: '$\mathrm{GAP}$'
+  definition:
+    en: >-
+      A parameter-free pooling layer that averages every channel's entire spatial map $H \times W$ into a single scalar $y_{n,c} = \frac{1}{HW}\sum_{h,w} x_{n,c,h,w}$, replacing massive fully connected heads with a tiny linear classifier.
+    he: >-
+      שכבת איגום ללא פרמטרים הממצעת את כל המפה המרחבית $H \times W$ של כל ערוץ לסקלר יחיד $y_{n,c} = \frac{1}{HW}\sum_{h,w} x_{n,c,h,w}$, ומחליפה ראשים צפופים ענקיים במסווג לינארי זעיר.
+  lesson: '5.1'
+
+- id: lesion-study
+  term:
+    en: Lesion study
+    he: ניסוי הסרת בלוקים
+  definition:
+    en: >-
+      Deleting individual layers or residual blocks from a trained network at test time without retraining (Veit et al., 2016). Removing one layer collapses a plain network to chance, whereas removing one block from a ResNet barely degrades accuracy.
+    he: >-
+      מחיקה של שכבות או בלוקי שארית בודדים מתוך רשת מאומנת בזמן מבחן ללא אימון מחדש (וייט ואח׳, 2016). הסרת שכבה אחת ממוטטת רשת רגילה לרמת ניחוש אקראי, בעוד שהסרת בלוק אחד מ-ResNet כמעט אינה פוגעת בדיוק.
+  lesson: '5.1'

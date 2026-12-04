@@ -19,14 +19,14 @@ The curriculum follows **Ilya Sutskever's reading list** with the 1943–2006 pr
 
 | Module | Lesson | C / Py / NB | Living book (en + he) |
 |---|---|---|---|
-| 00 The Perceptron | 0.1 | done (`topics/00-perceptron`) | **done (pilot)** |
-| 01 MLP + Backpropagation | 1.1 | done (`topics/01-mlp-backprop`) | planned |
-| 02 Making deep nets trainable | 2.1 | done (`topics/02-training-toolkit`) | planned |
-| 03 Convolutions & LeNet-5 | 3.1 | done (`topics/03-lenet`) | planned |
-| 04 AlexNet | 4.1 | done (`topics/04-alexnet`) | planned |
-| 05 ResNet | 5.1 | done (`topics/05-resnet`) | planned |
-| 06 RNN | 6.1 | done (`topics/06-rnn`) | planned |
-| 07 LSTM | 7.1 | done (`topics/07-lstm`) | planned |
+| 00 The Perceptron | 0.1 | done (`topics/00-perceptron`) | **done** |
+| 01 MLP + Backpropagation | 1.1 | done (`topics/01-mlp-backprop`) | **done** |
+| 02 Making deep nets trainable | 2.1 | done (`topics/02-training-toolkit`) | **done** |
+| 03 Convolutions & LeNet-5 | 3.1 | done (`topics/03-lenet`) | **done** |
+| 04 AlexNet | 4.1 | done (`topics/04-alexnet`) | **done** |
+| 05 ResNet | 5.1 | done (`topics/05-resnet`) | **done** |
+| 06 RNN | 6.1 | done (`topics/06-rnn`) | **done** |
+| 07 LSTM | 7.1 | done (`topics/07-lstm`) | **done** |
 | 08–16 RNN Reg → VAE/VLAE | 8.1–16.1 | planned | planned |
 
 ## Repository layout

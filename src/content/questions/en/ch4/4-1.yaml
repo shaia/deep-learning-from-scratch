@@ -1,0 +1,374 @@
+# Module 04 (Lesson 4.1) question bank — English.
+# Ids and answer keys are shared verbatim with src/content/questions/he/ch4/4-1.yaml.
+lang: en
+chapter: 4
+questions:
+  - id: Q-4.1-three-forces
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-4.1-1]
+    prompt: >-
+      AlexNet used the same fundamental convolution operation as LeNet-5 (1998), yet cut ImageNet top-5 error by more than ten percentage points in 2012. Which combination of three forces made that breakthrough possible?
+    choices:
+      - text: >-
+          Million-scale labelled datasets (ImageNet), massively parallel GPU compute (CUDA), and trainability/regularization techniques (ReLU, dropout, augmentation).
+        correct: true
+        feedback: >-
+          Correct. Large labelled data constrained 60 million weights, GPUs made training feasible in days instead of months, and ReLU, dropout, and augmentation kept the deep wide network trainable and generalizable.
+      - text: >-
+          Replacing convolutions with pure dense MLPs, removing nonlinear activations, and training on a single CPU core.
+        feedback: >-
+          AlexNet kept five convolutional layers with ReLU nonlinearities and required two GTX 580 GPUs to train on 1.2 million images.
+      - text: >-
+          Eliminating all dense layers, using sigmoid activations everywhere, and training without any data augmentation.
+        feedback: >-
+          AlexNet had three large dense layers (holding 96% of its parameters), replaced saturating activations with ReLU, and relied heavily on crop and flip augmentation.
+      - text: >-
+          Hand-engineered SIFT descriptors, smaller datasets with fewer classes, and disjoint $1\times 1$ pooling.
+        feedback: >-
+          Hand-engineered descriptors were the pre-2012 baseline that AlexNet beat by 10.9 percentage points through end-to-end learning from pixels.
+
+  - id: Q-4.1-conv1-size
+    type: numeric
+    level: basic
+    objectives: [OBJ-4.1-1]
+    prompt: >-
+      A convolutional layer takes a $224\times 224$ input image and applies $K = 11$ kernels with stride $S = 4$ and zero-padding $P = 2$. What is the spatial output height $H_{\mathrm{out}}$?
+    answer: 55
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Right: $H_{\mathrm{out}} = \lfloor (224 + 2\cdot 2 - 11) / 4 \rfloor + 1 = \lfloor 217 / 4 \rfloor + 1 = 54 + 1 = 55$.
+    wrongFeedback: >-
+      Apply $H_{\mathrm{out}} = \lfloor (H + 2P - K) / S \rfloor + 1$ with $H = 224, P = 2, K = 11, S = 4$.
+    commonWrong:
+      - value: 224
+        feedback: >-
+          Stride $S = 4$ divides the spatial dimension by roughly $4$ — it does not preserve input size $H$.
+        misconception: MC-stride-preserves-size
+      - value: 54
+        feedback: >-
+          $54$ is the unpadded ($P = 0$) result $\lfloor (224 - 11)/4 \rfloor + 1$. With $P = 2$, add $2P = 4$ to the numerator first.
+
+  - id: Q-4.1-pool-overlap
+    type: numeric
+    level: mid
+    objectives: [OBJ-4.1-1]
+    prompt: >-
+      A $5\times 5$ feature map passes through AlexNet's overlapping $3\times 3$ max-pooling with stride $S = 2$ (producing a $2\times 2$ output). The centre cell $(2, 2)$ is the unique maximum in all four overlapping windows. If the four upstream gradients entering the pooled output are $1.5$, $2.0$, $0.5$, and $3.0$, what is the backward gradient $\partial L / \partial X[2, 2]$?
+    answer: 7
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Exactly. Because $(2, 2)$ won all four windows, the multivariable chain rule sums all four upstream gradients: $1.5 + 2.0 + 0.5 + 3.0 = 7.0$.
+    wrongFeedback: >-
+      In overlapping pooling, a cell that wins multiple windows receives the sum (scatter-add) of every winning window's upstream gradient.
+    commonWrong:
+      - value: 3
+        feedback: >-
+          $3.0$ is what a buggy overwrite (like naive `dX[idx] += dY` in NumPy) would leave behind. You must sum all four gradients.
+      - value: 1.75
+        feedback: >-
+          Do not average the gradients: each window's output depends directly on $X[2, 2]$ with derivative $1$, so the chain rule sums them.
+
+  - id: Q-4.1-inverted-scale
+    type: numeric
+    level: basic
+    objectives: [OBJ-4.1-2]
+    prompt: >-
+      A hidden unit outputs $h_j = 2.4$ before an inverted dropout layer with drop probability $p = 0.4$. During a training step, this unit survives the random mask. What is its output $\tilde{h}_j$ after inverted dropout?
+    answer: 4
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Correct: inverted dropout multiplies surviving units by $\frac{1}{1 - p} = \frac{1}{0.6} = \frac{5}{3}$, giving $2.4 \times \frac{5}{3} = 4.0$.
+    wrongFeedback: >-
+      Divide the surviving activation $h_j = 2.4$ by the keep probability $1 - p = 0.6$.
+    commonWrong:
+      - value: 2.4
+        feedback: >-
+          Leaving surviving units unscaled during training makes $\mathbb{E}[\tilde{h}_j] = (1 - p)h_j \ne h_j$. Inverted dropout scales survivors by $1 / (1 - p)$.
+        misconception: MC-no-inverted-scale
+      - value: 1.44
+        feedback: >-
+          $1.44 = 2.4 \times (1 - p)$ multiplies by $1 - p$ instead of dividing by $1 - p$. During training you scale up so the expectation stays $2.4$.
+
+  - id: Q-4.1-dropout-eval
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-4.1-2]
+    prompt: >-
+      A network was trained with inverted dropout ($p = 0.5$) on `fc6` and `fc7`. How should those dropout layers behave during evaluation on the test set?
+    choices:
+      - text: >-
+          Turn dropout off completely (identity): keep every unit active with scale $1.0$.
+        correct: true
+        feedback: >-
+          Correct. Because inverted dropout already scaled surviving units by $1/(1-p)$ during training so $\mathbb{E}[\tilde{h}] = h$, evaluation runs the full unscaled network deterministically.
+      - text: >-
+          Keep dropping $50\%$ of units at random during test time to match the training noise.
+        feedback: >-
+          Dropping units at test time injects random variance and discards half the learned ensemble. Always switch to eval mode at inference.
+        misconception: MC-dropout-at-test
+      - text: >-
+          Keep every unit active and multiply all activations by $0.5$ at test time.
+        feedback: >-
+          Multiplying by $1 - p = 0.5$ at test time belongs to *classic* (non-inverted) dropout. Doing it after inverted dropout double-corrects and halves every signal.
+        misconception: MC-no-inverted-scale
+      - text: >-
+          Keep every unit active and multiply all activations by $2.0$ at test time.
+        feedback: >-
+          With all units active, multiplying by $2.0$ would double the expected signal compared to training.
+
+  - id: Q-4.1-dropout-ensemble
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-4.1-2]
+    prompt: >-
+      During backpropagation through an inverted dropout layer with cached mask $m_j \in \{0, \frac{1}{1-p}\}$, how do gradients flow, and why does this suppress overfitting?
+    choices:
+      - text: >-
+          Gradients satisfy $\partial L / \partial h = (\partial L / \partial \tilde{h}) \odot m$, so dropped units receive zero gradient and survivors receive scaled gradients; forcing units to work with random subsets breaks co-adaptation and approximates averaging $2^n$ thinned networks.
+        correct: true
+        feedback: >-
+          Exact. Because $\tilde{h}_j = m_j h_j$ is linear in $h_j$ for a fixed mask, the backward pass multiplies by the exact same mask $m$, and training random thinned sub-networks prevents brittle conspiracies among hidden units.
+      - text: >-
+          Gradients pass unchanged through dropped units so all weights update identically on every step, accelerating memorization.
+        feedback: >-
+          A dropped unit contributed nothing to the forward pass ($m_j = 0$), so its local derivative is strictly $0$ and it receives zero gradient on that step.
+      - text: >-
+          Gradients are divided by $1/(1-p)$ in the backward pass to cancel the forward scaling, while weights are frozen in the dense layers.
+        feedback: >-
+          The chain rule differentiates $\tilde{h}_j = \frac{1}{1-p} h_j$ to give the *same* factor $\frac{1}{1-p}$, never its reciprocal.
+      - text: >-
+          Dropout permanently deletes fraction $p$ of the network's weights after the first epoch so the model becomes physically smaller.
+        feedback: >-
+          A fresh random mask is drawn every step; all weights remain in the network and are combined at evaluation time.
+
+  - id: Q-4.1-relu-deriv
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-4.1-3]
+    prompt: >-
+      Why did replacing saturating $\tanh$ activations with $\mathrm{ReLU}(z) = \max(0, z)$ help deep convolutional networks like AlexNet train dramatically faster?
+    choices:
+      - text: >-
+          On active units ($z > 0$), $\mathrm{ReLU}'(z) = 1$ identically, so backpropagated gradients are not attenuated by repeated factors smaller than $1$ across depth.
+        correct: true
+        feedback: >-
+          Correct. While $\tanh'(z) = 1 - \tanh^2(z)$ shrinks rapidly toward $0$ for large $|z|$, ReLU's unit slope passes gradients cleanly through active units and costs only a comparison.
+      - text: >-
+          ReLU outputs are bounded inside $[-1, 1]$, which automatically normalizes every channel without needing normalization layers.
+        feedback: >-
+          ReLU is unbounded above ($\mathrm{ReLU}(z) = z$ for $z > 0$), which is precisely why AlexNet still experimented with LRN (and later ResNet used BatchNorm).
+      - text: >-
+          ReLU has derivative equal to $1$ everywhere, including negative pre-activations $z < 0$.
+        feedback: >-
+          For $z < 0$, $\mathrm{ReLU}(z) = 0$ and its derivative is $0$ — that sparsity is what makes ReLU nonlinear (and what can cause dying units if $z$ stays negative).
+      - text: >-
+          ReLU reduces the number of parameters in `fc6` and `fc7` by half.
+        feedback: >-
+          Activation functions have no learnable parameters and do not change weight matrix dimensions.
+
+  - id: Q-4.1-relu-chain
+    type: numeric
+    level: mid
+    objectives: [OBJ-4.1-3]
+    prompt: >-
+      In a $4$-layer network using $\tanh$, suppose every layer sits at a pre-activation where $\tanh'(z^{(\ell)}) = 0.5$. What is the cumulative activation-derivative product $\prod_{\ell=1}^{4} \tanh'(z^{(\ell)})$ (compared to $1.0$ for active ReLU units)?
+    answer: 0.0625
+    unit: ''
+    tolerance: 0.02
+    correctFeedback: >-
+      Right: $0.5^4 = 1/16 = 0.0625$ — even four mild layers already cut the gradient by $16\times$, whereas active ReLU units preserve $1^4 = 1.0$.
+    wrongFeedback: >-
+      Multiply the four per-layer derivatives together: $0.5 \times 0.5 \times 0.5 \times 0.5 = 0.5^4$.
+    commonWrong:
+      - value: 2
+        feedback: >-
+          Backpropagation multiplies derivatives across layers ($0.5^4$), rather than adding them ($4 \times 0.5$).
+      - value: 0.125
+        feedback: >-
+          $0.125 = 0.5^3$ is for three layers; raise $0.5$ to the fourth power for four layers.
+
+  - id: Q-4.1-relu-setup
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-4.1-3]
+    prompt: >-
+      When our CIFAR-10 notebook reran AlexNet's ReLU-vs-$\tanh$ comparison on an 8-layer network using He initialization for ReLU and Xavier initialization for $\tanh$, $\tanh$ initially reached $50\%$ training error faster than ReLU. What is the right scientific takeaway?
+    choices:
+      - text: >-
+          Activation speed depends on the full experimental setup (depth, architecture, and initialization); ReLU still won deep learning because it avoids saturation at greater depth and avoids expensive exponentials, though positive biases or He init are needed to prevent dying units.
+        correct: true
+        feedback: >-
+          Exactly. Krizhevsky et al. compared fixed-scale initialization on a 4-layer net and warned the effect varies with architecture. Proper fan-in init narrows early-epoch gaps, yet ReLU's unattenuated gradient and simplicity dominate at scale.
+      - text: >-
+          The result proves ReLU actually suffers worse vanishing gradients than $\tanh$ on positive inputs.
+        feedback: >-
+          For $z > 0$, $\mathrm{ReLU}'(z) = 1 \ge \tanh'(z)$ always; ReLU never vanishes on positive inputs.
+      - text: >-
+          It proves AlexNet's 2012 ImageNet win came entirely from LRN rather than ReLU, dropout, or scale.
+        feedback: >-
+          LRN contributed only ~1.2–1.4 points and was later dropped; scale, GPUs, ReLU, augmentation, and dropout drove the breakthrough.
+      - text: >-
+          It means Xavier initialization gives $\tanh$ a constant derivative of $1$ for all $z \in \R$.
+        feedback: >-
+          Xavier keeps initial pre-activations near $0$ where $\tanh'(0) = 1$, but $\tanh'(z)$ still saturates toward $0$ whenever $|z|$ grows large.
+
+  - id: Q-4.1-aug-symmetry
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-4.1-4]
+    prompt: >-
+      Which statement accurately describes how label-preserving data augmentation (random crops, horizontal flips, colour jitter) helps a convolutional network generalize?
+    choices:
+      - text: >-
+          It generates correlated views that encode known domain symmetries (shifts, reflections, lighting changes) that leave the true class unchanged, preventing memorization of fixed pixel coordinates.
+        correct: true
+        feedback: >-
+          Correct. Augmentation injects domain knowledge about label-preserving invariances directly into the training stream.
+      - text: >-
+          It manufactures completely independent new real-world photographs from unseen object categories.
+        feedback: >-
+          Augmented crops and flips are correlated views of existing photos; they cannot invent unseen object instances or categories.
+        misconception: MC-augmentation-adds-real-data
+      - text: >-
+          Any geometric transformation — including upside-down flips on text or horizontal flips on left/right traffic arrows — always improves validation accuracy.
+        feedback: >-
+          Transformations must be *label-preserving*. Flipping a left arrow horizontally reverses its true label and corrupts training.
+      - text: >-
+          Data augmentation does the exact same mathematical job as dropout, so enabling dropout makes augmentation unnecessary.
+        feedback: >-
+          Dropout restricts co-adaptation within seen data but cannot teach unseen symmetries; the two act from opposite ends.
+        misconception: MC-augmentation-adds-real-data
+
+  - id: Q-4.1-aug-views
+    type: numeric
+    level: mid
+    objectives: [OBJ-4.1-4]
+    prompt: >-
+      In the mirror-glyphs toy program (`alexnet.c`), each training image is $12\times 12$, and data augmentation extracts a random $10\times 10$ crop and optionally mirrors it horizontally (with probability $0.5$). How many distinct cropped-and-flipped views can be generated from one $12\times 12$ image?
+    answer: 18
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Right: there are $(12 - 10 + 1) = 3$ valid vertical offsets and $3$ horizontal offsets ($3 \times 3 = 9$ crops), times $2$ mirror orientations $= 18$ distinct views.
+    wrongFeedback: >-
+      Count the valid crop offsets along each axis ($12 - 10 + 1 = 3$), square for 2D positions, and multiply by $2$ for plain vs. horizontally mirrored.
+    commonWrong:
+      - value: 9
+        feedback: >-
+          $9 = 3 \times 3$ counts only the unmirrored crops; remember to multiply by $2$ for horizontal flips.
+      - value: 8
+        feedback: >-
+          Watch the off-by-one: offsets $0, 1, 2$ give $12 - 10 + 1 = 3$ positions per axis, not $2$.
+
+  - id: Q-4.1-mirror-glyphs
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-4.1-4, OBJ-4.1-5]
+    prompt: >-
+      In the mirror-glyphs experiment, all $32$ training shapes have their vertical stroke on the left, while all $64$ test shapes are horizontally mirrored. Training with dropout alone scores $68\%$ test accuracy, whereas random crops + horizontal flips jumps to $96\%$. Why?
+    choices:
+      - text: >-
+          Dropout only restrains capacity within the training distribution and cannot conjure a symmetry never shown in training; horizontal flips explicitly supply the missing left–right invariance.
+        correct: true
+        feedback: >-
+          Exact. Regularizers are not interchangeable: augmentation adds domain information, while dropout adds capacity restraint.
+      - text: >-
+          Dropout failed because $p = 0.5$ was too small; raising dropout to $p = 0.9$ would reach $96\%$ without flips.
+        feedback: >-
+          No amount of unit dropping can teach a filter what a horizontally mirrored corner looks like if every training example faces left.
+        misconception: MC-augmentation-adds-real-data
+      - text: >-
+          Random crops + flips works because it adds $64$ independent real test images directly into the training set.
+        feedback: >-
+          Augmentation never touches the test set; it only transforms the $32$ training images using a known label-preserving symmetry.
+        misconception: MC-augmentation-adds-real-data
+      - text: >-
+          Dropout always hurts generalization on every convolutional network and should never be used.
+        feedback: >-
+          Dropout dramatically lowers validation loss when a wide network overfits noisy training data (as in figure 4.1a and AlexNet's 60M-parameter dense head).
+
+  - id: Q-4.1-overfit-curves
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-4.1-5]
+    prompt: >-
+      After $120$ epochs on noisy two-moons data, Model X has training loss $0.09$ and validation loss $0.99$, while Model Y has training loss $1.15$ and validation loss $1.18$. Which diagnosis is correct?
+    choices:
+      - text: >-
+          Model X is overfitting (memorizing training data with a wide generalization gap), whereas Model Y is underfitting (failing to fit even the training set).
+        correct: true
+        feedback: >-
+          Correct. Overfitting means very low training loss paired with high or rising validation loss; high loss on both sets is underfitting.
+      - text: >-
+          Model Y is overfitting because both its training and validation losses are high.
+        feedback: >-
+          High loss on both training and validation indicates underfitting (insufficient capacity or stalled learning), not overfitting.
+        misconception: MC-overfit-means-bad-train
+      - text: >-
+          Model X is underfitting because its validation loss is much higher than its training loss.
+        feedback: >-
+          Low training loss ($0.09$) proves Model X has plenty of capacity — it memorized the training points instead of generalizing, which is overfitting.
+        misconception: MC-overfit-means-bad-train
+      - text: >-
+          Both models are generalizing well because their losses are finite.
+        feedback: >-
+          Finite loss alone tells you nothing; generalization requires low validation loss close to training loss.
+
+  - id: Q-4.1-cifar-gap
+    type: numeric
+    level: mid
+    objectives: [OBJ-4.1-5]
+    prompt: >-
+      In the $10{,}000$-image CIFAR-10 ablation, the unregularized AlexNet achieved $100.0\%$ training accuracy and $56.6\%$ test accuracy, whereas adding random crops and mirrors gave $74.7\%$ training accuracy and $66.3\%$ test accuracy. By how many percentage points did crops + mirrors shrink the train–test accuracy gap?
+    answer: 35
+    unit: ''
+    tolerance: 0.02
+    correctFeedback: >-
+      Right: the unregularized gap was $100.0 - 56.6 = 43.4$ pts, and crops + mirrors shrank it to $74.7 - 66.3 = 8.4$ pts — a reduction of $43.4 - 8.4 = 35.0$ percentage points.
+    wrongFeedback: >-
+      Compute both gaps (train minus test): $100.0 - 56.6 = 43.4$ pts and $74.7 - 66.3 = 8.4$ pts, then subtract.
+    commonWrong:
+      - value: 9.7
+        feedback: >-
+          $9.7$ pts is the gain in test accuracy ($66.3 - 56.6$). The question asks for the reduction in the train–test *gap* ($43.4 - 8.4 = 35.0$ pts).
+      - value: 8.4
+        feedback: >-
+          $8.4$ pts is the final gap after augmentation; subtract it from the initial gap $43.4$ pts to get the reduction ($35.0$ pts).
+
+  - id: Q-4.1-cifar-tradeoff
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-4.1-5]
+    prompt: >-
+      In the $30$-epoch ablation on $10{,}000$ CIFAR-10 images, adding dropout ($p = 0.5$) on top of crops + mirrors shrank the train–test accuracy gap further (from $8.4$ to $5.6$ pts) yet lowered test accuracy from $66.3\%$ to $62.8\%$. Why can that happen on a fixed epoch budget?
+    choices:
+      - text: >-
+          Dropout trades effective capacity and roughly doubles convergence time; in a compact network whose dense layers hold only $38\%$ of parameters (versus $96\%$ in full AlexNet), heavy dropout over a short budget can underfit slightly.
+        correct: true
+        feedback: >-
+          Correct. Krizhevsky et al. noted dropout roughly doubles the iterations needed to converge, and its payoff scales with how heavily overparameterized the dense head is.
+      - text: >-
+          Dropout increases overfitting whenever data augmentation is already enabled.
+        feedback: >-
+          Notice the gap actually *shrank* from $8.4$ to $5.6$ pts — dropout reduced overfitting, it simply reduced training fit as well over 30 epochs.
+      - text: >-
+          Dropout corrupted the evaluation pass because $50\%$ of test pixels were zeroed out.
+        feedback: >-
+          Evaluation runs in eval mode with dropout off and centre crops; test accuracy dropped because training fit fell ($74.7\% \to 68.4\%$) under the 30-epoch budget.
+      - text: >-
+          Because CIFAR-10 images are $32\times 32$, dropout cannot be computed on dense layers.
+        feedback: >-
+          Dropout works on any dense layer regardless of image resolution; the issue is the capacity/convergence trade-off, not compatibility.

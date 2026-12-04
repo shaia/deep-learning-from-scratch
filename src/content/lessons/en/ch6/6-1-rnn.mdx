@@ -1,0 +1,477 @@
+---
+lang: en
+id: '6.1'
+chapter: 6
+order: 1
+title: 'RNN: recurrence, backpropagation through time, and the spectral wall'
+subtitle: 'One set of weights reused at every step, gradients unrolled through time, and the spectral radius that decides how far back a network can learn to remember'
+minutes: 85
+objectives:
+  - id: OBJ-6.1-1
+    text: 'Write the Elman RNN recurrence h_t = tanh(W_xh x_t + W_hh h_{t−1} + b_h) and explain how sharing one set of weights across time handles variable-length sequences.'
+  - id: OBJ-6.1-2
+    text: 'Derive Backpropagation Through Time (BPTT) by unrolling the recurrence and summing parameter gradients across all time steps.'
+  - id: OBJ-6.1-3
+    text: 'Explain why repeated multiplication by W_hh^T and diag(1 − h_t²) makes long-range gradients vanish or explode exponentially according to the spectral radius ρ(W_hh).'
+  - id: OBJ-6.1-4
+    text: 'Explain truncated BPTT (horizon K) and global gradient-norm clipping, and diagnose why clipping tames exploding cliffs without curing vanishing gradients.'
+  - id: OBJ-6.1-5
+    text: 'Evaluate sequence models on echo-delay tasks, finite-state counting, and character-level language modelling (cross-entropy in nats/char and perplexity).'
+prerequisites: ['5.1']
+figures: [fig-6-1a]
+---
+
+import RnnEcho from '~/sims/RnnEcho.astro';
+
+<Spread
+  fig="fig-6-1a"
+  n="6.1a"
+  caption="A 16-unit Elman RNN learning the Echo task live. Top: the test tape showing input symbols (A–D encoded by both shape and colour), the target shifted by delay $d$, and the network's predictions (an accent box marks mistakes). Bottom: the per-lag gradient norm $\lVert \partial \mathcal{L}_T / \partial h_{T-k} \rVert$ across lags $k = 0 \dots 12$ on a log scale, with the delay $d$ (solid) and truncation wall $K$ (dashed)."
+  figure={RnnEcho}
+  figureProps={{ delay: 3, truncate: 0, spectral: 1.0, steps: 0, tasks: ['echo-full', 'truncate', 'spectral'] }}
+>
+
+<Hook title="How does a network read a sequence of any length?">
+
+Every network so far — from the perceptron to ResNet — read a fixed-size snapshot: two coordinates, a $28 \times 28$ digit, a $32 \times 32$ image. Language, speech, and music are different. A sentence can be four words or four hundred, and the verb at position $30$ may depend on the subject back at position $2$.
+
+In **1990**, linguist Jeffrey Elman published *Finding Structure in Time*. The standard 1980s workaround (like NETtalk in 1987) turned time into space by feeding a fixed seven-letter sliding window into an MLP. Elman pointed out two fatal flaws: nothing outside the window can ever influence the output, and the same word shifted by one letter looks like a brand-new pattern that must be relearned from scratch.
+
+Elman's answer was the <Term id="rnn">Recurrent Neural Network (RNN)</Term>: let time be represented by its *effect* on an internal <Term id="hidden-state">hidden state</Term>. Read one item at a time, copy the previous hidden state back into the layer alongside the next input, and reuse the **same** <Term id="weight">weights</Term> and <Term id="bias">bias</Term> at every step. Trained solely to predict the next symbol in an unspaced stream of English letters, Elman's network spontaneously spiked in error at the start of every word and dropped inside it — discovering word boundaries nobody had ever labelled.
+
+| Year | Milestone | What it added |
+|---|---|---|
+| 1982 | Hopfield | Recurrent network as a memory of static patterns |
+| 1986 | Rumelhart, Hinton & Williams; Jordan | Unfolding recurrent nets in time; output fed back as state |
+| 1987 | NETtalk (Sejnowski & Rosenberg) | Time encoded as a fixed spatial window |
+| 1990 | Elman; Werbos | Simple recurrent network; Backpropagation Through Time (BPTT) |
+| 1991 | Hochreiter | First proof that gradients through time vanish or explode |
+| 1994 | Bengio, Simard & Frasconi | Robust memory forces gradients from the far past to vanish |
+| 1997 | Hochreiter & Schmidhuber | Long Short-Term Memory (LSTM, Module 07) |
+| 2010–11 | Mikolov et al.; Sutskever, Martens & Hinton | Recurrent language models beat n-grams; character generation |
+| 2013 | Pascanu, Mikolov & Bengio | Exploding gradients as loss-surface cliffs; gradient clipping |
+| 2015 | Karpathy | `char-rnn` and Tiny Shakespeare |
+
+</Hook>
+
+<Predict
+  id="pred-6-1"
+  prompt="You train a 16-unit Elman RNN on the Echo task with delay d = 4 (at step t, output the symbol seen at step t − 4). You carry the hidden state h_t forward across the whole sequence, but during backprop you use Elman's 1-step truncation (K = 1, stopping gradients before h_{t−1}). What test accuracy will it reach?"
+  choices={[
+    '100%, because the hidden state h_t still flows forward across all steps.',
+    'Around 75%, because one step of gradient gradually chains across epochs.',
+    'Near chance (25%), because no gradient ever travels back 4 steps to tell the cell what to store.',
+    '0%, because truncated backprop makes the forward pass output zeros.',
+  ]}
+  answer={2}
+>
+
+Watch the Echo tape and the lag-$k$ gradient bars in figure 6.1a below: compare full BPTT against truncation $K = 1$ on the exact same forward architecture.
+
+</Predict>
+
+<Explore title="Explore: memory only reaches as far back as the gradient does">
+
+<Step fig="fig-6-1a" set={{ delay: 3, truncate: 0, spectral: 1.0, steps: 0 }} id="echo-start">
+
+Start with delay $d = 3$, **Full BPTT** (no truncation), and Xavier spectral scale $\rho = 1.0$ before any updates. On the tape at top, predictions are random (~25% accuracy over the four symbols `A, B, C, D`). On the log-scale bar chart below, the gradient arriving $k$ steps back decays steadily — at lag $k = 3$ enough signal still survives to teach the cell what to hold.
+
+</Step>
+
+<Step fig="fig-6-1a" set={{ delay: 3, truncate: 0, spectral: 1.0, steps: 220 }} id="echo-learned">
+
+Advance $220$ Adam updates with Full BPTT. Every predicted symbol on the tape snaps into lockstep with the target from $3$ steps earlier (near $100\%$ accuracy on unseen test sequences longer than training). Notice the gradient bar at lag $k = 3$ rose as training reshaped $W_{hh}$ to preserve information across the required delay.
+
+</Step>
+
+<Step fig="fig-6-1a" set={{ delay: 3, truncate: 1, spectral: 1.0, steps: 220 }} id="echo-elman">
+
+Now keep the exact same $16$-unit network and $220$ updates, but switch to Elman's one-step truncation ($K = 1$). The forward recurrence is untouched, yet the dashed wall at $K = 1$ kills every gradient bar for $k \ge 1$ to **exact zero** (`‖∂L/∂h‖ = 0.000` at lag $d = 3$). Without a backward signal reaching back $3$ steps, accuracy stalls near chance.
+
+</Step>
+
+<Step fig="fig-6-1a" set={{ delay: 6, truncate: 0, spectral: 0.55, steps: 0 }} id="echo-vanish">
+
+Return to Full BPTT, raise delay to $d = 6$, and drop the initial spectral scale to $\rho = 0.55$. Even with *no* truncation cut, the bars plunge straight down on the log plot — losing orders of magnitude across just a handful of steps. This is the **vanishing gradient** regime.
+
+</Step>
+
+<Step fig="fig-6-1a" set={{ delay: 6, truncate: 0, spectral: 1.35, steps: 0 }} id="echo-explode">
+
+Now push the spectral scale to $\rho = 1.35$. The gradient bars flip direction and climb upward with lag $k$ (turning warm red above $1$). Across long sequences, this exponential blow-up creates sheer cliffs in the loss surface — the **exploding gradient** regime.
+
+</Step>
+
+<Lab topic="06-rnn" cFile="rnn.c" pyFile="rnn.py" />
+
+</Explore>
+
+<Explain title="The recurrence, BPTT, and the spectral wall" id="recurrence">
+
+Think of reading a novel. You do not re-read from page 1 before every new sentence; you carry a running summary — who is where, what just happened — and update it with the same reading habits on page 3 as on page 300. An Elman RNN formalises that habit. Starting from an initial state $h_{-1} = 0 \in \R^{n_h}$, at each time step $t = 0, 1, \dots, T - 1$ it computes:
+
+<Formula tex="z_t = W_{xh} x_t + W_{hh} h_{t-1} + b_h, \qquad h_t = \tanh(z_t)" label="The Elman RNN recurrence" />
+
+A linear read-out and softmax turn each state into class probabilities over vocabulary size $V$:
+
+$$
+y_t = W_{hy} h_t + b_y, \qquad p_t = \mathrm{softmax}(y_t), \qquad \mathcal{L} = -\frac{1}{T}\sum_{t=0}^{T-1} \ln p_{t,\,c_t}
+$$
+
+Look closely at the parameter count: $W_{xh} \in \R^{n_h \times n_{\mathrm{in}}}$, $W_{hh} \in \R^{n_h \times n_h}$, $b_h \in \R^{n_h}$, $W_{hy} \in \R^{V \times n_h}$, and $b_y \in \R^{V}$. The sequence length $T$ **never appears**. Just as Module 03's convolutions shared one kernel across spatial positions, an RNN shares one transition rule across *time*. A network trained on $24$-step sequences can run unchanged on $96$-step or $10\,000$-step sequences.
+
+<Step fig="fig-6-1a" set={{ delay: 3, truncate: 0, spectral: 1.0, steps: 220 }} id="bptt">
+
+### Backpropagation Through Time (BPTT)
+
+Unroll the recurrence across $T$ steps and you have a depth-$T$ computational graph with tied weights. Applying reverse-mode differentiation to that unrolled graph is <Term id="bptt">Backpropagation Through Time (BPTT)</Term> (Werbos, 1990), and it rests on just two chain-rule facts:
+
+1. **Every state $h_t$ feeds two consumers** — the read-out at step $t$ *and* the next step $h_{t+1}$. Just as at Module 05's residual fork, its total gradient is the sum of both incoming paths. Walking backward from $t = T - 1$ down to $0$ (with $\partial \mathcal{L} / \partial z_T = 0$):
+
+<Formula tex="\frac{\partial \mathcal{L}}{\partial h_t} = W_{hy}^\top \frac{\partial \mathcal{L}}{\partial y_t} + W_{hh}^\top \frac{\partial \mathcal{L}}{\partial z_{t+1}}, \qquad \frac{\partial \mathcal{L}}{\partial z_t} = \frac{\partial \mathcal{L}}{\partial h_t} \odot \left(1 - h_t^2\right)" label="BPTT state-gradient recursion" />
+
+2. **Every parameter is reused at every step** — so, like a shared convolution kernel, its total gradient is the sum of its contributions across all $T$ steps:
+
+<Formula tex="\frac{\partial \mathcal{L}}{\partial W_{xh}} = \sum_{t=0}^{T-1} \frac{\partial \mathcal{L}}{\partial z_t} x_t^\top, \qquad \frac{\partial \mathcal{L}}{\partial W_{hh}} = \sum_{t=0}^{T-1} \frac{\partial \mathcal{L}}{\partial z_t} h_{t-1}^\top, \qquad \frac{\partial \mathcal{L}}{\partial b_h} = \sum_{t=0}^{T-1} \frac{\partial \mathcal{L}}{\partial z_t}" label="BPTT shared-weight gradient sums" />
+
+That is all of BPTT: one reverse loop over $t$ that carries the gradient arriving from the future ($W_{hh}^\top \frac{\partial \mathcal{L}}{\partial z_{t+1}}$) and accumulates every step's share into the single set of shared weights.
+
+</Step>
+
+<Step fig="fig-6-1a" set={{ delay: 4, truncate: 4, spectral: 1.0, steps: 0 }} id="truncation">
+
+### Truncated BPTT and the Echo staircase
+
+On a million-character book, unrolling back to $t = 0$ is impossible. Instead, <Term id="truncated-bptt">Truncated BPTT</Term> slices the stream into chunks of horizon $K$: the forward hidden state $h_t$ carries across chunk boundaries without reset, while the backward pass zeroes $\partial \mathcal{L} / \partial z_{t+1}$ at every cut. Elman's 1990 training is the extreme case $K = 1$: the previous state is treated as a fixed external input.
+
+The Echo benchmark exposes the exact boundary of truncation. Cut the gradient every $K$ steps and train each delay $d$ for $1\,500$ updates on $4$-letter streams (`A, B, C, D`):
+
+| Horizon $K$ | $d = 1$ | $d = 2$ | $d = 3$ | $d = 4$ | $d = 6$ | $d = 8$ |
+|---|---:|---:|---:|---:|---:|---:|
+| $1$ (Elman) | $0.27$ | $0.27$ | $0.26$ | $0.29$ | $0.32$ | $0.28$ |
+| $2$ | **$1.00$** | $0.27$ | $0.28$ | $0.27$ | $0.27$ | $0.26$ |
+| $4$ | **$1.00$** | **$1.00$** | **$1.00$** | $0.30$ | $0.26$ | $0.26$ |
+| $8$ | **$1.00$** | **$1.00$** | **$1.00$** | **$1.00$** | **$1.00$** | $0.26$ |
+| Full BPTT | **$1.00$** | **$1.00$** | **$1.00$** | **$1.00$** | **$1.00$** | **$1.00$** |
+
+Every delay $d < K$ is solved to $100\%$; every delay $d \ge K$ stays flat at chance ($25\%$). Carrying $h_t$ forward is not enough to *learn* a lag — **an RNN learns to remember only as far back as its backward gradient reaches.**
+
+</Step>
+
+<Step fig="fig-6-1a" set={{ delay: 6, truncate: 0, spectral: 0.55, steps: 0 }} id="spectral-wall">
+
+### The spectral wall: why gradients vanish or explode
+
+Even with Full BPTT ($K = \infty$), memory hits a wall around $d \approx 16$–$20$. To see why, trace a gradient from step $t$ back $k$ steps to $t - k$:
+
+<Formula tex="\frac{\partial \mathcal{L}_t}{\partial h_{t-k}} = \left(\prod_{j=0}^{k-1} W_{hh}^\top\,\mathrm{diag}\!\left(1 - h_{t-j}^2\right)\right)\frac{\partial \mathcal{L}_t}{\partial h_t}" label="Jacobian product across k time steps" />
+
+Unlike a feedforward network that multiplies $k$ *different* layer matrices, an RNN multiplies the **exact same matrix** $W_{hh}^\top$ over and over, interleaved with $\tanh$ slopes $1 - h^2 \in (0, 1]$. For large $k$, powers of a matrix are governed by its <Term id="spectral-radius">spectral radius</Term> $\rho(W_{hh}) = \max_i |\lambda_i(W_{hh})|$:
+
+- If $\rho(W_{hh}) < 1$, every factor contracts: $\lVert \partial \mathcal{L}_t / \partial h_{t-k} \rVert$ shrinks exponentially like $\rho^k$, drowning long-range signals in noise.
+- If $\rho(W_{hh}) > 1$, the product can grow exponentially like $\rho^k$ (until $\tanh$ saturates), producing an <Term id="exploding-gradient">exploding gradient</Term>.
+
+Xavier initialization ($W_{hh} \sim \mathcal{N}(0, 1/n_h)$) places eigenvalues inside the unit disc by the circular law ($\rho \approx 1$), yet because $1 - h_t^2 < 1$ at every step, the effective product still drops by roughly $10\times$ every $8$ steps:
+
+| Gain on $W_{hh}$ | $\rho(W_{hh})$ | $\lVert \partial \mathcal{L} / \partial h \rVert$ at $k = 10$ | $\lVert \partial \mathcal{L} / \partial h \rVert$ at $k = 39$ |
+|---:|---:|---:|---:|
+| $0.5$ | $0.52$ | $1.2 \times 10^{-4}$ | $9 \times 10^{-16}$ |
+| $1.0$ (Xavier) | $1.03$ | $0.065$ | $1.9 \times 10^{-5}$ |
+| $1.5$ | $1.55$ | $0.76$ | $0.43$ |
+| $2.0$ | $2.06$ | $2.1$ | $50$ |
+| $3.0$ | $3.10$ | $8.0$ | $13\,700$ |
+
+Bengio, Simard, and Frasconi (1994) proved this is not merely bad initialization: latching a bit robustly against noise requires a contracting dynamics ($\rho_{\mathrm{eff}} < 1$), which is the exact condition that forces distant gradients to vanish.
+
+</Step>
+
+<Step fig="fig-6-1a" set={{ delay: 6, truncate: 0, spectral: 1.35, steps: 0 }} id="clipping">
+
+### Pascanu's cliff and global gradient-norm clipping
+
+In 2013, Pascanu, Mikolov, and Bengio gave a clean geometric picture of exploding gradients using a 1-unit RNN, $h_t = \tanh(w h_{t-1} + b)$ unrolled for $50$ steps with loss $\mathcal{L} = \frac{1}{2}(h_{50} + 0.5)^2$. Where the fixed point flips sign, the loss surface forms a sheer diagonal **cliff**. Plain gradient descent walking onto the cliff receives a gradient hundreds of times larger than usual and flings $(w, b)$ far across parameter space into a flat saturated plateau ($\mathcal{L} \approx 0.125$).
+
+The remedy is <Term id="gradient-clipping">gradient clipping</Term> by global norm. Concatenate every parameter gradient into one vector $g = (\nabla W_{xh}, \nabla W_{hh}, \nabla b_h, \nabla W_{hy}, \nabla b_y)$ and rescale uniformly whenever its Euclidean norm exceeds threshold $\tau$:
+
+<Formula tex="g \leftarrow \begin{cases} \dfrac{\tau}{\lVert g \rVert}\,g & \lVert g \rVert > \tau \\ g & \lVert g \rVert \le \tau \end{cases}" label="Global gradient-norm clipping (Pascanu et al., 2013)" />
+
+Notice two critical properties:
+
+- **Exact direction preserved:** multiplying every entry by the same positive scalar $\tau / \lVert g \rVert$ leaves the unit direction $g / \lVert g \rVert$ untouched (cosine similarity $= 1$), unlike per-coordinate clipping.
+- **One-sided cure:** clipping fires *only* when $\lVert g \rVert > \tau$. When long-range gradients vanish ($\lVert g \rVert \ll \tau$), clipping is a strict no-op — it tames exploding cliffs without curing vanishing gradients.
+
+</Step>
+
+### From scratch in C and Python
+
+The entire BPTT loop fits in twenty lines of C11 (`topics/06-rnn/c/rnn.c`, calling `lib/c/nanograd/rnn.c`) and its exact NumPy mirror (`topics/06-rnn/python/rnn.py`):
+
+```c
+/* lib/c/nanograd/rnn.c — core BPTT reverse loop */
+for (int t = T - 1; t >= 0; t--) {
+    const int flows = (t + 1 < T) && !(truncate > 0 && (t + 1) % truncate == 0);
+    for (int i = 0; i < m; i++)
+        for (int j = 0; j < n_h; j++) {
+            double s = dh_out[i * n_h + j];
+            if (flows)
+                for (int o = 0; o < n_h; o++)
+                    s += dz_next[i * n_h + o] * Whh[j * n_h + o];
+            dz[i * n_h + j] = s * (1.0 - h[i * n_h + j] * h[i * n_h + j]);
+        }
+    /* accumulate dWxh += x^T dz, dWhh += h_{prev}^T dz, dbh += dz */
+}
+```
+
+```python
+# topics/06-rnn/python/rnn.py — matching BPTT loop
+dh_next = np.zeros_like(H[0])
+for t in range(T - 1, -1, -1):
+    dh = dH[t] + dh_next
+    dZ[t] = dh * (1.0 - H[t] * H[t])
+    if truncate and t % truncate == 0:
+        dh_next = np.zeros_like(dh_next)
+    else:
+        dh_next = dZ[t] @ Whh.T
+```
+
+Notice the subtle cross-language detail uncovered in our bit-exact agreement test: NumPy's `np.tanh` differs from C's `libm` `tanh` by $1$ ULP on $22\%$ of random inputs, and iterated through $300$ recurrent steps that single-bit drift grows visible — so the C-order mirror calls Python's `math.tanh` (which wraps `libm`) and agrees with C to every printed digit. Note also that the sequential `for t` loop cannot be parallelised across time — a bottleneck Module 13's Transformer later removes.
+
+<div id="shakespeare">
+
+### Echo, finite-state counting, and Tiny Shakespeare
+
+Three benchmarks reveal what an Elman RNN excels at and where it hits its ceiling:
+
+1. **Echo twins ($d = 4$, $16$ units, $300$ Adam steps):** Full BPTT drops batch loss from $1.44$ to $0.007$ and achieves **$100\%$ accuracy** on $96$-step test sequences ($4\times$ longer than training). Elman ($K = 1$) stalls at $43\%$ on the identical forward architecture.
+2. **Mod-$3$ bit counter:** Read random bits and output the running count of $1$s modulo $3$ at every step. Trained on $20$-bit streams, the RNN achieves **$100\%$ accuracy on $10\,000$-bit streams** — *even with Elman's $K = 1$!* Why? Because every step's target directly supervises the current state itself, so a one-step gradient teaches the state transition rule cleanly, forming stable attractor clusters in $\R^{16}$.
+3. **Tiny Shakespeare character language model:** $1\,003\,854$ training characters, $111\,540$ validation characters, $V = 65$ unique symbols. We measure mean negative log-likelihood $\mathcal{L}$ in **nats/char** (divide by $\ln 2 \approx 0.6931$ for bits/char) and <Term id="perplexity">perplexity</Term>:
+
+<Formula tex="\mathrm{PPL} = \exp(\mathcal{L})" label="Perplexity from cross-entropy loss in nats/char" />
+
+Perplexity is the effective branching factor: uniform guessing over $65$ characters has $\mathcal{L} = \ln 65 \approx 4.174$ nats/char and $\mathrm{PPL} = 65$. Our $256$-unit `CharRNN` ($99\,137$ parameters, $64$-step truncated BPTT, $20$ <Term id="epoch">epochs</Term>) reaches **$1.654$ nats/char** ($\mathrm{PPL} \approx 5.23$, clearing the $\le 1.70$ target and beating every n-gram table):
+
+| Model | Validation loss (nats/char) | Perplexity ($\exp(\mathcal{L})$) |
+|---|---:|---:|
+| Uniform over $65$ characters | $4.174$ | $65.00$ |
+| Unigram | $3.347$ | $28.42$ |
+| Bigram | $2.482$ | $11.97$ |
+| Trigram | $2.046$ | $7.74$ |
+| Best n-gram ($5$-gram) | $1.750$ | $5.75$ |
+| $7$-gram (sparsity collapse) | $2.342$ | $10.40$ |
+| **RNN ($256$ units, $20$ epochs)** | **$1.654$** | **$5.23$** |
+
+Averaging per-character surprisal across validation text reproduces Elman's 1990 discovery: the first letter of each word averages **$2.96$ nats**, nearly double the $1.39$–$1.59$ nats inside a word, because spelling constrains a word once it begins while meaning governs which word comes next.
+
+</div>
+
+<Video src="media/06-rnn.mp4" caption="Unrolling the RNN cell through time, gradient decay across spectral radii, the Echo truncation staircase, mod-3 counter state attractors, and Tiny Shakespeare loss and word-onset surprisal." />
+
+</Explain>
+
+</Spread>
+
+<Page>
+
+<Example id="ex-6-1-1" title="Parameter count and one hand step of an Elman RNN">
+
+A tiny Elman RNN has input size $n_{\mathrm{in}} = 4$, hidden size $n_h = 16$, and output vocabulary $V = 4$.
+
+(a) How many total trainable parameters does it have when run on sequences of length $T = 24$, and how many when run on sequences of length $T = 96$?
+
+(b) For a $1$-unit scalar RNN with $W_{xh} = 0.8$, $W_{hh} = 0.5$, $b_h = 0$, $h_{-1} = 0$, compute $h_0$ and $h_1$ for the two-step input sequence $x_0 = 1$, $x_1 = 0$.
+
+<Solution>
+
+(a) Count each shared parameter array once (time length $T$ does not multiply the count):
+
+$$
+\begin{aligned}
+|W_{xh}| &= n_h \cdot n_{\mathrm{in}} = 16 \times 4 = 64 \\
+|W_{hh}| &= n_h^2 = 16 \times 16 = 256 \\
+|b_h| &= 16 \\
+|W_{hy}| &= V \cdot n_h = 4 \times 16 = 64 \\
+|b_y| &= 4
+\end{aligned}
+$$
+
+Summing gives $64 + 256 + 16 + 64 + 4 = 404$ parameters — identical for $T = 24$, $T = 96$, or $T = 10\,000$ because the same matrices are reused at every time step.
+
+(b) Apply $h_t = \tanh(W_{xh} x_t + W_{hh} h_{t-1} + b_h)$ sequentially:
+
+- Step $t = 0$: $z_0 = 0.8(1) + 0.5(0) + 0 = 0.8 \Rightarrow h_0 = \tanh(0.8) \approx 0.6640$.
+- Step $t = 1$: $z_1 = 0.8(0) + 0.5(0.6640) + 0 = 0.3320 \Rightarrow h_1 = \tanh(0.3320) \approx 0.3203$.
+
+**Limit check:** Setting $W_{hh} = 0$ removes recurrence completely ($h_1 = \tanh(0) = 0$), reducing the network to a memoryless feedforward MLP applied independently at each step.
+
+</Solution>
+
+</Example>
+
+<Example id="ex-6-1-2" title="Full BPTT by hand on a two-step scalar RNN">
+
+Consider a $1$-unit RNN with $h_t = \tanh(w x_t + u h_{t-1})$, $h_{-1} = 0$, parameters $w = 1$, $u = 0.5$, inputs $x_0 = 1, x_1 = 0$, and loss $\mathcal{L} = \frac{1}{2}(h_1 - 1)^2$ applied only at the final step $t = 1$. Compute the exact gradients $\partial \mathcal{L} / \partial u$ and $\partial \mathcal{L} / \partial w$ under Full BPTT, and compare with Elman's $K = 1$ truncation.
+
+<Solution>
+
+First run the forward pass:
+
+- $z_0 = 1(1) + 0.5(0) = 1.0$, $h_0 = \tanh(1.0) \approx 0.7616$, $1 - h_0^2 \approx 0.4200$.
+- $z_1 = 1(0) + 0.5(0.7616) = 0.3808$, $h_1 = \tanh(0.3808) \approx 0.3634$, $1 - h_1^2 \approx 0.8679$.
+
+Now run Full BPTT backward from $t = 1$ to $t = 0$:
+
+- At $t = 1$: $\frac{\partial \mathcal{L}}{\partial h_1} = h_1 - 1 \approx -0.6366$, so $\frac{\partial \mathcal{L}}{\partial z_1} = (-0.6366)(0.8679) \approx -0.5525$.
+- Propagate backward to $t = 0$: $\frac{\partial \mathcal{L}}{\partial h_0} = 0 + u\,\frac{\partial \mathcal{L}}{\partial z_1} = 0.5(-0.5525) \approx -0.2763$.
+- Back through $\tanh$ at $t = 0$: $\frac{\partial \mathcal{L}}{\partial z_0} = (-0.2763)(0.4200) \approx -0.1160$.
+
+Sum the shared-weight contributions across both steps ($h_{-1} = 0$):
+
+$$
+\frac{\partial \mathcal{L}}{\partial u} = \frac{\partial \mathcal{L}}{\partial z_1} h_0 + \frac{\partial \mathcal{L}}{\partial z_0} h_{-1} \approx (-0.5525)(0.7616) + 0 = -0.4208
+$$
+
+$$
+\frac{\partial \mathcal{L}}{\partial w} = \frac{\partial \mathcal{L}}{\partial z_1} x_1 + \frac{\partial \mathcal{L}}{\partial z_0} x_0 \approx (-0.5525)(0) + (-0.1160)(1) = -0.1160
+$$
+
+Under Elman's $K = 1$ truncation, $\partial \mathcal{L} / \partial h_0$ is set to $0$, so $\partial \mathcal{L} / \partial z_0 = 0$ and $\partial \mathcal{L} / \partial w = 0$ — the network receives zero signal about how $w$ encoded $x_0$!
+
+**Limit check:** If $u = 0$, then $h_1 = 0$ does not depend on $h_0$ or $x_0$ at all, and the Full BPTT formula automatically gives $\partial \mathcal{L} / \partial h_0 = 0$ and $\partial \mathcal{L} / \partial w = 0$.
+
+</Solution>
+
+</Example>
+
+<Example id="ex-6-1-3" title="Exponential decay and explosion from spectral radius">
+
+Suppose a hidden state stays near zero so $1 - h_t^2 \approx 0.9$ at every step, and $W_{hh}$ has a single dominant mode of eigenvalue magnitude $\rho$. Estimate the gradient scaling factor $(\,0.9\,\rho\,)^k$ after $k = 30$ steps for:
+
+(a) $\rho = 0.8$ (sub-critical),
+
+(b) $\rho = 1.0$ (Xavier circular-law edge), and
+
+(c) $\rho = 1.3$ (super-critical).
+
+<Solution>
+
+Each backward step multiplies along the dominant mode by $0.9\,\rho$, so $k = 30$ steps multiply by $(0.9\,\rho)^{30}$:
+
+(a) For $\rho = 0.8$: $0.9 \times 0.8 = 0.72$, giving $0.72^{30} \approx 5.2 \times 10^{-5}$ — vanished to less than one part in ten thousand.
+
+(b) For $\rho = 1.0$: $0.9 \times 1.0 = 0.90$, giving $0.90^{30} \approx 0.0424$ — even right on the unit circle, the $\tanh$ slope shrinks the signal by more than $20\times$.
+
+(c) For $\rho = 1.3$: $0.9 \times 1.3 = 1.17$, giving $1.17^{30} \approx 111.1$ — over a hundredfold amplification, which grows to $1.17^{60} > 12\,000$ at $k = 60$.
+
+**Limit check:** Setting $k = 0$ gives $(0.9\,\rho)^0 = 1$ for every $\rho$; setting the effective gain $0.9\,\rho = 1$ (i.e. $\rho = 1/0.9 \approx 1.111$) is the razor-thin boundary separating exponential collapse from exponential blow-up.
+
+</Solution>
+
+</Example>
+
+<Example id="ex-6-1-4" title="Predicting the truncated-BPTT Echo staircase">
+
+An Echo network is trained with chunk-truncated BPTT of horizon $K = 5$ on $4$-symbol streams (`A, B, C, D`) with chunk length $T = 25$.
+
+(a) For delay $d = 3$, what fraction of time steps inside each $5$-step chunk send a live gradient back to the step where their target symbol entered? Will the RNN learn $d = 3$?
+
+(b) Repeat for delay $d = 5$. What test accuracy do you expect?
+
+<Solution>
+
+Inside any $K = 5$ chunk covering steps $t \in \{0, 1, 2, 3, 4\}$, the backward gradient can travel back to $t = 0$ but stops dead before $t = -1$.
+
+(a) At delay $d = 3$, the target at step $t$ is the symbol from $t - 3$. Inside the chunk $\{0, 1, 2, 3, 4\}$:
+
+- $t = 3$ needs $t - 3 = 0$ (inside the chunk: gradient reaches it!).
+- $t = 4$ needs $t - 3 = 1$ (inside the chunk: gradient reaches it!).
+- $t \in \{0, 1, 2\}$ need symbols from the previous chunk (cut off).
+
+So $(K - d) / K = 2 / 5 = 40\%$ of chunk positions deliver an intact $3$-step gradient to the shared weights — enough for the RNN to learn the $3$-step shift rule to **$100\%$ accuracy**.
+
+(b) At delay $d = 5$, even the last step of the chunk ($t = 4$) needs $t - 5 = -1$, which lies strictly across the truncation cut. Exactly $0 / 5 = 0\%$ of positions ever receive a backward gradient from their target symbol, so the network cannot learn the lag and stays at **$25\%$ chance accuracy**.
+
+**Limit check:** At $K = 1$ (Elman), $K - d \le 0$ for every $d \ge 1$, so *no* positive echo delay can be learned; as $K \to T$ (Full BPTT), $(T - d)/T$ positions carry gradient for every $d < T$.
+
+</Solution>
+
+</Example>
+
+<Example id="ex-6-1-5" title="Global gradient-norm clipping preserves direction">
+
+After one BPTT step on a small RNN, the concatenated parameter gradients form the vector $g = (3, -4, 12)$, and the clipping threshold is $\tau = 2.6$.
+
+(a) Compute the global norm $\lVert g \rVert$ and the clipped gradient $g_{\mathrm{clip}}$.
+
+(b) Verify that $\lVert g_{\mathrm{clip}} \rVert = \tau$ and that the cosine similarity between $g$ and $g_{\mathrm{clip}}$ is identically $1$, whereas per-coordinate clipping to $[-2.6, 2.6]$ changes the direction.
+
+<Solution>
+
+(a) First compute the global Euclidean norm:
+
+$$
+\lVert g \rVert = \sqrt{3^2 + (-4)^2 + 12^2} = \sqrt{9 + 16 + 144} = \sqrt{169} = 13
+$$
+
+Since $13 > 2.6$, the scale factor is $\tau / \lVert g \rVert = 2.6 / 13 = 0.2$, yielding:
+
+$$
+g_{\mathrm{clip}} = 0.2\,(3, -4, 12) = (0.6, -0.8, 2.4)
+$$
+
+(b) Check the new norm: $\lVert g_{\mathrm{clip}} \rVert = \sqrt{0.36 + 0.64 + 5.76} = \sqrt{6.76} = 2.6 = \tau$. Check cosine similarity:
+
+$$
+\frac{g \cdot g_{\mathrm{clip}}}{\lVert g \rVert\,\lVert g_{\mathrm{clip}} \rVert} = \frac{3(0.6) + (-4)(-0.8) + 12(2.4)}{13 \times 2.6} = \frac{1.8 + 3.2 + 28.8}{33.8} = \frac{33.8}{33.8} = 1
+$$
+
+By contrast, per-coordinate clipping clamps $g$ to $(2.6, -2.6, 2.6)$, whose dot product with $(3, -4, 12)$ yields cosine similarity $\approx 0.85$ — twisting the update away from steepest descent.
+
+**Limit check:** If $\lVert g \rVert = 0.001 \ll \tau = 2.6$ (vanishing gradient), the condition $\lVert g \rVert > \tau$ is false and $g_{\mathrm{clip}} = g$: clipping leaves vanishing gradients completely untouched.
+
+</Solution>
+
+</Example>
+
+<Example id="ex-6-1-6" title="Cross-entropy, bits/char, and perplexity on Tiny Shakespeare">
+
+On the $65$-character Tiny Shakespeare validation set, a uniform guesser has loss $\mathcal{L}_{\mathrm{unif}} = \ln 65 \approx 4.174$ nats/char, a trigram has $\mathcal{L}_3 = 2.046$ nats/char, and our $256$-unit RNN reaches $\mathcal{L}_{\mathrm{RNN}} = 1.654$ nats/char.
+
+(a) Convert $\mathcal{L}_{\mathrm{RNN}}$ to bits per character and compute the perplexity of both the trigram and the RNN.
+
+(b) By what factor does the RNN shrink the effective branching factor compared to the trigram?
+
+<Solution>
+
+(a) Divide nats by $\ln 2 \approx 0.69315$ to obtain bits per character:
+
+$$
+\frac{1.654}{\ln 2} \approx 2.386
+$$
+
+So $\mathcal{L}_{\mathrm{RNN}} \approx 2.386$ bits/char. Evaluate perplexity $\mathrm{PPL} = e^{\mathcal{L}}$:
+
+$$
+\mathrm{PPL}_3 = e^{2.046} \approx 7.737, \qquad \mathrm{PPL}_{\mathrm{RNN}} = e^{1.654} \approx 5.228
+$$
+
+(b) Because $\mathrm{PPL}$ is exponential in $\mathcal{L}$, a drop of $\Delta \mathcal{L} = 2.046 - 1.654 = 0.392$ nats multiplies perplexity by $e^{-0.392} \approx 0.676$ — reducing the effective number of equally likely next characters by roughly $32\%$ (from $7.74$ down to $5.23$).
+
+**Limit check:** A deterministic perfect predictor assigns probability $1$ to every true character ($\mathcal{L} = 0$ nats), giving $\mathrm{PPL} = e^0 = 1$ (no uncertainty); uniform guessing over $V = 65$ characters gives $\mathcal{L} = \ln 65$ and $\mathrm{PPL} = e^{\ln 65} = 65$.
+
+</Solution>
+
+</Example>
+
+<Check ids={['Q-6.1-weight-sharing', 'Q-6.1-bptt-sum', 'Q-6.1-spectral-decay', 'Q-6.1-trunc-staircase', 'Q-6.1-clip-vanish', 'Q-6.1-ppl-calc']} />
+
+<Summary title="What we built — and why we need gates next">
+
+<Revisit id="pred-6-1" />
+
+An Elman RNN reads arbitrary-length sequences with one shared parameter set ($h_t = \tanh(W_{xh} x_t + W_{hh} h_{t-1} + b_h)$) and trains via BPTT by summing shared-weight gradients backward through time. Truncated BPTT bounds compute per update to horizon $K$, creating a sharp staircase where delays $d \ge K$ cannot be learned even though $h_t$ flows forward.
+
+Even under Full BPTT, repeated multiplication by $W_{hh}^\top\,\mathrm{diag}(1 - h_t^2)$ makes gradients vanish or explode exponentially with the spectral radius $\rho(W_{hh})$. Global gradient-norm clipping tames exploding cliffs while preserving direction, yet cannot revive a vanished gradient. In **Module 07 (LSTM)** we break the spectral wall architecturally by adding a gated additive memory cell — the Constant Error Carousel — that carries gradients across hundreds of steps without multiplying by $W_{hh}$.
+
+</Summary>
+
+</Page>

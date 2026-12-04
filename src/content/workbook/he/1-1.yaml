@@ -1,0 +1,278 @@
+# חוברת תרגול לשיעור 1.1 — עברית (10 שאלות תרגול + 2 שאלות אתגר ממקורות מאומתים).
+# המבנה וסוגי שלבי הפתרון זהים לקובץ src/content/workbook/en/1-1.yaml.
+lang: he
+lesson: '1.1'
+practice:
+  - id: W-1.1-01
+    level: basic
+    qualitative: true
+    objectives: [OBJ-1.1-1]
+    prompt: >-
+      הסבירו מדוע רשת דו-שכבתית של יחידות מדרגה (מקאלוך-פיטס) מסוגלת *לייצג* את XOR (כפי שראינו במודול 00) אך אינה ניתנת *לאימון* בפיעפוע לאחור, וציינו איזה שינוי יחיד ביחידה הנסתרת פותח את זרימת הגרדיאנט.
+    answer: >-
+      לפונקציית המדרגה נגזרת $0$ בכל מקום פרט ל-$z = 0$, מה שמאפס כל גרדיאנט נסתר; החלפתה בפונקציה לא-לינארית חלקה כגון $\sigma(z)$ משיבה שיפועים שונים מאפס.
+    solution:
+      - kind: law
+        text: >-
+          פיעפוע לאחור מכפיל את אות השגיאה המגיע מלמעלה בנגזרת אקטיבציית השכבה הנסתרת $\sigma'(z_1)$ לפי כלל השרשרת.
+      - kind: reasoning
+        text: >-
+          עבור פונקציית המדרגה $H(z)$, מתקיים $H'(z) = 0$ לכל $z \ne 0$ והיא אינה גזירה ב-$z = 0$, כך ש-$\delta_1 = (W_2^\top \delta_2) \odot H'(z_1) = 0$ כמעט בכל מקום ו-$W_1$ אינה לומדת לעולם.
+      - kind: reasoning
+        text: >-
+          החלפת $H(z)$ בסיגמואיד החלק $\sigma(z) = (1 + e^{-z})^{-1}$ מעניקה שיפוע חיובי ממש $\sigma'(z) = \sigma(z)(1 - \sigma(z)) > 0$ לכל $z$ סופי.
+      - kind: result
+        text: >-
+          אקטיבציות לא-לינאריות חלקות מספקות את הנגזרות השונות מאפס המאפשרות לגרדיאנטים לזרום אל המשקולות הנסתרות.
+
+  - id: W-1.1-02
+    level: basic
+    objectives: [OBJ-1.1-2]
+    prompt: >-
+      חשבו את $\sigma(z)$ ואת $\sigma'(z)$ בנקודות $z = -\ln 3$ ו-$z = +\ln 3$ ללא מחשבון, והסבירו מדוע $\sigma'(-z) = \sigma'(z)$ לכל $z$ ממשי.
+    answer: >-
+      ב-$z = -\ln 3$: $\sigma = 1/4$, $\sigma' = 3/16$. ב-$z = +\ln 3$: $\sigma = 3/4$, $\sigma' = 3/16$. הסימטריה $\sigma(-z) = 1 - \sigma(z)$ הופכת את $\sigma'(z)$ לפונקציה זוגית.
+    solution:
+      - kind: formula
+        text: >-
+          $\sigma(z) = \frac{1}{1 + e^{-z}}$ ו-$\sigma'(z) = \sigma(z)(1 - \sigma(z))$.
+      - kind: substitution
+        text: >-
+          ב-$z = -\ln 3$, מתקיים $e^{-z} = 3$, לכן $\sigma(-\ln 3) = \frac{1}{1 + 3} = \frac{1}{4}$ ו-$\sigma'(-\ln 3) = \frac{1}{4}\cdot\frac{3}{4} = \frac{3}{16}$.
+      - kind: substitution
+        text: >-
+          ב-$z = +\ln 3$, מתקיים $e^{-z} = \frac{1}{3}$, לכן $\sigma(\ln 3) = \frac{1}{1 + 1/3} = \frac{3}{4}$ ו-$\sigma'(\ln 3) = \frac{3}{4}\cdot\frac{1}{4} = \frac{3}{16}$.
+      - kind: manipulation
+        text: >-
+          באופן כללי, $\sigma(-z) = \frac{1}{1 + e^z} = \frac{e^{-z}}{1 + e^{-z}} = 1 - \sigma(z)$, לכן $\sigma'(-z) = (1 - \sigma(z))\sigma(z) = \sigma'(z)$.
+      - kind: result
+        text: >-
+          $\sigma(-\ln 3) = \tfrac{1}{4}$, $\sigma(\ln 3) = \tfrac{3}{4}$, שני השיפועים שווים ל-$\tfrac{3}{16}$, ו-$\sigma'(-z) = \sigma'(z)$ לכל $z$.
+
+  - id: W-1.1-03
+    level: basic
+    objectives: [OBJ-1.1-2]
+    prompt: >-
+      פלט סיגמואיד חוזה $\hat{y} = 0.05$ על דוגמה שתווית האמת שלה היא $y = 1$. חשבו גם את אות השגיאה של אנטרופיה צולבת בינארית $\delta_2^{\mathrm{BCE}}$ וגם את זה של שגיאה ריבועית $\delta_2^{\mathrm{MSE}}$, ומצאו את היחס ביניהם.
+    answer: >-
+      $\delta_2^{\mathrm{BCE}} = -0.95$, $\delta_2^{\mathrm{MSE}} = -0.045125$, כך שאנטרופיה צולבת חזקה פי $1 / (0.05 \times 0.95) \approx 21.05$.
+    solution:
+      - kind: formula
+        text: >-
+          $\delta_2^{\mathrm{BCE}} = \hat{y} - y$ ו-$\delta_2^{\mathrm{MSE}} = (\hat{y} - y)\,\hat{y}(1 - \hat{y})$.
+      - kind: substitution
+        text: >-
+          $\delta_2^{\mathrm{BCE}} = 0.05 - 1 = -0.95$, בעוד ש-$\hat{y}(1 - \hat{y}) = 0.05 \times 0.95 = 0.0475$, מה שנותן $\delta_2^{\mathrm{MSE}} = (-0.95)(0.0475) = -0.045125$.
+      - kind: manipulation
+        text: >-
+          היחס: $\lvert \delta_2^{\mathrm{BCE}} \rvert / \lvert \delta_2^{\mathrm{MSE}} \rvert = 1 / 0.0475 = 400/19 \approx 21.05$.
+      - kind: result
+        text: >-
+          $\delta_2^{\mathrm{BCE}} = -0.95$, $\delta_2^{\mathrm{MSE}} = -0.045125$ (חלש פי $21.05$ תחת MSE).
+
+  - id: W-1.1-04
+    level: mid
+    objectives: [OBJ-1.1-3]
+    prompt: >-
+      נתונה רשת סיגמואיד $1 \to 1 \to 1$ עם $w_1 = 0$, $b_1 = 0$, $w_2 = -4$, $b_2 = 2$, על הדוגמה $x = 3$, $y = 0$ עם הפסד אנטרופיה צולבת בינארית. חשבו את $a_1, a_2, \delta_2, \delta_1$ ואת כל ארבעת גרדיאנטי הפרמטרים.
+    answer: >-
+      $a_1 = 0.5$, $a_2 = 0.5$, $\delta_2 = +0.5$, $\partial L/\partial w_2 = +0.25$, $\partial L/\partial b_2 = +0.5$, $\delta_1 = -0.5$, $\partial L/\partial w_1 = -1.5$, $\partial L/\partial b_1 = -0.5$.
+    solution:
+      - kind: substitution
+        text: >-
+          מעבר קדימה: $z_1 = 0(3) + 0 = 0 \Rightarrow a_1 = 0.5$; $z_2 = (-4)(0.5) + 2 = 0 \Rightarrow a_2 = 0.5$.
+      - kind: manipulation
+        text: >-
+          שכבת הפלט: $\delta_2 = a_2 - y = 0.5 - 0 = +0.5$, לכן $\partial L/\partial w_2 = \delta_2 a_1 = +0.25$ ו-$\partial L/\partial b_2 = +0.5$.
+      - kind: manipulation
+        text: >-
+          שכבה נסתרת: $\delta_1 = w_2 \delta_2 a_1(1 - a_1) = (-4)(0.5)(0.25) = -0.5$, לכן $\partial L/\partial w_1 = \delta_1 x = (-0.5)(3) = -1.5$ ו-$\partial L/\partial b_1 = -0.5$.
+      - kind: result
+        text: >-
+          $\partial L/\partial w_2 = +0.25$, $\partial L/\partial b_2 = +0.5$, $\partial L/\partial w_1 = -1.5$, $\partial L/\partial b_1 = -0.5$.
+
+  - id: W-1.1-05
+    level: mid
+    qualitative: true
+    objectives: [OBJ-1.1-3]
+    prompt: >-
+      הסבירו מדוע חישוב הגרדיאנטים עבור רשת MNIST בגודל $784 \to 128 \to 10$ ($101\,770$ פרמטרים) אורך בערך כמו מעבר קדימה אחד בפיעפוע לאחור, בעוד שהפרשים סופיים מרכזיים היו דורשים למעלה מ-$200\,000$ מעברים קדימה בכל אצווה.
+    answer: >-
+      פיעפוע לאחור סורק אחורה פעם אחת, תוך שימוש חוזר באקטיבציות השמורות וב-$\delta^{(\ell)}$ עבור כל המשקולות בשכבה $\ell$, בעלות של $O(1)$ מעברים קדימה בלי תלות במספר הפרמטרים $P$; הפרשים סופיים מזיזים כל אחד מ-$P$ הפרמטרים בנפרד ($2P$ מעברים).
+    solution:
+      - kind: reasoning
+        text: >-
+          ספירת פרמטרים: $784 \times 128 + 128 + 128 \times 10 + 10 = 100\,352 + 128 + 1\,280 + 10 = 101\,770$.
+      - kind: reasoning
+        text: >-
+          הפרשים סופיים מרכזיים דורשים שני מעברים קדימה ($+\varepsilon$ ו-$-\varepsilon$) לכל פרמטר בנפרד: $2 \times 101\,770 = 203\,540$ מעברים קדימה בכל צעד מיני-אצווה.
+      - kind: reasoning
+        text: >-
+          פיעפוע לאחור מבצע מעבר קדימה אחד (ושומר את $A_1, P$) ומעבר לאחור אחד בעזרת כפלי מטריצות $A_1^\top \Delta_2$, $\Delta_2 W_2^\top$ ו-$X^\top \Delta_1$, בסדר גודל זהה של פעולות אריתמטיות כמו מעבר קדימה בודד.
+      - kind: result
+        text: >-
+          פיעפוע לאחור מהיר בערך פי $2P \approx 2 \times 10^5$ מהפרשים סופיים ברשת MNIST זו משום שהוא משתף חישובי $\delta^{(\ell)}$.
+
+  - id: W-1.1-06
+    level: mid
+    qualitative: true
+    objectives: [OBJ-1.1-4]
+    prompt: >-
+      נניח שמאתחלים כל משקולת ב-$W_1$ וב-$W_2$ לקבוע השונה מאפס $0.5$ וכל הטיה ב-$b_1$ וב-$b_2$ ל-$0.5$. האם זה משחרר את הרשת ממלכודת הסימטריה של אתחול באפס? הסבירו מדוע כן או מדוע לא.
+    answer: >-
+      לא! כל קבוע משותף לכל היחידות הנסתרות משמר סימטריית תמורה מדויקת: כל יחידה נסתרת עדיין מחשבת אקטיבציה זהה ומקבלת עדכון זהה לנצח.
+    solution:
+      - kind: reasoning
+        text: >-
+          הסימטריה אינה קשורה לערך המיוחד $0$ — היא נובעת מכך שכל היחידות הנסתרות מתחילות מפרמטרים זהים $(W_{1,j}, b_{1,j}, W_{2,j})$.
+      - kind: reasoning
+        text: >-
+          כאשר כל משקולת והטיה שוות ל-$0.5$, כל יחידה נסתרת $j$ מחשבת את אותה קדם-אקטיבציה $z_{1,j} = 0.5(x_0 + x_1 + 1)$, אותה אקטיבציה $a_{1,j}$, ומקבלת את אותו גרדיאנט $\delta_{1,j}$ בכל צעד.
+      - kind: result
+        text: >-
+          אתחול קבוע שונה מאפס סובל מאותה מלכודת סימטריה בדיוק; יש לאתחל משקולות לערכים *שונים* (בדרך כלל אקראיים) לכל יחידה.
+
+  - id: W-1.1-07
+    level: mid
+    objectives: [OBJ-1.1-3, OBJ-1.1-1]
+    prompt: >-
+      החליפו את הסיגמואיד הנסתר ב-$\tanh(z) = \frac{e^z - e^{-z}}{e^z + e^{-z}}$. גזרו את $\tanh'(z) = 1 - a^2$ כאשר $a = \tanh(z)$, מצאו את השיפוע המרבי שלה, וכתבו מחדש את משוואת הפיעפוע לאחור $\delta_1$.
+    answer: >-
+      $\tanh'(z) = 1 - \tanh^2(z) = 1 - a^2$, עם שיא $1$ (ב-$z = 0$ — גדול פי ארבעה מה-$1/4$ של סיגמואיד); $\delta_1 = (W_2^\top \delta_2) \odot (1 - a_1^2)$.
+    solution:
+      - kind: formula
+        text: >-
+          נכתוב $\tanh(z) = \sinh(z)/\cosh(z)$ עם הזהות $\cosh^2(z) - \sinh^2(z) = 1$.
+      - kind: manipulation
+        text: >-
+          לפי כלל המנה: $\tanh'(z) = \frac{\cosh^2(z) - \sinh^2(z)}{\cosh^2(z)} = 1 - \frac{\sinh^2(z)}{\cosh^2(z)} = 1 - \tanh^2(z) = 1 - a^2$.
+      - kind: manipulation
+        text: >-
+          מאחר ש-$a^2 \ge 0$, השיפוע המרבי הוא $1$ ב-$z = 0$ ($a = 0$). הצבה ב-$\delta_1 = (W_2^\top \delta_2) \odot \phi'(z_1)$ נותנת $\delta_1 = (W_2^\top \delta_2) \odot (1 - a_1^2)$.
+      - kind: result
+        text: >-
+          $\tanh'(z) = 1 - a^2 \le 1$ ו-$\delta_1 = (W_2^\top \delta_2) \odot (1 - a_1^2)$.
+
+  - id: W-1.1-08
+    level: bagrut
+    objectives: [OBJ-1.1-4]
+    prompt: >-
+      לרשת $2 \to 2 \to 1$ יש קדם-אקטיבציות נסתרות $z_{1,1} = 2x_0 - 3x_1 + 1$ ו-$z_{1,2} = -x_0 + 4x_1 - 2$, עם אקטיבציות נסתרות *לינאריות* $a_1 = z_1$, וקדם-אקטיבציית פלט $z_2 = 3a_{1,1} - 2a_{1,2} + 5$. כווצו את הרשת לנוסחה חד-שכבתית שקולה $z_2 = w_{\mathrm{eff}} \cdot x + b_{\mathrm{eff}}$ ומצאו את הערכים המדויקים.
+    answer: >-
+      $w_{\mathrm{eff}} = (8, -17)$ ו-$b_{\mathrm{eff}} = 12$.
+    solution:
+      - kind: substitution
+        text: >-
+          מציבים ישירות $a_{1,1} = 2x_0 - 3x_1 + 1$ ו-$a_{1,2} = -x_0 + 4x_1 - 2$ לתוך $z_2$:
+      - kind: manipulation
+        text: >-
+          $z_2 = 3(2x_0 - 3x_1 + 1) - 2(-x_0 + 4x_1 - 2) + 5 = (6 + 2)x_0 + (-9 - 8)x_1 + (3 + 4 + 5) = 8x_0 - 17x_1 + 12$.
+      - kind: result
+        text: >-
+          $z_2 = 8x_0 - 17x_1 + 12$, כלומר $w_{\mathrm{eff}} = (8, -17)$ ו-$b_{\mathrm{eff}} = 12$ — על-מישור יחיד.
+
+  - id: W-1.1-09
+    level: bagrut
+    objectives: [OBJ-1.1-5]
+    prompt: >-
+      עבור הפונקציה הסקלרית $L(\theta) = \theta^3$ בנקודה $\theta = 2$, השוו את הנגזרת המדויקת $L'(2) = 12$ מול (א) ההפרש החד-צדדי $(L(2 + \varepsilon) - L(2))/\varepsilon$ ו-(ב) ההפרש המרכזי $(L(2 + \varepsilon) - L(2 - \varepsilon))/(2\varepsilon)$ עבור $\varepsilon = 0.01$.
+    answer: >-
+      חד-צדדי נותן $12.0601$ (שגיאה $+0.0601 \sim O(\varepsilon)$); מרכזי נותן $12.0001$ (שגיאה $+0.0001 = \varepsilon^2 \sim O(\varepsilon^2)$ — מדויק פי $601$).
+    solution:
+      - kind: manipulation
+        text: >-
+          מפתחים $(2 + \varepsilon)^3 = 8 + 12\varepsilon + 6\varepsilon^2 + \varepsilon^3$ ו-$(2 - \varepsilon)^3 = 8 - 12\varepsilon + 6\varepsilon^2 - \varepsilon^3$.
+      - kind: substitution
+        text: >-
+          חד-צדדי: $(12\varepsilon + 6\varepsilon^2 + \varepsilon^3)/\varepsilon = 12 + 6\varepsilon + \varepsilon^2 = 12 + 0.06 + 0.0001 = 12.0601$ (שגיאה $6.01 \times 10^{-2}$).
+      - kind: substitution
+        text: >-
+          מרכזי: $(24\varepsilon + 2\varepsilon^3)/(2\varepsilon) = 12 + \varepsilon^2 = 12 + 0.0001 = 12.0001$ (שגיאה $1.0 \times 10^{-4}$).
+      - kind: result
+        text: >-
+          שגיאת החד-צדדי היא $6.01 \times 10^{-2}$ לעומת $1.0 \times 10^{-4}$ במרכזי (קטנה פי $601$ ב-$\varepsilon = 0.01$).
+
+  - id: W-1.1-10
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-1.1-5, OBJ-1.1-3]
+    prompt: >-
+      הרצתם בדיקת הפרשים סופיים על רשת דו-שכבתית (`dW1, db1, dW2, db2`) וראיתם ש-`dW2` ו-`db2` עוברים עם שגיאה יחסית $\sim 10^{-9}$, בעוד `dW1` ו-`db1` נכשלים שניהם עם שגיאה יחסית $\sim 0.6$. איזה חלק ספציפי במעבר לאחור מכיל את הבאג, ומהן שתי הטעויות הסבירות ביותר?
+    answer: >-
+      מאחר ש-`dW2` ו-`db2` עוברים, $\delta_2$ ושכבת הפלט תקינות; הבאג נמצא בחישוב $\delta_1 = (W_2^\top \delta_2) \odot a_1(1 - a_1)$ — ככל הנראה השמטת $a_1(1 - a_1)$ או שחלוף/אינדוקס שגוי של $W_2$.
+    solution:
+      - kind: reasoning
+        text: >-
+          מעבר של `dW2` ו-`db2` עד $10^{-9}$ מאמת את המעבר קדימה, ההפסד, $a_1$ ואת $\delta_2 = a_2 - y$.
+      - kind: reasoning
+        text: >-
+          מכיוון שגם `dW1` ($\delta_1 x^\top$) וגם `db1` ($\delta_1$) נכשלים באותו גורם גדול $\sim 0.6$, השגיאה יושבת במעלה השרשרת בתוך $\delta_1$ עצמו (ולא בכפל ב-$x$).
+      - kind: reasoning
+        text: >-
+          שימו לב שהשמטת $a_1(1 - a_1) \approx 0.25$ מכפילה את $\delta_1$ ב-$4$, מה שמפיק שגיאה יחסית $|4g - g|/(|4g| + |g|) = 3/5 = 0.60$ — טביעת אצבע מדויקת להשמטת נגזרת הסיגמואיד!
+      - kind: result
+        text: >-
+          הבאג נמצא ב-$\delta_1$: כמעט בוודאות השמטת נגזרת הסיגמואיד הנסתר $a_1(1 - a_1)$ (או אינדוקס שגוי של $W_2^\top$).
+
+challenge:
+  - id: W-1.1-c1
+    stars: 1
+    objectives: [OBJ-1.1-2, OBJ-1.1-3]
+    prompt: >-
+      **צמצום softmax רב-מחלקתי ואנטרופיה צולבת.** עבור $K$ מחלקות עם ציונים $z = (z_1, \dots, z_K)$, הסתברויות softmax הן $p_k = \frac{e^{z_k}}{\sum_{j=1}^K e^{z_j}}$, והפסד אנטרופיה צולבת $L = -\ln p_c$ עבור מחלקת האמת $c$ (המקודדת בווקטור one-hot שבו $y_c = 1$ ו-$y_k = 0$ לכל $k \ne c$). הוכיחו ש-$\frac{\partial L}{\partial z_k} = p_k - y_k$ לכל $k \in \{1, \dots, K\}$, תוך טיפול מפורש בשני המקרים $k = c$ ו-$k \ne c$.
+    answer: >-
+      כתיבת $L = -z_c + \ln \sum_j e^{z_j}$ וגזירה נותנות $\partial L/\partial z_k = -y_k + \frac{e^{z_k}}{\sum_j e^{z_j}} = p_k - y_k$ לכל $k$.
+    solution:
+      - kind: law
+        text: >-
+          נכתוב את הפסד האנטרופיה הצולבת ישירות באמצעות הציונים: $L = -\ln\left(\frac{e^{z_c}}{\sum_{j=1}^K e^{z_j}}\right) = -z_c + \ln\left(\sum_{j=1}^K e^{z_j}\right)$.
+      - kind: manipulation
+        text: >-
+          גוזרים את איבר ה-log-sum-exp לפי כל $z_k$: $\frac{\partial}{\partial z_k}\ln\left(\sum_j e^{z_j}\right) = \frac{e^{z_k}}{\sum_j e^{z_j}} = p_k$.
+      - kind: manipulation
+        text: >-
+          עבור $k = c$: $\frac{\partial L}{\partial z_c} = -1 + p_c = p_c - 1 = p_c - y_c$. עבור $k \ne c$: $\frac{\partial L}{\partial z_k} = 0 + p_k = p_k - 0 = p_k - y_k$.
+      - kind: limit
+        text: >-
+          בדיקת גבולות: סכימה על כל המחלקות נותנת $\sum_{k=1}^K (p_k - y_k) = 1 - 1 = 0$, המשקפת את אי-התלות בהזזה $z \mapsto z + \alpha\mathbf{1}$ של softmax; ועבור $K = 2$ עם $z = (0, z_2)$ הנוסחה מתכנסת ישירות לסיגמואיד בינארי + BCE ($\delta = \hat{y} - y$).
+      - kind: result
+        text: >-
+          $\delta^{(L)} = \frac{\partial L}{\partial z} = p - y$, ההכללה החלקה של הצמצום הבינארי ל-$K$ מחלקות (כמו 10 מחלקות ב-MNIST).
+    source:
+      name: Rumelhart, Hinton & Williams, Learning representations by back-propagating errors (Nature 323)
+      year: 1986
+      problem: Output-layer error signal generalisation to multi-class cross-entropy
+      url: https://www.nature.com/articles/323533a0
+      verified: '2026-12-04'
+      adapted: true
+
+  - id: W-1.1-c2
+    stars: 2
+    objectives: [OBJ-1.1-4]
+    prompt: >-
+      **בניית מקרב אוניברסלי חד-ממדי מזוגות סיגמואיד.** הראו כיצד *שתי* יחידות סיגמואיד נסתרות בלבד עם חדות גדולה $s > 0$ יוצרות בליטה מלבנית מקומית $B_{[a,b]}(x) = \sigma(s(x - a)) - \sigma(s(x - b))$ על קטע $[a, b] \subset [0, 1]$. הסבירו כיצד שכבה נסתרת אחת בת $2M$ יחידות סיגמואיד מקרבת כל פונקציה רציפה $f:[0, 1] \to \R$ כאשר $M, s \to \infty$, והסבירו מדוע משפט סייבנקו עדיין אינו הופך למידה עמוקה לטריוויאלית.
+    answer: >-
+      $\sigma(s(x - a)) - \sigma(s(x - b)) \to \mathbf{1}_{(a, b)}(x)$ כאשר $s \to \infty$, כך שסכימת $M$ בליטות משוקללות משחזרת כל קירוב מדרגות רימני של $f$; אולם קיום אינו מבטיח רוחב סביר בממדים גבוהים או ש-SGD תמצא את המשקולות.
+    solution:
+      - kind: law
+        text: >-
+          עבור $a < b$ וחדות $s > 0$, נגדיר $B_{[a,b]}(x) = \sigma(s(x - a)) - \sigma(s(x - b))$ בעזרת שתי יחידות נסתרות בעלות משקולות $(+s, -sa)$ ו-$(+s, -sb)$ ומשקולות פלט $(+1, -1)$.
+      - kind: manipulation
+        text: >-
+          נבדוק את שלושת התחומים כאשר $s \to +\infty$: עבור $x < a$, שני האיברים שואפים ל-$0$ ולכן $B \to 0$; עבור $a < x < b$, הראשון שואף ל-$1$ והשני ל-$0$ ולכן $B \to 1$; עבור $x > b$, שניהם שואפים ל-$1$ ולכן $B \to 1 - 1 = 0$.
+      - kind: manipulation
+        text: >-
+          נחלק את $[0, 1]$ ל-$M$ תתי-קטעים צרים $I_m = [x_{m-1}, x_m]$ ונבנה $\hat{f}(x) = \sum_{m=1}^M f(x_m)\,B_{I_m}(x)$ בעזרת $2M$ יחידות נסתרות. מרציפות במ״ש של $f$ על $[0, 1]$, ניתן להקטין את $\sup_x |\hat{f}(x) - f(x)|$ כרצוננו.
+      - kind: limit
+        text: >-
+          בדיקת גבולות: ב-$d$ ממדים, ריצוף קוביית היחידה בתיבות ברוחב $1/M$ דורש $O(M^d)$ יחידות נסתרות (מעריכי ב-$d$), ולסיגמואידים חדים ($s \gg 1$) יש $\sigma' \approx 0$ כמעט בכל מקום, מה שתוקע ירידת גרדיאנט.
+      - kind: result
+        text: >-
+          זוגות סיגמואידים בונים בליטות שרירותיות ומוכיחים קירוב אוניברסלי (*קיום*); ארכיטקטורות עמוקות ואופטימיזציה מודרנית נדרשות עבור *יעילות* ו*יכולת למידה*.
+    source:
+      name: Cybenko, Approximation by superpositions of a sigmoidal function (MCSS 2(4))
+      year: 1989
+      problem: Constructive 1D bump superposition illustrating Theorem 1
+      url: https://link.springer.com/article/10.1007/BF02551274
+      verified: '2026-12-04'
+      adapted: true

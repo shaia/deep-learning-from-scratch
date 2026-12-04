@@ -1,0 +1,444 @@
+---
+lang: en
+id: '5.1'
+chapter: 5
+order: 1
+title: 'ResNet: skip connections, batch normalization, and training 100+ layers'
+subtitle: 'Why deeper plain networks degrade on their own training data, how one additive shortcut creates a +1 gradient highway across 152 layers, and how BatchNorm and an ensemble of short paths make extreme depth work'
+minutes: 85
+objectives:
+  - id: OBJ-5.1-1
+    text: 'Distinguish the degradation problem (higher training error in deeper plain networks) from overfitting, and explain why plain deep networks struggle even to learn the identity map.'
+  - id: OBJ-5.1-2
+    text: 'Derive the forward and backward equations of a residual block y = x + F(x), showing how the additive +1 identity highway carries gradients cleanly across arbitrary depth.'
+  - id: OBJ-5.1-3
+    text: 'Derive the Batch Normalization forward transform (mean, variance, normalization, affine γ and β) and explain why its backward pass couples samples within a mini-batch and switches to running statistics at inference.'
+  - id: OBJ-5.1-4
+    text: 'Explain how residual networks handle spatial downsampling and channel changes (zero-padding or 1×1 projection shortcuts) and use global average pooling to eliminate huge dense heads.'
+  - id: OBJ-5.1-5
+    text: 'Interpret gradient-shattering measurements and block-lesion experiments, explaining the view of a ResNet as an ensemble of many relatively short paths.'
+prerequisites: ['4.1']
+figures: [fig-5-1a]
+---
+
+import ResidualFlow from '~/sims/ResidualFlow.astro';
+
+<Spread
+  fig="fig-5-1a"
+  n="5.1a"
+  caption="Plain vs residual deep networks trained side by side on two interleaved spirals ($128$ points, circle = class $0$, square = class $1$) from the exact same He-initialised weights. Top: 2D decision surfaces. Bottom: per-block gradient norm $\lVert \partial L / \partial W_1 \rVert$ on a log scale (tick marks preserve the step-0 profile). Adjust depth, toggle the $+x$ skip comparison or BatchNorm, and step through training."
+  figure={ResidualFlow}
+  figureProps={{ depth: 16, residual: true, batchNorm: true, epochs: 0, tasks: ['degradation', 'skip-fix', 'batchnorm'] }}
+>
+
+<Hook title="A hundred and fifty-two layers — and a puzzle in Figure 1">
+
+On December 10, 2015, four researchers at Microsoft Research Asia — Kaiming He, Xiangyu Zhang, Shaoqing Ren, and Jian Sun — posted a twelve-page technical report to arXiv: *Deep Residual Learning for Image Recognition*. Their ensemble had just won ImageNet 2015 at **3.57% top-5 error** (AlexNet had been 15.3%, and a trained human annotator 5.1%), while also sweeping ImageNet localization, detection, and both tracks of COCO. Their deepest backbone had **152 layers**, eight times deeper than VGG-19 from a year earlier. By 2025, *Nature* counted it as the most-cited scientific paper of the twenty-first century.
+
+Yet the most important plot in the ResNet paper is not the 152-layer victory. It is **Figure 1**: two training curves on CIFAR-10 for a 20-layer and a 56-layer *plain* convolutional network. The 56-layer network had higher test error — and, shockingly, higher **training error** as well. Making the network deeper made it fit its *own training set* worse.
+
+| Year | Milestone | Depth & Key Idea |
+|---|---|---|
+| 2012 | AlexNet (Krizhevsky et al.) | 8 layers, ReLU, dropout — 15.3% top-5 on ImageNet |
+| 2014 | VGG (Simonyan & Zisserman) | 16–19 layers of $3\times 3$ convs — 7.3% top-5 |
+| 2014 | GoogLeNet (Szegedy et al.) | 22 layers + auxiliary midpoint classifiers — 6.7% top-5 |
+| 2015 | He init & BatchNorm | Variance-preserving init + per-batch normalization — 30 layers train |
+| 2015 | Highway Networks (Srivastava et al.) | Gated shortcuts borrowed from LSTM — 100 layers train |
+| 2015 | ResNet (He, Zhang, Ren & Sun) | Ungated identity shortcuts $y = \mathcal{F}(x) + x$ — 152 layers, 3.57% |
+
+That paradox is the <Term id="degradation-problem">degradation problem</Term>. This lesson unpacks why it happens, why one `+` inside a <Term id="residual-block">residual block</Term> fixes it, how <Term id="batch-normalization">Batch Normalization</Term> keeps deep activations and gradients in scale, and why a trained ResNet behaves less like a fragile 100-layer chain and more like an ensemble of short paths.
+
+</Hook>
+
+<Predict
+  id="pred-5-1"
+  prompt="You take a trained 20-layer plain convolutional network on CIFAR-10 and stack 36 extra Conv+BN+ReLU layers on top, then train the 56-layer plain network from random weights. Both its training error and its test error end up much higher than the 20-layer network's. Why?"
+  choices={[
+    'Overfitting: the 56-layer network has too many parameters and memorises noise in the training images.',
+    'An optimization failure (degradation): a 56-layer solution matching the 20-layer network exists via identity layers, but gradient descent fails to find it.',
+    'Insufficient capacity: adding convolutional layers shrinks the receptive field so the network can no longer represent the labels.',
+    'Too small a batch size: BatchNorm cannot compute a mean when a network has more than 30 layers.',
+  ]}
+  answer={1}
+>
+
+Watch the degradation problem happen live on 128 two-spiral points in figure 5.1a below — then switch on the $+x$ shortcut and see what changes.
+
+</Predict>
+
+<Explore title="Watch depth break a plain network — and one addition rescue it">
+
+<Step fig="fig-5-1a" set={{ depth: 4, residual: true, batchNorm: true, epochs: 120 }} id="step-shallow">
+
+Start shallow: **4 blocks** ($10$ weight layers, stem + $2 \times 4$ block layers + head). After $120$ <Term id="epoch">epochs</Term> of full-batch SGD with momentum at <Term id="learning-rate">learning rate</Term> $\eta = 0.05$, both the plain network and its residual twin curve smoothly around the two spirals and approach $100\%$ training fit. Two spirals are easy for a 10-layer network.
+
+</Step>
+
+<Step fig="fig-5-1a" set={{ depth: 16, residual: false, batchNorm: true, epochs: 0 }} id="step-grad-explode">
+
+Now crank depth to **16 blocks** ($34$ weight layers) with the shortcut hidden, *before taking a single training step*. Look at the log-scale gradient bar chart at the bottom: block $1$ near the input receives over **$1{,}000\times$** more gradient norm than block $16$ near the output! BatchNorm kept forward activations at unit variance, yet in a deep plain stack it makes backward gradients *explode* toward the input. No single learning rate can fit both ends of the network.
+
+</Step>
+
+<Step fig="fig-5-1a" set={{ depth: 16, residual: true, batchNorm: true, epochs: 140 }} id="step-skip-rescue">
+
+Turn **Residual skip ($+x$)** back on and train both twins for $140$ epochs from the *exact same* initial weights. Look at the split: the plain 34-layer network stalls with high loss and roughly a third of its own training points wrong, whereas the residual twin's gradient bars stay nearly level and its decision surface wraps both spirals cleanly to $100\%$ fit.
+
+</Step>
+
+<Step fig="fig-5-1a" set={{ depth: 12, residual: true, batchNorm: false, epochs: 20 }} id="step-no-bn">
+
+Finally, toggle **BatchNorm off** at depth $12$. Every residual block *adds* its branch to its input; without BatchNorm reining each branch back to unit scale, activation variances compound across depth and training destabilises. Shortcuts and BatchNorm work as partners.
+
+</Step>
+
+<Lab topic="05-resnet" cFile="resnet.c" pyFile="resnet.py" />
+
+</Explore>
+
+<Explain title="Degradation, the +1 highway, BatchNorm, and the ensemble of paths" id="degradation">
+
+### Why deeper plain networks degrade (and why it is not overfitting)
+
+Here is the core puzzle of He et al. (2015) in one sentence: **a deeper network can represent everything a shallower one can, so its training error should never be higher — yet in practice it is.**
+
+Prove the first half by construction. Take any trained 20-layer network and append 36 extra layers on top. If every added layer simply computes the **identity mapping** $f(x) = x$, the 56-layer network reproduces the 20-layer network's exact outputs and achieves the exact same training error. Therefore, when a 56-layer plain network finishes with *higher* training error than a 20-layer one, it is **not** overfitting (overfitting means low training error and high test error) and **not** a lack of capacity. It is a pure **optimization failure**: starting from random weights, gradient descent struggles to tune a stack of nonlinear layers to act like the identity.
+
+Picture a document passed down fifty editors. In a plain network every editor retypes the whole page from scratch, and tiny distortions multiply until nothing legible survives. In a residual network every editor keeps the original page intact and writes only margin notes.
+
+<Step fig="fig-5-1a" set={{ depth: 16, residual: true, batchNorm: true, epochs: 0 }} id="residual-block-math">
+
+### The residual block: one `+` forward, one `+1` highway backward
+
+If the identity mapping is hard to learn from scratch, make the identity the default. Instead of asking a two-layer block to fit the desired mapping $\mathcal{H}(x)$ directly, let the stacked layers (two $3\times 3$ convolutions or two dense layers, each with BatchNorm and a ReLU between) learn only the **residual** $\mathcal{F}(x) = \mathcal{H}(x) - x$, and add the input back via a parameter-free <Term id="skip-connection">skip connection</Term>:
+
+<Formula tex="z = \mathcal{F}(x) + x, \qquad y = \mathrm{ReLU}(z)" label="Basic residual block (forward pass)" />
+
+Driving $\mathcal{F}(x) \to 0$ recovers the identity map $z = x$ effortlessly — and small random weights start close to zero already. Crucially, the identity shortcut adds **zero extra trainable parameters**: a ResNet and its plain twin have identical weight counts.
+
+Now differentiate through the fork. Because $x$ feeds both the residual branch $\mathcal{F}$ and the shortcut directly into $z$, the multivariable chain rule *adds* the two upstream paths:
+
+<Formula tex="\frac{\partial L}{\partial x} = \frac{\partial L}{\partial z}\left(\frac{\partial \mathcal{F}}{\partial x} + I\right) = \frac{\partial L}{\partial z}\,\frac{\partial \mathcal{F}}{\partial x} + \frac{\partial L}{\partial z}" label="Residual block backward pass (forked gradient)" />
+
+To see what happens across $L$ blocks, remove the post-addition ReLU (as in He et al.'s 2016 pre-activation ResNet) so $x_{\ell+1} = x_\ell + \mathcal{F}(x_\ell)$. Unrolling from any earlier layer $\ell$ to any deeper layer $L$ turns a nested composition into a **sum**:
+
+$$
+x_L = x_\ell + \sum_{i=\ell}^{L-1} \mathcal{F}(x_i)
+$$
+
+Differentiating with respect to $x_\ell$ yields the gradient highway:
+
+<Formula tex="\frac{\partial L}{\partial x_\ell} = \frac{\partial L}{\partial x_L}\left(1 + \frac{\partial}{\partial x_\ell}\sum_{i=\ell}^{L-1}\mathcal{F}(x_i)\right)" label="Additive gradient highway across arbitrary depth" />
+
+In a plain network, $\partial L / \partial x_\ell$ is a *product* of $L - \ell$ layer Jacobians that shrinks or explodes exponentially with depth. In a residual network it is a *sum* anchored by an exact **$+1$** term: even if the intermediate weights are tiny or poorly aligned, the gradient $\partial L / \partial x_L$ flows straight back to layer $\ell$ untouched.
+
+</Step>
+
+<Step fig="fig-5-1a" set={{ depth: 16, residual: true, batchNorm: true, epochs: 60 }} id="shortcuts-gap">
+
+### Shape-changing shortcuts and Global Average Pooling
+
+Between stages of a convolutional ResNet, stride-2 convolutions halve the spatial resolution ($H \times W \to \frac{H}{2} \times \frac{W}{2}$) and double the channel count ($C_{\mathrm{in}} \to C_{\mathrm{out}}$). Now $x$ and $\mathcal{F}(x)$ no longer share the same shape, so we cannot add them directly. He et al. compared two clean fixes:
+
+- **Option (A) — Zero-padding shortcut (CIFAR-10):** subsample every second spatial pixel (stride $2$) and pad the extra channels with zeros. It adds **zero parameters**, keeps the gradient highway exact on the kept pixels, and ensures a ResNet has the *exact* same parameter count as its plain twin:
+
+$$
+s(x)[n, c, u, v] = \begin{cases} x[n,\, c - c_0,\, 2u,\, 2v] & c_0 \le c < c_0 + C_{\mathrm{in}} \\ 0 & c < c_0 \;\lor\; c \ge c_0 + C_{\mathrm{in}} \end{cases}
+$$
+
+- **Option (B) — $1\times 1$ projection shortcut (ImageNet):** apply a strided $1\times 1$ convolution $W_s x$ (plus BatchNorm) on the few downsampling transitions, adding $C_{\mathrm{in}} C_{\mathrm{out}}$ weights per transition. He et al. found B beat A only slightly — confirming that the identity shortcut, not extra projection weights, is what solves degradation.
+
+ResNet also breaks with AlexNet at the classifier head. Instead of flattening an $8\times 8\times 64$ feature map into huge dense layers (which held 96% of AlexNet's weights), ResNet applies <Term id="global-average-pooling">Global Average Pooling</Term> (GAP) — averaging each channel across all $H \times W$ spatial locations — followed by one linear classifier:
+
+<Formula tex="y_{n,c} = \frac{1}{HW}\sum_{h=1}^{H}\sum_{w=1}^{W} x_{n,c,h,w}" label="Global Average Pooling (GAP)" />
+
+On CIFAR-10, GAP collapses the $64 \times 8 \times 8$ map to a 64-vector, so the entire 10-class head costs just $64 \times 10 + 10 = 650$ parameters!
+
+</Step>
+
+<Step fig="fig-5-1a" set={{ depth: 16, residual: true, batchNorm: true, epochs: 100 }} id="batchnorm-math">
+
+### Batch Normalization: forward, coupled backward, and train vs eval
+
+Every convolution (or dense layer inside a block) in a ResNet is followed by <Term id="batch-normalization">Batch Normalization</Term> (Ioffe & Szegedy, 2015). For each channel $c$, gather all $m$ scalar activations across the mini-batch (for dense layers $m = N$; for conv maps $m = N \cdot H \cdot W$) and standardise them before applying learned per-channel scale $\gamma_c$ and shift $\beta_c$:
+
+<Formula tex="\mu_c = \frac{1}{m}\sum_{i=1}^{m} x_i, \qquad \sigma_c^2 = \frac{1}{m}\sum_{i=1}^{m}(x_i - \mu_c)^2" label="BatchNorm mini-batch mean and variance" />
+
+<Formula tex="\hat{x}_i = \frac{x_i - \mu_c}{\sqrt{\sigma_c^2 + \epsilon}}, \qquad y_i = \gamma_c\,\hat{x}_i + \beta_c" label="BatchNorm normalization and affine transform" />
+
+Two practical consequences jump out immediately. First, any bias added by the linear or conv layer right before BatchNorm is immediately cancelled when subtracting $\mu_c$, so pre-BN layers drop their bias and let $\beta_c$ handle the shift. Second, setting $\gamma_c = \sqrt{\sigma_c^2 + \epsilon}$ and $\beta_c = \mu_c$ can always recover the original activations, so BatchNorm never restricts expressive power.
+
+**The coupled backward pass.** During training, every input $x_j$ in the batch affects *every* output $\hat{x}_i$ through the shared $\mu_c$ and $\sigma_c^2$. Differentiating carefully gives the $m \times m$ per-channel Jacobian:
+
+$$
+\frac{\partial \hat{x}_i}{\partial x_j} = \frac{1}{\sqrt{\sigma_c^2 + \epsilon}}\left(\delta_{ij} - \frac{1}{m} - \frac{\hat{x}_i\,\hat{x}_j}{m}\right)
+$$
+
+Contracting with upstream gradients $g_i = \partial L / \partial y_i$ collapses that $O(m^2)$ matrix into an $O(m)$ formula that reuses $\partial L/\partial \beta_c$ and $\partial L/\partial \gamma_c$:
+
+<Formula tex="\frac{\partial L}{\partial \beta_c} = \sum_{i=1}^{m} g_i, \qquad \frac{\partial L}{\partial \gamma_c} = \sum_{i=1}^{m} g_i\,\hat{x}_i" label="BatchNorm parameter gradients" />
+
+<Formula tex="\frac{\partial L}{\partial x_j} = \frac{\gamma_c}{m\sqrt{\sigma_c^2 + \epsilon}}\left(m\,g_j - \frac{\partial L}{\partial \beta_c} - \hat{x}_j\,\frac{\partial L}{\partial \gamma_c}\right)" label="BatchNorm coupled input gradient (training mode)" />
+
+Sum $\partial L / \partial x_j$ over $j = 1, \dots, m$: because $\sum_j \hat{x}_j = 0$, the sum is **identically zero**! Forward shift invariance ($x_j \mapsto x_j + c$ leaves $\hat{x}$ unchanged) forces the input gradient to have zero mean; scale invariance subtracts the projection along $\hat{x}$ up to $\epsilon$.
+
+<Note kind="warn">
+
+**Training mode vs evaluation mode.** At test time you may classify a single image ($m = 1$), where batch variance is $0$ and normalisation collapses to $0$! Moreover, one image's prediction must never depend on which other images sit beside it in a batch. Therefore BatchNorm maintains exponential moving averages $\bar{\mu}_c, \bar{\sigma}_c^2$ during training (updating $\bar{\mu} \leftarrow (1-\alpha)\bar{\mu} + \alpha\mu$ and $\bar{\sigma}^2 \leftarrow (1-\alpha)\bar{\sigma}^2 + \alpha \frac{m}{m-1}\sigma^2$) and switches to those fixed running statistics in `eval()` mode — turning BN into a plain affine map whose derivative is simply $\gamma_c / \sqrt{\bar{\sigma}_c^2 + \epsilon}$.
+
+</Note>
+
+**Why does BatchNorm really help?** Ioffe and Szegedy attributed its $14\times$ speedup to reducing <Term id="internal-covariate">internal covariate shift</Term> (keeping each layer's input distribution steady as lower layers update). In 2018, Santurkar, Tsipras, Ilyas, and Madry injected deliberate covariate shift *after* BatchNorm and saw almost no slowdown; they showed that BatchNorm's real power is **smoothing the loss landscape**, making gradients more Lipschitz-predictable so much larger learning rates stay stable.
+
+</Step>
+
+### From scratch in C and Python: one `+` forward, one `+` backward
+
+In `topics/05-resnet/c/resnet.c` and `python/resnet.py`, the entire architectural difference between the 34-layer plain network and its residual twin is two `ng_add` calls (one forward, one backward):
+
+```c
+/* topics/05-resnet/c/resnet.c — forward & backward of one residual block */
+ng_add(s->U2, a->A[d], a->S[d], ACT);       /* S = F(x) + x */
+ng_relu_forward(a->S[d], a->A[d + 1], ACT);
+
+/* ... backward through ReLU, BN2, W2, ReLU, BN1, W1 into s->DAIN ... */
+ng_add(s->DAIN, s->DS, s->DA, ACT);         /* dX = dF_dx + dS (+1 highway) */
+```
+
+```python
+# topics/05-resnet/python/resnet.py / nanograd Residual.backward
+def backward(self, dY):
+    dZ = self.act.backward(dY)              # through final ReLU
+    d_body = self.body.backward(dZ)         # long route through F
+    d_skip = dZ if self.shortcut is None else self.shortcut.backward(dZ)
+    return d_body + d_skip                  # both routes meet
+```
+
+Running both twins for $400$ full-batch steps on the 34-layer spirals (`seed = 1`), C and Python agree to every printed digit: the plain twin stalls at **59.4%** training accuracy, while its residual twin hits **100%** with loss $3 \times 10^{-5}$. Even more revealing: comparing vectorized BLAS sums against C's loop sums stays within $10^{-11}$ for the residual twin after three steps, but diverges by nearly $1\%$ for the plain twin — deep plain networks are genuinely *chaotic* under $10^{-16}$ rounding perturbations.
+
+<Step fig="fig-5-1a" set={{ depth: 16, residual: true, batchNorm: true, epochs: 160 }} id="ensemble-paths">
+
+### Deep spirals, CIFAR-10, gradient shattering, and the ensemble of paths
+
+The same story scales directly from 128 spirals to 50,000 CIFAR-10 images. On our Figure-6 depth comparison (half-width $16\times 16$ CIFAR-10, 8 epochs, Option-A shortcuts so plain and residual share identical parameter counts):
+
+| Network | Final training error | Test accuracy |
+|---|---:|---:|
+| Plain, 20 layers | 40.8% | 61.8% |
+| Plain, 56 layers | **67.5%** | **34.5%** |
+| ResNet-20 ($n=3$) | 32.5% | 68.4% |
+| ResNet-56 ($n=9$) | 32.3% | **68.6%** |
+
+At 56 layers, the plain network fails miserably on its *own training set* (67.5% error vs 40.8% at 20 layers), whereas ResNet-56 matches and edges past ResNet-20. On full-resolution $32\times 32$ CIFAR-10 in just 8 epochs, full-width ResNet-20 reaches **84.0% test accuracy** with only **269,722 parameters** — beating Module 04's AlexNet-mini (72.3% with 348,874 parameters) by 11.7 points!
+
+Why do plain networks with BatchNorm break at depth, and what *is* a trained ResNet? Three complementary discoveries explain the mechanism:
+
+1. **BatchNorm gradient explosion without skips (Yang et al., 2019).** In a deep plain network with BatchNorm, backward gradients actually *explode* exponentially toward the input ($1{,}239\times$ at 34 layers on spirals, $600\times$ at 56 layers on CIFAR-10), while residual twins stay flat ($\sim 5\times$–$24\times$).
+2. **<Term id="gradient-shattering">Gradient shattering</Term> (Balduzzi et al., 2017).** Walk the input along a straight line and measure the correlation of neighbouring points' input gradients $\partial z_1 / \partial x$. In a plain network the correlation drops exponentially with depth (from $0.97$ at 4 layers to $-0.05$ white noise by 18 layers); skip connections slow the decay to sublinear ($0.56$ at 18 layers), keeping the gradient spatially coherent.
+3. **Ensemble of short paths & <Term id="lesion-study">lesion studies</Term> (Veit, Wilber & Belongie, 2016).** Unroll a chain of $n$ residual blocks: at every block a signal can enter $\mathcal{F}_i$ or skip around it, yielding **$2^n$ distinct paths** of varying length (following a binomial distribution peaked at $n/2$, with most gradient flowing through short paths of 5–17 blocks). Delete any single block from a trained 56-layer plain network at test time and accuracy collapses to chance ($34.5\% \to 12.0\%$); delete a non-downsampling block from our trained ResNet-56 and accuracy barely moves ($68.2\% \to 63.4\%$ average, under 1 point for deep blocks). Every block in a plain network is a load-bearing link in one fragile chain; most blocks in a ResNet are gentle iterative refinements inside an exponential ensemble.
+
+<Video src="media/05-resnet.mp4" caption="Manim animation of Module 05: ImageNet depth race, degradation on spirals and CIFAR-10, the residual block and its gradient profile, shattered gradients, and the 2ⁿ unraveled paths with block-lesion results." />
+
+</Step>
+
+</Explain>
+
+</Spread>
+
+<Page>
+
+<Example id="ex-5-1-1" title="Tracing the +1 gradient highway in a scalar residual block">
+
+Consider a 1D residual block without BatchNorm or post-ReLU: $y = x + \mathcal{F}(x)$ where $\mathcal{F}(x) = w_2\,\mathrm{ReLU}(w_1 x)$, with weights $w_1 = 0.2$, $w_2 = 0.5$, input $x = 3$, and upstream gradient $\frac{\partial L}{\partial y} = 4$.
+
+(a) Compute $y$ and $\frac{\partial L}{\partial x}$ for the residual block.
+
+(b) Compare $\frac{\partial L}{\partial x}$ against its plain twin $y_{\mathrm{plain}} = \mathcal{F}(x)$, and predict what happens if $20$ identical blocks are stacked.
+
+<Solution>
+
+(a) Forward pass: $w_1 x = 0.2 \times 3 = 0.6 > 0$, so $\mathrm{ReLU}(0.6) = 0.6$ and $\mathcal{F}(3) = 0.5 \times 0.6 = 0.3$. Adding the skip gives
+
+$$
+y = x + \mathcal{F}(x) = 3 + 0.3 = 3.3
+$$
+
+Backward pass: $\frac{\partial \mathcal{F}}{\partial x} = w_2 \cdot 1 \cdot w_1 = 0.5 \times 0.2 = 0.1$, so
+
+$$
+\frac{\partial L}{\partial x} = \frac{\partial L}{\partial y}\left(\frac{\partial \mathcal{F}}{\partial x} + 1\right) = 4 \times (0.1 + 1) = 4.4
+$$
+
+(b) In the plain twin, there is no $+1$ term: $\frac{\partial L}{\partial x} = 4 \times 0.1 = 0.4$. Across $20$ identical blocks with local slope $0.1$, the plain gradient shrinks by $0.1^{20} = 10^{-20}$ (completely vanished), whereas the residual gradient multiplies by $(1 + 0.1)^{20} \approx 6.73$ and stays vigorous.
+
+**Limit check:** When $w_1 = 0$ or $w_2 = 0$, $\mathcal{F}(x) \equiv 0$ and $\partial \mathcal{F}/\partial x = 0$: the plain gradient vanishes identically ($0$), while the residual block reduces cleanly to the identity $y = x$ with $\partial L/\partial x = \partial L/\partial y = 4$.
+
+</Solution>
+
+</Example>
+
+<Example id="ex-5-1-2" title="BatchNorm 1D forward pass and running statistics by hand">
+
+A single channel receives a mini-batch of $m = 4$ pre-activations $x = [1, 3, 5, 7]$ with $\gamma = 2$, $\beta = -1$, $\epsilon = 0$, running statistics initialised at $\bar{\mu}_0 = 0, \bar{\sigma}_0^2 = 1$, and momentum $\alpha = 0.1$.
+
+(a) Compute the batch mean $\mu$, biased variance $\sigma^2$, normalised values $\hat{x}$, and outputs $y$.
+
+(b) Compute the updated running mean $\bar{\mu}_1$ and running variance $\bar{\sigma}_1^2$ (using the unbiased batch variance), and evaluate the output on a single test point $x_{\mathrm{test}} = 4$ in `eval()` mode.
+
+<Solution>
+
+(a) Compute mean and biased variance:
+
+$$
+\mu = \frac{1 + 3 + 5 + 7}{4} = 4, \qquad \sigma^2 = \frac{(-3)^2 + (-1)^2 + 1^2 + 3^2}{4} = \frac{20}{4} = 5
+$$
+
+With $\sigma = \sqrt{5} \approx 2.2361$, the normalised activations are
+
+$$
+\hat{x} = \frac{[-3, -1, 1, 3]}{\sqrt{5}} \approx [-1.3416,\; -0.4472,\; +0.4472,\; +1.3416]
+$$
+
+Check: mean of $\hat{x}$ is $0$ and variance is $(9 + 1 + 1 + 9)/(4 \times 5) = 1$. Applying $y = 2\hat{x} - 1$ gives
+
+$$
+y \approx [-3.6833,\; -1.8944,\; -0.1056,\; +1.6833]
+$$
+
+(b) The unbiased batch variance is $s^2 = \frac{m}{m-1}\sigma^2 = \frac{4}{3} \times 5 = \frac{20}{3} \approx 6.6667$. Updating running stats with $\alpha = 0.1$:
+
+$$
+\bar{\mu}_1 = 0.9(0) + 0.1(4) = 0.4, \qquad \bar{\sigma}_1^2 = 0.9(1) + 0.1\left(\frac{20}{3}\right) = 0.9 + 0.6667 = 1.5667
+$$
+
+In `eval()` mode on $x_{\mathrm{test}} = 4$: $y_{\mathrm{test}} = 2 \cdot \frac{4 - 0.4}{\sqrt{1.5667}} - 1 \approx 2(2.8762) - 1 = +4.7523$.
+
+**Limit check:** If you add $+100$ to every sample in the training batch ($x = [101, 103, 105, 107]$), $\mu$ shifts to $104$ while $x_i - \mu$, $\sigma^2$, $\hat{x}$, and $y$ remain completely unchanged — confirming why pre-BN layers need no bias.
+
+</Solution>
+
+</Example>
+
+<Example id="ex-5-1-3" title="BatchNorm coupled backward pass and the zero-sum check">
+
+Continuing Example 5.1.2 ($m = 4$, $\hat{x} = [-3, -1, 1, 3]/\sqrt{5}$, $\gamma = 2$, $\sigma = \sqrt{5}$, $\epsilon = 0$), suppose the upstream gradient arriving from the next layer is $g = \partial L / \partial y = [1, 0, 2, -1]$. Compute $\partial L/\partial \beta$, $\partial L/\partial \gamma$, and the coupled input gradient $\partial L/\partial x$, and verify that $\sum_{j=1}^4 \partial L/\partial x_j = 0$.
+
+<Solution>
+
+First compute the parameter gradients:
+
+$$
+\frac{\partial L}{\partial \beta} = 1 + 0 + 2 - 1 = 2
+$$
+
+$$
+\frac{\partial L}{\partial \gamma} = \frac{1(-3) + 0(-1) + 2(1) + (-1)(3)}{\sqrt{5}} = \frac{-4}{\sqrt{5}}
+$$
+
+Now substitute into the coupled training backward formula $\frac{\partial L}{\partial x_j} = \frac{\gamma}{m\sigma}\left(m g_j - \frac{\partial L}{\partial \beta} - \hat{x}_j \frac{\partial L}{\partial \gamma}\right)$ with $\frac{\gamma}{m\sigma} = \frac{2}{4\sqrt{5}} = \frac{1}{2\sqrt{5}}$:
+
+- $j = 1$: $\frac{1}{2\sqrt{5}}\left(4(1) - 2 - \frac{-3}{\sqrt{5}}\cdot\frac{-4}{\sqrt{5}}\right) = \frac{1}{2\sqrt{5}}\left(2 - \frac{12}{5}\right) = \frac{-0.4}{2\sqrt{5}} = \frac{-0.2}{\sqrt{5}}$
+- $j = 2$: $\frac{1}{2\sqrt{5}}\left(4(0) - 2 - \frac{-1}{\sqrt{5}}\cdot\frac{-4}{\sqrt{5}}\right) = \frac{1}{2\sqrt{5}}\left(-2 - \frac{4}{5}\right) = \frac{-2.8}{2\sqrt{5}} = \frac{-1.4}{\sqrt{5}}$
+- $j = 3$: $\frac{1}{2\sqrt{5}}\left(4(2) - 2 - \frac{1}{\sqrt{5}}\cdot\frac{-4}{\sqrt{5}}\right) = \frac{1}{2\sqrt{5}}\left(6 + \frac{4}{5}\right) = \frac{+6.8}{2\sqrt{5}} = \frac{+3.4}{\sqrt{5}}$
+- $j = 4$: $\frac{1}{2\sqrt{5}}\left(4(-1) - 2 - \frac{3}{\sqrt{5}}\cdot\frac{-4}{\sqrt{5}}\right) = \frac{1}{2\sqrt{5}}\left(-6 + \frac{12}{5}\right) = \frac{-3.6}{2\sqrt{5}} = \frac{-1.8}{\sqrt{5}}$
+
+Summing the numerators: $-0.2 - 1.4 + 3.4 - 1.8 = 0$ — exact zero sum! Notice also that in `eval()` mode the naive uncoupled gradient would be $\frac{2}{\sqrt{5}}[1, 0, 2, -1]$, which sums to $\frac{4}{\sqrt{5}} \ne 0$ and gives completely different entries.
+
+**Limit check:** If $g = [c, c, c, c]$ is constant across the batch, then $\partial L/\partial \beta = 4c$, $\partial L/\partial \gamma = c\sum \hat{x}_i = 0$, and $m g_j - \partial L/\partial \beta = 4c - 4c = 0$, so $\partial L/\partial x \equiv 0$ — moving all inputs by a uniform push cannot change a mean-subtracted output.
+
+</Solution>
+
+</Example>
+
+<Example id="ex-5-1-4" title="Counting parameters: Option (A) vs Option (B) and GAP vs dense heads">
+
+Consider the final stage of CIFAR-10 ResNet-20: a downsampling transition from $16\times 16 \times 32$ to $8\times 8 \times 64$ (stride $2$), followed later by an $8 \times 8 \times 64$ output tensor feeding a 10-class classifier.
+
+(a) How many parameters does the shortcut add under Option (A) versus Option (B) (strided $1\times 1$ conv without bias, plus BatchNorm)?
+
+(b) Compare the classifier head's parameter count using Global Average Pooling versus flattening the $8\times 8\times 64$ tensor into a single dense layer.
+
+<Solution>
+
+(a) Under **Option (A)** (stride-2 subsample + channel zero-padding), the shortcut has **$0$ parameters**. Under **Option (B)**, a $1\times 1$ convolution mapping $C_{\mathrm{in}} = 32$ to $C_{\mathrm{out}} = 64$ (no bias) plus BatchNorm ($\gamma, \beta$ for $64$ channels) requires
+
+$$
+32 \times 64 \times 1 \times 1 + 2 \times 64 = 2048 + 128 = 2176
+$$
+
+(b) With **Global Average Pooling**, each of the $64$ channels averages its $8 \times 8 = 64$ spatial values into $1$ number (zero parameters), and the final linear layer $64 \to 10$ costs
+
+$$
+64 \times 10 + 10 = 650
+$$
+
+Without GAP, flattening $64 \times 8 \times 8 = 4096$ features directly into $10$ classes costs $4096 \times 10 + 10 = 40\,970$ parameters — over **$63\times$ more** weights in the head alone (and even more if a 4096-unit hidden FC layer like AlexNet's were inserted).
+
+**Limit check:** As spatial map size $H = W \to 1$, GAP reduces to the identity map and both heads have the exact same $64 \times 10 + 10 = 650$ parameters; the savings grow quadratically with $H \cdot W$.
+
+</Solution>
+
+</Example>
+
+<Example id="ex-5-1-5" title="Why nothing may scale the identity shortcut">
+
+Suppose someone modifies the clean residual recurrence $x_{\ell+1} = x_\ell + \mathcal{F}_\ell(x_\ell)$ by placing a constant multiplier $\lambda$ on the shortcut: $x_{\ell+1} = \lambda x_\ell + \mathcal{F}_\ell(x_\ell)$ across $L = 50$ blocks. Derive the direct shortcut contribution to $\frac{\partial L}{\partial x_0}$ and evaluate it for $\lambda = 0.9$, $\lambda = 1.0$, and $\lambda = 1.1$.
+
+<Solution>
+
+Unrolling $x_{\ell+1} = \lambda x_\ell + \mathcal{F}_\ell(x_\ell)$ from $\ell = 0$ to $L$ yields
+
+$$
+x_L = \lambda^L x_0 + \sum_{i=0}^{L-1} \lambda^{L-1-i}\mathcal{F}_i(x_i)
+$$
+
+Differentiating with respect to $x_0$, the direct shortcut path (bypassing all $\mathcal{F}_i$) multiplies $\frac{\partial L}{\partial x_L}$ by $\lambda^L$:
+
+- $\lambda = 0.9$: $0.9^{50} \approx 0.00515$ — the shortcut highway decays by nearly $200\times$, bringing back vanishing gradients.
+- $\lambda = 1.0$: $1.0^{50} = 1$ — exact unit gain at any depth, whether $50$ or $1{,}000$ blocks.
+- $\lambda = 1.1$: $1.1^{50} \approx 117.39$ — the shortcut itself explodes by over $100\times$.
+
+This is the core result of He et al. (2016), *Identity Mappings in Deep Residual Networks*: any multiplicative factor (a constant, a sigmoid gate, or dropout) placed *on* the shortcut breaks the $+1$ highway exponentially with depth.
+
+**Limit check:** At $\lambda = 0$, the shortcut vanishes completely ($0^L = 0$) and the recurrence collapses back into a plain network $x_{\ell+1} = \mathcal{F}_\ell(x_\ell)$.
+
+</Solution>
+
+</Example>
+
+<Example id="ex-5-1-6" title="Counting paths and block lesions in an unraveled ResNet">
+
+An unraveled ResNet has $n = 10$ identical residual blocks in sequence, with no downsampling.
+
+(a) How many distinct paths exist from input to output, and how many of those paths have length $k$ (passing through exactly $k$ residual branches $\mathcal{F}_i$)?
+
+(b) If you delete one block at test time (a lesion study), what fraction of all paths are disrupted, and how many intact paths remain?
+
+<Solution>
+
+(a) At each of the $n = 10$ blocks, a signal either skips ($0$) or passes through $\mathcal{F}_i$ ($1$), giving $2^{10} = 1024$ total paths. The number of paths of length $k$ is the binomial coefficient $\binom{10}{k}$:
+
+- Only $\binom{10}{10} = 1$ path goes through all $10$ blocks (less than $0.1\%$ of paths!).
+- The most common length is $k = 5$, with $\binom{10}{5} = 252$ paths; lengths $3 \le k \le 7$ account for $120 + 210 + 252 + 210 + 120 = 912$ paths ($89.1\%$ of all paths).
+
+(b) Deleting one block removes every path that went through that block's $\mathcal{F}_i$ — exactly half of the $2^{10}$ paths — leaving $2^{9} = 512$ intact paths (including the $2^9$ paths spanning lengths $0$ through $9$). By contrast, in a 10-block plain network there is only $1$ path of length $10$; deleting one block destroys $100\%$ of paths.
+
+**Limit check:** Setting $n = 1$ gives $2^1 = 2$ paths (skip and $\mathcal{F}_1$), and deleting the block leaves $2^0 = 1$ path (the pure identity skip), still forwarding the input cleanly.
+
+</Solution>
+
+</Example>
+
+<Check ids={['Q-5.1-degrad-vs-overfit', 'Q-5.1-skip-highway', 'Q-5.1-bn-train-eval', 'Q-5.1-bn-zero-sum', 'Q-5.1-optA-params', 'Q-5.1-lesion-paths']} />
+
+<Summary title="What we built — and what comes next">
+
+<Revisit id="pred-5-1" />
+
+ResNet resolved the depth barrier of deep learning with one surgical change: turn each block from learning $\mathcal{H}(x)$ into learning a residual $z = \mathcal{F}(x) + x$. Together with Batch Normalization (normalising activations across mini-batches during training and freezing running stats at inference) and Global Average Pooling, the $+1$ shortcut highway keeps gradients level across 152+ layers, tames gradient shattering, and turns a deep stack into an exponential ensemble of $2^n$ short, resilient paths.
+
+Yet every network from Module 00 through Module 05 has operated on a *fixed-size* input: a 2D point or a $32\times 32$ image. Language, speech, and audio are sequences of arbitrary length, where what happens at word 100 depends on word 1. In **Module 06 (RNN)** we fold depth into *time* by sharing one weight matrix across steps — and meet the vanishing and exploding gradient problem in its sharpest form.
+
+</Summary>
+
+</Page>

@@ -1,0 +1,278 @@
+# Lesson 1.1 workbook — English (10 practice problems + 2 sourced challenge problems).
+# Structure and solution step kinds match src/content/workbook/he/1-1.yaml.
+lang: en
+lesson: '1.1'
+practice:
+  - id: W-1.1-01
+    level: basic
+    qualitative: true
+    objectives: [OBJ-1.1-1]
+    prompt: >-
+      Explain why a two-layer network of McCulloch–Pitts step units can *represent* XOR (as shown in Module 00) yet cannot be *trained* with backpropagation, and state what single change to the hidden unit unlocks gradient flow.
+    answer: >-
+      The step function has derivative $0$ everywhere away from $z = 0$, killing every hidden gradient; replacing it with a smooth nonlinearity such as $\sigma(z)$ restores non-zero slopes.
+    solution:
+      - kind: law
+        text: >-
+          Backpropagation multiplies the upstream error signal by the hidden activation's derivative $\sigma'(z_1)$ via the chain rule.
+      - kind: reasoning
+        text: >-
+          For the Heaviside step function $H(z)$, $H'(z) = 0$ for every $z \ne 0$ and is undefined at $z = 0$, so $\delta_1 = (W_2^\top \delta_2) \odot H'(z_1) = 0$ almost everywhere and $W_1$ never learns.
+      - kind: reasoning
+        text: >-
+          Replacing $H(z)$ by the smooth sigmoid $\sigma(z) = (1 + e^{-z})^{-1}$ gives strictly positive slope $\sigma'(z) = \sigma(z)(1 - \sigma(z)) > 0$ for all finite $z$.
+      - kind: result
+        text: >-
+          Smooth nonlinear activations supply the non-zero derivatives that let gradients flow into hidden weights.
+
+  - id: W-1.1-02
+    level: basic
+    objectives: [OBJ-1.1-2]
+    prompt: >-
+      Evaluate $\sigma(z)$ and $\sigma'(z)$ at $z = -\ln 3$ and at $z = +\ln 3$ without a calculator, and explain why $\sigma'(-z) = \sigma'(z)$ for every real $z$.
+    answer: >-
+      At $z = -\ln 3$: $\sigma = 1/4$, $\sigma' = 3/16$. At $z = +\ln 3$: $\sigma = 3/4$, $\sigma' = 3/16$. Symmetry $\sigma(-z) = 1 - \sigma(z)$ makes $\sigma'(z)$ an even function.
+    solution:
+      - kind: formula
+        text: >-
+          $\sigma(z) = \frac{1}{1 + e^{-z}}$ and $\sigma'(z) = \sigma(z)(1 - \sigma(z))$.
+      - kind: substitution
+        text: >-
+          At $z = -\ln 3$, $e^{-z} = 3$, so $\sigma(-\ln 3) = \frac{1}{1 + 3} = \frac{1}{4}$ and $\sigma'(-\ln 3) = \frac{1}{4}\cdot\frac{3}{4} = \frac{3}{16}$.
+      - kind: substitution
+        text: >-
+          At $z = +\ln 3$, $e^{-z} = \frac{1}{3}$, so $\sigma(\ln 3) = \frac{1}{1 + 1/3} = \frac{3}{4}$ and $\sigma'(\ln 3) = \frac{3}{4}\cdot\frac{1}{4} = \frac{3}{16}$.
+      - kind: manipulation
+        text: >-
+          In general, $\sigma(-z) = \frac{1}{1 + e^z} = \frac{e^{-z}}{1 + e^{-z}} = 1 - \sigma(z)$, so $\sigma'(-z) = (1 - \sigma(z))\sigma(z) = \sigma'(z)$.
+      - kind: result
+        text: >-
+          $\sigma(-\ln 3) = \tfrac{1}{4}$, $\sigma(\ln 3) = \tfrac{3}{4}$, both slopes equal $\tfrac{3}{16}$, and $\sigma'(-z) = \sigma'(z)$ for all $z$.
+
+  - id: W-1.1-03
+    level: basic
+    objectives: [OBJ-1.1-2]
+    prompt: >-
+      A sigmoid output predicts $\hat{y} = 0.05$ on an example whose true label is $y = 1$. Compute both the binary cross-entropy output delta $\delta_2^{\mathrm{BCE}}$ and the squared-error output delta $\delta_2^{\mathrm{MSE}}$, and find their ratio.
+    answer: >-
+      $\delta_2^{\mathrm{BCE}} = -0.95$, $\delta_2^{\mathrm{MSE}} = -0.045125$, so BCE is $1 / (0.05 \times 0.95) \approx 21.05$ times stronger.
+    solution:
+      - kind: formula
+        text: >-
+          $\delta_2^{\mathrm{BCE}} = \hat{y} - y$ and $\delta_2^{\mathrm{MSE}} = (\hat{y} - y)\,\hat{y}(1 - \hat{y})$.
+      - kind: substitution
+        text: >-
+          $\delta_2^{\mathrm{BCE}} = 0.05 - 1 = -0.95$, while $\hat{y}(1 - \hat{y}) = 0.05 \times 0.95 = 0.0475$, giving $\delta_2^{\mathrm{MSE}} = (-0.95)(0.0475) = -0.045125$.
+      - kind: manipulation
+        text: >-
+          Ratio: $\lvert \delta_2^{\mathrm{BCE}} \rvert / \lvert \delta_2^{\mathrm{MSE}} \rvert = 1 / 0.0475 = 400/19 \approx 21.05$.
+      - kind: result
+        text: >-
+          $\delta_2^{\mathrm{BCE}} = -0.95$, $\delta_2^{\mathrm{MSE}} = -0.045125$ ($21.05\times$ weaker under MSE).
+
+  - id: W-1.1-04
+    level: mid
+    objectives: [OBJ-1.1-3]
+    prompt: >-
+      Consider a $1 \to 1 \to 1$ sigmoid network with $w_1 = 0$, $b_1 = 0$, $w_2 = -4$, $b_2 = 2$, on the example $x = 3$, $y = 0$ with binary cross-entropy loss. Compute $a_1, a_2, \delta_2, \delta_1$, and all four parameter gradients.
+    answer: >-
+      $a_1 = 0.5$, $a_2 = 0.5$, $\delta_2 = +0.5$, $\partial L/\partial w_2 = +0.25$, $\partial L/\partial b_2 = +0.5$, $\delta_1 = -0.5$, $\partial L/\partial w_1 = -1.5$, $\partial L/\partial b_1 = -0.5$.
+    solution:
+      - kind: substitution
+        text: >-
+          Forward: $z_1 = 0(3) + 0 = 0 \Rightarrow a_1 = 0.5$; $z_2 = (-4)(0.5) + 2 = 0 \Rightarrow a_2 = 0.5$.
+      - kind: manipulation
+        text: >-
+          Output layer: $\delta_2 = a_2 - y = 0.5 - 0 = +0.5$, so $\partial L/\partial w_2 = \delta_2 a_1 = +0.25$ and $\partial L/\partial b_2 = +0.5$.
+      - kind: manipulation
+        text: >-
+          Hidden layer: $\delta_1 = w_2 \delta_2 a_1(1 - a_1) = (-4)(0.5)(0.25) = -0.5$, so $\partial L/\partial w_1 = \delta_1 x = (-0.5)(3) = -1.5$ and $\partial L/\partial b_1 = -0.5$.
+      - kind: result
+        text: >-
+          $\partial L/\partial w_2 = +0.25$, $\partial L/\partial b_2 = +0.5$, $\partial L/\partial w_1 = -1.5$, $\partial L/\partial b_1 = -0.5$.
+
+  - id: W-1.1-05
+    level: mid
+    qualitative: true
+    objectives: [OBJ-1.1-3]
+    prompt: >-
+      Explain why computing gradients for a $784 \to 128 \to 10$ MNIST MLP ($101\,770$ parameters) takes roughly the same time as one forward pass under backpropagation, whereas central finite differences would take over $200\,000$ forward passes per batch.
+    answer: >-
+      Backpropagation sweeps backward once, reusing cached activations and $\delta^{(\ell)}$ across all weights in layer $\ell$, costing $O(1)$ forward passes regardless of parameter count $P$; finite differences perturb each of the $P$ parameters separately ($2P$ passes).
+    solution:
+      - kind: reasoning
+        text: >-
+          Parameter count: $784 \times 128 + 128 + 128 \times 10 + 10 = 100\,352 + 128 + 1\,280 + 10 = 101\,770$.
+      - kind: reasoning
+        text: >-
+          Central finite differences require two forward passes ($+\varepsilon$ and $-\varepsilon$) for each parameter individually: $2 \times 101\,770 = 203\,540$ forward passes per mini-batch step.
+      - kind: reasoning
+        text: >-
+          Backpropagation performs one forward pass (saving $A_1, P$) and one backward pass using matrix multiplications $A_1^\top \Delta_2$, $\Delta_2 W_2^\top$, and $X^\top \Delta_1$, doing essentially the same arithmetic count as a single forward pass.
+      - kind: result
+        text: >-
+          Backpropagation is $\sim 2P \approx 2 \times 10^5$ times faster than finite differences on this MNIST MLP because it shares upstream $\delta^{(\ell)}$ computations.
+
+  - id: W-1.1-06
+    level: mid
+    qualitative: true
+    objectives: [OBJ-1.1-4]
+    prompt: >-
+      Suppose you initialise every weight in $W_1$ and $W_2$ to the non-zero constant $0.5$ and every bias in $b_1$ and $b_2$ to $0.5$. Does this escape the zero-initialisation symmetry trap? Explain why or why not.
+    answer: >-
+      No! Any shared constant across all hidden units preserves exact permutation symmetry: every hidden unit still computes identical activations and receives identical updates forever.
+    solution:
+      - kind: reasoning
+        text: >-
+          Symmetry is not about the special value $0$ — it is about all hidden units starting with identical parameters $(W_{1,j}, b_{1,j}, W_{2,j})$.
+      - kind: reasoning
+        text: >-
+          With every weight and bias equal to $0.5$, every hidden unit $j$ computes the identical pre-activation $z_{1,j} = 0.5(x_0 + x_1 + 1)$, the identical activation $a_{1,j}$, and receives the identical gradient $\delta_{1,j}$ on every step.
+      - kind: result
+        text: >-
+          Constant non-zero initialisation suffers the exact same symmetry trap; weights must be initialised to *distinct* (typically random) values per unit.
+
+  - id: W-1.1-07
+    level: mid
+    objectives: [OBJ-1.1-3, OBJ-1.1-1]
+    prompt: >-
+      Replace the hidden sigmoid with $\tanh(z) = \frac{e^z - e^{-z}}{e^z + e^{-z}}$. Derive $\tanh'(z) = 1 - a^2$ where $a = \tanh(z)$, find its maximum slope, and rewrite the hidden-layer backprop equation $\delta_1$.
+    answer: >-
+      $\tanh'(z) = 1 - \tanh^2(z) = 1 - a^2$, peaking at $1$ (at $z = 0$ — four times larger than sigmoid's $1/4$); $\delta_1 = (W_2^\top \delta_2) \odot (1 - a_1^2)$.
+    solution:
+      - kind: formula
+        text: >-
+          Write $\tanh(z) = \sinh(z)/\cosh(z)$ with $\cosh^2(z) - \sinh^2(z) = 1$.
+      - kind: manipulation
+        text: >-
+          By the quotient rule: $\tanh'(z) = \frac{\cosh^2(z) - \sinh^2(z)}{\cosh^2(z)} = 1 - \frac{\sinh^2(z)}{\cosh^2(z)} = 1 - \tanh^2(z) = 1 - a^2$.
+      - kind: manipulation
+        text: >-
+          Since $a^2 \ge 0$, the peak slope is $1$ at $z = 0$ ($a = 0$). Substituting into $\delta_1 = (W_2^\top \delta_2) \odot \phi'(z_1)$ yields $\delta_1 = (W_2^\top \delta_2) \odot (1 - a_1^2)$.
+      - kind: result
+        text: >-
+          $\tanh'(z) = 1 - a^2 \le 1$ and $\delta_1 = (W_2^\top \delta_2) \odot (1 - a_1^2)$.
+
+  - id: W-1.1-08
+    level: bagrut
+    objectives: [OBJ-1.1-4]
+    prompt: >-
+      A $2 \to 2 \to 1$ MLP has hidden pre-activations $z_{1,1} = 2x_0 - 3x_1 + 1$ and $z_{1,2} = -x_0 + 4x_1 - 2$, with *linear* hidden activations $a_1 = z_1$, and output pre-activation $z_2 = 3a_{1,1} - 2a_{1,2} + 5$. Collapse the network into an equivalent single-layer formula $z_2 = w_{\mathrm{eff}} \cdot x + b_{\mathrm{eff}}$ and give the exact numbers.
+    answer: >-
+      $w_{\mathrm{eff}} = (8, -17)$ and $b_{\mathrm{eff}} = 12$.
+    solution:
+      - kind: substitution
+        text: >-
+          Substitute $a_{1,1} = 2x_0 - 3x_1 + 1$ and $a_{1,2} = -x_0 + 4x_1 - 2$ directly into $z_2$:
+      - kind: manipulation
+        text: >-
+          $z_2 = 3(2x_0 - 3x_1 + 1) - 2(-x_0 + 4x_1 - 2) + 5 = (6 + 2)x_0 + (-9 - 8)x_1 + (3 + 4 + 5) = 8x_0 - 17x_1 + 12$.
+      - kind: result
+        text: >-
+          $z_2 = 8x_0 - 17x_1 + 12$, i.e. $w_{\mathrm{eff}} = (8, -17)$ and $b_{\mathrm{eff}} = 12$ — a single hyperplane.
+
+  - id: W-1.1-09
+    level: bagrut
+    objectives: [OBJ-1.1-5]
+    prompt: >-
+      For the scalar function $L(\theta) = \theta^3$ at $\theta = 2$, compare the exact derivative $L'(2) = 12$ against (a) the one-sided difference $(L(2 + \varepsilon) - L(2))/\varepsilon$ and (b) the central difference $(L(2 + \varepsilon) - L(2 - \varepsilon))/(2\varepsilon)$ for $\varepsilon = 0.01$.
+    answer: >-
+      One-sided gives $12.0601$ (error $+0.0601 \sim O(\varepsilon)$); central gives $12.0001$ (error $+0.0001 = \varepsilon^2 \sim O(\varepsilon^2)$ — $601\times$ more accurate).
+    solution:
+      - kind: manipulation
+        text: >-
+          Expand $(2 + \varepsilon)^3 = 8 + 12\varepsilon + 6\varepsilon^2 + \varepsilon^3$ and $(2 - \varepsilon)^3 = 8 - 12\varepsilon + 6\varepsilon^2 - \varepsilon^3$.
+      - kind: substitution
+        text: >-
+          One-sided: $(12\varepsilon + 6\varepsilon^2 + \varepsilon^3)/\varepsilon = 12 + 6\varepsilon + \varepsilon^2 = 12 + 0.06 + 0.0001 = 12.0601$ (error $6.01 \times 10^{-2}$).
+      - kind: substitution
+        text: >-
+          Central: $(24\varepsilon + 2\varepsilon^3)/(2\varepsilon) = 12 + \varepsilon^2 = 12 + 0.0001 = 12.0001$ (error $1.0 \times 10^{-4}$).
+      - kind: result
+        text: >-
+          One-sided error is $6.01 \times 10^{-2}$ whereas central error is $1.0 \times 10^{-4}$ ($601\times$ smaller at $\varepsilon = 0.01$).
+
+  - id: W-1.1-10
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-1.1-5, OBJ-1.1-3]
+    prompt: >-
+      You run a finite-difference check on a 2-layer MLP (`dW1, db1, dW2, db2`) and observe `dW2` and `db2` pass with relative error $\sim 10^{-9}$, while `dW1` and `db1` both fail with relative error $\sim 0.6$. Which specific part of your backward pass contains the bug, and what are the two most likely mistakes?
+    answer: >-
+      Because `dW2` and `db2` pass, $\delta_2$ and the output layer are correct; the bug lies in computing $\delta_1 = (W_2^\top \delta_2) \odot a_1(1 - a_1)$ — most likely omitting $a_1(1 - a_1)$ or forgetting to transpose/index $W_2$ properly.
+    solution:
+      - kind: reasoning
+        text: >-
+          Passing `dW2` and `db2` to $10^{-9}$ verifies the forward pass, the loss, $a_1$, and $\delta_2 = a_2 - y$.
+      - kind: reasoning
+        text: >-
+          Because both `dW1` ($\delta_1 x^\top$) and `db1` ($\delta_1$) fail by the same large factor $\sim 0.6$, the error sits upstream in $\delta_1$ itself (not in multiplying by $x$).
+      - kind: reasoning
+        text: >-
+          Note that dropping $a_1(1 - a_1) \approx 0.25$ multiplies $\delta_1$ by $4$, which produces relative error $|4g - g|/(|4g| + |g|) = 3/5 = 0.60$ — an exact fingerprint of a missing sigmoid derivative!
+      - kind: result
+        text: >-
+          The bug is in $\delta_1$: almost certainly omitting the hidden sigmoid derivative $a_1(1 - a_1)$ (or mis-indexing $W_2^\top$).
+
+challenge:
+  - id: W-1.1-c1
+    stars: 1
+    objectives: [OBJ-1.1-2, OBJ-1.1-3]
+    prompt: >-
+      **Multi-class softmax + cross-entropy cancellation.** For $K$ classes with logits $z = (z_1, \dots, z_K)$, softmax probabilities $p_k = \frac{e^{z_k}}{\sum_{j=1}^K e^{z_j}}$, and cross-entropy loss $L = -\ln p_c$ for true class $c$ (encoded by one-hot vector $y$ with $y_c = 1$ and $y_k = 0$ for $k \ne c$), prove that $\frac{\partial L}{\partial z_k} = p_k - y_k$ for *every* $k \in \{1, \dots, K\}$, handling both cases $k = c$ and $k \ne c$ explicitly.
+    answer: >-
+      Writing $L = -z_c + \ln \sum_j e^{z_j}$ and differentiating gives $\partial L/\partial z_k = -y_k + \frac{e^{z_k}}{\sum_j e^{z_j}} = p_k - y_k$ for all $k$.
+    solution:
+      - kind: law
+        text: >-
+          Rewrite the cross-entropy loss directly in terms of logits: $L = -\ln\left(\frac{e^{z_c}}{\sum_{j=1}^K e^{z_j}}\right) = -z_c + \ln\left(\sum_{j=1}^K e^{z_j}\right)$.
+      - kind: manipulation
+        text: >-
+          Differentiate the log-sum-exp term with respect to any $z_k$: $\frac{\partial}{\partial z_k}\ln\left(\sum_j e^{z_j}\right) = \frac{e^{z_k}}{\sum_j e^{z_j}} = p_k$.
+      - kind: manipulation
+        text: >-
+          For $k = c$: $\frac{\partial L}{\partial z_c} = -1 + p_c = p_c - 1 = p_c - y_c$. For $k \ne c$: $\frac{\partial L}{\partial z_k} = 0 + p_k = p_k - 0 = p_k - y_k$.
+      - kind: limit
+        text: >-
+          Limit check: summing over all classes gives $\sum_{k=1}^K (p_k - y_k) = 1 - 1 = 0$, reflecting softmax's shift invariance $z \mapsto z + \alpha\mathbf{1}$; and for $K = 2$ with $z = (0, z_2)$ it reduces directly to binary sigmoid + BCE ($\delta = \hat{y} - y$).
+      - kind: result
+        text: >-
+          $\delta^{(L)} = \frac{\partial L}{\partial z} = p - y$, extending the binary cancellation seamlessly to $K$ classes (such as 10-class MNIST).
+    source:
+      name: Rumelhart, Hinton & Williams, Learning representations by back-propagating errors (Nature 323)
+      year: 1986
+      problem: Output-layer error signal generalisation to multi-class cross-entropy
+      url: https://www.nature.com/articles/323533a0
+      verified: '2026-12-04'
+      adapted: true
+
+  - id: W-1.1-c2
+    stars: 2
+    objectives: [OBJ-1.1-4]
+    prompt: >-
+      **Constructing a 1D universal approximator from sigmoid pairs.** Show how just *two* sigmoid hidden units with large sharpness $s > 0$ can build a localised rectangular bump $B_{[a,b]}(x) = \sigma(s(x - a)) - \sigma(s(x - b))$ on an interval $[a, b] \subset [0, 1]$. Explain how a single hidden layer of $2M$ sigmoid units approximates any continuous function $f:[0, 1] \to \R$ as $M, s \to \infty$, and explain why Cybenko's theorem still does not make deep learning trivial.
+    answer: >-
+      $\sigma(s(x - a)) - \sigma(s(x - b)) \to \mathbf{1}_{(a, b)}(x)$ as $s \to \infty$, so summing $M$ weighted bumps reproduces any Riemann-style step approximation of $f$; yet existence says nothing about the width required in high dimensions or whether SGD will find those weights.
+    solution:
+      - kind: law
+        text: >-
+          For $a < b$ and sharpness $s > 0$, define $B_{[a,b]}(x) = \sigma(s(x - a)) - \sigma(s(x - b))$ using two hidden units with weights $(+s, -sa)$ and $(+s, -sb)$ and output weights $(+1, -1)$.
+      - kind: manipulation
+        text: >-
+          Evaluate the three regions as $s \to +\infty$: for $x < a$, both terms $\to 0$, so $B \to 0$; for $a < x < b$, the first term $\to 1$ and the second $\to 0$, so $B \to 1$; for $x > b$, both terms $\to 1$, so $B \to 1 - 1 = 0$.
+      - kind: manipulation
+        text: >-
+          Partition $[0, 1]$ into $M$ narrow subintervals $I_m = [x_{m-1}, x_m]$ and form $\hat{f}(x) = \sum_{m=1}^M f(x_m)\,B_{I_m}(x)$ using $2M$ hidden units. By uniform continuity of $f$ on $[0, 1]$, $\sup_x |\hat{f}(x) - f(x)|$ can be made arbitrarily small.
+      - kind: limit
+        text: >-
+          Limit check: in $d$ dimensions, tiling a unit hypercube with width-$1/M$ boxes needs $O(M^d)$ hidden units (exponential in $d$), and sharp sigmoids ($s \gg 1$) have $\sigma' \approx 0$ almost everywhere, stalling gradient descent.
+      - kind: result
+        text: >-
+          Pairs of sigmoids construct arbitrary bumps, proving universal approximation (*existence*); deep architectures and modern optimization are needed for *efficiency* and *learnability*.
+    source:
+      name: Cybenko, Approximation by superpositions of a sigmoidal function (MCSS 2(4))
+      year: 1989
+      problem: Constructive 1D bump superposition illustrating Theorem 1
+      url: https://link.springer.com/article/10.1007/BF02551274
+      verified: '2026-12-04'
+      adapted: true

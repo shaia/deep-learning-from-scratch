@@ -1,0 +1,325 @@
+# Module 02 review problems (25 points each, ≥ 13 open points, last part open with limit check).
+# Ids and structure match src/content/questions/he/ch2/bagrut.yaml.
+lang: en
+chapter: 2
+questions:
+  - id: Q-2-bagrut-1
+    type: bagrut
+    title: >-
+      Activation slopes and the vanishing gradient ceiling
+    prompt: >-
+      An $L$-layer feedforward network has unit-scale weights ($\lVert W^{(\ell)} \rVert \approx 1$) and applies the same scalar activation $\phi$ at every hidden layer.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-2.1-1]
+        prompt: >-
+          What is the global maximum value of the sigmoid derivative $\sigma'(z) = \sigma(z)(1 - \sigma(z))$ over all $z \in \R$?
+        answer: 0.25
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          At $z = 0$, $\sigma(0) = 0.5$, giving $\sigma'(0) = 0.5 \times 0.5 = 0.25$.
+        wrongFeedback: >-
+          Evaluate $p(1 - p)$ at its maximum $p = \sigma(0) = 0.5$.
+        commonWrong:
+          - value: 1
+            feedback: >-
+              $1$ is the peak slope of $\tanh$ and active ReLU, not sigmoid — sigmoid's slope never exceeds $0.25$.
+            misconception: MC-sigmoid-no-vanish
+      - label: b
+        type: mc
+        points: 5
+        objectives: [OBJ-2.1-1]
+        prompt: >-
+          Suppose all $10$ hidden layers use sigmoid and every unit stays near $z = 0$ (no tail saturation). What happens to the gradient reaching layer $1$?
+        choices:
+          - text: >-
+              It is still shrunk by at least $(1/4)^{10} \approx 9.5 \times 10^{-7}$, causing severe vanishing gradients.
+            correct: true
+            feedback: >-
+              Right: even with zero saturation, multiplying $10$ factors of $\le 1/4$ collapses the gradient by over a million.
+          - text: >-
+              It arrives at full strength ($\approx 1$) because the units are not saturated.
+            feedback: >-
+              Unsaturated sigmoid still has slope at most $1/4$, so $10$ layers shrink the signal by $4^{10} > 10^6$.
+            misconception: MC-sigmoid-no-vanish
+          - text: >-
+              It explodes exponentially by $4^{10}$ because every layer multiplies by $4$.
+            feedback: >-
+              $\sigma'(0) = 1/4 < 1$, which shrinks the gradient rather than amplifying it.
+          - text: >-
+              It becomes identically zero at layer $9$ because $\sigma'(0) = 0$.
+            feedback: >-
+              $\sigma'(0) = 0.25 > 0$; the gradient decays exponentially toward zero rather than jumping to exact zero on layer $9$.
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-2.1-1]
+        prompt: >-
+          Prove that $\sigma'(z) = \sigma(z)(1 - \sigma(z)) \le \tfrac{1}{4}$ for every $z \in \R$, derive the $L$-layer attenuation bound for sigmoid versus active ReLU ($\mathrm{ReLU}'(z) = \mathbf{1}[z > 0]$), and check the two limits $|z| \to \infty$ and $L \to \infty$.
+        solution:
+          - kind: law
+            text: >-
+              Differentiate $\sigma(z) = (1 + e^{-z})^{-1}$: $\sigma'(z) = \frac{e^{-z}}{(1 + e^{-z})^2} = \frac{1}{1 + e^{-z}}\left(1 - \frac{1}{1 + e^{-z}}\right) = \sigma(z)(1 - \sigma(z))$.
+          - kind: manipulation
+            text: >-
+              Let $p = \sigma(z) \in (0, 1)$. Completing the square gives $p(1 - p) = \tfrac{1}{4} - \left(p - \tfrac{1}{2}\right)^2 \le \tfrac{1}{4}$, with equality iff $p = \tfrac{1}{2}$ ($z = 0$).
+          - kind: manipulation
+            text: >-
+              By the chain rule across $L$ layers, the product of activation slopes satisfies $\prod_{\ell=1}^L \sigma'(z^{(\ell)}) \le (1/4)^L = 4^{-L}$. For active ReLU ($z^{(\ell)} > 0$), $\mathrm{ReLU}'(z^{(\ell)}) = 1$ at every layer, so $\prod_{\ell=1}^L \mathrm{ReLU}'(z^{(\ell)}) = 1^L = 1$.
+          - kind: limit
+            text: >-
+              Limit check: as $|z| \to \infty$, $\sigma(z) \to 0$ or $1$ so $\sigma'(z) \to 0$ (tail saturation), whereas for $z \to +\infty$, $\mathrm{ReLU}'(z) = 1$ never saturates. As depth $L \to \infty$, $4^{-L} \to 0$ exponentially while active ReLU keeps $1^L = 1$.
+          - kind: result
+            text: >-
+              $\sigma'(z) \le 1/4$ forces at least $4^{-L}$ vanishing attenuation across $L$ sigmoid layers, whereas active ReLU maintains unit slope $1^L = 1$.
+        rubric:
+          - text: >-
+              Derives $\sigma'(z) = \sigma(z)(1 - \sigma(z))$ and proves the upper bound $\le 1/4$ (via completing the square or first-derivative test).
+            weight: 2
+          - text: >-
+              Compares the $L$-layer chain-rule product $4^{-L}$ for sigmoid against $1^L = 1$ for active ReLU.
+          - text: >-
+              Checks both limits $|z| \to \infty$ (saturation vs non-saturation) and $L \to \infty$.
+
+  - id: Q-2-bagrut-2
+    type: bagrut
+    title: >-
+      Variance preservation: deriving Xavier and He initialization
+    prompt: >-
+      Consider a deep feedforward network with zero biases where each hidden layer has width $n_{\mathrm{in}} = 50$ and independent zero-mean weights $W_{ji}$ with variance $\mathrm{Var}(W)$, driven by zero-mean inputs of variance $1$.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-2.1-2]
+        prompt: >-
+          What weight standard deviation $\sigma_W$ does He initialization assign to a ReLU layer with fan-in $n_{\mathrm{in}} = 50$?
+        answer: 0.2
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $\sigma_W = \sqrt{2 / 50} = \sqrt{0.04} = 0.2$.
+        wrongFeedback: >-
+          Compute $\sigma_W = \sqrt{2 / n_{\mathrm{in}}}$ for $n_{\mathrm{in}} = 50$.
+        commonWrong:
+          - value: 0.1414
+            feedback: >-
+              $0.1414 \approx \sqrt{1/50}$ is Xavier initialization, missing ReLU's factor of $2$.
+            misconception: MC-he-equals-xavier
+      - label: b
+        type: numeric
+        points: 5
+        objectives: [OBJ-2.1-2]
+        prompt: >-
+          If you mistakenly initialize a $6$-layer ReLU network with Xavier initialization ($\mathrm{Var}(W) = 1 / n_{\mathrm{in}}$), by what factor $\mathrm{Var}(z^{(0)}) / \mathrm{Var}(z^{(6)})$ does the pre-activation variance shrink across all $6$ layers?
+        answer: 64
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Right: each ReLU layer under Xavier multiplies variance by $1/2$, so after $6$ layers it shrinks by $2^6 = 64$.
+        wrongFeedback: >-
+          Each ReLU layer cuts variance by $1/2$ under Xavier; raise $2$ to the $6$th power.
+        commonWrong:
+          - value: 1
+            feedback: >-
+              Only *He* initialization preserves variance ($= 1$) in ReLU layers; Xavier loses a factor of $2$ at every layer.
+            misconception: MC-he-equals-xavier
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-2.1-2]
+        prompt: >-
+          Starting from $z_j = \sum_{i=1}^{n_{\mathrm{in}}} W_{ji} a_i$, derive the layer variance recursion $\mathrm{Var}(z_j) = n_{\mathrm{in}}\,\mathrm{Var}(W)\,\mathbb{E}[a^2]$, deduce both Xavier ($\mathrm{Var}(W) = 1/n_{\mathrm{in}}$) for linear/$\tanh$ layers and He ($\mathrm{Var}(W) = 2/n_{\mathrm{in}}$) for ReLU layers, and check the limits $n_{\mathrm{in}} \to \infty$ and $L \to \infty$.
+        solution:
+          - kind: law
+            text: >-
+              For independent zero-mean weights $W_{ji}$ and inputs $a_i$, $\mathbb{E}[W_{ji} a_i] = 0$ and $\mathrm{Var}(W_{ji} a_i) = \mathbb{E}[W_{ji}^2]\,\mathbb{E}[a_i^2] = \mathrm{Var}(W)\,\mathbb{E}[a^2]$.
+          - kind: manipulation
+            text: >-
+              Summing $n_{\mathrm{in}}$ independent terms gives $\mathrm{Var}(z_j) = n_{\mathrm{in}}\,\mathrm{Var}(W)\,\mathbb{E}[a^2]$. For symmetric linear-near-zero activations ($\tanh$ near $0$), $a \approx z$ so $\mathbb{E}[a^2] \approx \mathrm{Var}(z^{(\ell-1)})$, requiring $n_{\mathrm{in}}\mathrm{Var}(W) = 1 \Rightarrow \mathrm{Var}(W) = 1/n_{\mathrm{in}}$ (Xavier).
+          - kind: manipulation
+            text: >-
+              For ReLU on a symmetric zero-mean pre-activation $z$, the negative half is zeroed and the positive half is preserved, so $\mathbb{E}[\mathrm{ReLU}(z)^2] = \tfrac{1}{2}\mathbb{E}[z^2] = \tfrac{1}{2}\mathrm{Var}(z^{(\ell-1)})$. Requiring $\mathrm{Var}(z^{(\ell)}) = \mathrm{Var}(z^{(\ell-1)})$ gives $\tfrac{1}{2} n_{\mathrm{in}}\mathrm{Var}(W) = 1 \Rightarrow \mathrm{Var}(W) = 2/n_{\mathrm{in}}$ (He).
+          - kind: substitution
+            text: >-
+              For $n_{\mathrm{in}} = 50$: $\sigma_W^{\mathrm{Xavier}} = \sqrt{1/50} \approx 0.1414$ while $\sigma_W^{\mathrm{He}} = \sqrt{2/50} = 0.2000$.
+          - kind: limit
+            text: >-
+              Limit check: as width $n_{\mathrm{in}} \to \infty$, $\sigma_W \propto 1/\sqrt{n_{\mathrm{in}}} \to 0$ so the sum of $n_{\mathrm{in}}$ terms stays $O(1)$ instead of exploding; as depth $L \to \infty$, any mismatch factor $c \ne 1$ grows/decays as $c^L$, whereas He keeps $c = 1$ so $1^L = 1$.
+          - kind: result
+            text: >-
+              $\mathrm{Var}(W) = 1/n_{\mathrm{in}}$ (Xavier for symmetric activations) and $\mathrm{Var}(W) = 2/n_{\mathrm{in}}$ (He for ReLU, compensating for the $1/2$ zeroing factor).
+        rubric:
+          - text: >-
+              Derives $\mathrm{Var}(z_j) = n_{\mathrm{in}}\,\mathrm{Var}(W)\,\mathbb{E}[a^2]$ using independence and zero mean.
+            weight: 2
+          - text: >-
+              Shows $\mathbb{E}[\mathrm{ReLU}(z)^2] = \tfrac{1}{2}\mathrm{Var}(z)$ and deduces both Xavier ($1/n_{\mathrm{in}}$) and He ($2/n_{\mathrm{in}}$).
+            weight: 2
+          - text: >-
+              Checks both limits $n_{\mathrm{in}} \to \infty$ and $L \to \infty$.
+
+  - id: Q-2-bagrut-3
+    type: bagrut
+    title: >-
+      Ravine stability and Adam’s step-1 bias correction
+    prompt: >-
+      Consider the 2D ravine $f(x, y) = \tfrac{1}{2}x^2 + 10 y^2$, whose gradient is $\nabla f(x, y) = (x, 20 y)$.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-2.1-3]
+        prompt: >-
+          What is the exact maximum learning rate $\eta_{\max}$ for which plain SGD remains stable along the steep $y$-axis?
+        answer: 0.1
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Along $y$, $y_{t+1} = (1 - 20\eta)y_t$, which is stable iff $|1 - 20\eta| < 1 \Rightarrow \eta < 2/20 = 0.1$.
+        wrongFeedback: >-
+          Solve $|1 - \lambda_{\max}\eta| < 1$ with $\lambda_{\max} = 20$.
+        commonWrong:
+          - value: 0.05
+            feedback: >-
+              At $\eta = 0.05 = 1/20$, $y$ lands on $0$ in one step; SGD remains stable (oscillating) up to $\eta = 2/20 = 0.10$.
+      - label: b
+        type: mc
+        points: 5
+        objectives: [OBJ-2.1-3]
+        prompt: >-
+          Suppose you switch to Adam on this ravine and set $\eta = 0.5$. What happens near the minimum $(0, 0)$?
+        choices:
+          - text: >-
+              Adam bounces around $(0, 0)$ with steps of order $\pm 0.5$ because adaptive scaling normalizes relative curvature but $\eta$ still sets the step magnitude.
+            correct: true
+            feedback: >-
+              Correct! Adam's ratio $\hat{m}_t / (\sqrt{\hat{v}_t} + \epsilon)$ is $O(1)$, so $\eta = 0.5$ prevents settling tightly into the minimum.
+          - text: >-
+              Adam automatically lowers $\eta$ to $0.001$ and converges to machine precision in $5$ steps.
+            feedback: >-
+              Adam never adjusts $\eta$ itself; too large an $\eta$ causes overshooting even in Adam.
+            misconception: MC-adam-no-lr
+          - text: >-
+              Adam immediately diverges to infinity on step $1$ just like SGD.
+            feedback: >-
+              Because Adam normalizes by $\sqrt{\hat{v}_t}$, its step is bounded near $\pm \eta = \pm 0.5$ (oscillation, not explosive exponential divergence like SGD).
+          - text: >-
+              Adam moves only along $x$ and freezes $y$ permanently.
+            feedback: >-
+              Adam updates both coordinates simultaneously, normalizing each by its own running second moment.
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-2.1-3]
+        prompt: >-
+          For a scalar parameter with $\beta_1 = 0.9$, $\beta_2 = 0.999$, $\eta = 0.01$, $\epsilon = 10^{-8}$, and $g_1 = 4.0$ on step $t = 1$ (from $m_0 = v_0 = 0$), derive $\hat{m}_1$, $\hat{v}_1$, and the update $\Delta\theta_1$ *with* bias correction versus *without* bias correction, and check the two limits $t \to \infty$ and $\beta_1, \beta_2 \to 0$.
+        solution:
+          - kind: formula
+            text: >-
+              Adam updates: $m_t = \beta_1 m_{t-1} + (1 - \beta_1)g_t$, $v_t = \beta_2 v_{t-1} + (1 - \beta_2)g_t^2$, $\hat{m}_t = m_t / (1 - \beta_1^t)$, $\hat{v}_t = v_t / (1 - \beta_2^t)$, $\Delta\theta_t = -\eta\hat{m}_t / (\sqrt{\hat{v}_t} + \epsilon)$.
+          - kind: manipulation
+            text: >-
+              At $t = 1$ with $m_0 = v_0 = 0$: $m_1 = (1 - \beta_1)g_1$ and $v_1 = (1 - \beta_2)g_1^2$. Dividing by $(1 - \beta_1)$ and $(1 - \beta_2)$ gives $\hat{m}_1 = g_1$ and $\hat{v}_1 = g_1^2$ identically, so $|\Delta\theta_1| = \eta |g_1| / (|g_1| + \epsilon) \approx \eta$ for any $|g_1| \gg \epsilon$.
+          - kind: substitution
+            text: >-
+              With $g_1 = 4.0$, $\eta = 0.01$: $m_1 = 0.4$, $v_1 = 0.016$, $\hat{m}_1 = 4.0$, $\hat{v}_1 = 16.0$, and $\Delta\theta_1 = -0.01 \cdot 4 / (4 + 10^{-8}) \approx -0.0100$. Without bias correction: $\Delta\theta_1^{\mathrm{raw}} = -0.01 \cdot 0.4 / \sqrt{0.016} = -0.01 \cdot (0.1/\sqrt{0.001}) \approx -0.0316$ (a $3.16\times$ overshoot).
+          - kind: limit
+            text: >-
+              Limit check: as $t \to \infty$, $1 - \beta_1^t \to 1$ and $1 - \beta_2^t \to 1$, so bias correction vanishes smoothly once the buffers warm up; as $\beta_1, \beta_2 \to 0$, $m_t = g_t$, $v_t = g_t^2$, and Adam reduces to memoryless sign gradient descent $\Delta\theta_t \approx -\eta\,\mathrm{sign}(g_t)$.
+          - kind: result
+            text: >-
+              With bias correction $\Delta\theta_1 \approx -0.0100$ (scale $\eta$); without bias correction $\Delta\theta_1^{\mathrm{raw}} \approx -0.0316$ ($3.16\times$ spike).
+        rubric:
+          - text: >-
+              Proves $\hat{m}_1 = g_1$ and $\hat{v}_1 = g_1^2$ on step $1$, giving $|\Delta\theta_1| \approx \eta$.
+            weight: 2
+          - text: >-
+              Computes both the bias-corrected step ($-0.0100$) and the uncorrected spike ($-0.0316$).
+          - text: >-
+              Checks both limits $t \to \infty$ and $\beta_1, \beta_2 \to 0$.
+
+  - id: Q-2-bagrut-4
+    type: bagrut
+    title: >-
+      L2 regularization, early stopping, and uncontaminated ablations
+    prompt: >-
+      A scalar weight minimizes the regularized training objective $\mathcal{L}_{\mathrm{reg}}(w) = \tfrac{1}{2}(w - w^*)^2 + \tfrac{\lambda}{2} w^2$ with unregularized optimum $w^* = 6$ and weight-decay coefficient $\lambda = 0.5$.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-2.1-4]
+        prompt: >-
+          Find the exact regularized minimizer $w_{\mathrm{reg}}^*$ when $w^* = 6$ and $\lambda = 0.5$.
+        answer: 4
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Setting $(w - 6) + 0.5 w = 0$ gives $1.5 w = 6 \Rightarrow w_{\mathrm{reg}}^* = 4$.
+        wrongFeedback: >-
+          Differentiate $\tfrac{1}{2}(w - 6)^2 + \tfrac{0.5}{2} w^2$ and set the derivative to zero.
+        commonWrong:
+          - value: 6
+            feedback: >-
+              $w = 6$ minimizes the unregularized data loss; L2 shrinks it to $6 / (1 + 0.5) = 4$.
+            misconception: MC-l2-improves-train
+      - label: b
+        type: mc
+        points: 5
+        objectives: [OBJ-2.1-4, OBJ-2.1-5]
+        prompt: >-
+          To select the best $\lambda$ and early-stopping epoch for a deep network on MNIST, which split must be monitored during training?
+        choices:
+          - text: >-
+              A separate validation split held out from the training set; the test set is evaluated once on the single chosen checkpoint.
+            correct: true
+            feedback: >-
+              Correct: validation guides hyperparameter and stopping choices, keeping the test set unbiased.
+          - text: >-
+              The held-out test set at every epoch so we stop right at the test-accuracy peak.
+            feedback: >-
+              Monitoring the test set leaks test information into model selection and inflates reported accuracy.
+            misconception: MC-early-stop-uses-test
+          - text: >-
+              The training set, because minimizing training loss guarantees the lowest test error.
+            feedback: >-
+              Overfitting networks drive training loss down while validation and test loss rise.
+          - text: >-
+              A random subset of test images re-sampled every epoch.
+            feedback: >-
+              Any use of test images during selection contaminates the final test evaluation.
+            misconception: MC-early-stop-uses-test
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-2.1-4, OBJ-2.1-5]
+        prompt: >-
+          Derive $w_{\mathrm{reg}}^* = \frac{w^*}{1 + \lambda}$ in general, prove that L2 strictly increases training data loss whenever $\lambda > 0$ and $w^* \ne 0$, outline a controlled 3-way ablation protocol to choose $\lambda$ and the stopping epoch cleanly, and check the limits $\lambda \to 0^+$ and $\lambda \to \infty$.
+        solution:
+          - kind: law
+            text: >-
+              Stationarity of $\mathcal{L}_{\mathrm{reg}}(w) = \tfrac{1}{2}(w - w^*)^2 + \tfrac{\lambda}{2} w^2$ requires $\frac{d\mathcal{L}_{\mathrm{reg}}}{dw} = (w - w^*) + \lambda w = 0$.
+          - kind: manipulation
+            text: >-
+              Solving $(1 + \lambda)w = w^*$ gives $w_{\mathrm{reg}}^* = \frac{w^*}{1 + \lambda}$. Evaluating the unregularized training data loss at $w_{\mathrm{reg}}^*$ yields $\mathcal{L}_{\mathrm{data}}(w_{\mathrm{reg}}^*) = \tfrac{1}{2}\left(\frac{w^*}{1+\lambda} - w^*\right)^2 = \tfrac{1}{2}\left(\frac{\lambda w^*}{1+\lambda}\right)^2 > 0 = \mathcal{L}_{\mathrm{data}}(w^*)$ whenever $\lambda > 0, w^* \ne 0$.
+          - kind: substitution
+            text: >-
+              For $w^* = 6, \lambda = 0.5$: $w_{\mathrm{reg}}^* = 4$ and $\mathcal{L}_{\mathrm{data}}(4) = \tfrac{1}{2}(4 - 6)^2 = 2.0 > 0$. Clean ablation protocol: split data into train / validation / test; fix seed, architecture, and optimizer; sweep $\lambda$ values and save each run's minimum-validation-loss checkpoint; pick the best $(\lambda^*, e^*)$ strictly by validation loss and evaluate on the test set exactly once.
+          - kind: limit
+            text: >-
+              Limit check: as $\lambda \to 0^+$, $w_{\mathrm{reg}}^* \to w^*$ and $\mathcal{L}_{\mathrm{data}} \to 0$ (no regularization, risk of overfitting); as $\lambda \to \infty$, $w_{\mathrm{reg}}^* \to 0$ and $\mathcal{L}_{\mathrm{data}} \to \tfrac{1}{2}(w^*)^2$ (weights crushed to zero, severe underfitting).
+          - kind: result
+            text: >-
+              $w_{\mathrm{reg}}^* = \frac{w^*}{1+\lambda}$ strictly increases training data loss by $\tfrac{1}{2}\left(\frac{\lambda w^*}{1+\lambda}\right)^2$ to curb overfitting; selection of $\lambda$ and stopping epoch uses validation data only.
+        rubric:
+          - text: >-
+              Derives $w_{\mathrm{reg}}^* = w^*/(1+\lambda)$ and proves $\mathcal{L}_{\mathrm{data}}(w_{\mathrm{reg}}^*) > 0$ for $\lambda > 0, w^* \ne 0$.
+            weight: 2
+          - text: >-
+              Specifies a valid train / validation / test ablation with fixed seed and single final test evaluation.
+          - text: >-
+              Checks both limits $\lambda \to 0^+$ (unregularized) and $\lambda \to \infty$ (underfitting collapse to zero).

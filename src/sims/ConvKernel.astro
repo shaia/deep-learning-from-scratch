@@ -1,0 +1,7 @@
+---
+/** 2D convolution sliding-kernel figure for lesson MDX: <Spread figure={ConvKernel} figureProps={{ kernel: 'vertical', image: 'digit7', tasks: […] }}>. */
+import ConvKernel, { type ConvKernelProps } from './ConvKernel';
+type Props = ConvKernelProps;
+---
+
+<ConvKernel client:visible {...Astro.props} />

@@ -1,0 +1,49 @@
+---
+lang: en
+chapter: 3
+title: 'Module 03 in one page: convolutions, pooling, im2col, and LeNet-5'
+---
+
+## The big idea
+
+Flattening an image into a dense MLP shreds 2D spatial structure and wastes millions of parameters relearning the same strokes at every pixel coordinate. A convolutional layer replaces dense wiring with **locality** (small $K_H \times K_W$ patches spanning all $C$ input channels) and **weight sharing** (sliding the same $F$ kernels everywhere), enforcing translation equivariance $f(T_\delta X) = T_\delta f(X)$ and pooling gradients across every spatial position. Paired with parameter-free **pooling** (expanding receptive fields across depth) and **im2col** (turning sliding loops into a single GEMM), LeNet-5 beats a $101{,}770$-parameter MLP on MNIST using just $44{,}426$ parameters.
+
+## What to remember
+
+<Formula tex="H_{\mathrm{out}} = \left\lfloor \frac{H + 2P - K_H}{S} \right\rfloor + 1, \qquad W_{\mathrm{out}} = \left\lfloor \frac{W + 2P - K_W}{S} \right\rfloor + 1" label="Output spatial dimensions" />
+
+<Formula tex="N_{\mathrm{params}} = F \cdot \left(C \cdot K_H \cdot K_W + 1\right)" label="Parameter count of a 2D convolutional layer" />
+
+<Formula tex="\frac{\partial L}{\partial K[f, c, p, q]} = \sum_{i, u, v} dY[i, f, u, v]\, X[i, c, u + p, v + q]" label="Kernel gradient (correlation of X and dY)" />
+
+<Formula tex="\frac{\partial L}{\partial X[i, c, h, w]} = \sum_{f, p, q} dY[i, f, h - p, w - q]\, K[f, c, p, q]" label="Input gradient (full convolution with flipped K)" />
+
+<Formula tex="\mathrm{RF}_\ell = \mathrm{RF}_{\ell-1} + (K_\ell - 1)\,J_{\ell-1}, \qquad J_\ell = J_{\ell-1}\,S_\ell" label="Receptive-field recurrence across stacked layers" />
+
+- **Multi-channel volumes:** every filter has shape $(C, K_H, K_W)$ and sums across all $C$ input channels at once; He fan-in is $n_{\mathrm{in}} = C K_H K_W$. See <LessonLink id="3.1" anchor="conv-math">multi-channel cross-correlation</LessonLink>.
+- **Pooling routes, never learns:** standard max pooling routes $100\%$ of $dY$ to each window's winner; average pooling splits $dY / P^2$ evenly. See <LessonLink id="3.1" anchor="pooling-rf">pooling and receptive fields</LessonLink>.
+- **im2col = GEMM:** unrolling every patch into a row of $M_{\mathrm{col}}$ turns multi-channel convolution into $M_{\mathrm{col}} K_{\mathrm{mat}}^{\top} + b$, with `col2im` scatter-adding gradients back into $dX$. See <LessonLink id="3.1" anchor="im2col-section">im2col</LessonLink>.
+
+## Common mistakes
+
+- **"Conv parameters grow with image height and width $H \times W$."** False: weight sharing makes $N_{\mathrm{params}} = F(C K_H K_W + 1)$ completely independent of $H$ and $W$. See <LessonLink id="3.1" anchor="param-counts">parameter counts</LessonLink>.
+- **"A $5 \times 5$ filter only has $25$ weights even when $C > 1$."** Every filter spans all $C$ input channels ($C \cdot 25$ weights plus $1$ bias).
+- **"Max pooling and average pooling add learnable weights."** Standard pooling has $0$ parameters; it only routes gradients backward.
+- **"A layer's receptive field equals its kernel size $K$."** Stacked convolutions and strided pooling grow $\mathrm{RF}$ rapidly (LeNet-5 reaches $14$ at `conv2` and $16$ at `pool2`).
+- **"Convolution is translation invariant."** Convolution is translation *equivariant* ($f(T_\delta X) = T_\delta f(X)$); approximate invariance arises only after spatial summarization. See <LessonLink id="3.1" anchor="locality-sharing">locality and equivariance</LessonLink>.
+
+## How to solve
+
+1. **Track tensor shapes `(n, C, H, W)` at every layer:** apply $\lfloor (H + 2P - K)/S \rfloor + 1$ through each conv and pool before sizing `flatten` and `fc1`.
+2. **Count parameters from the filter volume:** multiply $F \times (C K_H K_W + 1)$ for conv layers, $0$ for standard pooling, and $n_{\mathrm{in}} n_{\mathrm{out}} + n_{\mathrm{out}}$ for dense layers.
+3. **Derive conv backprop by tracking which outputs each variable touches:** $b_f$ sums all $dY$; $K$ correlates $X$ with $dY$; $X$ sums $dY[h-p, w-q] K[p, q]$ (flipped $K$).
+4. **Update $(\mathrm{RF}, J)$ step by step:** start at $(1, 1)$, update $\mathrm{RF}$ with the *previous* jump $J_{\ell-1}$, then multiply $J$ by $S_\ell$.
+5. **Run limit checks:** test $K = 1, S = 1, P = 0$ (pointwise mixing, zero `im2col` duplication), $K = H$ (dense collapse), and uniform input images (zero-sum edge kernel gives $0$).
+
+## Checklist before an exam
+
+- I can explain locality, weight sharing, and why convolution is translation equivariant rather than invariant.
+- I can compute 2D multi-channel cross-correlation outputs, output spatial dimensions with stride and padding, and parameter counts by hand.
+- I can derive all three conv backward gradients ($db$, $dK$, $dX$) and explain the $180^\circ$ kernel flip in $dX$.
+- I can trace max/average pooling forward and backward, compute receptive fields across stacked layers, and size `im2col` matrices.
+- I can trace every shape and parameter count of LeNet-5 ($44{,}426$ total) and explain why it beats a larger MLP on MNIST. See <LessonLink id="3.1" anchor="lenet-arch">LeNet-5 architecture</LessonLink>.

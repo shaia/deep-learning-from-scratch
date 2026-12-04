@@ -1,0 +1,7 @@
+---
+/** Inverted dropout & overfitting figure for lesson MDX: <Spread figure={DropoutLab} figureProps={{ p: 0, epochs: 0, evalMode: true, tasks: […] }}>. */
+import DropoutLab, { type DropoutLabProps } from './DropoutLab';
+type Props = DropoutLabProps;
+---
+
+<DropoutLab client:visible {...Astro.props} />

@@ -1,0 +1,351 @@
+# Module 07 review problems (25 points each, ≥ 13 open points, last part open with limit check).
+# Ids and structure match src/content/questions/he/ch7/bagrut.yaml.
+lang: en
+chapter: 7
+questions:
+  - id: Q-7-bagrut-1
+    type: bagrut
+    title: >-
+      Forward and backward pass through a gated LSTM cell
+    prompt: >-
+      A single-unit ($H = 1$) LSTM cell holds previous cell state $c_{t-1} = 3.0$. At time step $t$, its gates and candidate take the values $f_t = 0.75$, $i_t = 0.40$, $g_t = -0.50$, and $o_t = 0.80$.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-7.1-1]
+        prompt: >-
+          Compute the updated cell state $c_t$.
+        answer: 2.05
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $c_t = f_t c_{t-1} + i_t g_t = 0.75(3.0) + 0.40(-0.50) = 2.25 - 0.20 = 2.05$.
+        wrongFeedback: >-
+          Apply the additive cell update $c_t = f_t c_{t-1} + i_t g_t$.
+        commonWrong:
+          - value: 2.45
+            feedback: >-
+              Check the sign of $g_t = -0.50$: $2.25 + 0.40(-0.50) = 2.05$, not $2.45$.
+          - value: 0.55
+            feedback: >-
+              You multiplied $c_{t-1}$ by $(1 - f_t) = 0.25$ instead of $f_t = 0.75$. Remember $f_t$ is the retained fraction, not the erased fraction.
+            misconception: MC-forget-zero-remembers
+      - label: b
+        type: mc
+        points: 5
+        objectives: [OBJ-7.1-1]
+        prompt: >-
+          Suppose on the next step $t + 1$ the gates take $f_{t+1} = 1$, $i_{t+1} = 0$, and $o_{t+1} = 0.1$. How do $c_{t+1}$ and $h_{t+1}$ behave?
+        choices:
+          - text: >-
+              $c_{t+1} = c_t$ stays completely untouched, while $h_{t+1} = 0.1\tanh(c_t)$ exposes only a small squashed readout to the rest of the network.
+            correct: true
+            feedback: >-
+              Correct: $c_{t+1} = 1\cdot c_t + 0\cdot g_{t+1} = c_t$ preserves the ledger intact while $o_{t+1} = 0.1$ shields the rest of the network from reading it.
+          - text: >-
+              $h_{t+1} = c_t$ stays untouched, while $c_{t+1}$ is squashed by $\tanh$ and scaled by $0.1$.
+            feedback: >-
+              That swaps the two states: $c_t$ is the additive memory ledger and $h_t = o_t \odot \tanh(c_t)$ is the squashed readout.
+            misconception: MC-lstm-h-is-memory
+          - text: >-
+              $c_{t+1} = 0$ because $f_{t+1} = 1$ erases $100\%$ of the previous cell state.
+            feedback: >-
+              $f_{t+1} = 1$ multiplies $c_t$ by $1$, retaining $100\%$ of the memory; $f_{t+1} = 0$ is what erases it.
+            misconception: MC-forget-zero-remembers
+          - text: >-
+              $c_{t+1}$ is overwritten by $\tanh(W_h h_t)$ regardless of $f_{t+1}$ and $i_{t+1}$.
+            feedback: >-
+              Only an Elman RNN overwrites its state through $\tanh(W_h h_t)$; the LSTM cell is updated additively.
+            misconception: MC-lstm-h-is-memory
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-7.1-2]
+        prompt: >-
+          Starting from $c_t = f_t \odot c_{t-1} + i_t \odot g_t$ and $h_t = o_t \odot \tanh(c_t)$, derive the backward equation for $dc_t = \frac{\partial L}{\partial c_t}$ in terms of $dc_{t+1}$ and $dh_t = \frac{\partial L}{\partial h_t}$, derive all four gate pre-activation gradients $(dz_i, dz_f, dz_g, dz_o)$, and perform limit checks for $f_t \to 1$, $f_t \to 0$, and $|c_t| \to \infty$.
+        solution:
+          - kind: law
+            text: >-
+              Cell state $c_t$ feeds both $c_{t+1} = f_{t+1} \odot c_t + i_{t+1} \odot g_{t+1}$ and $h_t = o_t \odot \tanh(c_t)$. By the multivariable chain rule, $dc_t = dc_{t+1} \odot \frac{\partial c_{t+1}}{\partial c_t} + dh_t \odot \frac{\partial h_t}{\partial c_t}$.
+          - kind: manipulation
+            text: >-
+              Since $\frac{\partial c_{t+1}}{\partial c_t} = f_{t+1}$ and $\frac{\partial h_t}{\partial c_t} = o_t \odot (1 - \tanh^2 c_t)$, we obtain $dc_t = dc_{t+1} \odot f_{t+1} + dh_t \odot o_t \odot (1 - \tanh^2 c_t)$, and the direct carousel pass to $t - 1$ is $dc_{t-1} \supset dc_t \odot f_t$.
+          - kind: manipulation
+            text: >-
+              Applying $\sigma'(z) = \sigma(z)(1 - \sigma(z))$ and $\tanh'(z) = 1 - \tanh^2 z$ to each branch gives $dz_i = dc_t \odot g_t \odot i_t(1 - i_t)$, $dz_f = dc_t \odot c_{t-1} \odot f_t(1 - f_t)$, $dz_g = dc_t \odot i_t \odot (1 - g_t^2)$, and $dz_o = dh_t \odot \tanh(c_t) \odot o_t(1 - o_t)$.
+          - kind: limit
+            text: >-
+              Limit check: as $f_t \to 1$, the carousel passes $dc_t$ to $c_{t-1}$ unattenuated (unit slope); as $f_t \to 0$, the carousel breaks and no cell error reaches $c_{t-1}$; as $|c_t| \to \infty$, $1 - \tanh^2 c_t \to 0$, shutting off gradient injection from $dh_t$ into $dc_t$ (internal state drift) while leaving the direct carousel term $dc_{t+1} \odot f_{t+1}$ intact.
+          - kind: result
+            text: >-
+              $dc_t = dc_{t+1} \odot f_{t+1} + dh_t \odot o_t \odot (1 - \tanh^2 c_t)$ with the four gate gradients $(dz_i, dz_f, dz_g, dz_o)$ above and direct carousel factor $\partial c_t / \partial c_{t-1} = f_t$.
+        rubric:
+          - text: >-
+              Correctly derives $dc_t = dc_{t+1} \odot f_{t+1} + dh_t \odot o_t \odot (1 - \tanh^2 c_t)$ from both outgoing branches of $c_t$.
+            weight: 2
+          - text: >-
+              Correctly derives all four pre-activation gradients $dz_i, dz_f, dz_g, dz_o$ including sigmoid and $\tanh$ derivatives.
+            weight: 2
+          - text: >-
+              Provides valid limit checks for $f_t \to 1$, $f_t \to 0$, and $|c_t| \to \infty$.
+
+  - id: Q-7-bagrut-2
+    type: bagrut
+    title: >-
+      Gate-bias initialisation, memory timescale, and internal state drift
+    prompt: >-
+      At initialisation with zero-mean Xavier weights, an LSTM cell's gates hover near $f_t \approx \sigma(b_f)$ and $i_t \approx \sigma(b_i)$, giving the initial characteristic memory timescale $\tau(b_f) = \frac{1}{1 - \sigma(b_f)} = 1 + e^{b_f}$.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-7.1-4]
+        prompt: >-
+          Compute the characteristic initial memory timescale $\tau(b_f)$ (in steps, rounded to one decimal place) when the forget-gate bias is initialised to $b_f = 4$.
+        answer: 55.6
+        unit: ''
+        tolerance: 0.02
+        correctFeedback: >-
+          Exact: $\tau(4) = 1 + e^4 \approx 1 + 54.598 = 55.6$ steps.
+        wrongFeedback: >-
+          Evaluate $\tau(b_f) = 1 + e^{b_f}$ at $b_f = 4$ (with $e^4 \approx 54.60$).
+        commonWrong:
+          - value: 0.98
+            feedback: >-
+              $0.982$ is the gate value $\sigma(4)$, not the timescale $\tau = 1 / (1 - \sigma(4)) = 1 + e^4 \approx 55.6$.
+          - value: 4
+            feedback: >-
+              The timescale grows exponentially with $b_f$ ($1 + e^4 \approx 55.6$), not linearly.
+      - label: b
+        type: mc
+        points: 5
+        objectives: [OBJ-7.1-4]
+        prompt: >-
+          On the $T = 320$ Latch task, initialising $b_f = +5$ while leaving $b_i = 0$ fails on most seeds, whereas setting $b_f = +5, b_i = -5$ solves every seed at $100\%$. What mechanism breaks the $b_i = 0$ run?
+        choices:
+          - text: >-
+              Internal state drift: with $i_t \approx \sigma(0) = 0.5$, hundreds of distractor writes accumulate inside the open cell, pushing $|c_t|$ large and saturating $\tanh(c_t)$ so $1 - \tanh^2(c_t) \to 0$.
+            correct: true
+            feedback: >-
+              Right: at $b_f = 5, b_i = 0$, mean $|c_t|$ climbs to $14.8$ by step $320$ and $1 - \tanh^2 c_t$ drops to $0.11$, burying the readout gradient.
+          - text: >-
+              Setting $b_i = 0$ sets $i_t = 0$, blocking the signal at $t = 0$ from ever entering the cell.
+            feedback: >-
+              $\sigma(0) = 0.5$, not $0$: $b_i = 0$ leaves the input gate half open rather than shut.
+            misconception: MC-forget-zero-remembers
+          - text: >-
+              Setting $b_f = +5$ makes the carousel explode exponentially across $320$ steps.
+            feedback: >-
+              $\sigma(5) = 0.9933 < 1$, so the carousel product $\prod f_k$ is always strictly less than $1$.
+            misconception: MC-cell-only-explodes
+          - text: >-
+              An LSTM's Constant Error Carousel cannot carry gradients across $320$ steps for any initialisation.
+            feedback: >-
+              With $b_f = +5, b_i = -5$ the exact same LSTM solves $T = 320$ at $100\%$ on every seed.
+            misconception: MC-lstm-never-vanishes
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-7.1-2, OBJ-7.1-4]
+        prompt: >-
+          Prove the identity $\tau(b_f) = \frac{1}{1 - \sigma(b_f)} = 1 + e^{b_f}$ from $\sigma(z) = (1 + e^{-z})^{-1}$, show that for large $b_f$ the carousel survival factor obeys $\sigma(b_f)^T \approx e^{-T/\tau(b_f)}$, find the forget bias $b_f$ needed to keep $\sigma(b_f)^{100} \approx e^{-1}$, and check both limits $b_f = 0$ and $b_f \to +\infty$.
+        solution:
+          - kind: formula
+            text: >-
+              Start from $\sigma(b_f) = \frac{1}{1 + e^{-b_f}} = \frac{e^{b_f}}{1 + e^{b_f}}$.
+          - kind: manipulation
+            text: >-
+              Subtract from $1$: $1 - \sigma(b_f) = \frac{1}{1 + e^{b_f}}$, so inverting yields $\tau(b_f) = \frac{1}{1 - \sigma(b_f)} = 1 + e^{b_f}$.
+          - kind: manipulation
+            text: >-
+              Write $\sigma(b_f) = 1 - \frac{1}{\tau}$. Using $\ln(1 - u) \approx -u$ for small $u = 1/\tau \ll 1$, we get $\sigma(b_f)^T = (1 - 1/\tau)^T \approx e^{-T/\tau}$.
+          - kind: substitution
+            text: >-
+              Setting $T/\tau = 1$ at $T = 100$ gives $\tau = 1 + e^{b_f} = 100 \Rightarrow e^{b_f} = 99 \Rightarrow b_f = \ln(99) \approx 4.60$. Exact check: $\sigma(4.60)^{100} \approx 0.99005^{100} \approx 0.368 \approx e^{-1}$.
+          - kind: limit
+            text: >-
+              Limit check: at $b_f = 0$, $\sigma(0) = 0.5$ and $\tau(0) = 1 + 1 = 2$ steps (half lost every step, *not* zero forgetting); as $b_f \to +\infty$, $\tau(b_f) \to +\infty$ and $\sigma(b_f)^T \to 1$, recovering the 1997 forget-free cell.
+          - kind: result
+            text: >-
+              $\tau(b_f) = 1 + e^{b_f}$, $\sigma(b_f)^T \approx e^{-T/\tau}$, and $b_f \approx \ln(99) \approx 4.60$ gives a $100$-step characteristic decay length.
+        rubric:
+          - text: >-
+              Proves $1 / (1 - \sigma(b_f)) = 1 + e^{b_f}$ algebraically.
+            weight: 2
+          - text: >-
+              Derives $\sigma(b_f)^T \approx e^{-T/\tau}$ and solves $b_f = \ln(99) \approx 4.60$ for $T = 100$.
+            weight: 2
+          - text: >-
+              Checks both limits $b_f = 0$ ($\tau = 2$, not infinite memory) and $b_f \to +\infty$ ($\tau \to \infty$).
+
+  - id: Q-7-bagrut-3
+    type: bagrut
+    title: >-
+      Full BPTT versus Hochreiter & Schmidhuber's 1997 cell-only gradient
+    prompt: >-
+      When training an LSTM on the $T = 80$ Latch task across eight seeds with global gradient-norm clipping at $1.0$, full BPTT clips $11$–$27$ times per seed with peak $\lVert g \rVert = 46.3$, whereas Hochreiter & Schmidhuber's 1997 cell-only mode (`cell_only=True`) solves all eight seeds at the exact same speed with peak $\lVert g \rVert = 1.5$.
+    parts:
+      - label: a
+        type: mc
+        points: 5
+        objectives: [OBJ-7.1-3]
+        prompt: >-
+          Which backward term is dropped by `cell_only=True`, and why does dropping it eliminate the $46.3\times$ gradient spikes?
+        choices:
+          - text: >-
+              It drops the indirect hidden-state term $dh_{\mathrm{next}} = dz^{\langle t+1\rangle} W_h^{\top}$, removing the recurrent matrix product that causes RNN-style exploding cliffs.
+            correct: true
+            feedback: >-
+              Correct: every gradient spike enters through $dz^{\langle t+1\rangle} W_h^{\top}$; removing it leaves only the bounded forget-gate product $\prod f_k \le 1$ along the cell.
+          - text: >-
+              It drops the direct cell term $dc_{t+1} \odot f_{t+1}$, which was exploding exponentially across $80$ steps.
+            feedback: >-
+              `cell_only=True` *keeps* $dc_{t+1} \odot f_{t+1}$ and drops $dh_{\mathrm{next}}$ — and $f_k \in (0, 1)$ can never explode!
+            misconception: MC-cell-only-explodes
+          - text: >-
+              It drops the input-weight gradient $dW_x$ so only biases are trained.
+            feedback: >-
+              $dW_x$, $dW_h$, and $db$ are all still computed and updated normally in cell-only mode.
+          - text: >-
+              It clips every individual forget gate to $f_t \le 0.5$ so gradients decay faster.
+            feedback: >-
+              Forget gates remain unconstrained sigmoids in $(0, 1)$ (near $0.99$ when $b_f = +5$).
+      - label: b
+        type: mc
+        points: 5
+        objectives: [OBJ-7.1-3]
+        prompt: >-
+          How can you check an implementation of `cell_only=True` to $10^{-8}$ using central finite differences?
+        choices:
+          - text: >-
+              Differentiate a forward pass whose gates receive a detached (frozen) copy of $h^{\langle t-1\rangle}$, matching the exact graph whose derivative drops $dh_{\mathrm{next}}$.
+            correct: true
+            feedback: >-
+              Exact: freezing $h^{\langle t-1\rangle}$ preserves every forward activation while blocking the $h$-path in the derivative, making `cell_only=True` an exact analytic gradient.
+          - text: >-
+              Compare `cell_only=True` directly against finite differences of the standard full LSTM forward pass.
+            feedback: >-
+              The standard forward pass depends on parameters through $h^{\langle t-1\rangle}$ too, so its finite differences match *full* BPTT, not `cell_only=True`.
+          - text: >-
+              Set $W_h = 0$ in the standard LSTM and run finite differences.
+            feedback: >-
+              Setting $W_h = 0$ changes the forward activations completely and zeros out $dW_h$ on the wrong trajectory.
+          - text: >-
+              It cannot be finite-difference checked because truncated gradients are never exact derivatives of any forward graph.
+            feedback: >-
+              Stop-gradient (`detach`) on $h^{\langle t-1\rangle}$ defines an exact forward graph whose derivative is `cell_only=True`.
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-7.1-3]
+        prompt: >-
+          Prove mathematically that under `cell_only=True`, the cell-to-cell Jacobian from step $t$ back to step $t - k$ is diagonal with every entry strictly bounded in $(0, 1)$, explain why full BPTT does *not* obey this bound, and check the two limits $f_j \to 1^-$ and $f_j \to 0^+$.
+        solution:
+          - kind: law
+            text: >-
+              With $dh_{\mathrm{next}} = 0$, no gradient flows from step $s$'s gates $(i_s, f_s, g_s, o_s)$ back into $h_{s-1}$ or $c_{s-1}$. Therefore $c_s = f_s \odot c_{s-1} + i_s \odot g_s$ depends on $c_{s-1}$ for backward propagation solely through the explicit factor $f_s$.
+          - kind: manipulation
+            text: >-
+              Hence the single-step Jacobian is $\left.\frac{\partial c_s}{\partial c_{s-1}}\right|_{\mathrm{cell\text{-}only}} = \operatorname{diag}(f_s)$. Chaining $k$ steps from $t$ to $t - k$ multiplies diagonal matrices elementwise: $\left.\frac{\partial c_t}{\partial c_{t-k}}\right|_{\mathrm{cell\text{-}only}} = \operatorname{diag}\!\left(\prod_{j=0}^{k-1} f_{t-j}\right)$.
+          - kind: manipulation
+            text: >-
+              Since $f_{s,r} = \sigma(z_{f,s,r}) \in (0, 1)$ for every unit $r$ and step $s$, every diagonal entry satisfies $0 < \prod_{j=0}^{k-1} f_{t-j,r} < 1$. Thus the cell-only path can attenuate error, never amplify it above $1$. In full BPTT, adding $dz^{\langle s+1\rangle} W_h^{\top}$ reintroduces cross-unit products of $W_h^{\top}$ whose norms can exceed $1$ and compound exponentially.
+          - kind: limit
+            text: >-
+              Limit check: as every $f_{s,r} \to 1^-$ (Hochreiter & Schmidhuber's 1997 forget-free cell), the Jacobian converges to the identity matrix $I$ for any lag $k$; as any single $f_{s,r} \to 0^+$, the entire product $\prod f_{t-j,r} \to 0$, severing the gradient cleanly at the reset step.
+          - kind: result
+            text: >-
+              $\left.\frac{\partial c_t}{\partial c_{t-k}}\right|_{\mathrm{cell\text{-}only}} = \operatorname{diag}\!\left(\prod_{j=0}^{k-1} f_{t-j}\right)$ with entries in $(0, 1)$, proving that the 1997 cell-only gradient can fade but never explode.
+        rubric:
+          - text: >-
+              Derives the diagonal Jacobian $\operatorname{diag}(\prod f_{t-j})$ from $dh_{\mathrm{next}} = 0$ and bounds every entry in $(0, 1)$ using $f \in (0, 1)$.
+            weight: 2
+          - text: >-
+              Contrasts clearly with full BPTT's $dz^{\langle s+1\rangle} W_h^{\top}$ path as the source of gradient spikes.
+          - text: >-
+              Checks both limits $f \to 1^-$ (identity / 1997 cell) and $f \to 0^+$ (clean reset cut).
+
+  - id: Q-7-bagrut-4
+    type: bagrut
+    title: >-
+      Parameter budgets, matched comparisons, and truncated BPTT horizons
+    prompt: >-
+      A research engineer compares a single-layer Elman RNN against a single-layer LSTM on sequence modelling and wants to match their recurrent parameter budgets strictly before comparing validation loss.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-7.1-5]
+        prompt: >-
+          How many trainable parameters are in a single recurrent LSTM layer (excluding any output head) with input dimension $D = 32$ and hidden size $H = 64$?
+        answer: 24832
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $4H(D + H + 1) = 4(64)(32 + 64 + 1) = 256 \times 97 = 24\,832$.
+        wrongFeedback: >-
+          Apply $P_{\mathrm{LSTM}} = 4H(D + H + 1)$ for the four gate blocks ($i, f, g, o$).
+        commonWrong:
+          - value: 6208
+            feedback: >-
+              $6\,208 = H(D + H + 1)$ is the parameter count of an Elman RNN, not an LSTM — multiply by $4$ for the four gate blocks.
+            misconception: MC-lstm-same-params-as-rnn
+          - value: 24576
+            feedback: >-
+              You computed $4H(D + H) = 24\,576$ and forgot the $4H = 256$ gate bias parameters.
+      - label: b
+        type: mc
+        points: 5
+        objectives: [OBJ-7.1-5]
+        prompt: >-
+          On Tiny Shakespeare (matched budget ~99k parameters, trained with $64$-character truncated BPTT windows), validation loss improves as cold context length $L$ grows up to $L = 16$ for the RNN and up to $L = 64$ for the LSTM, then stays flat at $L = 128$ and $L = 512$ for the LSTM. Why?
+        choices:
+          - text: >-
+              The carousel lets LSTM gradients span the full $64$-step training window (beating the RNN's $16$-step spectral limit), but truncated BPTT stops gradients at $64$ steps so the LSTM never learns longer dependencies.
+            correct: true
+            feedback: >-
+              Exactly: the LSTM exploits the entire training horizon $K = 64$, while truncation prevents learning anything beyond $K$.
+          - text: >-
+              The LSTM's Constant Error Carousel has a fixed mathematical ceiling of $64$ steps.
+            feedback: >-
+              The same LSTM architecture solves $320$-step Latch tasks when trained without $64$-step truncation.
+          - text: >-
+              Because the LSTM's gradient never vanishes, flattening at $L = 64$ proves the dataset has no correlations beyond $64$ characters.
+            feedback: >-
+              Truncated BPTT literally severs the backward graph at $64$ steps; the plateau is a training-window limit, not a property of Shakespeare.
+            misconception: MC-lstm-never-vanishes
+          - text: >-
+              Because the $122$-cell LSTM has fewer parameters than the $256$-unit RNN.
+            feedback: >-
+              $122$ LSTM cells actually use slightly *more* parameters ($99\,739$) than $256$ RNN units ($99\,137$).
+            misconception: MC-lstm-same-params-as-rnn
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-7.1-5]
+        prompt: >-
+          Write the exact equation matching the recurrent-layer parameter count of an LSTM ($H_{\mathrm{LSTM}}$) to an Elman RNN ($H_{\mathrm{RNN}}$) at shared input dimension $D$, solve it exactly for $D = 54$ and $H_{\mathrm{RNN}} = 120$, and determine the asymptotic width ratio $H_{\mathrm{LSTM}} / H_{\mathrm{RNN}}$ in the two limits $H_{\mathrm{RNN}} \gg D$ and $D \gg H_{\mathrm{RNN}}$.
+        solution:
+          - kind: formula
+            text: >-
+              Set $P_{\mathrm{LSTM}} = P_{\mathrm{RNN}}$: $4H_{\mathrm{LSTM}}(D + H_{\mathrm{LSTM}} + 1) = H_{\mathrm{RNN}}(D + H_{\mathrm{RNN}} + 1)$.
+          - kind: substitution
+            text: >-
+              For $D = 54$ and $H_{\mathrm{RNN}} = 120$: $P_{\mathrm{RNN}} = 120(54 + 120 + 1) = 120 \times 175 = 21\,000$.
+          - kind: manipulation
+            text: >-
+              Solve $4H_{\mathrm{LSTM}}(55 + H_{\mathrm{LSTM}}) = 21\,000 \Rightarrow H_{\mathrm{LSTM}}^2 + 55 H_{\mathrm{LSTM}} - 5\,250 = 0$. Factoring gives $(H_{\mathrm{LSTM}} - 50)(H_{\mathrm{LSTM}} + 105) = 0$, so the positive root is $H_{\mathrm{LSTM}} = 50$ ($4 \times 50 \times 105 = 21\,000$ exactly, ratio $50/120 \approx 0.417$).
+          - kind: limit
+            text: >-
+              Limit check: when $H_{\mathrm{RNN}} \gg D$, the quadratic $H^2$ terms dominate so $4 H_{\mathrm{LSTM}}^2 \approx H_{\mathrm{RNN}}^2 \Rightarrow H_{\mathrm{LSTM}} / H_{\mathrm{RNN}} \to 1/2$; when $D \gg H_{\mathrm{RNN}}$, the linear $DH$ terms dominate so $4 D H_{\mathrm{LSTM}} \approx D H_{\mathrm{RNN}} \Rightarrow H_{\mathrm{LSTM}} / H_{\mathrm{RNN}} \to 1/4$. Our finite-$D$ ratio $0.417$ sits cleanly between $0.25$ and $0.50$.
+          - kind: result
+            text: >-
+              $H_{\mathrm{LSTM}} = 50$ matches $H_{\mathrm{RNN}} = 120$ at $D = 54$ ($21\,000$ parameters each), with asymptotic width ratios $1/2$ ($H \gg D$) and $1/4$ ($D \gg H$).
+        rubric:
+          - text: >-
+              Sets up $4H_{\mathrm{LSTM}}(D + H_{\mathrm{LSTM}} + 1) = H_{\mathrm{RNN}}(D + H_{\mathrm{RNN}} + 1)$ and solves $H_{\mathrm{LSTM}} = 50$ ($21\,000$ parameters).
+            weight: 2
+          - text: >-
+              Derives both asymptotic limits $H_{\mathrm{LSTM}}/H_{\mathrm{RNN}} \to 1/2$ ($H \gg D$) and $1/4$ ($D \gg H$) and checks that $50/120$ lies between them.
+            weight: 2

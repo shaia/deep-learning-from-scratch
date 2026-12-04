@@ -1,0 +1,300 @@
+# Lesson 5.1 workbook — English (10 practice problems + 2 sourced challenge problems).
+# Structure and solution step kinds match src/content/workbook/he/5-1.yaml.
+lang: en
+lesson: '5.1'
+practice:
+  - id: W-5.1-01
+    level: basic
+    qualitative: true
+    objectives: [OBJ-5.1-1]
+    prompt: >-
+      Three experiments compare a 20-layer network and a 56-layer network on the same dataset:
+      (I) 20-layer: train error $8\%$, test error $12\%$; 56-layer: train error $0.5\%$, test error $21\%$.
+      (II) 20-layer: train error $10\%$, test error $14\%$; 56-layer: train error $24\%$, test error $29\%$.
+      (III) 20-layer: train error $9\%$, test error $12\%$; 56-layer: train error $6\%$, test error $9\%$.
+      Classify each experiment as overfitting, degradation, or healthy depth scaling, and justify your answer.
+    answer: >-
+      (I) Overfitting; (II) Degradation; (III) Healthy depth scaling (as in ResNet).
+    solution:
+      - kind: reasoning
+        text: >-
+          In (I), the deeper model fits the training set almost perfectly ($0.5\%$ vs $8\%$) while generalizing worse ($21\%$ vs $12\%$): textbook overfitting (memorisation).
+      - kind: reasoning
+        text: >-
+          In (II), the deeper model has *higher* training error ($24\%$ vs $10\%$) despite being strictly more expressive via identity-layer construction: textbook degradation (optimization failure).
+      - kind: reasoning
+        text: >-
+          In (III), both training error and test error drop with depth: the deeper model optimizes cleanly and improves generalization.
+      - kind: result
+        text: >-
+          (I) Overfitting, (II) Degradation, (III) Healthy depth scaling.
+
+  - id: W-5.1-02
+    level: basic
+    objectives: [OBJ-5.1-2]
+    prompt: >-
+      A 1D pre-activation residual block computes $y = x + \mathcal{F}(x)$ with $\mathcal{F}(x) = w_2\,\mathrm{ReLU}(w_1 x)$, weights $w_1 = -0.5$ and $w_2 = 0.8$, input $x = 4$, and upstream gradient $\frac{\partial L}{\partial y} = 3$. Compute $y$ and $\frac{\partial L}{\partial x}$ for both the residual block and its plain twin $y_{\mathrm{plain}} = \mathcal{F}(x)$.
+    answer: >-
+      Residual block: $y = 4,\; \frac{\partial L}{\partial x} = 3$. Plain twin: $y_{\mathrm{plain}} = 0,\; \frac{\partial L}{\partial x} = 0$.
+    solution:
+      - kind: substitution
+        text: >-
+          Inside the branch: $w_1 x = (-0.5)(4) = -2 < 0$, so $\mathrm{ReLU}(-2) = 0$, $\mathcal{F}(4) = 0$, and $\frac{\partial \mathcal{F}}{\partial x} = 0$ (the ReLU neuron is inactive).
+      - kind: manipulation
+        text: >-
+          For the residual block: $y = x + 0 = 4$ and $\frac{\partial L}{\partial x} = \frac{\partial L}{\partial y}\left(1 + \frac{\partial \mathcal{F}}{\partial x}\right) = 3(1 + 0) = 3$.
+      - kind: manipulation
+        text: >-
+          For the plain twin: $y_{\mathrm{plain}} = 0$ and $\frac{\partial L}{\partial x} = 3 \times 0 = 0$ — the dead ReLU completely blocks gradient flow to all earlier layers.
+      - kind: result
+        text: >-
+          Residual: $y = 4,\; \partial L/\partial x = 3$; Plain: $y_{\mathrm{plain}} = 0,\; \partial L/\partial x = 0$. Even a dead branch cannot kill the $+1$ shortcut highway.
+
+  - id: W-5.1-03
+    level: basic
+    objectives: [OBJ-5.1-3]
+    prompt: >-
+      A BatchNorm channel receives the training mini-batch $x = [1, 1, 9, 9]$ with $\gamma = 3$, $\beta = 2$, $\epsilon = 0$, initial running stats $\bar{\mu}_0 = 0, \bar{\sigma}_0^2 = 1$, and momentum $\alpha = 0.2$. Compute the training outputs $y$ and the updated running statistics $\bar{\mu}_1, \bar{\sigma}_1^2$ (using the unbiased batch variance for $\bar{\sigma}_1^2$).
+    answer: >-
+      $y = [-1, -1, 5, 5]$, $\bar{\mu}_1 = 1.0$, and $\bar{\sigma}_1^2 = \frac{76}{15} \approx 5.0667$.
+    solution:
+      - kind: formula
+        text: >-
+          $\mu = \frac{1}{m}\sum x_i$, $\sigma^2 = \frac{1}{m}\sum(x_i - \mu)^2$, $\hat{x}_i = (x_i - \mu)/\sigma$, and $y_i = \gamma \hat{x}_i + \beta$.
+      - kind: substitution
+        text: >-
+          $\mu = (1 + 1 + 9 + 9)/4 = 5$. Deviations are $[-4, -4, +4, +4]$, so $\sigma^2 = (16 + 16 + 16 + 16)/4 = 16$ and $\sigma = 4$. Hence $\hat{x} = [-1, -1, +1, +1]$ and $y = 3\hat{x} + 2 = [-1, -1, 5, 5]$.
+      - kind: substitution
+        text: >-
+          The unbiased variance is $s^2 = \frac{4}{3}(16) = \frac{64}{3}$. Updating running stats with $\alpha = 0.2$: $\bar{\mu}_1 = 0.8(0) + 0.2(5) = 1.0$ and $\bar{\sigma}_1^2 = 0.8(1) + 0.2\left(\frac{64}{3}\right) = \frac{12 + 64}{15} = \frac{76}{15} \approx 5.0667$.
+      - kind: result
+        text: >-
+          $y = [-1, -1, 5, 5]$, $\bar{\mu}_1 = 1.0$, $\bar{\sigma}_1^2 \approx 5.0667$.
+
+  - id: W-5.1-04
+    level: mid
+    qualitative: true
+    objectives: [OBJ-5.1-3]
+    prompt: >-
+      Suppose a linear or convolutional layer computes $u = W a + b$ and immediately passes $u$ into a Batch Normalization layer. Prove algebraically that the bias $b$ has zero effect on the BatchNorm output $y$ and receives identically zero gradient $\partial L / \partial b = 0$ during training.
+    answer: >-
+      Adding $b$ shifts every $u_i$ and the batch mean $\mu$ by the exact same $+b$, so $u_i - \mu$ cancels $b$ identically and $\partial L/\partial b = \sum_{j=1}^m \partial L/\partial u_j = 0$.
+    solution:
+      - kind: formula
+        text: >-
+          Write $u_i = v_i + b$ where $v_i = (W a_i)_c$. The channel mean is $\mu_u = \frac{1}{m}\sum_{i=1}^m (v_i + b) = \mu_v + b$.
+      - kind: manipulation
+        text: >-
+          Subtracting the mean cancels $b$ identically: $u_i - \mu_u = (v_i + b) - (\mu_v + b) = v_i - \mu_v$. Consequently $\sigma_u^2 = \sigma_v^2$, $\hat{u}_i = \hat{v}_i$, and $y_i = \gamma \hat{v}_i + \beta$ is independent of $b$.
+      - kind: manipulation
+        text: >-
+          In backpropagation, $\frac{\partial L}{\partial b} = \sum_{j=1}^m \frac{\partial L}{\partial u_j} \cdot \frac{\partial u_j}{\partial b} = \sum_{j=1}^m \frac{\partial L}{\partial u_j} = 0$, matching the BatchNorm zero-sum input gradient identity.
+      - kind: result
+        text: >-
+          $b$ cancels in both forward and backward passes, which is why pre-BN layers drop their bias and let BatchNorm's $\beta$ learn the shift.
+
+  - id: W-5.1-05
+    level: mid
+    objectives: [OBJ-5.1-3]
+    prompt: >-
+      A BatchNorm channel has $m = 4$, inputs $x = [1, 1, 9, 9]$ ($\hat{x} = [-1, -1, +1, +1]$, $\sigma = 4$), $\gamma = 4$, $\epsilon = 0$, and receives upstream gradient $g = \partial L/\partial y = [2, -2, 6, 2]$. Compute $\partial L/\partial \beta$, $\partial L/\partial \gamma$, and the coupled input gradient $\partial L/\partial x$, and verify that $\sum_j \partial L/\partial x_j = 0$.
+    answer: >-
+      $\partial L/\partial \beta = 8$, $\partial L/\partial \gamma = 8$, and $\partial L/\partial x = [+2, -2, +2, -2]$ (sum $= 0$).
+    solution:
+      - kind: formula
+        text: >-
+          $\frac{\partial L}{\partial \beta} = \sum_i g_i$, $\frac{\partial L}{\partial \gamma} = \sum_i g_i \hat{x}_i$, and $\frac{\partial L}{\partial x_j} = \frac{\gamma}{m\sigma}\left(m g_j - \frac{\partial L}{\partial \beta} - \hat{x}_j \frac{\partial L}{\partial \gamma}\right)$.
+      - kind: substitution
+        text: >-
+          $\frac{\partial L}{\partial \beta} = 2 - 2 + 6 + 2 = 8$, and $\frac{\partial L}{\partial \gamma} = 2(-1) + (-2)(-1) + 6(1) + 2(1) = -2 + 2 + 6 + 2 = 8$.
+      - kind: substitution
+        text: >-
+          Prefactor $\frac{\gamma}{m\sigma} = \frac{4}{4 \times 4} = \frac{1}{4}$. Thus:
+          $\partial L/\partial x_1 = \frac{1}{4}(8 - 8 - (-1)(8)) = +2$;
+          $\partial L/\partial x_2 = \frac{1}{4}(-8 - 8 - (-1)(8)) = -2$;
+          $\partial L/\partial x_3 = \frac{1}{4}(24 - 8 - (1)(8)) = +2$;
+          $\partial L/\partial x_4 = \frac{1}{4}(8 - 8 - (1)(8)) = -2$.
+      - kind: result
+        text: >-
+          $\partial L/\partial \beta = 8$, $\partial L/\partial \gamma = 8$, $\partial L/\partial x = [+2, -2, +2, -2]$, with exact sum $2 - 2 + 2 - 2 = 0$.
+
+  - id: W-5.1-06
+    level: mid
+    objectives: [OBJ-5.1-4]
+    prompt: >-
+      Compare the weight counts (ignoring biases) of two ImageNet 1000-class classifier heads attached to a $7 \times 7 \times 512$ convolutional feature map:
+      (a) ResNet-18's Global Average Pooling followed by one linear layer ($512 \to 1000$).
+      (b) VGG-16's flattened dense head ($7\cdot 7\cdot 512 \to 4096 \to 4096 \to 1000$).
+      By what factor does GAP shrink the classifier head?
+    answer: >-
+      ResNet-18 head: $512{,}000$ weights; VGG-16 head: $123{,}633{,}664$ weights — GAP reduces head weights by over $241\times$.
+    solution:
+      - kind: given
+        text: >-
+          The flattened vector size is $7 \times 7 \times 512 = 25{,}088$, while GAP reduces it to $512$ with $0$ parameters.
+      - kind: substitution
+        text: >-
+          ResNet-18 GAP head weights: $512 \times 1000 = 512{,}000$.
+      - kind: substitution
+        text: >-
+          VGG-16 dense head weights: $25{,}088 \times 4096 + 4096 \times 4096 + 4096 \times 1000 = 102{,}760{,}448 + 16{,}777{,}216 + 4{,}096{,}000 = 123{,}633{,}664$.
+      - kind: result
+        text: >-
+          Ratio: $123{,}633{,}664 / 512{,}000 \approx 241.5\times$ fewer weights with GAP, eliminating over $123$ million dense parameters.
+
+  - id: W-5.1-07
+    level: mid
+    qualitative: true
+    objectives: [OBJ-5.1-1, OBJ-5.1-4]
+    prompt: >-
+      On CIFAR-10, He et al. compared Option (A) zero-padding shortcuts against Option (B) $1\times 1$ projection shortcuts and Option (C) $1\times 1$ projections on *every* block. Why was Option (A) scientifically essential even though Option (B) scored slightly higher?
+    answer: >-
+      Option (A) adds zero parameters relative to the plain twin, proving that solving the degradation problem comes from the identity shortcut's optimization highway rather than from extra projection weights.
+    solution:
+      - kind: reasoning
+        text: >-
+          If only Option (B) or (C) were tested, a sceptic could argue that the ResNet beat the plain network because the $1\times 1$ projection matrices added extra trainable weights and capacity.
+      - kind: reasoning
+        text: >-
+          Option (A) uses stride-2 subsampling and zero-padding, adding strictly $0$ trainable parameters so the plain and residual networks have identical parameter counts. Because Option (A) already eliminates degradation and matches Option (B) closely, the identity highway — not extra weights — is the true mechanism.
+      - kind: result
+        text: >-
+          Option (A) isolates the optimization benefit of skip connections at strictly equal parameter count.
+
+  - id: W-5.1-08
+    level: bagrut
+    objectives: [OBJ-5.1-2]
+    prompt: >-
+      Consider an unnormalised residual stack $x_{\ell+1} = x_\ell + \mathcal{F}_\ell(x_\ell)$ (no BatchNorm). Assume $x_0$ and every residual branch $\mathcal{F}_\ell(x_\ell)$ are mutually uncorrelated with zero mean and equal variance $\mathrm{Var}(\mathcal{F}_\ell) = \mathrm{Var}(x_0) = v_0$. Compute $\mathrm{Var}(x_L)$ after $L$ blocks, and explain two ways to prevent activation variance from blowing up at $L = 100$.
+    answer: >-
+      $\mathrm{Var}(x_L) = (1 + L)\,v_0$; growth is controlled either by BatchNorm inside every branch (or pre-activation) or by scaling each residual branch by $1/\sqrt{L}$ (or zero-initialising the final BN $\gamma = 0$ in each block).
+    solution:
+      - kind: law
+        text: >-
+          Unrolling gives $x_L = x_0 + \sum_{i=0}^{L-1} \mathcal{F}_i(x_i)$. For uncorrelated zero-mean random variables, variances add.
+      - kind: manipulation
+        text: >-
+          $\mathrm{Var}(x_L) = \mathrm{Var}(x_0) + \sum_{i=0}^{L-1} \mathrm{Var}(\mathcal{F}_i) = v_0 + L v_0 = (1 + L)\,v_0$. At $L = 100$, the variance grows $101\times$ (standard deviation $> 10\times$).
+      - kind: reasoning
+        text: >-
+          Fix 1: insert BatchNorm inside each block (re-normalising every branch's input to unit variance so branches do not explode). Fix 2: scale each branch output by $\alpha = 1/\sqrt{L}$ (giving $\mathrm{Var}(x_L) = 2v_0$ for any $L$) or initialise the last BN scale $\gamma = 0$ in each block (Fixup / zero-gamma init) so blocks start as exact identities.
+      - kind: result
+        text: >-
+          $\mathrm{Var}(x_L) = (1 + L)\,v_0$; BatchNorm or $1/\sqrt{L}$ branch scaling prevents variance growth with depth.
+
+  - id: W-5.1-09
+    level: bagrut
+    objectives: [OBJ-5.1-5]
+    prompt: >-
+      An unraveled ResNet stage has $n = 20$ identical residual blocks ($2^{20} = 1{,}048{,}576$ total paths).
+      (a) How many paths have length $k = 0$, $k = 1$, $k = 2$, and peak length $k = 10$?
+      (b) If $3$ blocks are deleted at test time without retraining, what fraction and exact count of paths remain completely intact?
+    answer: >-
+      (a) $1,\; 20,\; 190$, and $184{,}756$ at $k = 10$. (b) $\frac{1}{8} = 12.5\%$, which is still $2^{17} = 131{,}072$ intact paths.
+    solution:
+      - kind: formula
+        text: >-
+          Paths of length $k$ equal $\binom{n}{k} = \frac{n!}{k!(n-k)!}$; deleting $d$ blocks leaves $2^{n-d}$ intact paths.
+      - kind: substitution
+        text: >-
+          For $n = 20$: $\binom{20}{0} = 1$, $\binom{20}{1} = 20$, $\binom{20}{2} = \frac{20 \times 19}{2} = 190$, and $\binom{20}{10} = 184{,}756$ ($\approx 17.6\%$ of all paths).
+      - kind: substitution
+        text: >-
+          Deleting $d = 3$ blocks leaves $2^{20-3} = 2^{17} = 131{,}072$ intact paths, a surviving fraction of $2^{-3} = \frac{1}{8} = 12.5\%$ (compared to $0\%$ in a plain network after deleting even $1$ block).
+      - kind: result
+        text: >-
+          Counts: $1, 20, 190, 184{,}756$; after $3$ deletions, $131{,}072$ paths ($12.5\%$) remain completely intact.
+
+  - id: W-5.1-10
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-5.1-3, OBJ-5.1-5]
+    prompt: >-
+      Synthesise three post-2015 research findings about Batch Normalization:
+      (1) Ioffe & Szegedy's (2015) original internal covariate shift hypothesis,
+      (2) Santurkar et al.'s (2018) loss-landscape smoothing experiment, and
+      (3) Yang et al.'s (2019) mean-field gradient-explosion theorem for deep plain networks.
+      How do all three fit together when designing a 100-layer CNN?
+    answer: >-
+      BatchNorm speeds up training mainly by smoothing the loss landscape (not by eliminating internal covariate shift), yet in deep plain networks without skips it causes backward gradients to explode exponentially toward the input — so a 100-layer CNN needs *both* BatchNorm and identity skip connections.
+    solution:
+      - kind: reasoning
+        text: >-
+          (1) Ioffe & Szegedy proposed that keeping each layer's input distribution steady (reducing internal covariate shift) explained BN's $14\times$ speedup.
+      - kind: reasoning
+        text: >-
+          (2) Santurkar et al. injected deliberate covariate shift *after* BN and still observed fast training; they proved BN makes the loss and its gradients far more Lipschitz-smooth, enabling much larger stable learning rates.
+      - kind: reasoning
+        text: >-
+          (3) Yang et al. proved that in deep plain networks with BN (no skips), backward gradient norms grow exponentially toward the input ($>1000\times$ at 34 layers), causing degradation; adding skip connections breaks that exponential chain.
+      - kind: result
+        text: >-
+          BN smooths local optimization and keeps forward scales bounded, while residual shortcuts prevent BN's backward gradient explosion across depth: together they make 100+ layer networks trainable.
+
+challenge:
+  - id: W-5.1-c1
+    stars: 1
+    objectives: [OBJ-5.1-2]
+    prompt: >-
+      **Pre-activation vs post-activation ReLU on the shortcut path.** Compare the original ResNet-v1 block $x_{\ell+1} = \mathrm{ReLU}(x_\ell + \mathcal{F}_\ell(x_\ell))$ against the pre-activation ResNet-v2 block $x_{\ell+1} = x_\ell + \mathcal{F}_\ell(\mathrm{ReLU}(\mathrm{BN}(x_\ell)))$. Derive $\frac{\partial x_L}{\partial x_\ell}$ for both across $L - \ell$ blocks, explain why post-addition ReLU introduces multiplicative gating on the identity highway, and show why ResNet-v2 enabled training a 1,001-layer CIFAR-10 network.
+    answer: >-
+      Post-addition ReLU multiplies the backward highway by a chain of binary masks $\prod_{i=\ell}^{L-1} D_i$ (zeroing the highway whenever $x_i + \mathcal{F}_i(x_i) < 0$), whereas pre-activation keeps the shortcut strictly linear so $\frac{\partial x_L}{\partial x_\ell} = I + \frac{\partial}{\partial x_\ell}\sum_{i=\ell}^{L-1}\mathcal{F}_i$ holds with an exact unblocked $+I$ across 1,001 layers.
+    solution:
+      - kind: law
+        text: >-
+          Write the Jacobian of $\mathrm{ReLU}(z)$ as the diagonal binary mask $D = \mathrm{diag}(\mathbf{1}_{z > 0})$.
+      - kind: manipulation
+        text: >-
+          For ResNet-v1 ($x_{i+1} = \mathrm{ReLU}(x_i + \mathcal{F}_i(x_i))$), each step Jacobian is $\frac{\partial x_{i+1}}{\partial x_i} = D_i\left(I + \frac{\partial \mathcal{F}_i}{\partial x_i}\right)$. Multiplying from $\ell$ to $L - 1$ gives a direct shortcut term $\prod_{i=\ell}^{L-1} D_i$: any negative sum $z_i < 0$ zeros out that channel's highway completely.
+      - kind: manipulation
+        text: >-
+          For ResNet-v2 ($x_{i+1} = x_i + \mathcal{F}_i(\mathrm{ReLU}(\mathrm{BN}(x_i)))$), moving BN and ReLU inside $\mathcal{F}_i$ leaves the addition untouched: $x_L = x_\ell + \sum_{i=\ell}^{L-1}\mathcal{F}_i(\mathrm{ReLU}(\mathrm{BN}(x_i)))$, so $\frac{\partial x_L}{\partial x_\ell} = I + \frac{\partial}{\partial x_\ell}\sum_{i=\ell}^{L-1}\mathcal{F}_i$ has an exact, unblocked $+I$ at every depth.
+      - kind: limit
+        text: >-
+          Limit check: when all pre-addition sums are strictly positive ($D_i = I$), ResNet-v1 reduces to the same $+I$ highway as ResNet-v2; as depth $L \to 1000$, however, the probability that any channel stays strictly positive through all post-ReLUs drops sharply, explaining why ResNet-v2 dramatically outperformed ResNet-v1 at 1,001 layers.
+      - kind: result
+        text: >-
+          Pre-activation removes the multiplicative $\prod D_i$ gate from the shortcut, giving a pure $+I$ identity highway across 1,001 layers.
+    source:
+      name: He, Zhang, Ren & Sun, Identity Mappings in Deep Residual Networks (ECCV)
+      year: 2016
+      problem: Section 2 & 4, Analysis of Deep Residual Networks and Pre-activation Identity Shortcuts
+      url: https://arxiv.org/abs/1603.05027
+      verified: '2026-12-04'
+      adapted: true
+
+  - id: W-5.1-c2
+    stars: 2
+    objectives: [OBJ-5.1-3]
+    prompt: >-
+      **Deriving the BatchNorm Jacobian and proving scale invariance of the backward pass.** For a single channel with $m$ activations $x_1, \dots, x_m$, $\mu = \frac{1}{m}\sum x_k$, $\sigma^2 = \frac{1}{m}\sum(x_k - \mu)^2$, and $\hat{x}_i = (x_i - \mu)/\sqrt{\sigma^2 + \epsilon}$:
+      (a) Differentiate $\hat{x}_i$ with respect to $x_j$ from first principles to prove $\frac{\partial \hat{x}_i}{\partial x_j} = \frac{1}{\sqrt{\sigma^2 + \epsilon}}\left(\delta_{ij} - \frac{1}{m} - \frac{\hat{x}_i\hat{x}_j}{m}\right)$ (for $\epsilon = 0$, or with $\frac{\sigma^2}{\sigma^2+\epsilon}$ inside the last term when $\epsilon > 0$).
+      (b) Using $\epsilon = 0$, prove that rescaling the entire input vector $x \mapsto a\,x$ (for any $a > 0$) leaves $y$ invariant and scales the input gradient $\partial L/\partial x$ by exactly $1/a$.
+    answer: >-
+      Differentiating $\mu$ and $\sigma^2$ yields $\frac{\partial \hat{x}_i}{\partial x_j} = \frac{1}{\sqrt{\sigma^2 + \epsilon}}\left(\delta_{ij} - \frac{1}{m} - \frac{\hat{x}_i\hat{x}_j}{m}\right)$ (exact at $\epsilon = 0$); under $x \mapsto a x$ ($a > 0$), $\hat{x}$ and $y$ are invariant while $\sigma \mapsto a\sigma$, so $\frac{\partial L}{\partial (a x)} = \frac{1}{a}\frac{\partial L}{\partial x}$.
+    solution:
+      - kind: law
+        text: >-
+          Use $\frac{\partial \mu}{\partial x_j} = \frac{1}{m}$ and $\frac{\partial \sigma^2}{\partial x_j} = \frac{2}{m}(x_j - \mu)$ (since $\sum_k (x_k - \mu) = 0$ cancels the $-\frac{1}{m}$ cross-term).
+      - kind: manipulation
+        text: >-
+          Let $s = \sqrt{\sigma^2 + \epsilon}$. Differentiating $\hat{x}_i = (x_i - \mu)s^{-1}$ by the product rule gives $\frac{\partial \hat{x}_i}{\partial x_j} = \frac{\delta_{ij} - 1/m}{s} - \frac{x_i - \mu}{2 s^3}\cdot \frac{2}{m}(x_j - \mu) = \frac{1}{s}\left(\delta_{ij} - \frac{1}{m} - \frac{(x_i - \mu)(x_j - \mu)}{m s^2}\right) = \frac{1}{s}\left(\delta_{ij} - \frac{1}{m} - \frac{\hat{x}_i\hat{x}_j}{m}\right)$.
+      - kind: manipulation
+        text: >-
+          Contracting with $g_i = \partial L/\partial y_i$ and $\partial y_i/\partial \hat{x}_i = \gamma$ yields $\frac{\partial L}{\partial x_j} = \frac{\gamma}{m s}\left(m g_j - \sum_i g_i - \hat{x}_j\sum_i g_i \hat{x}_i\right)$.
+      - kind: manipulation
+        text: >-
+          Under $x \mapsto a x$ ($a > 0$, $\epsilon = 0$): $\mu \mapsto a\mu$, $\sigma \mapsto a\sigma$, so $\hat{x}_i = (a x_i - a\mu)/(a\sigma)$ and $y_i$ are unchanged, meaning $g_i$ is unchanged. Only $s = \sigma$ multiplies by $a$ in the denominator of $\partial L/\partial x_j$, so $\partial L/\partial (ax) = \frac{1}{a}\,\partial L/\partial x$.
+      - kind: limit
+        text: >-
+          Limit check: as $a \to \infty$ (huge pre-BN weights $W$), the gradient shrinks as $1/a$, automatically self-stabilising weight growth (and as $a \to 1$, the gradient is unchanged).
+      - kind: result
+        text: >-
+          $\frac{\partial \hat{x}_i}{\partial x_j} = \frac{1}{\sqrt{\sigma^2 + \epsilon}}\left(\delta_{ij} - \frac{1}{m} - \frac{\hat{x}_i\hat{x}_j}{m}\right)$, and rescaling $x \mapsto a x$ scales $\partial L/\partial x$ by $1/a$, preventing runaway weight growth.
+    source:
+      name: Ioffe & Szegedy, Batch Normalization (ICML)
+      year: 2015
+      problem: Section 3.1 & 3.3, BatchNorm Backpropagation and Scale-Invariant Weight Updates
+      url: https://arxiv.org/abs/1502.03167
+      verified: '2026-12-04'
+      adapted: true

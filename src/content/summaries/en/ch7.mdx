@@ -1,0 +1,49 @@
+---
+lang: en
+chapter: 7
+title: 'Module 07 in one page: LSTM and the Constant Error Carousel'
+---
+
+## The big idea
+
+An Elman RNN rewrites its entire hidden state through $W_{hh}$ and $\tanh$ at every step, trapping long-range gradients behind repeated matrix powers. An LSTM replaces overwriting with an **additive memory ledger** $c_t = f_t \odot c_{t-1} + i_t \odot g_t$ guarded by learned sigmoid gates. Walking backwards along $c_t$ multiplies the error only by the forget gates $\prod f_k$ — the **Constant Error Carousel** — preserving gradients across hundreds of steps when initialised open ($b_f > 0$) and protected from internal state drift ($b_i < 0$).
+
+## What to remember
+
+<Formula tex="z^{\langle t\rangle} = x^{\langle t\rangle} W_x + h^{\langle t-1\rangle} W_h + b, \qquad i_t = \sigma(z_i),\;\; f_t = \sigma(z_f),\;\; g_t = \tanh(z_g),\;\; o_t = \sigma(z_o)" label="LSTM gate pre-activations and activations" />
+
+<Formula tex="c_t = f_t \odot c_{t-1} + i_t \odot g_t, \qquad h_t = o_t \odot \tanh(c_t)" label="Additive cell ledger and gated readout" />
+
+<Formula tex="\frac{\partial L}{\partial c_t} = \frac{\partial L}{\partial c_{t+1}} \odot f_{t+1} + \frac{\partial L}{\partial h_t} \odot o_t \odot \big(1 - \tanh^2(c_t)\big), \qquad \frac{\partial c_t}{\partial c_{t-1}} = f_t" label="Cell backward pass and Constant Error Carousel" />
+
+<Formula tex="\tau(b_f) = \frac{1}{1 - \sigma(b_f)} = 1 + e^{b_f}" label="Characteristic initial memory timescale" />
+
+<Formula tex="P_{\mathrm{LSTM}} = 4H(D + H + 1) = 4\,P_{\mathrm{RNN}}" label="Recurrent parameter count (LSTM vs RNN)" />
+
+- **Ledger vs readout:** $c_t$ is the unprotected additive memory ledger; $h_t = o_t \odot \tanh(c_t)$ is the squashed readout exposed to downstream layers and the next step's gates. See <LessonLink id="7.1" anchor="lstm-equations">the four gates and state equations</LessonLink>.
+- **1997 cell-only gradient:** dropping $dh_{\mathrm{next}} = dz^{\langle t+1\rangle} W_h^{\top}$ leaves only $\operatorname{diag}(\prod f_k)$ with $0 < \prod f_k \le 1$, so the cell-only path can fade but never explode. See <LessonLink id="7.1" anchor="cell-only-1997">the 1997 cell-only gradient</LessonLink>.
+- **Two biases, two jobs:** $b_f > 0$ opens the carousel ($\tau = 1 + e^{b_f}$); $b_i < 0$ shuts out distractor noise so $|c_t|$ does not drift into $\tanh$ saturation. See <LessonLink id="7.1" anchor="gate-biases">gate-bias initialisation</LessonLink>.
+
+## Common mistakes
+
+- **"An LSTM can never suffer from vanishing gradients."** False: along the cell, the gradient multiplies by $\prod f_k$. At $b_f = 1$, $0.73^{79} \approx 2 \times 10^{-11}$, and truncated BPTT at horizon $K$ stops gradients beyond $K$ completely. See <LessonLink id="7.1" anchor="carousel">the Constant Error Carousel</LessonLink>.
+- **"Setting $f_t = 0$ or $b_f = 0$ means forget nothing."** Backwards: $f_t$ multiplies $c_{t-1}$ directly, so $f_t = 0$ erases $100\%$, $f_t = 1$ keeps $100\%$, and $b_f = 0$ gives $\sigma(0) = 0.5$ ($\tau = 2$ steps). See <LessonLink id="7.1" anchor="gate-biases">gate-bias initialisation</LessonLink>.
+- **"The 1997 cell-only gradient can still explode like an RNN."** False: cutting $W_h^{\top}$ leaves only sigmoid products $0 < \prod f_k \le 1$; every spike in full LSTM BPTT enters through $dz^{\langle t+1\rangle} W_h^{\top}$.
+- **"Confusing $h_t$ with the long-term memory $c_t$."** $c_t$ carries the additive carousel; $h_t = o_t \odot \tanh(c_t)$ is the filtered readout.
+- **"Swapping an $H$-unit RNN for an $H$-cell LSTM keeps the parameter budget fixed."** An LSTM has $4\times$ the recurrent parameters per unit ($4H(D+H+1)$); matching a $256$-unit Shakespeare RNN requires only $H = 122$ LSTM cells. See <LessonLink id="7.1" anchor="parameter-budget">parameter budgets</LessonLink>.
+
+## How to solve
+
+1. **Separate the two states immediately:** track $c_t$ along the additive update and $h_t = o_t \odot \tanh(c_t)$ at the readout.
+2. **Accumulate both future gradients in BPTT:** $dh_t$ combines $dH_t$ and $dz^{\langle t+1\rangle} W_h^{\top}$ (unless `cell_only=True`), and $dc_t$ combines $dc_{t+1} \odot f_{t+1}$ with $dh_t \odot o_t (1 - \tanh^2 c_t)$.
+3. **Convert between bias and horizon cleanly:** use $\tau = 1 + e^{b_f}$, $\sigma(b_f) = 1 - 1/\tau$, and $\sigma(b_f)^T \approx e^{-T/\tau}$ for large $b_f$.
+4. **Match total parameter budgets fairly:** include all four blocks $4H(D + H + 1)$ plus any output head $HV + V$ before comparing RNN and LSTM accuracy or perplexity.
+5. **Check limits every time:** test $f_t \to 1$ (1997 forget-free cell), $f_t \to 0$ (instant reset), $b_i \to -\infty$ (zero drift), and $|c_t| \to \infty$ ($\tanh$ saturation).
+
+## Checklist before an exam
+
+- I can write all four gate equations, $c_t = f_t \odot c_{t-1} + i_t \odot g_t$, and $h_t = o_t \odot \tanh(c_t)$, and trace a numerical step by hand.
+- I can derive $dc_t$, $(dz_i, dz_f, dz_g, dz_o)$, and the carousel product $\prod f_k$ without multiplying by $W_h^{\top}$.
+- I can prove why Hochreiter & Schmidhuber's 1997 cell-only gradient satisfies $0 < \prod f_k \le 1$ and explain how frozen-$h$ finite differences verify it.
+- I can derive $\tau(b_f) = 1 + e^{b_f}$, size $b_f$ for a target lag $T$, and explain why $b_i < 0$ prevents internal state drift.
+- I can compute exact RNN vs LSTM parameter counts ($4\times$ per width), match budgets via a quadratic equation, and explain why Tiny Shakespeare plateaus at the truncated BPTT horizon $L = 64$.

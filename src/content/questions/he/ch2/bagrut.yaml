@@ -1,0 +1,325 @@
+# שאלות מבחן למודול 02 (25 נקודות כל אחת, ≥ 13 נקודות פתוחות, סעיף אחרון פתוח עם בדיקת גבולות).
+# מזהים ומבנה תואמים במדויק לקובץ src/content/questions/en/ch2/bagrut.yaml.
+lang: he
+chapter: 2
+questions:
+  - id: Q-2-bagrut-1
+    type: bagrut
+    title: >-
+      שיפועי אקטיבציה ותקרת הגרדיאנט הנעלם
+    prompt: >-
+      לרשת קדימה בת $L$ שכבות יש משקולות בסדר גודל יחידה ($\lVert W^{(\ell)} \rVert \approx 1$), ובכל שכבה נסתרת מופעלת אותה פונקציית אקטיבציה סקלרית $\phi$.
+    parts:
+      - label: א
+        type: numeric
+        points: 5
+        objectives: [OBJ-2.1-1]
+        prompt: >-
+          מהו הערך המרבי הגלובלי של נגזרת הסיגמואיד $\sigma'(z) = \sigma(z)(1 - \sigma(z))$ על פני כל $z \in \R$?
+        answer: 0.25
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          ב-$z = 0$ מתקיים $\sigma(0) = 0.5$, ולכן $\sigma'(0) = 0.5 \times 0.5 = 0.25$.
+        wrongFeedback: >-
+          חשבו את $p(1 - p)$ במקסימום $p = \sigma(0) = 0.5$.
+        commonWrong:
+          - value: 1
+            feedback: >-
+              $1$ הוא שיפוע השיא של $\tanh$ ושל ReLU פעילה, לא של סיגמואיד — שיפוע הסיגמואיד לעולם אינו עולה על $0.25$.
+            misconception: MC-sigmoid-no-vanish
+      - label: ב
+        type: mc
+        points: 5
+        objectives: [OBJ-2.1-1]
+        prompt: >-
+          נניח שכל $10$ השכבות הנסתרות משתמשות בסיגמואיד וכל יחידה נשארת קרובה ל-$z = 0$ (ללא רוויה בזנבות). מה קורה לגרדיאנט שמגיע לשכבה $1$?
+        choices:
+          - text: >-
+              הוא עדיין מתכווץ לפחות פי $(1/4)^{10} \approx 9.5 \times 10^{-7}$, מה שגורם לגרדיאנטים נעלמים חמורים.
+            correct: true
+            feedback: >-
+              נכון: גם ללא שום רוויה, כפל של $10$ גורמים הקטנים או שווים ל-$1/4$ מכווץ את הגרדיאנט ביותר מפי מיליון.
+          - text: >-
+              הוא מגיע בעוצמה מלאה ($\approx 1$) כי היחידות אינן רוויות.
+            feedback: >-
+              סיגמואיד לא רוויה עדיין בעלת שיפוע של לכל היותר $1/4$, כך ש-$10$ שכבות מכווצות את האות פי $4^{10} > 10^6$.
+            misconception: MC-sigmoid-no-vanish
+          - text: >-
+              הוא מתפוצץ מעריכית פי $4^{10}$ כי כל שכבה מכפילה ב-$4$.
+            feedback: >-
+              $\sigma'(0) = 1/4 < 1$, ולכן הוא מקטין את הגרדיאנט ולא מגביר אותו.
+          - text: >-
+              הוא מתאפס זהותית בשכבה $9$ כי $\sigma'(0) = 0$.
+            feedback: >-
+              $\sigma'(0) = 0.25 > 0$; הגרדיאנט דועך מעריכית לעבר אפס ולא קופץ לאפס מדויק בשכבה $9$.
+      - label: ג
+        type: open
+        points: 15
+        objectives: [OBJ-2.1-1]
+        prompt: >-
+          הוכיחו ש-$\sigma'(z) = \sigma(z)(1 - \sigma(z)) \le \tfrac{1}{4}$ לכל $z \in \R$, גזרו את חסם ההנחתה ל-$L$ שכבות סיגמואיד לעומת ReLU פעילה ($\mathrm{ReLU}'(z) = \mathbf{1}[z > 0]$), ובדקו את שני הגבולות $|z| \to \infty$ ו-$L \to \infty$.
+        solution:
+          - kind: law
+            text: >-
+              גוזרים $\sigma(z) = (1 + e^{-z})^{-1}$: מתקבל $\sigma'(z) = \frac{e^{-z}}{(1 + e^{-z})^2} = \frac{1}{1 + e^{-z}}\left(1 - \frac{1}{1 + e^{-z}}\right) = \sigma(z)(1 - \sigma(z))$.
+          - kind: manipulation
+            text: >-
+              נסמן $p = \sigma(z) \in (0, 1)$. השלמה לריבוע נותנת $p(1 - p) = \tfrac{1}{4} - \left(p - \tfrac{1}{2}\right)^2 \le \tfrac{1}{4}$, עם שוויון אם ורק אם $p = \tfrac{1}{2}$ ($z = 0$).
+          - kind: manipulation
+            text: >-
+              לפי כלל השרשרת על פני $L$ שכבות, מכפלת שיפועי האקטיבציה מקיימת $\prod_{\ell=1}^L \sigma'(z^{(\ell)}) \le (1/4)^L = 4^{-L}$. עבור ReLU פעילה ($z^{(\ell)} > 0$), $\mathrm{ReLU}'(z^{(\ell)}) = 1$ בכל שכבה, כך ש-$\prod_{\ell=1}^L \mathrm{ReLU}'(z^{(\ell)}) = 1^L = 1$.
+          - kind: limit
+            text: >-
+              בדיקת גבולות: כאשר $|z| \to \infty$, $\sigma(z) \to 0$ או $1$ ולכן $\sigma'(z) \to 0$ (רוויה בזנבות), בעוד עבור $z \to +\infty$, $\mathrm{ReLU}'(z) = 1$ אינה רוויה לעולם. כאשר העומק $L \to \infty$, $4^{-L} \to 0$ מעריכית בעוד ReLU פעילה שומרת על $1^L = 1$.
+          - kind: result
+            text: >-
+              $\sigma'(z) \le 1/4$ כופה הנחתה של לפחות $4^{-L}$ על פני $L$ שכבות סיגמואיד, בעוד ReLU פעילה שומרת על שיפוע יחידה $1^L = 1$.
+        rubric:
+          - text: >-
+              גוזרים $\sigma'(z) = \sigma(z)(1 - \sigma(z))$ ומוכיחים את החסם העליון $\le 1/4$ (בהשלמה לריבוע או בגזירה).
+            weight: 2
+          - text: >-
+              משווים את מכפלת כלל השרשרת $4^{-L}$ בסיגמואיד מול $1^L = 1$ ב-ReLU פעילה.
+          - text: >-
+              בודקים את שני הגבולות $|z| \to \infty$ (רוויה מול אי-רוויה) ו-$L \to \infty$.
+
+  - id: Q-2-bagrut-2
+    type: bagrut
+    title: >-
+      שימור שונות: גזירת אתחול קסבייר ואתחול הי
+    prompt: >-
+      התבוננו ברשת קדימה עמוקה עם הטיות אפס שבה לכל שכבה נסתרת רוחב $n_{\mathrm{in}} = 50$ ומשקולות בלתי תלויות $W_{ji}$ בעלות תוחלת אפס ושונות $\mathrm{Var}(W)$, המוזנת בקלטים בעלי תוחלת אפס ושונות $1$.
+    parts:
+      - label: א
+        type: numeric
+        points: 5
+        objectives: [OBJ-2.1-2]
+        prompt: >-
+          איזו סטיית תקן $\sigma_W$ קובע אתחול הי לשכבת ReLU בעלת מספר כניסות $n_{\mathrm{in}} = 50$?
+        answer: 0.2
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          בדיוק: $\sigma_W = \sqrt{2 / 50} = \sqrt{0.04} = 0.2$.
+        wrongFeedback: >-
+          חשבו $\sigma_W = \sqrt{2 / n_{\mathrm{in}}}$ עבור $n_{\mathrm{in}} = 50$.
+        commonWrong:
+          - value: 0.1414
+            feedback: >-
+              $0.1414 \approx \sqrt{1/50}$ הוא אתחול קסבייר, בלי גורם ה-$2$ של ReLU.
+            misconception: MC-he-equals-xavier
+      - label: ב
+        type: numeric
+        points: 5
+        objectives: [OBJ-2.1-2]
+        prompt: >-
+          אם מאתחלים בטעות רשת ReLU בת $6$ שכבות בעזרת אתחול קסבייר ($\mathrm{Var}(W) = 1 / n_{\mathrm{in}}$), באיזה גורם $\mathrm{Var}(z^{(0)}) / \mathrm{Var}(z^{(6)})$ קטנה שונות קדם-האקטיבציה לאורך כל $6$ השכבות?
+        answer: 64
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          נכון: תחת קסבייר כל שכבת ReLU מכפילה את השונות ב-$1/2$, כך שאחרי $6$ שכבות היא קטנה פי $2^6 = 64$.
+        wrongFeedback: >-
+          כל שכבת ReLU חוצה את השונות לשניים תחת קסבייר; העלו את $2$ בחזקת $6$.
+        commonWrong:
+          - value: 1
+            feedback: >-
+              רק אתחול *הי* משמר שונות ($= 1$) בשכבות ReLU; קסבייר מאבד גורם של $2$ בכל שכבה.
+            misconception: MC-he-equals-xavier
+      - label: ג
+        type: open
+        points: 15
+        objectives: [OBJ-2.1-2]
+        prompt: >-
+          החל מ-$z_j = \sum_{i=1}^{n_{\mathrm{in}}} W_{ji} a_i$, גזרו את נוסחת הרקורסיה לשונות $\mathrm{Var}(z_j) = n_{\mathrm{in}}\,\mathrm{Var}(W)\,\mathbb{E}[a^2]$, הסיקו גם את אתחול קסבייר ($\mathrm{Var}(W) = 1/n_{\mathrm{in}}$) לשכבות לינאריות/$\tanh$ וגם את אתחול הי ($\mathrm{Var}(W) = 2/n_{\mathrm{in}}$) לשכבות ReLU, ובדקו את הגבולות $n_{\mathrm{in}} \to \infty$ ו-$L \to \infty$.
+        solution:
+          - kind: law
+            text: >-
+              עבור משקולות בלתי תלויות בעלות תוחלת אפס $W_{ji}$ וקלטים $a_i$, מתקיים $\mathbb{E}[W_{ji} a_i] = 0$ ו-$\mathrm{Var}(W_{ji} a_i) = \mathbb{E}[W_{ji}^2]\,\mathbb{E}[a_i^2] = \mathrm{Var}(W)\,\mathbb{E}[a^2]$.
+          - kind: manipulation
+            text: >-
+              סכימת $n_{\mathrm{in}}$ איברים בלתי תלויים נותנת $\mathrm{Var}(z_j) = n_{\mathrm{in}}\,\mathrm{Var}(W)\,\mathbb{E}[a^2]$. לאקטיבציות סימטריות שכמעט לינאריות סביב אפס ($\tanh$ סביב $0$), $a \approx z$ ולכן $\mathbb{E}[a^2] \approx \mathrm{Var}(z^{(\ell-1)})$, מה שמחייב $n_{\mathrm{in}}\mathrm{Var}(W) = 1 \Rightarrow \mathrm{Var}(W) = 1/n_{\mathrm{in}}$ (קסבייר).
+          - kind: manipulation
+            text: >-
+              עבור ReLU על קדם-אקטיבציה $z$ סימטרי סביב אפס, החצי השלילי מאופס והחצי החיובי נשמר, ולכן $\mathbb{E}[\mathrm{ReLU}(z)^2] = \tfrac{1}{2}\mathbb{E}[z^2] = \tfrac{1}{2}\mathrm{Var}(z^{(\ell-1)})$. הדרישה $\mathrm{Var}(z^{(\ell)}) = \mathrm{Var}(z^{(\ell-1)})$ נותנת $\tfrac{1}{2} n_{\mathrm{in}}\mathrm{Var}(W) = 1 \Rightarrow \mathrm{Var}(W) = 2/n_{\mathrm{in}}$ (הי).
+          - kind: substitution
+            text: >-
+              עבור $n_{\mathrm{in}} = 50$: $\sigma_W^{\mathrm{Xavier}} = \sqrt{1/50} \approx 0.1414$ בעוד $\sigma_W^{\mathrm{He}} = \sqrt{2/50} = 0.2000$.
+          - kind: limit
+            text: >-
+              בדיקת גבולות: כאשר הרוחב $n_{\mathrm{in}} \to \infty$, $\sigma_W \propto 1/\sqrt{n_{\mathrm{in}}} \to 0$ כך שסכום $n_{\mathrm{in}}$ איברים נשאר $O(1)$ ואינו מתפוצץ; כאשר העומק $L \to \infty$, כל גורם סטייה $c \ne 1$ גדל או דועך כמו $c^L$, בעוד הי שומר על $c = 1$ כך ש-$1^L = 1$.
+          - kind: result
+            text: >-
+              $\mathrm{Var}(W) = 1/n_{\mathrm{in}}$ (קסבייר לאקטיבציות סימטריות) ו-$\mathrm{Var}(W) = 2/n_{\mathrm{in}}$ (הי ל-ReLU, המפצה על גורם האיפוס $1/2$).
+        rubric:
+          - text: >-
+              גוזרים $\mathrm{Var}(z_j) = n_{\mathrm{in}}\,\mathrm{Var}(W)\,\mathbb{E}[a^2]$ מאי-תלות ומתוחלת אפס.
+            weight: 2
+          - text: >-
+              מראים $\mathbb{E}[\mathrm{ReLU}(z)^2] = \tfrac{1}{2}\mathrm{Var}(z)$ ומסיקים גם קסבייר ($1/n_{\mathrm{in}}$) וגם הי ($2/n_{\mathrm{in}}$).
+            weight: 2
+          - text: >-
+              בודקים את שני הגבולות $n_{\mathrm{in}} \to \infty$ ו-$L \to \infty$.
+
+  - id: Q-2-bagrut-3
+    type: bagrut
+    title: >-
+      יציבות בנקיק ותיקון ההטיה בצעד 1 של Adam
+    prompt: >-
+      התבוננו בנקיק הדו-ממדי $f(x, y) = \tfrac{1}{2}x^2 + 10 y^2$, שהגרדיאנט שלו הוא $\nabla f(x, y) = (x, 20 y)$.
+    parts:
+      - label: א
+        type: numeric
+        points: 5
+        objectives: [OBJ-2.1-3]
+        prompt: >-
+          מהו קצב הלמידה המרבי המדויק $\eta_{\max}$ שעבורו SGD רגיל נשאר יציב לאורך ציר $y$ התלול?
+        answer: 0.1
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          לאורך $y$ מתקיים $y_{t+1} = (1 - 20\eta)y_t$, שיציב אם ורק אם $|1 - 20\eta| < 1 \Rightarrow \eta < 2/20 = 0.1$.
+        wrongFeedback: >-
+          פתרו $|1 - \lambda_{\max}\eta| < 1$ עם $\lambda_{\max} = 20$.
+        commonWrong:
+          - value: 0.05
+            feedback: >-
+              ב-$\eta = 0.05 = 1/20$, $y$ נוחת ב-$0$ בצעד אחד; SGD נשאר יציב (בתנודה) עד $\eta = 2/20 = 0.10$.
+      - label: ב
+        type: mc
+        points: 5
+        objectives: [OBJ-2.1-3]
+        prompt: >-
+          נניח שעוברים ל-Adam על הנקיק הזה וקובעים $\eta = 0.5$. מה קורה בסביבת המינימום $(0, 0)$?
+        choices:
+          - text: >-
+              Adam מקפץ סביב $(0, 0)$ בצעדים מסדר גודל $\pm 0.5$ כי הנרמול המסתגל משווה עקמומיות יחסית אך $\eta$ עדיין קובע את גודל הצעד.
+            correct: true
+            feedback: >-
+              נכון! היחס $\hat{m}_t / (\sqrt{\hat{v}_t} + \epsilon)$ של Adam הוא $O(1)$, כך ש-$\eta = 0.5$ מונע התייצבות הדוקה במינימום.
+          - text: >-
+              Adam מוריד אוטומטית את $\eta$ אל $0.001$ ומתכנס לדיוק מכונה בתוך $5$ צעדים.
+            feedback: >-
+              Adam לעולם אינו משנה את $\eta$ עצמו; $\eta$ גדול מדי גורם לקפיצות יתר גם ב-Adam.
+            misconception: MC-adam-no-lr
+          - text: >-
+              Adam מתבדר מיד לאינסוף כבר בצעד $1$ בדיוק כמו SGD.
+            feedback: >-
+              בגלל החלוקה ב-$\sqrt{\hat{v}_t}$, הצעד של Adam חסום סביב $\pm \eta = \pm 0.5$ (תנודה, לא התבדרות מעריכית כמו ב-SGD).
+          - text: >-
+              Adam נע רק לאורך $x$ ומקפיא את $y$ לצמיתות.
+            feedback: >-
+              Adam מעדכן את שתי הקואורדינטות במקביל ומנרמל כל אחת במומנט השני הרץ שלה.
+      - label: ג
+        type: open
+        points: 15
+        objectives: [OBJ-2.1-3]
+        prompt: >-
+          עבור פרמטר סקלרי עם $\beta_1 = 0.9$, $\beta_2 = 0.999$, $\eta = 0.01$, $\epsilon = 10^{-8}$ ו-$g_1 = 4.0$ בצעד $t = 1$ (החל מ-$m_0 = v_0 = 0$), גזרו את $\hat{m}_1$, $\hat{v}_1$ ואת העדכון $\Delta\theta_1$ *עם* תיקון הטיה לעומת *בלי* תיקון הטיה, ובדקו את שני הגבולות $t \to \infty$ ו-$\beta_1, \beta_2 \to 0$.
+        solution:
+          - kind: formula
+            text: >-
+              עדכוני Adam: $m_t = \beta_1 m_{t-1} + (1 - \beta_1)g_t$, $v_t = \beta_2 v_{t-1} + (1 - \beta_2)g_t^2$, $\hat{m}_t = m_t / (1 - \beta_1^t)$, $\hat{v}_t = v_t / (1 - \beta_2^t)$, $\Delta\theta_t = -\eta\hat{m}_t / (\sqrt{\hat{v}_t} + \epsilon)$.
+          - kind: manipulation
+            text: >-
+              ב-$t = 1$ עם $m_0 = v_0 = 0$: מתקיים $m_1 = (1 - \beta_1)g_1$ ו-$v_1 = (1 - \beta_2)g_1^2$. חלוקה ב-$(1 - \beta_1)$ וב-$(1 - \beta_2)$ נותנת $\hat{m}_1 = g_1$ ו-$\hat{v}_1 = g_1^2$ זהותית, כך ש-$|\Delta\theta_1| = \eta |g_1| / (|g_1| + \epsilon) \approx \eta$ לכל $|g_1| \gg \epsilon$.
+          - kind: substitution
+            text: >-
+              עבור $g_1 = 4.0$, $\eta = 0.01$: $m_1 = 0.4$, $v_1 = 0.016$, $\hat{m}_1 = 4.0$, $\hat{v}_1 = 16.0$, ו-$\Delta\theta_1 = -0.01 \cdot 4 / (4 + 10^{-8}) \approx -0.0100$. ללא תיקון הטיה: $\Delta\theta_1^{\mathrm{raw}} = -0.01 \cdot 0.4 / \sqrt{0.016} = -0.01 \cdot (0.1/\sqrt{0.001}) \approx -0.0316$ (קפיצת יתר של פי $3.16$).
+          - kind: limit
+            text: >-
+              בדיקת גבולות: כאשר $t \to \infty$, $1 - \beta_1^t \to 1$ ו-$1 - \beta_2^t \to 1$, כך שתיקון ההטיה מתפוגג בצורה חלקה לאחר שהממוצעים מתחממים; כאשר $\beta_1, \beta_2 \to 0$, מתקבל $m_t = g_t$, $v_t = g_t^2$, ו-Adam מצטמצם לירידת סימן חסרת זיכרון $\Delta\theta_t \approx -\eta\,\mathrm{sign}(g_t)$.
+          - kind: result
+            text: >-
+              עם תיקון הטיה $\Delta\theta_1 \approx -0.0100$ (קנה מידה $\eta$); ללא תיקון הטיה $\Delta\theta_1^{\mathrm{raw}} \approx -0.0316$ (זינוק של פי $3.16$).
+        rubric:
+          - text: >-
+              מוכיחים $\hat{m}_1 = g_1$ ו-$\hat{v}_1 = g_1^2$ בצעד $1$, המקנה $|\Delta\theta_1| \approx \eta$.
+            weight: 2
+          - text: >-
+              מחשבים גם את הצעד עם תיקון הטיה ($-0.0100$) וגם את הזינוק ללא תיקון ($-0.0316$).
+          - text: >-
+              בודקים את שני הגבולות $t \to \infty$ ו-$\beta_1, \beta_2 \to 0$.
+
+  - id: Q-2-bagrut-4
+    type: bagrut
+    title: >-
+      רגולריזציית L2, עצירה מוקדמת וניסויי השמטה נקיים
+    prompt: >-
+      משקולת סקלרית ממזערת את פונקציית ההפסד המרוגלרת $\mathcal{L}_{\mathrm{reg}}(w) = \tfrac{1}{2}(w - w^*)^2 + \tfrac{\lambda}{2} w^2$ עם אופטימום לא-מרוגלר $w^* = 6$ ומקדם דעיכת משקולות $\lambda = 0.5$.
+    parts:
+      - label: א
+        type: numeric
+        points: 5
+        objectives: [OBJ-2.1-4]
+        prompt: >-
+          מצאו את נקודת המינימום המרוגלרת המדויקת $w_{\mathrm{reg}}^*$ כאשר $w^* = 6$ ו-$\lambda = 0.5$.
+        answer: 4
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          השוואת $(w - 6) + 0.5 w = 0$ נותנת $1.5 w = 6 \Rightarrow w_{\mathrm{reg}}^* = 4$.
+        wrongFeedback: >-
+          גזרו את $\tfrac{1}{2}(w - 6)^2 + \tfrac{0.5}{2} w^2$ והשוו את הנגזרת לאפס.
+        commonWrong:
+          - value: 6
+            feedback: >-
+              $w = 6$ ממזער את הפסד הנתונים ללא רגולריזציה; L2 מכווצת אותו ל-$6 / (1 + 0.5) = 4$.
+            misconception: MC-l2-improves-train
+      - label: ב
+        type: mc
+        points: 5
+        objectives: [OBJ-2.1-4, OBJ-2.1-5]
+        prompt: >-
+          כדי לבחור את ה-$\lambda$ הטוב ביותר ואת אפוק העצירה המוקדמת עבור רשת עמוקה על MNIST, אחרי איזה פיצול נתונים חייבים לעקוב בזמן האימון?
+        choices:
+          - text: >-
+              פיצול אימות נפרד שנחתך מערכת האימון; ערכת המבחן מוערכת פעם אחת בלבד על נקודת השמירה הנבחרת.
+            correct: true
+            feedback: >-
+              נכון: האימות מנחה בחירת היפר-פרמטרים ועצירה, ושומר על ערכת המבחן בלתי מוטה.
+          - text: >-
+              ערכת המבחן השמורה בכל אפוק כדי שנעצור בדיוק בשיא דיוק המבחן.
+            feedback: >-
+              מעקב אחר ערכת המבחן מדליף מידע מהמבחן אל בחירת המודל ומנפח את הדיוק המדווח.
+            misconception: MC-early-stop-uses-test
+          - text: >-
+              ערכת האימון, משום שמזעור הפסד האימון מבטיח את שגיאת המבחן הנמוכה ביותר.
+            feedback: >-
+              רשתות שסובלות מהתאמת יתר מורידות את הפסד האימון בזמן שהפסד האימות והמבחן עולים.
+          - text: >-
+              תת-קבוצה אקראית של תמונות מבחן הנדגמת מחדש בכל אפוק.
+            feedback: >-
+              כל שימוש בתמונות מבחן במהלך הבחירה מזהם את הערכת המבחן הסופית.
+            misconception: MC-early-stop-uses-test
+      - label: ג
+        type: open
+        points: 15
+        objectives: [OBJ-2.1-4, OBJ-2.1-5]
+        prompt: >-
+          גזרו באופן כללי $w_{\mathrm{reg}}^* = \frac{w^*}{1 + \lambda}$, הוכיחו ש-L2 מעלה ממש את הפסד הנתונים באימון בכל פעם ש-$\lambda > 0$ ו-$w^* \ne 0$, תארו פרוטוקול השמטה תלת-פיצולי מבוקר לבחירת $\lambda$ ואפוק העצירה בצורה נקייה, ובדקו את הגבולות $\lambda \to 0^+$ ו-$\lambda \to \infty$.
+        solution:
+          - kind: law
+            text: >-
+              נקודת קיצון של $\mathcal{L}_{\mathrm{reg}}(w) = \tfrac{1}{2}(w - w^*)^2 + \tfrac{\lambda}{2} w^2$ דורשת $\frac{d\mathcal{L}_{\mathrm{reg}}}{dw} = (w - w^*) + \lambda w = 0$.
+          - kind: manipulation
+            text: >-
+              פתרון $(1 + \lambda)w = w^*$ נותן $w_{\mathrm{reg}}^* = \frac{w^*}{1 + \lambda}$. הצבה בהפסד הנתונים הלא-מרוגלר ב-$w_{\mathrm{reg}}^*$ נותנת $\mathcal{L}_{\mathrm{data}}(w_{\mathrm{reg}}^*) = \tfrac{1}{2}\left(\frac{w^*}{1+\lambda} - w^*\right)^2 = \tfrac{1}{2}\left(\frac{\lambda w^*}{1+\lambda}\right)^2 > 0 = \mathcal{L}_{\mathrm{data}}(w^*)$ לכל $\lambda > 0, w^* \ne 0$.
+          - kind: substitution
+            text: >-
+              עבור $w^* = 6, \lambda = 0.5$: $w_{\mathrm{reg}}^* = 4$ ו-$\mathcal{L}_{\mathrm{data}}(4) = \tfrac{1}{2}(4 - 6)^2 = 2.0 > 0$. פרוטוקול השמטה נקי: מפצלים לאימון / אימות / מבחן; מקבעים זרע, ארכיטקטורה ואופטימיזטור; סורקים ערכי $\lambda$ ושומרים את נקודת השמירה במינימום הפסד האימות לכל הרצה; בוחרים את $(\lambda^*, e^*)$ הטוב ביותר לפי אימות בלבד ומעריכים על ערכת המבחן פעם אחת בדיוק.
+          - kind: limit
+            text: >-
+              בדיקת גבולות: כאשר $\lambda \to 0^+$, $w_{\mathrm{reg}}^* \to w^*$ ו-$\mathcal{L}_{\mathrm{data}} \to 0$ (ללא רגולריזציה, סכנת התאמת יתר); כאשר $\lambda \to \infty$, $w_{\mathrm{reg}}^* \to 0$ ו-$\mathcal{L}_{\mathrm{data}} \to \tfrac{1}{2}(w^*)^2$ (המשקולות נמחצות לאפס — התאמת חסר חמורה).
+          - kind: result
+            text: >-
+              $w_{\mathrm{reg}}^* = \frac{w^*}{1+\lambda}$ מעלה ממש את הפסד הנתונים באימון ב-$\tfrac{1}{2}\left(\frac{\lambda w^*}{1+\lambda}\right)^2$ כדי לרסן התאמת יתר; בחירת $\lambda$ ואפוק העצירה נעשית על נתוני אימות בלבד.
+        rubric:
+          - text: >-
+              גוזרים $w_{\mathrm{reg}}^* = w^*/(1+\lambda)$ ומוכיחים $\mathcal{L}_{\mathrm{data}}(w_{\mathrm{reg}}^*) > 0$ עבור $\lambda > 0, w^* \ne 0$.
+            weight: 2
+          - text: >-
+              מפרטים ניסוי השמטה תקין של אימון / אימות / מבחן עם זרע קבוע והערכת מבחן סופית חד-פעמית.
+          - text: >-
+              בודקים את שני הגבולות $\lambda \to 0^+$ (ללא רגולריזציה) ו-$\lambda \to \infty$ (קריסה לאפס והתאמת חסר).

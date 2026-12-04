@@ -112,13 +112,342 @@ export const chapters: Chapter[] = [
       },
     ],
   },
-  planned(1, 'foundations', 'MLP + Backpropagation', 'רשת רב-שכבתית ופיעפוע לאחור'),
-  planned(2, 'foundations', 'Making deep nets trainable', 'הפיכת רשתות עמוקות לברות-אימון'),
-  planned(3, 'vision', 'Convolutions & LeNet-5', 'קונבולוציות ו-LeNet-5'),
-  planned(4, 'vision', 'AlexNet', 'AlexNet'),
-  planned(5, 'vision', 'ResNet', 'ResNet וחיבורי שארית'),
-  planned(6, 'sequences', 'Recurrent Neural Networks (RNN)', 'רשתות נוירונים חוזרות (RNN)'),
-  planned(7, 'sequences', 'Long Short-Term Memory (LSTM)', 'זיכרון ארוך-קצר טווח (LSTM)'),
+  {
+    n: 1,
+    part: 'foundations',
+    title: { en: 'MLP + Backpropagation', he: 'רשת רב-שכבתית ופיעפוע לאחור' },
+    lessons: [
+      {
+        id: '1.1',
+        title: { en: 'MLP + Backpropagation: learning hidden representations', he: 'רשת רב-שכבתית ופיעפוע לאחור: למידת ייצוגים נסתרים' },
+        objectives: [
+          {
+            id: 'OBJ-1.1-1',
+            text: {
+              en: 'Explain why gradient-based training of hidden layers requires a smooth nonlinearity (such as sigmoid) and a smooth loss (cross-entropy), rather than the zero-derivative step function.',
+              he: 'להסביר מדוע אימון שכבות נסתרות בעזרת גרדיאנט דורש פונקציה לא-לינארית חלקה (כגון סיגמואיד) ופונקציית הפסד חלקה (אנטרופיה צולבת), ולא את פונקציית המדרגה שנגזרתה אפס.',
+            },
+          },
+          {
+            id: 'OBJ-1.1-2',
+            text: {
+              en: 'Derive the sigmoid derivative σ′(z) = σ(z)(1 − σ(z)) and show how binary cross-entropy with sigmoid simplifies the output error signal to δ = ŷ − y.',
+              he: `לגזור את נגזרת הסיגמואיד ${f('σ′(z) = σ(z)(1 − σ(z))')} ולהראות כיצד אנטרופיה צולבת בינארית עם סיגמואיד מפשטת את אות השגיאה בפלט אל ${f('δ = ŷ − y')}.`,
+            },
+          },
+          {
+            id: 'OBJ-1.1-3',
+            text: {
+              en: 'Derive and apply the L-layer backpropagation equations to compute parameter gradients for every layer by reusing upstream error signals via the chain rule.',
+              he: `לגזור וליישם את משוואות הפיעפוע לאחור לעומק ${f('L')} כדי לחשב גרדיאנטים לכל השכבות תוך שימוש חוזר באותות השגיאה בעזרת כלל השרשרת.`,
+            },
+          },
+          {
+            id: 'OBJ-1.1-4',
+            text: {
+              en: 'Explain why zero weight initialisation breaks learning in hidden layers through symmetry, and describe geometrically how hidden units fold XOR and two-moons into linearly separable space.',
+              he: `להסביר מדוע אתחול משקולות באפס תוקע למידה בשכבות נסתרות בגלל סימטריה, ולתאר גאומטרית כיצד יחידות נסתרות מקפלות את ${f('XOR')} ואת שני הסהרונים למרחב פריד לינארית.`,
+            },
+          },
+          {
+            id: 'OBJ-1.1-5',
+            text: {
+              en: 'Verify analytic backpropagation gradients numerically using central finite differences (f(θ + ε) − f(θ − ε)) / (2ε) and diagnose implementation bugs from relative error.',
+              he: `לאמת גרדיאנטים אנליטיים של פיעפוע לאחור באופן מספרי בעזרת הפרשים סופיים מרכזיים ${f('(f(θ + ε) − f(θ − ε)) / (2ε)')} ולאבחן שגיאות מימוש מתוך השגיאה היחסית.`,
+            },
+          },
+        ],
+      },
+    ],
+  },
+  {
+    n: 2,
+    part: 'foundations',
+    title: { en: 'Making deep nets trainable', he: 'הפיכת רשתות עמוקות לברות-אימון' },
+    lessons: [
+      {
+        id: '2.1',
+        title: { en: 'Making deep nets trainable: activations, init, optimizers & regularization', he: 'הפיכת רשתות עמוקות לברות-אימון: אקטיבציות, אתחול, אופטימיזטורים ורגולריזציה' },
+        objectives: [
+          {
+            id: 'OBJ-2.1-1',
+            text: {
+              en: 'Compare sigmoid, tanh, and ReLU through their derivatives and explain how sigmoid’s maximum slope of 1/4 drives vanishing gradients in deep networks while ReLU preserves unit slope on positive inputs.',
+              he: `להשוות בין סיגמואיד, ${f('tanh')} ו-${f('ReLU')} דרך הנגזרות שלהן ולהסביר כיצד שיפוע מרבי של ${f('1/4')} בסיגמואיד גורם לגרדיאנטים נעלמים ברשתות עמוקות בעוד ${f('ReLU')} שומרת על שיפוע יחידה בקלט חיובי.`,
+            },
+          },
+          {
+            id: 'OBJ-2.1-2',
+            text: {
+              en: 'Derive Xavier (Var(W) = 1 / n_in) and He (Var(W) = 2 / n_in) weight initialisation scales from variance preservation across layers, including the factor of 2 for ReLU.',
+              he: `לגזור את קני המידה של אתחול קסבייר (${f('Var(W) = 1 / n_in')}) ואתחול הי (${f('Var(W) = 2 / n_in')}) משימור שונות לאורך שכבות, כולל גורם ה-2 עבור ${f('ReLU')}.`,
+            },
+          },
+          {
+            id: 'OBJ-2.1-3',
+            text: {
+              en: 'Trace the optimizer lineage from SGD to Momentum, RMSProp, and Adam (with bias correction), and explain how each overcomes ravine oscillation and mismatched coordinate curvatures.',
+              he: `לעקוב אחר אבולוציית האופטימיזטורים מ-${f('SGD')} דרך תנע, ${f('RMSProp')} ועד ${f('Adam')} (עם תיקון הטיה), ולהסביר כיצד כל אחד מתמודד עם תנודות בנקיק ועם עקמומיות שונה בין צירים.`,
+            },
+          },
+          {
+            id: 'OBJ-2.1-4',
+            text: {
+              en: 'Apply L2 regularization (weight decay) and early stopping, and explain how shrinking weights trades training loss for lower generalization error.',
+              he: `ליישם רגולריזציית ${f('L2')} (דעיכת משקולות) ועצירה מוקדמת, ולהסביר כיצד הקטנת משקולות מחליפה מעט הפסד אימון בשגיאת הכללה נמוכה יותר.`,
+            },
+          },
+          {
+            id: 'OBJ-2.1-5',
+            text: {
+              en: 'Design controlled ablations on deep networks and verify that a from-scratch Adam implementation matches reference frameworks across shared seeds.',
+              he: `לתכנן ניסויי השמטה מבוקרים על רשתות עמוקות ולאמת שמימוש מאפס של ${f('Adam')} תואם לספריות ייחוס על אותם זרעים.`,
+            },
+          },
+        ],
+      },
+    ],
+  },
+  {
+    n: 3,
+    part: 'vision',
+    title: { en: 'Convolutions & LeNet-5', he: 'קונבולוציות ו-LeNet-5' },
+    lessons: [
+      {
+        id: '3.1',
+        title: { en: 'Convolutions & LeNet-5: locality, weight sharing, and im2col', he: 'קונבולוציות ו-LeNet-5: מקומיות, שיתוף משקולות ו-im2col' },
+        objectives: [
+          {
+            id: 'OBJ-3.1-1',
+            text: {
+              en: 'Explain why flattening images into dense MLPs wastes parameters and breaks spatial structure, and how locality, weight sharing, and translation equivariance fix both.',
+              he: 'להסביר מדוע שיטוח תמונות לרשת צפופה מבזבז פרמטרים ושובר מבנה מרחבי, וכיצד מקומיות, שיתוף משקולות ושוויון-הזזה פותרים את שניהם.',
+            },
+          },
+          {
+            id: 'OBJ-3.1-2',
+            text: {
+              en: 'Compute 2D multi-channel cross-correlation outputs, output spatial dimensions H_out = (H + 2P − K)/S + 1, and parameter counts for convolutional layers.',
+              he: `לחשב פלט של קרוס-קורלציה דו-ממדית רב-ערוצית, ממדי פלט מרחביים ${f('H_out = (H + 2P − K)/S + 1')} ומספר פרמטרים בשכבות קונבולוציה.`,
+            },
+          },
+          {
+            id: 'OBJ-3.1-3',
+            text: {
+              en: 'Derive all three backward gradients of a convolutional layer (with respect to kernel weights, bias, and input activations) and explain how weight sharing sums gradients across spatial positions.',
+              he: 'לגזור את כל שלושת הגרדיאנטים במעבר לאחור של שכבת קונבולוציה (לפי משקולות הגרעין, ההטיה והקלט) ולהסביר כיצד שיתוף משקולות סוכם גרדיאנטים על פני מיקומים מרחביים.',
+            },
+          },
+          {
+            id: 'OBJ-3.1-4',
+            text: {
+              en: 'Explain pooling (average and max), receptive-field growth across stacked layers, and how im2col turns convolution into a single matrix multiplication.',
+              he: `להסביר איגום (ממוצע ומקסימום), גדילת שדה הקליטה לאורך שכבות מוערמות, וכיצד ${f('im2col')} הופך קונבולוציה לכפל מטריצות יחיד.`,
+            },
+          },
+          {
+            id: 'OBJ-3.1-5',
+            text: {
+              en: 'Describe the LeNet-5 architecture and explain why a convolutional network outperforms a larger MLP on MNIST with fewer than half the parameters.',
+              he: `לתאר את ארכיטקטורת ${f('LeNet-5')} ולהסביר מדוע רשת קונבולוציה עולה על ${f('MLP')} גדול ממנה ב-${f('MNIST')} עם פחות ממחצית הפרמטרים.`,
+            },
+          },
+        ],
+      },
+    ],
+  },
+  {
+    n: 4,
+    part: 'vision',
+    title: { en: 'AlexNet', he: 'AlexNet' },
+    lessons: [
+      {
+        id: '4.1',
+        title: { en: 'AlexNet: scale, ReLU at depth, dropout, and augmentation', he: 'AlexNet: קנה מידה, ReLU בעומק, Dropout והגדלת נתונים' },
+        objectives: [
+          {
+            id: 'OBJ-4.1-1',
+            text: {
+              en: 'Explain the three forces behind the 2012 ImageNet breakthrough (large labelled datasets, GPU compute, and architectural regularization) and compute feature-map sizes with stride, padding, and overlapping max-pooling.',
+              he: `להסביר את שלושת הגורמים מאחורי פריצת הדרך של ${f('ImageNet')} ב-2012 (מאגרי נתונים גדולים, חישוב ב-${f('GPU')} ורגולריזציה ארכיטקטונית) ולחשב ממדי מפות מאפיינים עם פסיעה, ריפוד ואיגום מקסימום חופף.`,
+            },
+          },
+          {
+            id: 'OBJ-4.1-2',
+            text: {
+              en: 'Derive the forward and backward passes of inverted dropout (scaling active units by 1/(1 − p) during training) and explain why dropout suppresses co-adaptation and approximates an ensemble.',
+              he: `לגזור את המעבר קדימה ולאחור של ${f('inverted dropout')} (הכפלת יחידות פעילות ב-${f('1/(1 − p)')} באימון) ולהסביר מדוע ${f('dropout')} מדכא תלות הדדית ומקרב אנסמבל.`,
+            },
+          },
+          {
+            id: 'OBJ-4.1-3',
+            text: {
+              en: 'Explain why replacing saturating tanh with ReLU dramatically accelerates deep convolutional training without vanishing gradients.',
+              he: `להסביר מדוע החלפת ${f('tanh')} רוויה ב-${f('ReLU')} מאיצה דרמטית אימון של רשתות קונבולוציה עמוקות ללא גרדיאנטים נעלמים.`,
+            },
+          },
+          {
+            id: 'OBJ-4.1-4',
+            text: {
+              en: 'Explain how label-preserving data augmentation (random crops, horizontal flips, colour jitter) encodes domain symmetries and prevents wide networks from memorizing training examples.',
+              he: 'להסביר כיצד הגדלת נתונים משמרת-תווית (חיתוכים אקראיים, שיקופים אופקיים ושינויי צבע) מקודדת סימטריות של התחום ומונעת מרשתות רחבות לשנן דוגמאות אימון.',
+            },
+          },
+          {
+            id: 'OBJ-4.1-5',
+            text: {
+              en: 'Distinguish memorization (overfitting) from generalization using train-vs-validation curves and evaluate the effect of dropout and augmentation on mirror-glyphs and CIFAR-10.',
+              he: `להבחין בין שינון (התאמת יתר) לבין הכללה בעזרת עקומות אימון מול אימות ולהעריך את השפעת ${f('dropout')} והגדלת נתונים על סימנים משוקפים ועל ${f('CIFAR-10')}.`,
+            },
+          },
+        ],
+      },
+    ],
+  },
+  {
+    n: 5,
+    part: 'vision',
+    title: { en: 'ResNet', he: 'ResNet וחיבורי שארית' },
+    lessons: [
+      {
+        id: '5.1',
+        title: { en: 'ResNet: skip connections, batch normalization, and training 100+ layers', he: 'ResNet: חיבורי שארית, נרמול אצווה ואימון מעל 100 שכבות' },
+        objectives: [
+          {
+            id: 'OBJ-5.1-1',
+            text: {
+              en: 'Distinguish the degradation problem (higher training error in deeper plain networks) from overfitting, and explain why plain deep networks struggle even to learn the identity map.',
+              he: 'להבחין בין בעיית הדגרדציה (שגיאת אימון גבוהה יותר ברשתות רגילות עמוקות) לבין התאמת יתר, ולהסביר מדוע רשתות עמוקות רגילות מתקשות אפילו ללמוד את העתקת הזהות.',
+            },
+          },
+          {
+            id: 'OBJ-5.1-2',
+            text: {
+              en: 'Derive the forward and backward equations of a residual block y = x + F(x), showing how the additive +1 identity highway carries gradients cleanly across arbitrary depth.',
+              he: `לגזור את משוואות המעבר קדימה ולאחור של בלוק שארית ${f('y = x + F(x)')}, ולהראות כיצד הנתיב החיבורי ${f('+1')} מוליך גרדיאנטים בצורה נקייה לאורך כל עומק.`,
+            },
+          },
+          {
+            id: 'OBJ-5.1-3',
+            text: {
+              en: 'Derive the Batch Normalization forward transform (mean, variance, normalization, affine γ and β) and explain why its backward pass couples samples within a mini-batch and switches to running statistics at inference.',
+              he: `לגזור את טרנספורמציית המעבר קדימה של נרמול אצווה (ממוצע, שונות, נרמול ופרמטרים ${f('γ, β')}) ולהסביר מדוע המעבר לאחור קושר בין דוגמאות באצווה ובהסקה עוברים לסטטיסטיקות רצות.`,
+            },
+          },
+          {
+            id: 'OBJ-5.1-4',
+            text: {
+              en: 'Explain how residual networks handle spatial downsampling and channel changes (zero-padding or 1×1 projection shortcuts) and use global average pooling to eliminate huge dense heads.',
+              he: `להסביר כיצד רשתות שארית מטפלות בהקטנת ממדים ושינוי ערוצים (ריפוד אפסים או היטל ${f('1×1')}) ומשתמשות באיגום ממוצע גלובלי כדי להחליף ראשים צפופים ענקיים.`,
+            },
+          },
+          {
+            id: 'OBJ-5.1-5',
+            text: {
+              en: 'Interpret gradient-shattering measurements and block-lesion experiments, explaining the view of a ResNet as an ensemble of many relatively short paths.',
+              he: `לפרש מדידות ניפוץ גרדיאנטים וניסויי הסרת בלוקים, ולהסביר את התפיסה של ${f('ResNet')} כאנסמבל של נתיבים קצרים יחסית רבים.`,
+            },
+          },
+        ],
+      },
+    ],
+  },
+  {
+    n: 6,
+    part: 'sequences',
+    title: { en: 'Recurrent Neural Networks (RNN)', he: 'רשתות נוירונים חוזרות (RNN)' },
+    lessons: [
+      {
+        id: '6.1',
+        title: { en: 'RNN: recurrence, backpropagation through time, and the spectral wall', he: 'RNN: רקורסיה, פיעפוע לאחור בזמן וקיר הרדיוס הספקטרלי' },
+        objectives: [
+          {
+            id: 'OBJ-6.1-1',
+            text: {
+              en: 'Write the Elman RNN recurrence h_t = tanh(W_xh x_t + W_hh h_{t−1} + b_h) and explain how sharing one set of weights across time handles variable-length sequences.',
+              he: `לכתוב את נוסחת הרקורסיה של אלמן ${f('h_t = tanh(W_xh x_t + W_hh h_{t−1} + b_h)')} ולהסביר כיצד שיתוף משקולות בזמן מטפל ברצפים באורך משתנה.`,
+            },
+          },
+          {
+            id: 'OBJ-6.1-2',
+            text: {
+              en: 'Derive Backpropagation Through Time (BPTT) by unrolling the recurrence and summing parameter gradients across all time steps.',
+              he: `לגזור פיעפוע לאחור בזמן (${f('BPTT')}) על ידי פרישת הרקורסיה וסכימת גרדיאנטי הפרמטרים על פני כל צעדי הזמן.`,
+            },
+          },
+          {
+            id: 'OBJ-6.1-3',
+            text: {
+              en: 'Explain why repeated multiplication by W_hh^T and diag(1 − h_t²) makes long-range gradients vanish or explode exponentially according to the spectral radius ρ(W_hh).',
+              he: `להסביר מדוע כפל חוזר ב-${f('W_hh^T')} וב-${f('diag(1 − h_t²)')} גורם לגרדיאנטים ארוכי-טווח לדעוך או להתפוצץ מעריכית לפי הרדיוס הספקטרלי ${f('ρ(W_hh)')}.`,
+            },
+          },
+          {
+            id: 'OBJ-6.1-4',
+            text: {
+              en: 'Explain truncated BPTT (horizon K) and global gradient-norm clipping, and diagnose why clipping tames exploding cliffs without curing vanishing gradients.',
+              he: `להסביר ${f('BPTT')} קטום (אופק ${f('K')}) וקטימת נורמת גרדיאנט גלובלית, ולאבחן מדוע קטימה מרסנת צוקי התפוצצות אך אינה מרפאת גרדיאנטים נעלמים.`,
+            },
+          },
+          {
+            id: 'OBJ-6.1-5',
+            text: {
+              en: 'Evaluate sequence models on echo-delay tasks, finite-state counting, and character-level language modelling (cross-entropy in nats/char and perplexity).',
+              he: `להעריך מודלי רצפים על משימות הד-השהיה, מנייה כמכונת מצבים ומודל שפה ברמת תו (אנטרופיה צולבת ב-${f('nats/char')} ו-${f('perplexity')}).`,
+            },
+          },
+        ],
+      },
+    ],
+  },
+  {
+    n: 7,
+    part: 'sequences',
+    title: { en: 'Long Short-Term Memory (LSTM)', he: 'זיכרון ארוך-קצר טווח (LSTM)' },
+    lessons: [
+      {
+        id: '7.1',
+        title: { en: 'LSTM: gated memory cells and the constant error carousel', he: 'LSTM: תאי זיכרון מבוקרי-שערים וקרוסלת השגיאה הקבועה' },
+        objectives: [
+          {
+            id: 'OBJ-7.1-1',
+            text: {
+              en: 'Write all four LSTM gate equations (i_t, f_t, o_t, g_t) and the additive cell update c_t = f_t ⊙ c_{t−1} + i_t ⊙ g_t, h_t = o_t ⊙ tanh(c_t), contrasting additive memory with an RNN’s overwrite.',
+              he: `לכתוב את כל ארבע משוואות השערים של ${f('LSTM')} (${f('i_t, f_t, o_t, g_t')}) ואת עדכון התא החיבורי ${f('c_t = f_t ⊙ c_{t−1} + i_t ⊙ g_t')}, ${f('h_t = o_t ⊙ tanh(c_t)')}, ולהשוות זיכרון חיבורי לדריסה ב-${f('RNN')}.`,
+            },
+          },
+          {
+            id: 'OBJ-7.1-2',
+            text: {
+              en: 'Derive the backward pass through the LSTM cell and show how ∂c_t / ∂c_{t−1} = f_t creates the Constant Error Carousel that preserves gradients across hundreds of steps without multiplying by W_hh.',
+              he: `לגזור את המעבר לאחור דרך תא ה-${f('LSTM')} ולהראות כיצד ${f('∂c_t / ∂c_{t−1} = f_t')} יוצר את קרוסלת השגיאה הקבועה המשמרת גרדיאנטים לאורך מאות צעדים ללא כפל ב-${f('W_hh')}.`,
+            },
+          },
+          {
+            id: 'OBJ-7.1-3',
+            text: {
+              en: 'Distinguish the full LSTM BPTT gradient from Hochreiter & Schmidhuber’s 1997 cell-only gradient, explaining why the cell-only path satisfies |∏ f_k| ≤ 1 and can fade but never explode.',
+              he: `להבחין בין גרדיאנט ${f('BPTT')} מלא ב-${f('LSTM')} לבין גרדיאנט התא-בלבד של הוכרייטר ושמידהובר (1997), ולהסביר מדוע נתיב התא-בלבד מקיים ${f('|∏ f_k| ≤ 1')} ויכול לדעוך אך לעולם לא להתפוצץ.`,
+            },
+          },
+          {
+            id: 'OBJ-7.1-4',
+            text: {
+              en: 'Explain the role of gate-bias initialisation (positive forget bias b_f > 0, negative input bias b_i < 0) and relate memory half-life to the characteristic timescale 1 + e^(b_f).',
+              he: `להסביר את תפקיד אתחול הטיות השערים (הטיית שכחה חיובית ${f('b_f > 0')}, הטיית קלט שלילית ${f('b_i < 0')}) ולקשר את אורך הזיכרון לסקאלת הזמן האופיינית ${f('1 + e^(b_f)')}.`,
+            },
+          },
+          {
+            id: 'OBJ-7.1-5',
+            text: {
+              en: 'Compare RNN and LSTM parameter budgets (4× weights per hidden size), long-lag latch performance, and character-level language modelling results at matched parameter counts.',
+              he: `להשוות תקציב פרמטרים של ${f('RNN')} מול ${f('LSTM')} (פי 4 משקולות לאותו גודל מצב נסתר), ביצועים במשימת הבריח ארוכת-ההשהיה ותוצאות מודל שפה בתקציב פרמטרים זהה.`,
+            },
+          },
+        ],
+      },
+    ],
+  },
   planned(8, 'sequences', 'RNN Regularization', 'רגולריזציה ברשתות חוזרות'),
   planned(9, 'sequences', 'Seq2Seq', 'רצף-לרצף (Seq2Seq)'),
   planned(10, 'sequences', 'Attention', 'מנגנון הקשב (Attention)'),

@@ -1,0 +1,387 @@
+# Module 01 (Lesson 1.1) question bank — English.
+# Ids and answer keys are shared verbatim with src/content/questions/he/ch1/1-1.yaml.
+lang: en
+chapter: 1
+questions:
+  - id: Q-1.1-step-zero-grad
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-1.1-1]
+    prompt: >-
+      Why can backpropagation not train hidden layers that use Module 00's Heaviside step function $H(z)$?
+    choices:
+      - text: >-
+          Because $H'(z) = 0$ everywhere away from $z = 0$ (and undefined at $0$), multiplying by $H'(z)$ kills every hidden-layer gradient.
+        correct: true
+        feedback: >-
+          Correct. Gradient descent needs a non-zero slope to pass blame backward; flat shelves stop any signal from reaching earlier layers.
+      - text: >-
+          Because the step function outputs only $0$ and $1$, which cannot be multiplied by matrices in the next layer.
+        feedback: >-
+          Binary values $0$ and $1$ can easily be multiplied by weights (as in our hand-wired two-layer XOR circuit). The barrier is the zero derivative, not the forward pass.
+        misconception: MC-step-backprop
+      - text: >-
+          Because a two-layer network of step functions is mathematically unable to represent XOR.
+        feedback: >-
+          Two layers of step units easily represent XOR ($\mathrm{AND}(\mathrm{OR}, \mathrm{NAND})$); the obstacle is training the hidden weights by gradient descent.
+        misconception: MC-step-backprop
+      - text: >-
+          Because binary cross-entropy cannot be evaluated on step-function outputs even if hidden layers are smooth.
+        feedback: >-
+          Even with a smooth output and loss, a step activation inside the hidden layer still has zero derivative and blocks gradients from updating $W_1$.
+        misconception: MC-step-backprop
+
+  - id: Q-1.1-mse-stall
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-1.1-1]
+    prompt: >-
+      A binary classifier uses a sigmoid output $\hat{y} = \sigma(z_2)$ and is confidently wrong on a training example ($y = 1$, $\hat{y} = 0.002$). How does mean squared error $L_{\mathrm{MSE}} = \frac{1}{2}(\hat{y} - y)^2$ behave compared with binary cross-entropy?
+    choices:
+      - text: >-
+          MSE stalls because $\partial L_{\mathrm{MSE}}/\partial z_2 = (\hat{y} - y)\sigma'(z_2)$ multiplies the error by the tiny tail slope $\sigma'(z_2) \approx 0.002$, whereas cross-entropy cancels $\sigma'(z_2)$ and gives full strength $\hat{y} - y = -0.998$.
+        correct: true
+        feedback: >-
+          Exactly right. Pairing sigmoid with binary cross-entropy removes the saturating $\sigma'(z_2)$ factor from the output error signal.
+      - text: >-
+          MSE recovers faster because squaring the error $(\hat{y} - y)^2$ creates a larger gradient when $\hat{y}$ is far from $y$.
+        feedback: >-
+          The factor $\sigma'(z_2) = \hat{y}(1 - \hat{y}) \approx 0.002$ shrinks the MSE gradient by roughly $500\times$ when the sigmoid is saturated.
+        misconception: MC-mse-beats-ce
+      - text: >-
+          Both losses give the exact same gradient $\partial L/\partial z_2 = \hat{y} - y$ whenever a sigmoid output is used.
+        feedback: >-
+          Only binary cross-entropy cancels $\sigma'(z_2)$ to produce $\hat{y} - y$; MSE retains the $\sigma'(z_2)$ factor.
+        misconception: MC-mse-beats-ce
+      - text: >-
+          Cross-entropy produces a smaller gradient because the logarithm compresses large errors.
+        feedback: >-
+          As $\hat{y} \to 0^+$ with $y = 1$, $-\ln(\hat{y}) \to +\infty$ with derivative $-1/\hat{y} \to -\infty$, which exactly offsets $\sigma'(z_2) \to 0$.
+
+  - id: Q-1.1-loss-framework
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-1.1-1]
+    prompt: >-
+      Which minimal combination of ingredients replaces Rosenblatt's mistake-driven rule so that hidden layers without individual target labels can be trained?
+    choices:
+      - text: >-
+          Smooth nonlinear activations, a differentiable global loss over the network output, and gradient descent powered by backpropagation.
+        correct: true
+        feedback: >-
+          Correct. Once every unit is differentiable and scored by one scalar loss $L$, the chain rule assigns every hidden weight its share of $\partial L/\partial \theta$.
+      - text: >-
+          Hard step activations paired with a global binary cross-entropy loss and a very small learning rate.
+        feedback: >-
+          A hard step activation has zero derivative almost everywhere, so no learning rate can propagate gradients through hidden step units.
+        misconception: MC-step-backprop
+      - text: >-
+          Linear hidden units paired with a global squared-error loss and zero initialisation.
+        feedback: >-
+          Linear hidden units collapse to a single hyperplane, and zero initialisation locks every hidden unit into symmetry.
+        misconception: MC-linear-layers-solve-xor
+      - text: >-
+          Assigning hand-crafted binary target labels to every hidden neuron before running Rosenblatt's rule.
+        feedback: >-
+          The whole breakthrough of 1986 was eliminating hand-crafted hidden targets so the network discovers its own internal representations.
+
+  - id: Q-1.1-sigmoid-peak
+    type: numeric
+    level: basic
+    objectives: [OBJ-1.1-2]
+    prompt: >-
+      What is the maximum possible value of the sigmoid derivative $\sigma'(z) = \sigma(z)(1 - \sigma(z))$ over all real $z \in \R$?
+    answer: 0.25
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Exact: $\sigma'(z) = a(1 - a)$ peaks at $a = 0.5$ ($z = 0$), where $\sigma'(0) = 0.5 \times 0.5 = 0.25$.
+    wrongFeedback: >-
+      Maximise $f(a) = a(1 - a)$ on $a \in (0, 1)$; its peak occurs at $a = 1/2$.
+    commonWrong:
+      - value: 1
+        feedback: >-
+          $1$ is the maximum value of $\sigma(z)$ itself, not of its derivative $\sigma'(z) = a(1 - a) \le 0.25$.
+      - value: 0.5
+        feedback: >-
+          $0.5$ is the value of $\sigma(0)$; the derivative at $z = 0$ is $0.5 \times (1 - 0.5) = 0.25$.
+
+  - id: Q-1.1-bce-cancel
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-1.1-2]
+    prompt: >-
+      For a single example with binary cross-entropy $L = -[y\ln a_2 + (1-y)\ln(1-a_2)]$ and $a_2 = \sigma(z_2)$, why does $\delta_2 = \partial L / \partial z_2$ simplify to $a_2 - y$?
+    choices:
+      - text: >-
+          Because $\partial L/\partial a_2 = \frac{a_2 - y}{a_2(1 - a_2)}$ and $\sigma'(z_2) = a_2(1 - a_2)$, so their product cancels $a_2(1 - a_2)$ identically.
+        correct: true
+        feedback: >-
+          Spot on. The steepness of the log-loss denominator matches the sigmoid slope factor for factor.
+      - text: >-
+          Because $\sigma'(z_2) = 1$ everywhere when binary cross-entropy is used as the loss.
+        feedback: >-
+          The sigmoid's derivative is always $a_2(1 - a_2) \le 0.25$, regardless of the loss; it cancels against the denominator of $\partial L/\partial a_2$.
+      - text: >-
+          Because $\partial L / \partial a_2 = a_2 - y$ already before multiplying by $\sigma'(z_2)$.
+        feedback: >-
+          $\partial L/\partial a_2 = a_2 - y$ is the derivative of *squared error*, not cross-entropy; multiplying it by $\sigma'(z_2)$ leaves the unwanted saturation factor.
+        misconception: MC-mse-beats-ce
+      - text: >-
+          Because the binary label $y \in \{0, 1\}$ forces $a_2(1 - a_2) = 1$.
+        feedback: >-
+          Since $a_2 \in (0, 1)$, $a_2(1 - a_2)$ is always at most $0.25$, never $1$.
+
+  - id: Q-1.1-mse-vs-bce-ratio
+    type: numeric
+    level: bagrut
+    objectives: [OBJ-1.1-2]
+    prompt: >-
+      On a training example with $y = 1$, a sigmoid output predicts $\hat{y} = a_2 = 0.2$. Compute the exact ratio $\lvert \delta_2^{\mathrm{BCE}} \rvert / \lvert \delta_2^{\mathrm{MSE}} \rvert$ between the binary cross-entropy gradient and the squared-error gradient with respect to $z_2$.
+    answer: 6.25
+    unit: ''
+    tolerance: 0.02
+    correctFeedback: >-
+      Exact: $\delta_2^{\mathrm{BCE}} = a_2 - y$ and $\delta_2^{\mathrm{MSE}} = (a_2 - y)a_2(1 - a_2)$, so the ratio is $1 / (a_2(1 - a_2)) = 1 / (0.2 \times 0.8) = 1 / 0.16 = 6.25$.
+    wrongFeedback: >-
+      Divide $\lvert a_2 - y \rvert$ by $\lvert (a_2 - y)\,a_2(1 - a_2) \rvert = \lvert a_2 - y \rvert \cdot 0.16$.
+    commonWrong:
+      - value: 0.16
+        feedback: >-
+          $0.16 = a_2(1 - a_2)$ is the inverse ratio $\lvert \delta_2^{\mathrm{MSE}} \rvert / \lvert \delta_2^{\mathrm{BCE}} \rvert$. The BCE gradient is $1/0.16 = 6.25$ times larger.
+        misconception: MC-mse-beats-ce
+
+  - id: Q-1.1-backprop-cost
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-1.1-3]
+    prompt: >-
+      A network has $P = 100\,000$ weights. How does the computational cost of getting all $P$ gradients with backpropagation compare with one forward pass?
+    choices:
+      - text: >-
+          Roughly the same order of work as one forward pass, because one backward sweep reuses cached activations and upstream $\delta^{(\ell)}$ signals.
+        correct: true
+        feedback: >-
+          Correct. That $O(1)$-forward-passes efficiency (Linnainmaa's reverse-mode insight) is what makes training deep networks feasible.
+      - text: >-
+          About $P$ forward passes, because backpropagation computes the chain rule from scratch for each weight separately.
+        feedback: >-
+          Recomputing per weight would cost $O(P)$ passes (just like finite differences). Backpropagation shares the upstream product $\delta^{(\ell)}$ across every weight in layer $\ell$ and below.
+        misconception: MC-backprop-recomputes
+      - text: >-
+          About $2P$ forward passes, because each weight must be perturbed by $+\varepsilon$ and $-\varepsilon$.
+        feedback: >-
+          Perturbing by $\pm \varepsilon$ is central finite differences — a debugging check, not backpropagation.
+        misconception: MC-backprop-recomputes
+      - text: >-
+          Zero extra memory beyond the weights themselves, because activations do not need to be saved during the forward pass.
+        feedback: >-
+          Backpropagation must cache forward activations $a^{(\ell)}$ to evaluate $\partial L/\partial W^{(\ell)} = \delta^{(\ell)} a^{(\ell-1)\top}$ and $\sigma'(z^{(\ell)}) = a^{(\ell)}(1 - a^{(\ell)})$.
+
+  - id: Q-1.1-backprop-delta
+    type: numeric
+    level: mid
+    objectives: [OBJ-1.1-3]
+    prompt: >-
+      In a $1 \to 1 \to 1$ sigmoid network with $w_1 = 0$, $b_1 = 0$, $w_2 = 2$, $b_2 = -1$, trained with binary cross-entropy on $x = 2$, $y = 1$, what is the exact analytic gradient $\partial L / \partial w_1$?
+    answer: -0.5
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Exact: $a_1 = \sigma(0) = 0.5$, $a_2 = \sigma(0) = 0.5$, $\delta_2 = 0.5 - 1 = -0.5$, $\delta_1 = w_2 \delta_2 a_1(1 - a_1) = 2(-0.5)(0.25) = -0.25$, and $\partial L/\partial w_1 = \delta_1 x = (-0.25)(2) = -0.5$.
+    wrongFeedback: >-
+      Walk backward step by step: $\delta_2 = a_2 - y$, $\delta_1 = w_2 \delta_2 a_1(1 - a_1)$, and $\partial L/\partial w_1 = \delta_1 x$.
+    commonWrong:
+      - value: -2
+        feedback: >-
+          You omitted the hidden sigmoid slope $a_1(1 - a_1) = 0.25$ in $\delta_1$, giving $-2$ instead of $-2 \times 0.25 = -0.5$.
+      - value: -0.25
+        feedback: >-
+          $-0.25$ is $\delta_1 = \partial L/\partial b_1$; remember to multiply by the input $x = 2$ to get $\partial L/\partial w_1 = -0.5$.
+
+  - id: Q-1.1-layer-cache
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-1.1-3]
+    prompt: >-
+      In the $L$-layer backpropagation recursion $\delta^{(\ell)} = (W^{(\ell+1)\top} \delta^{(\ell+1)}) \odot \sigma'(z^{(\ell)})$ and $\partial L/\partial W^{(\ell)} = \delta^{(\ell)} a^{(\ell-1)\top}$, why does training consume significantly more memory than inference?
+    choices:
+      - text: >-
+          The forward pass must cache every layer's activations $a^{(\ell)}$ so the single backward pass can reuse them without recomputing from the input.
+        correct: true
+        feedback: >-
+          Correct. Caching $a^{(\ell)}$ lets backpropagation compute both $\sigma'(z^{(\ell)}) = a^{(\ell)}(1 - a^{(\ell)})$ and $\delta^{(\ell)} a^{(\ell-1)\top}$ in one backward sweep.
+      - text: >-
+          Backpropagation stores a separate copy of the entire network weights for every single training example in the dataset.
+        feedback: >-
+          Weights are shared across the batch; it is the per-example intermediate activations $a^{(\ell)}$ that are cached.
+        misconception: MC-backprop-recomputes
+      - text: >-
+          Backpropagation evaluates the loss twice per parameter ($\theta \pm \varepsilon$) and keeps all perturbed networks in memory.
+        feedback: >-
+          Perturbing $\theta \pm \varepsilon$ belongs to finite-difference gradient checking, not backpropagation.
+        misconception: MC-backprop-recomputes
+      - text: >-
+          Inference uses integer weights whereas backpropagation requires complex numbers.
+        feedback: >-
+          Both forward and backward passes run on real floating-point numbers; the memory overhead comes from saving activations across layers.
+
+  - id: Q-1.1-zero-init-trap
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-1.1-4]
+    prompt: >-
+      You initialise every weight and bias of a $2 \to 8 \to 1$ sigmoid MLP to $0.0$ and train it on XOR with backpropagation. What happens to the $8$ hidden units?
+    choices:
+      - text: >-
+          All $8$ hidden units compute identical activations and receive identical gradients on every step, collapsing the layer to a single effective unit that cannot solve XOR.
+        correct: true
+        feedback: >-
+          Correct. Gradient descent preserves exact symmetry across units, so random initialisation is required to break symmetry.
+      - text: >-
+          The $8$ hidden units immediately diverge into $8$ distinct feature detectors after the first epoch.
+        feedback: >-
+          With identical weights and biases, every unit index $j$ sees the exact same forward value and backward gradient, so they never diverge.
+        misconception: MC-zero-init-mlp
+      - text: >-
+          The network reaches $100\%$ accuracy on XOR because $0$ sits at the peak of $\sigma'(0) = 0.25$.
+        feedback: >-
+          Being at the peak slope does not break symmetry: all $8$ units move in lockstep and collapse to one degree of freedom.
+        misconception: MC-zero-init-mlp
+      - text: >-
+          The output bias $b_2$ can never change because $\sigma(0) = 0.5$.
+        feedback: >-
+          If the class labels are unbalanced, $\delta_2 = 0.5 - y$ can update $b_2$ and $W_2$, yet all $8$ hidden units still stay permanently identical to each other.
+
+  - id: Q-1.1-linear-collapse
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-1.1-4]
+    prompt: >-
+      A student builds a $2 \to 16 \to 1$ MLP with random initial weights, but uses the identity activation $a_1 = z_1 = W_1 x + b_1$ in the hidden layer (keeping sigmoid only on the output). Can this network learn to separate XOR or two interleaving moons?
+    choices:
+      - text: >-
+          No: composing linear layers collapses to $z_2 = (W_2 W_1)x + (W_2 b_1 + b_2)$, which is still a single straight hyperplane.
+        correct: true
+        feedback: >-
+          Exactly. Without a hidden nonlinearity, stacking arbitrary width or depth adds zero geometric bending power.
+      - text: >-
+          Yes, because $16$ randomly initialised hidden units break symmetry and give $16$ separate lines to bend around the moons.
+        feedback: >-
+          Symmetry breaking alone is not enough when the layer is linear: a linear combination of $16$ affine functions is still one affine function.
+        misconception: MC-linear-layers-solve-xor
+      - text: >-
+          Yes on XOR, because XOR only has $4$ points, though it fails on two moons.
+        feedback: >-
+          Even $4$ points cannot be separated by a single hyperplane if they are arranged as XOR; a linear hidden layer cannot escape Module 00's wall.
+        misconception: MC-linear-layers-solve-xor
+      - text: >-
+          Yes, provided a second linear hidden layer is stacked on top of the first.
+        feedback: >-
+          Any number of consecutive matrix multiplications $W_L \cdots W_1$ collapses into one effective matrix $W_{\mathrm{eff}}$.
+        misconception: MC-linear-layers-solve-xor
+
+  - id: Q-1.1-hidden-folding
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-1.1-4]
+    prompt: >-
+      In a trained $2 \to 2 \to 1$ sigmoid MLP that achieves $100\%$ accuracy on XOR, what does the dataset look like when every corner $(x_0, x_1)$ is plotted at its hidden activations $(a_{1,1}, a_{1,2}) \in (0, 1)^2$?
+    choices:
+      - text: >-
+          The two $y = 1$ corners and the two $y = 0$ corners are folded into linearly separable positions so the output unit's straight line $W_2 \cdot a_1 + b_2 = 0$ cleanly splits them.
+        correct: true
+        feedback: >-
+          Correct! The hidden layer learns a nonlinear coordinate system in which the final linear layer finishes the classification with a single straight cut.
+      - text: >-
+          The four corners remain at the four corners of a square with opposite diagonals sharing labels, and the output sigmoid bends into a curve inside hidden space.
+        feedback: >-
+          The output unit has only one weight vector $W_2$ and bias $b_2$, so its boundary $W_2 \cdot a_1 + b_2 = 0$ in hidden space is always a straight line.
+      - text: >-
+          All four points collapse onto the diagonal $a_{1,1} = a_{1,2}$.
+        feedback: >-
+          Collapsing onto $a_{1,1} = a_{1,2}$ is what happens under the *zero-init symmetry trap*, which fails XOR.
+        misconception: MC-zero-init-mlp
+      - text: >-
+          The hidden coordinates are just a rigid rotation of the original input square $(x_0, x_1)$.
+        feedback: >-
+          A rigid rotation is linear and preserves inseparability; the hidden sigmoids must fold the plane nonlinearly.
+        misconception: MC-linear-layers-solve-xor
+
+  - id: Q-1.1-fd-formula
+    type: numeric
+    level: basic
+    objectives: [OBJ-1.1-5]
+    prompt: >-
+      To check $\partial L / \partial \theta$ numerically with step $\varepsilon = 10^{-4}$, you evaluate the forward loss twice and obtain $L(\theta + \varepsilon) = 0.693097$ and $L(\theta - \varepsilon) = 0.693197$. What is the central finite-difference gradient estimate?
+    answer: -0.5
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Exact: $(L(\theta + \varepsilon) - L(\theta - \varepsilon)) / (2\varepsilon) = (0.693097 - 0.693197) / (2 \times 10^{-4}) = -0.0001 / 0.0002 = -0.5$.
+    wrongFeedback: >-
+      Apply $(L(\theta + \varepsilon) - L(\theta - \varepsilon)) / (2\varepsilon)$, remembering the factor of $2$ in the denominator.
+    commonWrong:
+      - value: -1
+        feedback: >-
+          You divided by $\varepsilon$ instead of $2\varepsilon$: the two evaluation points $\theta - \varepsilon$ and $\theta + \varepsilon$ are $2\varepsilon$ apart.
+      - value: 0.5
+        feedback: >-
+          Check the sign: $L(\theta + \varepsilon) < L(\theta - \varepsilon)$, so the loss is *decreasing* as $\theta$ increases, meaning the derivative is negative ($-0.5$).
+
+  - id: Q-1.1-fd-central-why
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-1.1-5]
+    prompt: >-
+      Why do we audit backpropagation using the central difference $(L(\theta + \varepsilon) - L(\theta - \varepsilon)) / (2\varepsilon)$ rather than the one-sided difference $(L(\theta + \varepsilon) - L(\theta)) / \varepsilon$?
+    choices:
+      - text: >-
+          The $O(\varepsilon)$ error terms cancel in the central difference, improving truncation accuracy from $O(\varepsilon)$ to $O(\varepsilon^2)$ for the same $\varepsilon$.
+        correct: true
+        feedback: >-
+          Exactly. With $\varepsilon = 10^{-5}$, $O(\varepsilon^2) \sim 10^{-10}$, letting double-precision checks verify analytic gradients down to $\lesssim 10^{-7}$.
+      - text: >-
+          Because the central difference only requires one forward pass per parameter whereas the one-sided difference requires two.
+        feedback: >-
+          Central differences require two perturbed forward passes per parameter; their advantage is dramatically smaller truncation error ($O(\varepsilon^2)$ vs $O(\varepsilon)$).
+      - text: >-
+          Because one-sided differences cannot be computed for sigmoid networks.
+        feedback: >-
+          One-sided differences can be computed, but with $\varepsilon = 10^{-5}$ their $O(\varepsilon)$ truncation error is too noisy ($\sim 10^{-5}$) to distinguish subtle bugs cleanly.
+      - text: >-
+          Because central differences replace backpropagation during normal training on MNIST.
+        feedback: >-
+          Finite differences cost $O(P)$ forward passes per step and are used strictly as a verification test, never for training large networks.
+        misconception: MC-backprop-recomputes
+
+  - id: Q-1.1-fd-bug-diag
+    type: numeric
+    level: bagrut
+    objectives: [OBJ-1.1-5]
+    prompt: >-
+      A buggy backward pass forgets the sigmoid derivative $a_1(1 - a_1) = 0.25$ and returns $g_{\mathrm{an}} = -2.0$, while the central finite-difference check returns $g_{\mathrm{num}} = -0.5$. Compute the relative error $\lvert g_{\mathrm{an}} - g_{\mathrm{num}} \rvert / (\lvert g_{\mathrm{an}} \rvert + \lvert g_{\mathrm{num}} \rvert)$.
+    answer: 0.6
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Exact: $\lvert -2.0 - (-0.5) \rvert / (\lvert -2.0 \rvert + \lvert -0.5 \rvert) = 1.5 / 2.5 = 0.60$, seven orders of magnitude above the $10^{-7}$ pass threshold.
+    wrongFeedback: >-
+      Evaluate $\lvert -2.0 - (-0.5) \rvert = 1.5$ divided by $\lvert -2.0 \rvert + \lvert -0.5 \rvert = 2.5$.
+    commonWrong:
+      - value: 1.5
+        feedback: >-
+          $1.5$ is the absolute difference $\lvert g_{\mathrm{an}} - g_{\mathrm{num}} \rvert$; divide by $\lvert g_{\mathrm{an}} \rvert + \lvert g_{\mathrm{num}} \rvert = 2.5$ to get $0.6$.
+      - value: 3
+        feedback: >-
+          You divided by $\lvert g_{\mathrm{num}} \rvert = 0.5$ instead of the symmetric denominator $\lvert g_{\mathrm{an}} \rvert + \lvert g_{\mathrm{num}} \rvert = 2.5$.

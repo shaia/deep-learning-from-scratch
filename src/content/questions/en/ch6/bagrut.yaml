@@ -1,0 +1,325 @@
+# Module 06 review problems (25 points each, ≥ 13 open points, last part open with limit check).
+# Ids and structure match src/content/questions/he/ch6/bagrut.yaml.
+lang: en
+chapter: 6
+questions:
+  - id: Q-6-bagrut-1
+    type: bagrut
+    title: >-
+      Weight sharing and Backpropagation Through Time
+    prompt: >-
+      An Elman RNN updates its hidden state via $z_t = W_{xh} x_t + W_{hh} h_{t-1} + b_h$, $h_t = \tanh(z_t)$ from $h_{-1} = 0$, and produces logits $y_t = W_{hy} h_t + b_y$.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-6.1-1]
+        prompt: >-
+          How many total trainable parameters does this RNN have when $n_{\mathrm{in}} = 8$, $n_h = 32$, and output vocabulary $V = 8$, run on sequences of length $T = 100$?
+        answer: 1576
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $|W_{xh}| = 32 \times 8 = 256$, $|W_{hh}| = 32^2 = 1\,024$, $|b_h| = 32$, $|W_{hy}| = 8 \times 32 = 256$, and $|b_y| = 8$, totalling $1\,576$ parameters.
+        wrongFeedback: >-
+          Sum $n_h n_{\mathrm{in}} + n_h^2 + n_h + V n_h + V$ once; sequence length $T = 100$ does not multiply the count.
+        commonWrong:
+          - value: 157600
+            feedback: >-
+              $157\,600$ multiplies the $1\,576$ parameters by $T = 100$. Every time step reuses the exact same matrices.
+            misconception: MC-rnn-separate-weights-per-step
+      - label: b
+        type: mc
+        points: 5
+        objectives: [OBJ-6.1-1]
+        prompt: >-
+          After training on $T = 100$ sequences, you deploy the same RNN on sequences of length $T = 400$. What changes in the model?
+        choices:
+          - text: >-
+              The parameter count stays fixed at $1\,576$, while the recurrence loop executes $400$ sequential steps instead of $100$.
+            correct: true
+            feedback: >-
+              Correct. Temporal weight sharing decouples parameter count from sequence length $T$, though runtime and activation memory grow linearly with $T$.
+          - text: >-
+              The model must allocate $4\times$ as many weight matrices $W_{hh}^{(t)}$ to cover $400$ steps.
+            feedback: >-
+              One shared matrix $W_{hh}$ runs at every step regardless of $T$.
+            misconception: MC-rnn-separate-weights-per-step
+          - text: >-
+              All $400$ steps execute simultaneously in parallel, keeping runtime identical to $T = 100$.
+            feedback: >-
+              Because $h_t$ depends on $h_{t-1}$, the loop across time is strictly sequential and takes $4\times$ as many steps.
+          - text: >-
+              The hidden state vector $h_t$ must expand from dimension $32$ to $128$.
+            feedback: >-
+              The hidden dimension $n_h = 32$ is fixed regardless of sequence length $T$.
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-6.1-2]
+        prompt: >-
+          Consider a $1$-unit scalar RNN $h_t = \tanh(w x_t + u h_{t-1} + b)$ with $h_{-1} = 0$, inputs $x_0 = 1,\; x_1 = 0$, and loss $\mathcal{L} = \frac{1}{2}(h_1 - 1)^2$ applied at $t = 1$ only. Derive the general Full BPTT formulas for $\partial \mathcal{L} / \partial b$ and $\partial \mathcal{L} / \partial w$, evaluate them exactly at $w = 0,\; b = 0,\; u = 0.8$, and check the limits $u = 0$ and Elman's $K = 1$ truncation.
+        solution:
+          - kind: law
+            text: >-
+              Unrolling to $t = 0, 1$, apply the reverse-mode chain rule from $t = 1$ down to $t = 0$: $\frac{\partial \mathcal{L}}{\partial z_t} = \frac{\partial \mathcal{L}}{\partial h_t}(1 - h_t^2)$, $\frac{\partial \mathcal{L}}{\partial h_0} = u\,\frac{\partial \mathcal{L}}{\partial z_1}$, and sum shared-weight contributions across both steps.
+          - kind: manipulation
+            text: >-
+              Symbolic gradients: $\frac{\partial \mathcal{L}}{\partial z_1} = (h_1 - 1)(1 - h_1^2)$, $\frac{\partial \mathcal{L}}{\partial z_0} = u\,\frac{\partial \mathcal{L}}{\partial z_1}(1 - h_0^2)$, so $\frac{\partial \mathcal{L}}{\partial b} = \frac{\partial \mathcal{L}}{\partial z_1} + \frac{\partial \mathcal{L}}{\partial z_0}$ and $\frac{\partial \mathcal{L}}{\partial w} = \frac{\partial \mathcal{L}}{\partial z_1} x_1 + \frac{\partial \mathcal{L}}{\partial z_0} x_0$.
+          - kind: substitution
+            text: >-
+              At $w = 0,\; b = 0,\; u = 0.8$: $z_0 = h_0 = 0$ and $z_1 = h_1 = 0$, so $1 - h_0^2 = 1 - h_1^2 = 1$. Thus $\frac{\partial \mathcal{L}}{\partial z_1} = -1$, $\frac{\partial \mathcal{L}}{\partial z_0} = 0.8(-1) = -0.8$, giving $\frac{\partial \mathcal{L}}{\partial b} = -1 + (-0.8) = -1.8$ and $\frac{\partial \mathcal{L}}{\partial w} = (-1)(0) + (-0.8)(1) = -0.8$.
+          - kind: limit
+            text: >-
+              Limit check: setting $u = 0$ cuts the forward link from $h_0$ to $h_1$, giving $\frac{\partial \mathcal{L}}{\partial z_0} = 0$, $\frac{\partial \mathcal{L}}{\partial b} = -1$, and $\frac{\partial \mathcal{L}}{\partial w} = 0$. Similarly, under Elman's $K = 1$ truncation, $\frac{\partial \mathcal{L}}{\partial h_0}$ is forced to $0$, losing the entire $-0.8$ contribution to both $b$ and $w$.
+          - kind: result
+            text: >-
+              $\frac{\partial \mathcal{L}}{\partial b} = -1.8$ and $\frac{\partial \mathcal{L}}{\partial w} = -0.8$; both depend on propagating error backward through $u$ and summing across $t = 0, 1$.
+        rubric:
+          - text: >-
+              Derives the backward recursion $\partial \mathcal{L}/\partial z_1$, $\partial \mathcal{L}/\partial z_0 = u\,(\partial \mathcal{L}/\partial z_1)(1 - h_0^2)$, and sums shared parameter gradients across $t = 0, 1$.
+            weight: 2
+          - text: >-
+              Evaluates $\partial \mathcal{L}/\partial b = -1.8$ and $\partial \mathcal{L}/\partial w = -0.8$ accurately at $w = 0, b = 0, u = 0.8$.
+          - text: >-
+              Checks both limits ($u = 0$ and $K = 1$ truncation).
+
+  - id: Q-6-bagrut-2
+    type: bagrut
+    title: >-
+      The spectral wall: vanishing and exploding gradients
+    prompt: >-
+      In an Elman $\tanh$ RNN trained with Full BPTT, the sensitivity of a loss at step $t$ to an earlier hidden state $h_{t-k}$ is governed by the repeated Jacobian product across $k$ steps.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-6.1-3]
+        prompt: >-
+          Suppose a scalar RNN has $|W_{hh}| = \rho = 0.8$ and constant $\tanh$ slope $1 - h_t^2 = 0.75$ at every step. Compute the gradient scaling factor $(0.75\,\rho)^k$ across $k = 3$ steps.
+        answer: 0.216
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $0.75 \times 0.8 = 0.6$ per step, and $0.6^3 = 0.216$ after $3$ steps.
+        wrongFeedback: >-
+          Multiply $0.75 \times 0.8 = 0.6$, then raise to the $k = 3$ power.
+        commonWrong:
+          - value: 0.512
+            feedback: >-
+              $0.512 = 0.8^3$ omits the $\tanh$ slope $1 - h_t^2 = 0.75$ at each step.
+      - label: b
+        type: mc
+        points: 5
+        objectives: [OBJ-6.1-3]
+        prompt: >-
+          Why does Xavier initialization ($\rho(W_{hh}) \approx 1.0$) still experience vanishing gradients across $40$ steps in a $\tanh$ RNN?
+        choices:
+          - text: >-
+              Every step multiplies by both $W_{hh}^\top$ and $\mathrm{diag}(1 - h_{t-j}^2)$, and because $1 - h_{t-j}^2 < 1$ whenever $h_{t-j} \ne 0$, the product contracts exponentially with lag $k$.
+            correct: true
+            feedback: >-
+              Correct. Even right at $\rho(W_{hh}) = 1$, non-zero hidden states push $1 - h_t^2$ strictly below $1$, compounding exponentially over $40$ steps.
+          - text: >-
+              Because Xavier initialization sets all entries of $W_{hh}$ to zero.
+            feedback: >-
+              Xavier draws $W_{hh} \sim \mathcal{N}(0, 1/n_h)$, placing eigenvalues inside the unit disc ($\rho \approx 1$), not at zero.
+          - text: >-
+              Because global gradient-norm clipping shrinks gradients at long lags.
+            feedback: >-
+              Clipping only acts when $\lVert g \rVert > \tau$ and leaves small gradients untouched.
+            misconception: MC-clipping-fixes-vanishing
+          - text: >-
+              Because $\tanh$ outputs exceed $1$, making $1 - h_t^2$ negative.
+            feedback: >-
+              $\tanh(z) \in (-1, 1)$ strictly, so $1 - h_t^2 \in (0, 1]$ is always positive and at most $1$.
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-6.1-3]
+        prompt: >-
+          Derive the $k$-step Jacobian product $\frac{\partial \mathcal{L}_t}{\partial h_{t-k}} = \left(\prod_{j=0}^{k-1} W_{hh}^\top\,\mathrm{diag}(1 - h_{t-j}^2)\right)\frac{\partial \mathcal{L}_t}{\partial h_t}$, explain why the spectral radius $\rho(W_{hh})$ separates exponential vanishing from exponential explosion, state Bengio, Simard & Frasconi's (1994) robustness-vs-trainability dilemma, and verify the limits $k = 0$ and $\rho \to 0^+$.
+        solution:
+          - kind: law
+            text: >-
+              At each step $s$, $h_s = \tanh(W_{xh} x_s + W_{hh} h_{s-1} + b_h)$, so the one-step Jacobian is $\frac{\partial h_s}{\partial h_{s-1}} = \mathrm{diag}(1 - h_s^2)\,W_{hh}$.
+          - kind: manipulation
+            text: >-
+              Applying the chain rule $k$ times from $s = t$ back to $t - k$ and transposing for column-vector gradients yields $\frac{\partial \mathcal{L}_t}{\partial h_{t-k}} = \left(\prod_{j=0}^{k-1} W_{hh}^\top\,\mathrm{diag}(1 - h_{t-j}^2)\right)\frac{\partial \mathcal{L}_t}{\partial h_t}$.
+          - kind: manipulation
+            text: >-
+              Near the linear regime ($1 - h^2 \approx \alpha \le 1$), decomposing $W_{hh}^\top = Q \Lambda Q^{-1}$ shows the product scales as $(\alpha\,\Lambda)^k$, governed by the largest eigenvalue magnitude $\rho(W_{hh}) = \max_i |\lambda_i(W_{hh})|$: if $\alpha\rho < 1$, gradients vanish exponentially as $(\alpha\rho)^k$; if $\alpha\rho > 1$, gradients can explode exponentially as $(\alpha\rho)^k$.
+          - kind: law
+            text: >-
+              Bengio, Simard & Frasconi (1994) proved that holding a stored bit robustly against input perturbations requires a contracting attractor ($\rho_{\mathrm{eff}} < 1$), which is the exact condition that forces long-range gradients to vanish.
+          - kind: limit
+            text: >-
+              Limit check: at $k = 0$ the empty product equals the identity matrix $I$, returning $\partial \mathcal{L}_t / \partial h_t$ unchanged; as $\rho(W_{hh}) \to 0^+$ (for any $k \ge 1$), the product collapses to $0$, severing all cross-time gradient flow.
+          - kind: result
+            text: >-
+              Repeated multiplication by $W_{hh}^\top\,\mathrm{diag}(1 - h^2)$ makes long-range gradients scale exponentially with $\rho(W_{hh})$, creating an unavoidable trade-off between robust memory and gradient flow in plain $\tanh$ RNNs.
+        rubric:
+          - text: >-
+              Derives the $k$-step product $\prod_{j=0}^{k-1} W_{hh}^\top\,\mathrm{diag}(1 - h_{t-j}^2)$ cleanly from the one-step Jacobian.
+            weight: 2
+          - text: >-
+              Connects $\rho(W_{hh})$ to exponential decay/explosion and states Bengio et al.'s (1994) contracting-attractor dilemma.
+            weight: 2
+          - text: >-
+              Checks both limits ($k = 0$ and $\rho \to 0^+$).
+
+  - id: Q-6-bagrut-3
+    type: bagrut
+    title: >-
+      Truncated BPTT and Pascanu's global gradient clipping
+    prompt: >-
+      Two practical safeguards control RNN training on long sequences: chunk-truncated BPTT with horizon $K$, and global gradient-norm clipping with threshold $\tau$.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-6.1-4]
+        prompt: >-
+          An Echo RNN is trained with chunk-truncated BPTT of horizon $K = 8$ on delay $d = 6$. What percentage ($0$–$100$) of positions inside each $8$-step chunk carry an unbroken backward gradient all the way to their target symbol $6$ steps earlier?
+        answer: 25
+        unit: '%'
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: inside a chunk $\{0, \dots, 7\}$, only $t = 6$ (target at $0$) and $t = 7$ (target at $1$) avoid the cut, giving $(K - d)/K = 2/8 = 25\%$.
+        wrongFeedback: >-
+          Inside a chunk of length $K = 8$, the positions $t \in \{d, \dots, K - 1\}$ reach back $d$ steps without crossing the cut: compute $100 \times (K - d)/K$.
+        commonWrong:
+          - value: 100
+            feedback: >-
+              Only positions with $t - d \ge 0$ stay inside the chunk; $t \in \{0, \dots, 5\}$ are cut off by the truncation wall.
+            misconception: MC-truncation-learns-long-range
+      - label: b
+        type: numeric
+        points: 5
+        objectives: [OBJ-6.1-4]
+        prompt: >-
+          On an exploding-cliff step, the concatenated gradient vector is $g = (8, -15)$ and the global clipping threshold is $\tau = 3.4$. What is the first coordinate of the clipped gradient $g_{\mathrm{clip}}$?
+        answer: 1.6
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $\lVert g \rVert = \sqrt{8^2 + (-15)^2} = \sqrt{289} = 17 > 3.4$, so the scale factor is $3.4 / 17 = 0.2$ and $g_{\mathrm{clip}} = 0.2(8, -15) = (1.6, -3.0)$.
+        wrongFeedback: >-
+          Compute $\lVert g \rVert = \sqrt{8^2 + (-15)^2} = 17$, then multiply the first coordinate $8$ by $\tau / \lVert g \rVert = 3.4 / 17$.
+        commonWrong:
+          - value: 3.4
+            feedback: >-
+              $3.4$ comes from per-coordinate clipping, which clamps $8 \to 3.4$ and $-15 \to -3.4$, twisting the gradient direction. Global norm clipping scales by $\tau/\lVert g \rVert = 0.2$ to get $1.6$.
+            misconception: MC-clipping-changes-direction
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-6.1-4]
+        prompt: >-
+          Prove that global gradient-norm clipping $g_{\mathrm{clip}} = (\tau/\lVert g \rVert)g$ (when $\lVert g \rVert > \tau$) guarantees $\lVert g_{\mathrm{clip}} \rVert = \tau$ and cosine similarity $1$ with $g$; explain geometrically why this stabilizes Pascanu et al.'s (2013) exploding cliff; and perform limit checks for vanishing gradients ($\lVert g \rVert \ll \tau$) and truncation at $d \ge K$.
+        solution:
+          - kind: formula
+            text: >-
+              Global norm clipping sets $g_{\mathrm{clip}} = c\,g$ with positive scalar $c = \tau / \lVert g \rVert$ whenever $\lVert g \rVert > \tau$, and $g_{\mathrm{clip}} = g$ otherwise.
+          - kind: manipulation
+            text: >-
+              Norm check: $\lVert g_{\mathrm{clip}} \rVert = \lVert c\,g \rVert = c\,\lVert g \rVert = (\tau / \lVert g \rVert)\lVert g \rVert = \tau$. Direction check: $\cos\theta = \frac{g \cdot (c\,g)}{\lVert g \rVert\,\lVert c\,g \rVert} = \frac{c\,\lVert g \rVert^2}{c\,\lVert g \rVert^2} = 1$, proving exact direction preservation.
+          - kind: law
+            text: >-
+              In Pascanu et al.'s (2013) cliff geometry, a sharp bifurcation creates a narrow wall where $\lVert g \rVert$ spikes by orders of magnitude. Without clipping, one gradient step flings $(w, b)$ far across parameter space into a flat saturated plateau; global norm clipping keeps the update aligned with steepest descent while capping its step size to $\eta\tau$, allowing training to step safely past the cliff.
+          - kind: limit
+            text: >-
+              Limit checks: (1) when $\lVert g \rVert \ll \tau$ (vanishing gradient), the condition $\lVert g \rVert > \tau$ is false so $g_{\mathrm{clip}} = g$ — clipping is a strict no-op and cannot cure vanishing gradients; (2) in truncated BPTT when $d \ge K$, $(K - d)/K \le 0$, so zero positions deliver a $d$-step gradient and learning stalls at chance regardless of clipping.
+          - kind: result
+            text: >-
+              $\lVert g_{\mathrm{clip}} \rVert = \tau$ with $\cos\theta = 1$; clipping tames exploding cliffs without altering direction, yet leaves vanishing gradients and truncation cuts unresolved.
+        rubric:
+          - text: >-
+              Proves both $\lVert g_{\mathrm{clip}} \rVert = \tau$ and $\cos\theta = 1$ algebraically.
+            weight: 2
+          - text: >-
+              Explains Pascanu's exploding-cliff geometry and why bounded steps prevent catapulting onto flat plateaus.
+          - text: >-
+              Checks both limits ($\lVert g \rVert \ll \tau$ no-op on vanishing gradients, and $d \ge K$ zero-gradient cutoff).
+
+  - id: Q-6-bagrut-4
+    type: bagrut
+    title: >-
+      Sequence benchmarks, perplexity, and word boundaries
+    prompt: >-
+      We evaluate recurrent sequence models across three tasks: the Echo delay task, the mod-$3$ bit counter, and character-level language modelling on Tiny Shakespeare ($V = 65$ unique characters).
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-6.1-5]
+        prompt: >-
+          A uniform predictor over a vocabulary of $V = 64$ characters assigns probability $1/64$ to every character. What is its cross-entropy loss in **bits per character** ($\log_2 V$)?
+        answer: 6
+        unit: 'bits/char'
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $-\log_2(1/64) = \log_2(64) = 6$ bits/char (equivalently $\ln 64 \approx 4.159$ nats/char, with perplexity $\mathrm{PPL} = 64$).
+        wrongFeedback: >-
+          Convert uniform probability $p = 1/64$ to bits via $-\log_2(1/64) = \log_2 64$.
+        commonWrong:
+          - value: 64
+            feedback: >-
+              $64$ is the perplexity ($\mathrm{PPL} = 2^6 = 64$), not the cross-entropy loss in bits/char.
+            misconception: MC-perplexity-linear-in-loss
+      - label: b
+        type: mc
+        points: 5
+        objectives: [OBJ-6.1-5]
+        prompt: >-
+          During training on Tiny Shakespeare, validation cross-entropy drops from $\mathcal{L}_1 = 3.0$ nats/char to $\mathcal{L}_2 = 1.5$ nats/char. How does the validation perplexity change?
+        choices:
+          - text: >-
+              It drops to the square root of its earlier value: $\mathrm{PPL}_2 = \sqrt{\mathrm{PPL}_1} = e^{1.5} \approx 4.48$ (down from $e^3 \approx 20.09$).
+            correct: true
+            feedback: >-
+              Correct. Because $\mathrm{PPL} = e^{\mathcal{L}}$, halving $\mathcal{L}$ takes the square root of $\mathrm{PPL}$.
+          - text: >-
+              It drops by half: $\mathrm{PPL}_2 = \mathrm{PPL}_1 / 2 \approx 10.04$.
+            feedback: >-
+              Perplexity is exponential in $\mathcal{L}$, not linear; halving $\mathcal{L}$ reduces $\mathrm{PPL}$ much faster than halving it.
+            misconception: MC-perplexity-linear-in-loss
+          - text: >-
+              It drops by exactly $1.5$: $\mathrm{PPL}_2 = \mathrm{PPL}_1 - 1.5$.
+            feedback: >-
+              Subtracting $1.5$ nats divides perplexity by $e^{1.5} \approx 4.48$, rather than subtracting $1.5$.
+            misconception: MC-perplexity-linear-in-loss
+          - text: >-
+              It stays unchanged because the vocabulary size $V = 65$ did not change.
+            feedback: >-
+              Vocabulary size sets the *uniform* ceiling ($65$), whereas a trained model's perplexity drops as its predictions sharpen.
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-6.1-5]
+        prompt: >-
+          Explain (1) why Elman's $K = 1$ truncation reaches $100\%$ accuracy on $10\,000$-bit mod-$3$ counting while stalling near chance on $d = 4$ Echo; (2) why the $256$-unit Tiny Shakespeare RNN averages $2.96$ nats of surprisal on word-initial letters versus $1.39$–$1.59$ nats mid-word (reproducing Elman 1990); and (3) verify the two perplexity limits $\mathcal{L} \to 0$ and $\mathcal{L} = \ln V$.
+        solution:
+          - kind: law
+            text: >-
+              Truncated BPTT ($K = 1$) gives exact gradient credit for how $(h_{t-1}, x_t)$ produces the immediate output at step $t$, while zeroing credit for effects $d \ge 1$ steps in the future.
+          - kind: manipulation
+            text: >-
+              In the mod-$3$ counter, every single bit supervises the current state directly (running sum $\bmod 3$), so $K = 1$ teaches a $3$-cluster finite-state transition rule cleanly; once learned, forwarding $h_t$ executes that automaton accurately over $10\,000$ bits. In Echo ($d = 4$), intermediate steps give zero supervision on what to hold in $h_t$, so without a $4$-step backward gradient the cell never learns to store $x_{t-4}$.
+          - kind: law
+            text: >-
+              On Tiny Shakespeare, once the first letter(s) of a word appear, English spelling sharply restricts valid continuations (low surprisal, $1.39$–$1.59$ nats, effective branching $\approx 4$–$5$). At the first letter of a new word, many semantically plausible words compete, doubling surprisal to $2.96$ nats (effective branching $\approx 19$) — reproducing Elman's (1990) unsupervised discovery of word boundaries.
+          - kind: limit
+            text: >-
+              Limit checks on $\mathrm{PPL} = e^{\mathcal{L}}$: a perfect deterministic predictor assigns $p = 1$ to every true character ($\mathcal{L} = 0$), yielding $\mathrm{PPL} = e^0 = 1$ (zero branching uncertainty); a uniform guesser assigns $p = 1/V$ ($\mathcal{L} = \ln V$), yielding $\mathrm{PPL} = e^{\ln V} = V$ (full vocabulary branching, $65$ on Tiny Shakespeare).
+          - kind: result
+            text: >-
+              Per-step supervision lets $K = 1$ learn finite-state transitions (mod-$3$), delayed recall requires multi-step BPTT (Echo), word-onset surprisal spikes reflect branching factor, and $\mathrm{PPL} \in [1, V]$ spans deterministic perfection to uniform guessing.
+        rubric:
+          - text: >-
+              Contrasts immediate state supervision (mod-$3$ counter) against delayed credit assignment (Echo $d = 4$) under $K = 1$.
+            weight: 2
+          - text: >-
+              Explains word-onset vs mid-word surprisal via spelling constraints vs semantic branching (Elman 1990).
+          - text: >-
+              Checks both perplexity limits ($\mathcal{L} = 0 \Rightarrow \mathrm{PPL} = 1$ and $\mathcal{L} = \ln V \Rightarrow \mathrm{PPL} = V$).

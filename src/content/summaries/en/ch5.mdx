@@ -1,0 +1,47 @@
+---
+lang: en
+chapter: 5
+title: 'Module 05 in one page: ResNet, Batch Normalization, and training 100+ layers'
+---
+
+## The big idea
+
+Deep plain networks fail not because they lack capacity or overfit, but because of the **degradation problem**: gradient descent struggles to tune a deep nonlinear stack even to the identity map, while BatchNorm without shortcuts makes backward gradients explode exponentially toward the input and shatter into noise. Replacing $y = \mathcal{F}(x)$ with a residual block $z = \mathcal{F}(x) + x$ installs a parameter-free $+1$ identity highway across arbitrary depth, turning a fragile deep chain into an exponential ensemble of $2^n$ short, resilient paths.
+
+## What to remember
+
+<Formula tex="z = \mathcal{F}(x) + x, \qquad \frac{\partial L}{\partial x_\ell} = \frac{\partial L}{\partial x_L}\left(1 + \frac{\partial}{\partial x_\ell}\sum_{i=\ell}^{L-1}\mathcal{F}(x_i)\right)" label="Residual block and the +1 gradient highway" />
+
+<Formula tex="\hat{x}_i = \frac{x_i - \mu_c}{\sqrt{\sigma_c^2 + \epsilon}}, \qquad y_i = \gamma_c\,\hat{x}_i + \beta_c" label="Batch Normalization forward pass" />
+
+<Formula tex="\frac{\partial L}{\partial x_j} = \frac{\gamma_c}{m\sqrt{\sigma_c^2 + \epsilon}}\left(m\,g_j - \frac{\partial L}{\partial \beta_c} - \hat{x}_j\,\frac{\partial L}{\partial \gamma_c}\right)" label="BatchNorm coupled backward pass (training mode)" />
+
+<Formula tex="y_{n,c} = \frac{1}{HW}\sum_{h=1}^{H}\sum_{w=1}^{W} x_{n,c,h,w}" label="Global Average Pooling (GAP)" />
+
+- **Degradation vs overfitting:** Higher *training* error in a deeper plain network proves an optimization failure (identity-layer construction rules out capacity loss). See <LessonLink id="5.1" anchor="degradation">the degradation section</LessonLink>.
+- **Shortcuts and GAP:** Option (A) uses parameter-free stride-2 subsampling + zero-padding; Option (B) uses a strided $1\times 1$ conv + BN ($C_{\mathrm{in}}C_{\mathrm{out}} + 2C_{\mathrm{out}}$ params). GAP replaces huge dense heads with a tiny $C \to K$ classifier. See <LessonLink id="5.1" anchor="shortcuts-gap">shortcuts and GAP</LessonLink>.
+- **Ensemble of $2^n$ paths:** Unrolling $n$ residual blocks yields $\binom{n}{k}$ paths of length $k$; most gradient flows through short paths, so deleting one block barely hurts a ResNet. See <LessonLink id="5.1" anchor="ensemble-paths">the unraveled view</LessonLink>.
+
+## Common mistakes
+
+- **"Deeper plain networks have higher error because of overfitting."** False: overfitting lowers training error while raising test error; degradation raises *training* error itself. See <LessonLink id="5.1" anchor="degradation">why plain networks degrade</LessonLink>.
+- **"Identity skip connections add extra trainable weights."** False: $z = \mathcal{F}(x) + x$ and Option (A) zero-padding add zero parameters — ResNet beats its plain twin at identical parameter count. See <LessonLink id="5.1" anchor="residual-block-math">the residual block equations</LessonLink>.
+- **"BatchNorm computes mini-batch mean and variance at test time."** False: a single test image ($m = 1$) has zero variance! `eval()` mode freezes the exponential moving averages $\bar{\mu}, \bar{\sigma}^2$. See <LessonLink id="5.1" anchor="batchnorm-math">BatchNorm train vs eval</LessonLink>.
+- **"BatchNorm's training gradient is simply $(\gamma/\sqrt{\sigma^2+\epsilon})\,g_j$."** That holds only in `eval()` mode; during training $\mu$ and $\sigma^2$ couple all $m$ samples and force $\sum_j \partial L/\partial x_j = 0$.
+- **"Deleting one block breaks a ResNet like a plain chain."** Removing one block from $n$ blocks still leaves $2^{n-1}$ intact paths, whereas a plain network collapses to chance. See <LessonLink id="5.1" anchor="ensemble-paths">lesion studies</LessonLink>.
+
+## How to solve
+
+1. **Always check training error first** when diagnosing depth problems: lower train + higher test = overfitting; higher train + higher test = degradation.
+2. **Trace both paths at every fork:** backward through $z = \mathcal{F}(x) + x$ always sums the branch gradient and the $+1$ shortcut gradient.
+3. **Separate train and eval for BatchNorm:** biased variance $\frac{1}{m}\sum(x_i-\mu)^2$ in forward normalization, unbiased $\frac{m}{m-1}\sigma^2$ for updating running $\bar{\sigma}^2$, coupled zero-sum formula in training backward.
+4. **Count parameters systematically:** pre-BN layers drop bias; Option (B) costs $C_{\mathrm{in}}C_{\mathrm{out}} + 2C_{\mathrm{out}}$; GAP costs $0$ parameters and shrinks the head from $HWC \cdot K$ to $C \cdot K + K$.
+5. **Run limit checks:** test $\mathcal{F} \equiv 0$, $\lambda = 0$ vs $\lambda = 1$, constant shift $x_i \mapsto x_i + c$, constant upstream $g_i = c$, and $n = 1$ in unraveled path counts.
+
+## Checklist before an exam
+
+- I can distinguish degradation from overfitting and prove by identity-layer construction why degradation is an optimization failure.
+- I can derive the forward and backward pass of $y = x + \mathcal{F}(x)$ across $L$ blocks and show why any shortcut multiplier $\lambda \ne 1$ breaks the highway exponentially.
+- I can compute BatchNorm's forward transform, running statistics update, and coupled training backward pass by hand, and verify $\sum_j \partial L/\partial x_j = 0$.
+- I can calculate parameter budgets for Option (A), Option (B), and GAP vs flattened dense heads, and derive GAP's backward gradient.
+- I can count unraveled paths $\binom{n}{k}$, predict block-lesion survival ($2^{n-d}/2^n$), and explain gradient shattering in plain vs residual networks.

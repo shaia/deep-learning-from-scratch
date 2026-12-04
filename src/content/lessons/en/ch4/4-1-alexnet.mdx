@@ -1,0 +1,418 @@
+---
+lang: en
+id: '4.1'
+chapter: 4
+order: 1
+title: 'AlexNet: scale, ReLU at depth, dropout, and augmentation'
+subtitle: 'The 2012 ImageNet shock: the same convolutions as LeNet-5 scaled up a thousandfold, plus stride, overlapping pooling, ReLU, inverted dropout, and data augmentation to stop 60 million weights from memorizing the training set'
+minutes: 85
+objectives:
+  - id: OBJ-4.1-1
+    text: 'Explain the three forces behind the 2012 ImageNet breakthrough (large labelled datasets, GPU compute, and architectural regularization) and compute feature-map sizes with stride, padding, and overlapping max-pooling.'
+  - id: OBJ-4.1-2
+    text: 'Derive the forward and backward passes of inverted dropout (scaling active units by 1/(1 − p) during training) and explain why dropout suppresses co-adaptation and approximates an ensemble.'
+  - id: OBJ-4.1-3
+    text: 'Explain why replacing saturating tanh with ReLU dramatically accelerates deep convolutional training without vanishing gradients.'
+  - id: OBJ-4.1-4
+    text: 'Explain how label-preserving data augmentation (random crops, horizontal flips, colour jitter) encodes domain symmetries and prevents wide networks from memorizing training examples.'
+  - id: OBJ-4.1-5
+    text: 'Distinguish memorization (overfitting) from generalization using train-vs-validation curves and evaluate the effect of dropout and augmentation on mirror-glyphs and CIFAR-10.'
+prerequisites: ['3.1']
+figures: [fig-4-1a]
+---
+
+import DropoutLab from '~/sims/DropoutLab.astro';
+
+<Spread
+  fig="fig-4-1a"
+  n="4.1a"
+  caption="A wide $2 \to 48 \to 48 \to 2$ ReLU network ($\approx 2{,}500$ weights) training on just $40$ noisy two-moons points (five with deliberately flipped labels, marked by orange rings) while evaluated on $240$ fresh validation points. Left: 2D decision boundary (class $0$ blue circles with $-$, class $1$ red squares with $+$). Top-right: the two $48$-unit hidden layers showing surviving units versus dropped units ($\times$) and the active inverted scale factor. Bottom-right: live train (solid) versus validation (dashed) cross-entropy loss."
+  figure={DropoutLab}
+  figureProps={{ p: 0, epochs: 0, evalMode: true, tasks: ['memorize', 'regularize', 'eval-mode'] }}
+>
+
+<Hook title="Ten points that changed computer vision overnight">
+
+On September 30, 2012, the submission window closed for the third **ImageNet Large Scale Visual Recognition Challenge (ILSVRC)**. The task was unforgiving: classify $100{,}000$ photographs across $1{,}000$ categories — including $120$ breeds of dog — with five guesses allowed. For a decade, carefully hand-crafted visual descriptors paired with support vector machines had nudged error down by a couple of percentage points per year: $28.2\%$ in 2010, $25.8\%$ in 2011.
+
+In 2012, the runner-up missed **$26.2\%$**. The winner — a University of Toronto team named *SuperVision* led by Alex Krizhevsky, Ilya Sutskever, and Geoffrey Hinton — missed **$15.3\%$**. A ten-percentage-point margin in a single year came from a technique most of computer vision had dismissed: a deep convolutional neural network trained end to end from raw pixels, now universally called **AlexNet**.
+
+The core convolution was still LeNet-5's from 1998. What changed was the collision of **three forces** — and the regularization machinery required to survive them:
+
+| Force | Milestone | Why it mattered |
+|---|---|---|
+| **Large labelled data** | Deng, Li et al. (2009), *ImageNet* | $1.2$ million training photos across $1{,}000$ classes — finally enough constraints for millions of weights |
+| **GPU compute** | NVIDIA CUDA (2007); Cireșan et al. (2011); Krizhevsky's `cuda-convnet` | Matrix multiplies running dozens of times faster across two GTX 580 cards ($3\,\mathrm{GB}$ each, $5$–$6$ days for $90$ epochs) |
+| **Trainability & regularization** | Nair & Hinton (2010) ReLU; Hinton et al. (2012) dropout; crop/flip augmentation | Kept $60$ million parameters ($\sim 50$ weights per image) from collapsing under vanishing gradients or pure memorization |
+
+LeNet-5 had $60{,}000$ parameters; AlexNet had **$60{,}000{,}000$** — a thousandfold leap. Giving a network enough capacity to recognize a thousand object categories immediately gives it enough capacity to memorize every training photo instead. Every technique in this lesson — <Term id="stride">stride</Term>, <Term id="padding">padding</Term>, <Term id="overlapping-pooling">overlapping pooling</Term>, ReLU at depth, <Term id="inverted-dropout">inverted dropout</Term>, and <Term id="data-augmentation">data augmentation</Term> — is how AlexNet stayed fast enough to train and restrained enough to generalize.
+
+</Hook>
+
+<Predict
+  id="pred-4-1"
+  prompt="You train a hidden layer with inverted dropout at drop probability p = 0.5 (scaling surviving units by 1/(1 − p) = 2 during training). When you switch the network to evaluation mode on the test set, what should you do to that dropout layer?"
+  choices={[
+    'Keep randomly dropping 50% of units at test time so the test distribution matches training.',
+    'Keep all units active and multiply their outputs by 0.5 at test time.',
+    'Keep all units active and leave their outputs unscaled (identity), because inverted dropout already preserved the expected activation during training.',
+    'Keep all units active and multiply their outputs by 2.0 at test time.',
+  ]}
+  answer={2}
+>
+
+Watch what happens in figure 4.1a as we train a wide network first with $p = 0$ and then with $p = 0.5$, and toggle between training mode (masked, scaled) and evaluation mode (full network).
+
+</Predict>
+
+<Explore title="Watch a wide network memorize — and watch dropout stop it">
+
+<Step fig="fig-4-1a" set={{ p: 0, epochs: 0, evalMode: true }} id="step-init">
+
+Start at <Term id="epoch">epoch</Term> $0$ with <Term id="dropout">dropout</Term> switched off ($p = 0$). Our network has two hidden layers of $48$ ReLU units each ($\approx 2{,}500$ parameters) facing only $40$ noisy two-moons training points, five of which carry deliberately wrong labels (orange rings). Both training and validation cross-entropy start near $\ln 2 \approx 0.76$.
+
+</Step>
+
+<Step fig="fig-4-1a" set={{ p: 0, epochs: 120, evalMode: true }} id="overfitting-curves">
+
+Fast-forward $120$ epochs with $p = 0$. This is textbook <Term id="overfitting">overfitting</Term>: training loss plunges below $0.10$ ($95\%$ training accuracy) as the <Term id="decision-boundary">decision boundary</Term> carves sharp pockets around the mislabelled orange-ringed points. Meanwhile, validation loss on $240$ unseen points *rises* to nearly $1.00$ — opening a massive generalization gap ($\approx 0.89$). Notice the diagnostic signature: overfitting does **not** mean bad training loss; it means near-zero training loss paired with rising validation loss.
+
+</Step>
+
+<Step fig="fig-4-1a" set={{ p: 0.5, epochs: 120, evalMode: false }} id="step-train-mask">
+
+Now turn on **inverted dropout** at $p = 0.5$ and view **Train mode (masked)** after $120$ epochs. Look at the top-right neuron grids: roughly half of the $48$ units in each hidden layer are silenced ($\times$), and every surviving unit is scaled by $\frac{1}{1 - 0.5} = 2.00\times$. Because a different random sub-network trains at every step, no clique of hidden units can conspire to carve a brittle island around one noisy training point.
+
+</Step>
+
+<Step fig="fig-4-1a" set={{ p: 0.5, epochs: 120, evalMode: true }} id="step-eval-net">
+
+Switch to **Eval mode (full net)** on the exact same $p = 0.5$ weights. Every single neuron ($48/48$) is now active with scale $1.00\times$ (exact identity). The decision boundary is noticeably smoother, validation loss drops dramatically from $\approx 0.99$ down to $\approx 0.59$, and the train–validation loss gap shrinks by more than threefold (from $\approx 0.89$ to $\approx 0.25$).
+
+</Step>
+
+<Step fig="fig-4-1a" set={{ p: 0.7, epochs: 120, evalMode: true }} id="step-high-p">
+
+Push dropout higher to $p = 0.7$. Survivors now scale by $\frac{1}{0.3} \approx 3.33\times$ during training, and only $\sim 30\%$ of units survive each step. The generalization gap shrinks almost to zero, yet training accuracy drops to $80\%$ as the network loses effective capacity. Dropout is a dial trading variance for bias, not an on/off magic switch.
+
+</Step>
+
+<Lab topic="04-alexnet" cFile="alexnet.c" pyFile="alexnet.py" />
+
+</Explore>
+
+<Explain title="Inside AlexNet: geometry, ReLU at depth, inverted dropout, and augmentation">
+
+<h3 id="stride-padding">1. Stride, padding, and overlapping max-pooling</h3>
+
+AlexNet's inputs were high-resolution colour photographs rather than $28\times 28$ digits. Sliding an $11\times 11$ filter one pixel at a time across a $227\times 227$ image would evaluate $217^2 = 47{,}089$ spatial positions per channel. Introducing a <Term id="stride">stride</Term> $S$ advances the kernel $S$ pixels per step, while zero-<Term id="padding">padding</Term> $P$ wraps $P$ rings of zeros around the input border so kernels can centre on edge pixels:
+
+$$
+Y[i, f, u, v] = b_f + \sum_{c, p, q} K[f, c, p, q]\,X[i, c, uS + p - P, vS + q - P]
+$$
+
+Any tap landing in the zero border contributes nothing. Counting valid positions along each spatial axis yields the universal output-size formula for both convolution and pooling:
+
+<Formula tex="H_{\mathrm{out}} = \left\lfloor \frac{H + 2P - K}{S} \right\rfloor + 1" label="Feature-map output dimension with stride S and padding P" />
+
+Two consequences jump straight out of this formula:
+
+- **Stride shrinks maps roughly by $S$ per axis (and compute by $S^2$).** In AlexNet's `conv1` ($K = 11$, $S = 4$), a $227\times 227$ input with $P = 0$ (or a $224\times 224$ input with $P = 2$) produces $H_{\mathrm{out}} = 55$, cutting `conv1` positions from $47{,}089$ down to $55^2 = 3{,}025$ — a $15.6\times$ speedup at the single most expensive layer. (The 2012 paper famously wrote "$224\times 224$" alongside a $55\times 55$ figure; with $P = 0$, $224$ actually yields $\lfloor 213/4 \rfloor + 1 = 54$, proving the original implementation ran on $227\times 227$ crops or $P = 2$.)
+- **<Term id="overlapping-pooling">Overlapping pooling</Term> requires scatter-add in backprop.** Whereas LeNet-5 used disjoint $2\times 2$ tiles ($K = S = 2$), AlexNet used $3\times 3$ max-pooling with stride $2$ ($K = 3 > S = 2$), mapping $55 \to 27 \to 13 \to 6$ and trimming error by $0.3$–$0.4$ points. Because neighbouring windows overlap, a single peak cell $(h, w)$ can win up to four windows. By the multivariable chain rule, its gradient must **accumulate** (sum) the upstream gradients from every window $\mathcal{W}(h, w)$ that it won:
+
+<Formula tex="\frac{\partial L}{\partial X[i, c, h, w]} = \sum_{(u, v) \in \mathcal{W}(h, w)} \frac{\partial L}{\partial Y[i, c, u, v]}" label="Overlapping max-pooling backward (scatter-add)" />
+
+In C, `dX[idx[o]] += dY[o]` accumulates naturally. In NumPy, naive fancy indexing `dX[idx] += dY` silently overwrites repeated indices instead of summing them — one must use `np.add.at(dX, idx, dY)`.
+
+<h3 id="relu-depth">2. Why ReLU accelerates deep convolutions</h3>
+
+Across a chain of $L$ layers $a^{(\ell)} = \phi(z^{(\ell)})$, backpropagation multiplies the upstream gradient by $\phi'(z^{(\ell)})$ at every layer:
+
+$$
+\frac{\partial a^{(L)}}{\partial z^{(1)}} \propto \prod_{\ell=1}^{L} \phi'\!\left(z^{(\ell)}\right)
+$$
+
+For saturating $\tanh$, $\tanh'(z) = 1 - \tanh^2(z) \le 1$, and already at moderate <Term id="pre-activation">pre-activation</Term> $z = \pm 2$ we have $\tanh'(\pm 2) \approx 0.0707$. Across eight layers, $0.0707^8 \approx 6.2 \times 10^{-10}$ — the gradient reaching early filters evaporates. For $\mathrm{ReLU}(z) = \max(0, z)$, the derivative is $\mathbf{1}[z > 0]$: **identically $1$** on every active unit, so gradients traverse depth unattenuated (and each unit costs a single comparison rather than an exponential). Krizhevsky et al. measured a $6\times$ speedup reaching $25\%$ training error on CIFAR-10 compared to $\tanh$ with fixed-scale initialization. (Note: when paired with fan-in-scaled Xavier/He initialization on a smaller 8-layer net, the speed gap depends on architecture and initialization — a reminder that benchmark speedups always depend on the full experimental setup — yet ReLU's unattenuated gradient and low cost won the decade.)
+
+<h3 id="inverted-dropout">3. Inverted dropout: forward, backward, and the ensemble view</h3>
+
+Where did AlexNet's $60$ million parameters actually live? **Over $96\%$ sat in the three dense layers at the top** (`fc6` alone connects a $6\times 6\times 256 = 9{,}216$ flattened feature map to $4{,}096$ hidden units: $37.75$ million weights!), whereas **$92\%$ of the floating-point arithmetic** ran in the five convolutional layers. Memorization capacity lived in the dense layers, so dropout went on `fc6` and `fc7`.
+
+Given hidden activations $h$ and drop probability $p \in [0, 1)$, **<Term id="inverted-dropout">inverted dropout</Term>** draws an independent uniform random number $u_j \sim \mathcal{U}[0, 1)$ per unit during training, zeroes dropped units, and rescales surviving units by $\frac{1}{1-p}$:
+
+<Formula tex="m_j = \frac{\mathbf{1}[\,u_j < 1 - p\,]}{1 - p}, \qquad \tilde{h} = h \odot m, \qquad \mathbb{E}[\tilde{h}_j] = h_j" label="Inverted dropout forward pass (training mode)" />
+
+Verify the expectation immediately: with probability $1 - p$ we get $\frac{h_j}{1 - p}$, and with probability $p$ we get $0$, so
+
+$$
+\mathbb{E}[\tilde{h}_j] = (1 - p)\cdot \frac{h_j}{1 - p} + p \cdot 0 = h_j
+$$
+
+Because the training expectation already equals $h_j$, **at evaluation/test time dropout turns completely off**: $\tilde{h} = h$ with zero dropping and zero rescaling. (The 2012 paper used "classic" dropout — no scaling during training, multiplying outputs by $1 - p = 0.5$ at test time — which yields the identical expectation; inverted dropout keeps inference code clean and free of $p$.)
+
+The backward pass is a single elementwise product with the exact same cached mask $m$:
+
+<Formula tex="\frac{\partial L}{\partial h} = \frac{\partial L}{\partial \tilde{h}} \odot m" label="Inverted dropout backward pass" />
+
+Dropped units ($m_j = 0$) receive zero gradient; surviving units receive their upstream gradient multiplied by $\frac{1}{1-p}$. Conceptually, dropout achieves two things simultaneously:
+
+1. **Suppressing co-adaptation:** No unit can rely on a specific partner neuron to cancel its mistakes, forcing each unit to learn individually robust features.
+2. **Exponential ensemble approximation:** A layer of $n$ droppable units embeds $2^n$ thinned sub-networks sharing one set of <Term id="weight">weights</Term> and <Term id="bias">biases</Term>. Training samples a fresh thinned network on every step; running the full unmasked network at test time approximates averaging all $2^n$ predictors in a single forward pass.
+
+<h3 id="augmentation">4. Data augmentation, LRN, and what history kept</h3>
+
+**Label-preserving <Term id="data-augmentation">data augmentation</Term>** attacks overfitting from the opposite direction of dropout. A dog photo shifted by a few pixels, mirrored left-to-right, or photographed under slightly warmer lighting is still a dog. AlexNet extracted random $224\times 224$ crops from $256\times 256$ images and flipped them horizontally with probability $0.5$ — multiplying training views by $32 \times 32 \times 2 = 2{,}048\times$ — plus PCA colour jitter along the RGB principal components, and averaged predictions over $10$ test-time crops (four corners + centre, plain and mirrored).
+
+<Note kind="warn">
+
+Augmentation and dropout are **not** interchangeable. Augmentation injects *domain information* (which symmetries preserve the label) as correlated views of existing images; dropout injects *restraint* (reducing effective parameter capacity). No amount of dropout can teach a network a symmetry that never appears in the training set!
+
+</Note>
+
+AlexNet also introduced **<Term id="lrn">Local Response Normalization (LRN)</Term>** after `conv1` and `conv2`, dividing each channel activation $a_c$ by nearby channels' squared energy ($k = 2, n = 5, \alpha = 10^{-4}, \beta = 0.75$):
+
+$$
+b_c = a_c \left(k + \alpha \sum_{j = \max(0,\, c - \lfloor n/2 \rfloor)}^{\min(C-1,\, c + \lfloor n/2 \rfloor)} a_j^2\right)^{-\beta}
+$$
+
+LRN imitated biological lateral inhibition and trimmed $1.2$–$1.4$ points on ImageNet, but VGG (2014) found little benefit on deeper $3\times 3$ networks and **Batch Normalization** (Module 05) superseded it completely. Similarly, splitting AlexNet across two $3\,\mathrm{GB}$ GPUs was forced by memory limits yet invented modern **grouped convolutions**.
+
+### From scratch in C and Python: mirror-glyphs and CIFAR-10
+
+The standalone C11 and Python implementations (`topics/04-alexnet/c/alexnet.c` and `python/alexnet.py`) share the exact same 64-bit LCG streams for weights, crops/flips, and dropout masks, agreeing to every printed digit across 600 training steps:
+
+```c
+/* lib/c/nanograd/nn.c — inverted dropout forward & backward */
+const double keep = 1.0 - p;
+for (int j = 0; j < n; j++) {
+    mask[j] = (ng_rng_uniform(r) < keep) ? 1.0 / keep : 0.0;
+    Y[j] = X[j] * mask[j];
+}
+/* backward: dX[j] = dY[j] * mask[j]; */
+```
+
+```python
+# topics/04-alexnet/python/alexnet.py — mirror-glyphs ToyAlexNet dropout
+if train:
+    keep = 1.0 - DROP_P
+    mask = [(1.0 / keep) if self.drop_rng.uniform() < keep else 0.0
+            for _ in range(N_HID)]
+    d = [h[o] * mask[o] for o in range(N_HID)]
+else:
+    d = h
+```
+
+On the **mirror-glyphs** benchmark ($32$ unmirrored $12\times 12$ corner shapes for training; $64$ left-right mirrored shapes for test, $890$ parameters, SGD with momentum $0.9$ and weight decay $5\times 10^{-4}$), and on a $10{,}000$-image **CIFAR-10** ablation ($348{,}874$-parameter 8-layer AlexNet), separating the regularizers reveals the whole story:
+
+| Configuration | Mirror-glyphs train / test | CIFAR-10 (10k subset) train / test (gap) |
+|---|---|---|
+| Nothing | $100\%$ / $69\%$ | $100.0\%$ / $56.6\%$ ($43.4$ pts) |
+| Dropout only | $100\%$ / $68\%$ | $98.9\%$ / $57.2\%$ ($41.7$ pts) |
+| Crops + mirrors only | $100\%$ / **$96\%$** | $74.7\%$ / **$66.3\%$** ($8.4$ pts) |
+| Crops + mirrors + dropout | $98\%$ / $93\%$ | $68.4\%$ / $62.8\%$ ($5.6$ pts) |
+
+On mirror-glyphs, dropout alone cannot invent the missing horizontal-flip symmetry ($68\%$), whereas random crops and flips lift test accuracy to **$96\%$**. On full CIFAR-10 ($50{,}000$ images, $15$ epochs with <Term id="learning-rate">learning rate</Term> drops by $10\times$ at epochs 11 and 15), our scaled-down AlexNet reaches **$72.3\%$** single-crop and **$75.5\%$** with AlexNet's 10-crop test-time averaging. Notice also why dropout slightly lowered 30-epoch accuracy on the 10k CIFAR subset: dropout roughly doubles convergence time and pays off most when dense layers dominate capacity (AlexNet's $96\%$ vs our compact net's $38\%$).
+
+<Video src="media/04-alexnet.mp4" caption="ImageNet error by year, AlexNet's two-GPU architecture and parameter/FLOP split, ReLU vs. tanh gradients, dropout thinning hidden units step by step, random crops & mirrors, and learned CIFAR-10 conv1 filters." />
+
+</Explain>
+
+</Spread>
+
+<Page>
+
+<Example id="ex-4-1-1" title="Catching the 224 vs. 227 typo in AlexNet's conv1">
+
+AlexNet's first convolutional layer uses $K = 11$ kernels with stride $S = 4$.
+
+(a) Compute $H_{\mathrm{out}}$ for an unpadded ($P = 0$) input of size $H = 224$ and for $H = 227$.
+
+(b) What symmetric zero-padding $P$ makes a $224\times 224$ input produce the exact $55\times 55$ output map shown in the paper's architecture diagram, and by what factor does stride $S = 4$ cut the number of output spatial positions relative to $S = 1$ on $227\times 227$?
+
+<Solution>
+
+(a) Substitute $K = 11, S = 4, P = 0$ into $H_{\mathrm{out}} = \lfloor (H + 2P - K)/S \rfloor + 1$:
+
+$$
+H = 224:\; \left\lfloor \frac{224 - 11}{4} \right\rfloor + 1 = \lfloor 53.25 \rfloor + 1 = 54, \qquad
+H = 227:\; \left\lfloor \frac{227 - 11}{4} \right\rfloor + 1 = \frac{216}{4} + 1 = 55
+$$
+
+So an unpadded $224\times 224$ input gives $54\times 54$, whereas $227\times 227$ divides cleanly to give $55\times 55$.
+
+(b) For $H = 224$ to yield $55$, we need $\lfloor (224 + 2P - 11)/4 \rfloor = 54$, i.e. $216 \le 213 + 2P < 220 \Rightarrow 1.5 \le P < 3.5$. The smallest integer padding is **$P = 2$** (which gives $\lfloor 217/4 \rfloor + 1 = 55$; $P = 3$ also floors to $55$ with wasted right/bottom border).
+
+At $S = 1$ on $227\times 227$ ($P = 0$), $H_{\mathrm{out}} = 227 - 11 + 1 = 217$, giving $217^2 = 47{,}089$ positions per filter versus $55^2 = 3{,}025$ at $S = 4$ — a reduction factor of $47{,}089 / 3{,}025 \approx 15.57 \approx 4^2$.
+
+**Limit check:** Setting $S = 1$ and $P = (K - 1)/2 = 5$ gives $H_{\mathrm{out}} = H + 10 - 11 + 1 = H$ ("same" convolution), while increasing $S$ shrinks each axis as $\sim 1/S$ and 2D spatial work as $\sim 1/S^2$.
+
+</Solution>
+
+</Example>
+
+<Example id="ex-4-1-2" title="Overlapping max-pooling dimensions and scatter-add backward">
+
+AlexNet uses $3\times 3$ max-pooling with stride $S = 2$ ($P = 0$).
+
+(a) Trace the spatial map size across all three pooling stages starting from `conv1`'s $55\times 55$ output (assuming intermediate convolutions preserve spatial size via padding).
+
+(b) Consider a $5\times 5$ feature map $X$ whose unique maximum $10.0$ sits at the centre cell $(2, 2)$ while all other cells equal $0$. Compute the $2\times 2$ pooled output $Y$ and the backward gradient $\partial L / \partial X[2, 2]$ when upstream gradients are $dY = \begin{pmatrix} 1.5 & 2.0 \\ 0.5 & 3.0 \end{pmatrix}$.
+
+<Solution>
+
+(a) Apply $H_{\mathrm{out}} = \lfloor (H - 3)/2 \rfloor + 1$ repeatedly:
+
+$$
+55 \;\to\; \frac{55 - 3}{2} + 1 = 27 \;\to\; \frac{27 - 3}{2} + 1 = 13 \;\to\; \frac{13 - 3}{2} + 1 = 6
+$$
+
+Thus the flattened feature map entering `fc6` has spatial size $6\times 6$ (with $256$ channels).
+
+(b) The four $3\times 3$ windows at stride $2$ cover rows/cols $\{0,1,2\}\times\{0,1,2\}$, $\{0,1,2\}\times\{2,3,4\}$, $\{2,3,4\}\times\{0,1,2\}$, and $\{2,3,4\}\times\{2,3,4\}$. The centre cell $(2, 2)$ lies inside **all four** windows, so every entry of $Y$ equals $10.0$ with winner $(2, 2)$. By scatter-add:
+
+$$
+\frac{\partial L}{\partial X[2, 2]} = 1.5 + 2.0 + 0.5 + 3.0 = 7.0
+$$
+
+All other entries of $\partial L / \partial X$ are $0$. (An overwrite bug like naive `dX[idx] += dY` in NumPy would silently keep only $3.0$ instead of $7.0$!)
+
+**Limit check:** When $S = K$ (non-overlapping pooling, as in LeNet-5), every input cell belongs to at most one window, so the sum reduces to a single term and scatter-add coincides with assignment.
+
+</Solution>
+
+</Example>
+
+<Example id="ex-4-1-3" title="Quantifying ReLU vs. tanh gradient attenuation over 8 layers">
+
+Suppose an $8$-layer network has pre-activations $z^{(\ell)} = 2.0$ at every layer $\ell = 1, \dots, 8$ (ignoring weight magnitudes to isolate the activation derivatives). Compare the cumulative activation derivative product $\prod_{\ell=1}^8 \phi'(z^{(\ell)})$ for $\tanh$ versus $\mathrm{ReLU}$.
+
+<Solution>
+
+For $\tanh(z)$, the derivative is $\tanh'(z) = 1 - \tanh^2(z)$. At $z = 2.0$:
+
+$$
+\tanh(2.0) \approx 0.9640, \qquad \tanh'(2.0) = 1 - 0.9640^2 \approx 0.07065
+$$
+
+Multiplying across $8$ layers gives
+
+$$
+\prod_{\ell=1}^{8} \tanh'(2.0) \approx (0.07065)^{8} \approx 6.2 \times 10^{-10}
+$$
+
+For $\mathrm{ReLU}(z) = \max(0, z)$, since $z^{(\ell)} = 2.0 > 0$, $\mathrm{ReLU}'(2.0) = 1$ at every layer:
+
+$$
+\prod_{\ell=1}^{8} \mathrm{ReLU}'(2.0) = 1^{8} = 1.0
+$$
+
+Active ReLU units pass gradients back over $10^9$ times stronger than moderately saturated $\tanh$ units across eight layers.
+
+**Limit check:** At $z = 0$, $\tanh'(0) = 1$ so very small pre-activations do not immediately vanish — which is why Xavier initialization keeps early $\tanh$ layers near zero — whereas if a ReLU unit has $z \le 0$ for all inputs, its derivative is $0$ ("dying ReLU"), which is why AlexNet initialized several biases to $+1$.
+
+</Solution>
+
+</Example>
+
+<Example id="ex-4-1-4" title="Hand-tracing inverted dropout forward and backward">
+
+A hidden layer produces ReLU activations $h = (2.0,\; 0.6,\; 1.5,\; 3.0)$ and uses inverted dropout with drop probability $p = 0.4$. During a training step, the uniform draws are $u = (0.12,\; 0.78,\; 0.55,\; 0.63)$, and the upstream gradient from the next layer is $\partial L / \partial \tilde{h} = (0.3,\; -0.9,\; 1.2,\; 0.6)$.
+
+(a) Compute the inverted dropout mask $m$, the training output $\tilde{h}$, and the gradient $\partial L / \partial h$.
+
+(b) What is the output of this same layer at test time (evaluation mode) for the same input $h$?
+
+<Solution>
+
+(a) The survival probability is $1 - p = 0.6$, so the inverted scale factor is $\frac{1}{1 - p} = \frac{1}{0.6} = \frac{5}{3} \approx 1.6667$. Compare each $u_j$ against $0.6$:
+
+- $j = 1$: $u_1 = 0.12 < 0.6 \Rightarrow m_1 = \frac{5}{3}$ (kept).
+- $j = 2$: $u_2 = 0.78 \ge 0.6 \Rightarrow m_2 = 0$ (dropped).
+- $j = 3$: $u_3 = 0.55 < 0.6 \Rightarrow m_3 = \frac{5}{3}$ (kept).
+- $j = 4$: $u_4 = 0.63 \ge 0.6 \Rightarrow m_4 = 0$ (dropped).
+
+Multiplying elementwise gives
+
+$$
+\tilde{h} = h \odot m = \left(\frac{10}{3},\; 0,\; 2.5,\; 0\right) \approx (3.333,\; 0,\; 2.500,\; 0)
+$$
+
+$$
+\frac{\partial L}{\partial h} = \frac{\partial L}{\partial \tilde{h}} \odot m = \left(0.3 \cdot \frac{5}{3},\; 0,\; 1.2 \cdot \frac{5}{3},\; 0\right) = (0.5,\; 0,\; 2.0,\; 0)
+$$
+
+(b) In evaluation mode, dropout is switched completely off (identity): $\tilde{h}_{\mathrm{eval}} = h = (2.0,\; 0.6,\; 1.5,\; 3.0)$ with no dropping and no rescaling, because $\mathbb{E}[\tilde{h}_j] = 0.6 \cdot (\frac{5}{3} h_j) + 0.4 \cdot 0 = h_j$ already matches $h$.
+
+**Limit check:** When $p \to 0^+$, $1 - p \to 1$, $\frac{1}{1 - p} \to 1$, and every unit survives unscaled — recovering the exact identity map; as $p \to 1^-$, almost all units drop while any rare survivor is amplified by $1/(1-p) \to \infty$, exploding gradient variance.
+
+</Solution>
+
+</Example>
+
+<Example id="ex-4-1-5" title="Counting AlexNet's dense bottleneck and augmentation views">
+
+(a) After AlexNet's fifth convolution and third overlapping pool, the feature tensor has shape $256 \times 6 \times 6$. It feeds directly into `fc6` ($4{,}096$ units), followed by `fc7` ($4{,}096$ units) and `fc8` ($1{,}000$ ImageNet classes). Compute the parameter count of `fc6`, `fc7`, and `fc8` (weights plus biases), and compare their sum to the $\approx 60$ million total parameters of AlexNet.
+
+(b) AlexNet took random $224\times 224$ crops from $256\times 256$ images and horizontally mirrored them with probability $0.5$. How many distinct cropped-and-flipped views can be extracted from a single image?
+
+<Solution>
+
+(a) The flattened vector entering `fc6` has dimension $256 \times 6 \times 6 = 9{,}216$. Counting weights plus biases per dense layer:
+
+- `fc6`: $9{,}216 \times 4{,}096 + 4{,}096 = 37{,}748{,}736 + 4{,}096 = 37{,}752{,}832$ ($\approx 37.75\text{M}$).
+- `fc7`: $4{,}096 \times 4{,}096 + 4{,}096 = 16{,}777{,}216 + 4{,}096 = 16{,}781{,}312$ ($\approx 16.78\text{M}$).
+- `fc8`: $4{,}096 \times 1{,}000 + 1{,}000 = 4{,}097{,}000$ ($\approx 4.10\text{M}$).
+
+Total dense parameters:
+
+$$
+37.75\text{M} + 16.78\text{M} + 4.10\text{M} \approx 58.63\text{M}
+$$
+
+Out of $\approx 60.97\text{M}$ total parameters in AlexNet, the three dense layers account for **$96.2\%$** (and `fc6` alone accounts for $62\%$) — which is exactly why Krizhevsky et al. placed dropout on `fc6` and `fc7` rather than on the small convolutional kernels.
+
+(b) Along each axis of a $256\times 256$ image, a $224\times 224$ window has $256 - 224 + 1 = 33$ valid integer offsets ($0$ through $32$; the paper approximates $32 \times 32 = 1{,}024$). Including both original and horizontally mirrored orientations gives $2 \times 33^2 = 2{,}178$ distinct views (or $2 \times 32^2 = 2{,}048$ in the paper's shorthand).
+
+**Limit check:** If the crop size equals the full image size ($256$), there is only $1 \times 1 = 1$ crop position and mirroring gives just $2$ views; reducing the crop size increases view diversity at the risk of cropping out the object itself.
+
+</Solution>
+
+</Example>
+
+<Example id="ex-4-1-6" title="Diagnosing overfitting vs. underfitting and choosing the right regularizer">
+
+A student trains three models on a small image dataset where test images can appear horizontally flipped relative to training images:
+
+- **Model A:** Train loss $1.12$, Val loss $1.15$.
+- **Model B:** Train loss $0.04$, Val loss $0.96$ (mirror-test accuracy $68\%$).
+- **Model C:** Train loss $0.31$, Val loss $0.44$ (mirror-test accuracy $94\%$).
+
+(a) Classify Model A and Model B as underfitting or overfitting, and explain why.
+
+(b) Suppose Model B already used dropout $p = 0.5$ on its hidden layer yet still scored $68\%$ on mirrored test images. Why did dropout fail to fix it, and what change produced Model C?
+
+<Solution>
+
+(a) **Model A is underfitting**: both training loss ($1.12$) and validation loss ($1.15$) are high with almost no gap, meaning the network has not even fit the training data (too little capacity, excessive dropout, or broken optimization). **Model B is overfitting**: training loss is nearly zero ($0.04$), proving high capacity, while validation loss is high ($0.96$), revealing a huge generalization gap ($0.92$).
+
+(b) Dropout only restricts co-adaptation within the patterns *present* in the training set; it cannot invent a symmetry (horizontal reflection) that never occurred during training. Adding **label-preserving horizontal flip augmentation** (and random crops) supplied the exact geometric invariance the task required, collapsing the generalization gap from $0.92$ to $0.13$ and lifting mirrored test accuracy to $94\%$ in Model C.
+
+**Limit check:** If you apply a *label-breaking* augmentation — such as vertical flips on digits $6$ and $9$, or horizontal flips on left-vs-right arrows — the augmented views contradict the true labels, pushing both training and validation loss *up* instead of improving generalization.
+
+</Solution>
+
+</Example>
+
+<Check ids={['Q-4.1-conv1-size', 'Q-4.1-pool-overlap', 'Q-4.1-inverted-scale', 'Q-4.1-relu-chain', 'Q-4.1-mirror-glyphs', 'Q-4.1-overfit-curves']} />
+
+<Summary title="What AlexNet solved — and the wall ahead">
+
+<Revisit id="pred-4-1" />
+
+AlexNet proved that scaling convolutional networks up by $1{,}000\times$ on large labelled datasets with GPUs beats a decade of hand-engineered vision features by ten percentage points — provided you pair scale with **stride/padding geometry**, **ReLU** to keep deep gradients alive, **inverted dropout** (scaling survivors by $\frac{1}{1-p}$ in training and running the full unscaled network in eval mode), and **label-preserving data augmentation** to encode domain symmetries.
+
+Yet pushing plain ReLU convolutions past $\sim 20$ layers soon hit a surprising new wall: deeper plain networks began getting *higher training error* than shallower ones — not overfitting, but an optimization breakdown called the **degradation problem**. In **Module 05 (ResNet)** we add a single identity skip connection $y = x + F(x)$ and Batch Normalization to train networks more than $100$ layers deep.
+
+</Summary>
+
+</Page>

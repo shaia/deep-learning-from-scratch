@@ -1,0 +1,391 @@
+# Module 06 (Lesson 6.1) question bank — English.
+# Ids and answer keys are shared verbatim with src/content/questions/he/ch6/6-1.yaml.
+lang: en
+chapter: 6
+questions:
+  - id: Q-6.1-weight-sharing
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-6.1-1]
+    prompt: >-
+      An Elman RNN with $n_{\mathrm{in}} = 4$, $n_h = 16$, and $V = 4$ is trained on $24$-step sequences and later evaluated on $96$-step sequences. How does its trainable parameter count change?
+    choices:
+      - text: >-
+          It stays identical ($404$ parameters), because the exact same matrices $W_{xh}, W_{hh}, b_h, W_{hy}, b_y$ are reused at every time step.
+        correct: true
+        feedback: >-
+          Correct. Time length $T$ never appears in the parameter count: sharing one transition rule across every step lets the same $404$ weights run on sequences of any length.
+      - text: >-
+          It quadruples to $1\,616$ parameters, because unrolling to $96$ steps creates four times as many weight matrices $W_{hh}^{(t)}$.
+        feedback: >-
+          Unrolling is a mental view of the computational graph, not a copy of new parameters. Every step shares the single matrix $W_{hh}$.
+        misconception: MC-rnn-separate-weights-per-step
+      - text: >-
+          Only $W_{hh}$ grows by $4\times$, while $W_{xh}$ and $W_{hy}$ stay fixed.
+        feedback: >-
+          All five parameter arrays — including $W_{hh}$ — are shared across time and never grow with $T$.
+        misconception: MC-rnn-separate-weights-per-step
+      - text: >-
+          It cannot run on $96$-step sequences without rebuilding a wider input layer.
+        feedback: >-
+          A fixed sliding-window MLP requires rebuilding for new lengths, whereas an RNN processes one item at a time and runs unchanged on any length $T$.
+
+  - id: Q-6.1-param-count
+    type: numeric
+    level: basic
+    objectives: [OBJ-6.1-1]
+    prompt: >-
+      How many total trainable parameters does an Elman RNN have when $n_{\mathrm{in}} = 10$, $n_h = 20$, and output vocabulary $V = 10$, evaluated on sequences of length $T = 50$? (Count $W_{xh}, W_{hh}, b_h, W_{hy}, b_y$.)
+    answer: 830
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Exact: $|W_{xh}| = 20 \times 10 = 200$, $|W_{hh}| = 20 \times 20 = 400$, $|b_h| = 20$, $|W_{hy}| = 10 \times 20 = 200$, and $|b_y| = 10$, summing to $830$ regardless of $T = 50$.
+    wrongFeedback: >-
+      Sum $n_h n_{\mathrm{in}} + n_h^2 + n_h + V n_h + V$; remember that sequence length $T$ does not multiply the parameter count.
+    commonWrong:
+      - value: 41500
+        feedback: >-
+          $41\,500 = 830 \times 50$ multiplies by sequence length $T = 50$. An RNN shares the same $830$ parameters across all $50$ steps.
+        misconception: MC-rnn-separate-weights-per-step
+      - value: 800
+        feedback: >-
+          $800$ counts only the weight matrices ($200 + 400 + 200$) and omits the bias vectors $b_h$ ($20$) and $b_y$ ($10$).
+
+  - id: Q-6.1-window-vs-rnn
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-6.1-1]
+    prompt: >-
+      Why did Elman (1990) argue that carrying a recurrent hidden state $h_t$ beats a fixed spatial sliding window (such as NETtalk's $7$-letter MLP)?
+    choices:
+      - text: >-
+          Sharing one transition rule across time lets the same pattern work at any position and imposes no hard architectural cutoff on how far back context can influence $h_t$.
+        correct: true
+        feedback: >-
+          Exactly. A fixed window blinds the model to anything outside its width and forces it to relearn the same word at each offset; recurrence handles shifted positions with one shared rule.
+      - text: >-
+          An RNN assigns a separate weight matrix to each time step, giving it far more parameters than a sliding-window MLP.
+        feedback: >-
+          An RNN uses a *single* shared transition matrix across all time steps, not separate matrices per step.
+        misconception: MC-rnn-separate-weights-per-step
+      - text: >-
+          A sliding-window MLP cannot use nonlinear activations like $\tanh$.
+        feedback: >-
+          Sliding-window MLPs can use any activation; their limitation is architectural (fixed window width and no translation sharing across time).
+      - text: >-
+          An RNN processes all $T$ time steps in parallel, whereas a sliding-window MLP must run sequentially.
+        feedback: >-
+          The opposite is true: the dependence of $h_t$ on $h_{t-1}$ makes an RNN inherently sequential across time.
+
+  - id: Q-6.1-bptt-sum
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-6.1-2]
+    prompt: >-
+      In Backpropagation Through Time (BPTT) across $T$ steps, how is the gradient $\partial \mathcal{L} / \partial W_{hh}$ formed, and why does $\partial \mathcal{L} / \partial h_t$ contain two additive terms?
+    choices:
+      - text: >-
+          $\partial \mathcal{L} / \partial W_{hh}$ sums $\frac{\partial \mathcal{L}}{\partial z_t} h_{t-1}^\top$ over all $t = 0, \dots, T - 1$ because $W_{hh}$ is reused at every step, and $\partial \mathcal{L} / \partial h_t$ sums the read-out gradient from $y_t$ and the future gradient $W_{hh}^\top \frac{\partial \mathcal{L}}{\partial z_{t+1}}$ because $h_t$ feeds both.
+        correct: true
+        feedback: >-
+          Correct. Both sums are direct consequences of the multivariate chain rule: shared parameters accumulate across all uses, and branching states add gradients from all downstream consumers.
+      - text: >-
+          Each step $t$ updates its own separate matrix $W_{hh}^{(t)}$ using only $\frac{\partial \mathcal{L}}{\partial z_t} h_{t-1}^\top$, without summing across time.
+        feedback: >-
+          There is only one shared matrix $W_{hh}$, so every step's contribution must be summed into the same gradient tensor.
+        misconception: MC-rnn-separate-weights-per-step
+      - text: >-
+          $\partial \mathcal{L} / \partial W_{hh}$ uses only the final step $t = T - 1$, because earlier hidden states are overwritten.
+        feedback: >-
+          Every step $t$ used $W_{hh}$ in the forward pass, so BPTT caches all $h_t$ and sums contributions from $t = 0$ through $T - 1$.
+      - text: >-
+          $\partial \mathcal{L} / \partial h_t$ multiplies the read-out gradient by the future gradient rather than adding them.
+        feedback: >-
+          When a variable feeds two branches of a computational graph, reverse-mode differentiation *adds* the incoming gradients.
+
+  - id: Q-6.1-bptt-scalar-grad
+    type: numeric
+    level: mid
+    objectives: [OBJ-6.1-2]
+    prompt: >-
+      Consider a $1$-unit RNN $h_t = \tanh(w x_t + u h_{t-1})$ with $h_{-1} = 0$, $w = 0$, $u = 0.5$, inputs $x_0 = 2,\; x_1 = 0$, and loss $\mathcal{L} = \frac{1}{2}(h_1 - 1)^2$ applied at $t = 1$ only. Because $w = 0$, we have $h_0 = h_1 = 0$ and $1 - h_t^2 = 1$ at both steps. Compute the exact Full BPTT gradient $\partial \mathcal{L} / \partial w$.
+    answer: -1
+    unit: ''
+    tolerance: 0.02
+    correctFeedback: >-
+      Right: $\frac{\partial \mathcal{L}}{\partial z_1} = (h_1 - 1)(1 - h_1^2) = -1$, then $\frac{\partial \mathcal{L}}{\partial z_0} = u \frac{\partial \mathcal{L}}{\partial z_1} (1 - h_0^2) = 0.5(-1)(1) = -0.5$. Summing across steps gives $\frac{\partial \mathcal{L}}{\partial w} = (-1)(0) + (-0.5)(2) = -1$.
+    wrongFeedback: >-
+      Walk backward from $t = 1$ to $t = 0$: $\frac{\partial \mathcal{L}}{\partial z_1} = -1$, $\frac{\partial \mathcal{L}}{\partial z_0} = u \frac{\partial \mathcal{L}}{\partial z_1}$, and $\frac{\partial \mathcal{L}}{\partial w} = \frac{\partial \mathcal{L}}{\partial z_1} x_1 + \frac{\partial \mathcal{L}}{\partial z_0} x_0$.
+    commonWrong:
+      - value: 0
+        feedback: >-
+          $0$ comes from using only step $t = 1$ (Elman's $K = 1$ truncation), which ignores the path from $\mathcal{L}$ back through $u$ to $h_0$ and $x_0$.
+        misconception: MC-truncation-learns-long-range
+      - value: -0.5
+        feedback: >-
+          $-0.5$ is $\partial \mathcal{L} / \partial z_0$; remember to multiply by $x_0 = 2$ to obtain $\partial \mathcal{L} / \partial w = -1$.
+
+  - id: Q-6.1-bptt-order
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-6.1-2]
+    prompt: >-
+      In a $2$-step RNN with loss at both steps ($\mathcal{L} = \mathcal{L}_0(h_0) + \mathcal{L}_1(h_1)$), suppose we set $W_{hh} = 0$ while keeping $W_{xh}, W_{hy} \ne 0$. What happens to $\partial \mathcal{L} / \partial h_0$ and $\partial \mathcal{L} / \partial W_{hh}$?
+    choices:
+      - text: >-
+          The future term $W_{hh}^\top \frac{\partial \mathcal{L}}{\partial z_1}$ vanishes so $\partial \mathcal{L} / \partial h_0$ equals the local read-out gradient from $\mathcal{L}_0$ alone, while $\partial \mathcal{L} / \partial W_{hh} = \frac{\partial \mathcal{L}}{\partial z_1} h_0^\top$ can still be non-zero.
+        correct: true
+        feedback: >-
+          Spot on. Setting $W_{hh} = 0$ blocks gradients from flowing backward across time into $h_0$, yet $W_{hh}$ itself still receives gradient $\frac{\partial \mathcal{L}}{\partial z_1} h_0^\top$ whenever $h_0$ and $\frac{\partial \mathcal{L}}{\partial z_1}$ are non-zero.
+      - text: >-
+          Both $\partial \mathcal{L} / \partial h_0$ and $\partial \mathcal{L} / \partial W_{hh}$ become identically zero.
+        feedback: >-
+          Check both formulas: $\partial \mathcal{L} / \partial h_0$ still gets $W_{hy}^\top (\partial \mathcal{L}_0 / \partial y_0)$, and $\partial \mathcal{L} / \partial W_{hh} = (\partial \mathcal{L} / \partial z_1) h_0^\top$ does not multiply by $W_{hh}$.
+      - text: >-
+          $\partial \mathcal{L} / \partial h_0$ still receives full gradient from $\mathcal{L}_1$ because $h_0$ was computed before $h_1$.
+        feedback: >-
+          With $W_{hh} = 0$, $h_1$ does not depend on $h_0$ at all, so $\partial h_1 / \partial h_0 = 0$ and $\mathcal{L}_1$ sends zero gradient to $h_0$.
+      - text: >-
+          $\partial \mathcal{L} / \partial h_1$ becomes zero because $h_1$ receives no recurrent input.
+        feedback: >-
+          $h_1$ still depends on $x_1$ and feeds $\mathcal{L}_1$, so its local read-out gradient is unaffected.
+
+  - id: Q-6.1-spectral-decay
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-6.1-3]
+    prompt: >-
+      An Elman $\tanh$ RNN is initialized with Xavier weights so that $\rho(W_{hh}) \approx 1.0$, and trained with Full BPTT (no truncation). Why does the gradient norm $\lVert \partial \mathcal{L}_t / \partial h_{t-k} \rVert$ still shrink roughly $10\times$ every $8$ steps?
+    choices:
+      - text: >-
+          Each backward step multiplies by $W_{hh}^\top\,\mathrm{diag}(1 - h_{t-j}^2)$, and since $1 - h_{t-j}^2 < 1$ whenever $h_{t-j} \ne 0$, the effective per-step factor drops below $1$ and compounds exponentially across $k$ steps.
+        correct: true
+        feedback: >-
+          Correct. Even when $\rho(W_{hh}) \approx 1$, every non-zero activation shrinks the Jacobian by $1 - h_{t-j}^2 < 1$, causing exponential attenuation with lag $k$.
+      - text: >-
+          Because global gradient-norm clipping shrinks small gradients exponentially with lag $k$.
+        feedback: >-
+          Global gradient clipping only scales down gradients when $\lVert g \rVert > \tau$; it never shrinks small or vanishing gradients.
+        misconception: MC-clipping-fixes-vanishing
+      - text: >-
+          Because Xavier initialization forces $\rho(W_{hh}) = 0.25$ by the circular law.
+        feedback: >-
+          Xavier initialization places eigenvalues inside the unit disc ($\rho \approx 1$), not at $0.25$. It is the extra $\tanh$ slope factor $1 - h_t^2 < 1$ that pushes the product below $1$.
+      - text: >-
+          Because Full BPTT automatically cuts off gradients after $8$ steps.
+        feedback: >-
+          Full BPTT never cuts off gradients; the decay is purely a consequence of multiplying $k$ contracting Jacobians.
+
+  - id: Q-6.1-spectral-ratio
+    type: numeric
+    level: mid
+    objectives: [OBJ-6.1-3]
+    prompt: >-
+      Along the dominant eigenvector of $W_{hh}$ with eigenvalue magnitude $\rho = 1.25$, suppose the $\tanh$ derivative stays constant at $1 - h_t^2 = 0.64$ at every step. What is the effective gradient scaling factor $(0.64\,\rho)^k$ after $k = 4$ backward steps?
+    answer: 0.4096
+    unit: ''
+    tolerance: 0.02
+    correctFeedback: >-
+      Exact: each step multiplies by $0.64 \times 1.25 = 0.80$, so $4$ steps multiply by $0.80^4 = 0.4096$ — even with $\rho > 1$, $\tanh$ saturation pulls the effective factor below $1$.
+    wrongFeedback: >-
+      Multiply the $\tanh$ slope $0.64$ by $\rho = 1.25$ to get the per-step factor $0.80$, then raise it to the $k = 4$ power.
+    commonWrong:
+      - value: 2.4414
+        feedback: >-
+          $2.4414 = 1.25^4$ omits the $\tanh$ slope factor $1 - h_t^2 = 0.64$ at each step.
+      - value: 3.2
+        feedback: >-
+          $3.2 = 4 \times 0.80$ multiplies by $k$ instead of raising the per-step factor $0.80$ to the $k$-th power.
+
+  - id: Q-6.1-bengio-dilemma
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-6.1-3]
+    prompt: >-
+      What fundamental trade-off did Bengio, Simard, and Frasconi (1994) prove about storing long-term bits in a standard $\tanh$ RNN?
+    choices:
+      - text: >-
+          Latching a bit robustly against input noise requires a contracting dynamics ($\rho_{\mathrm{eff}} < 1$), which is the exact mathematical condition that forces gradients from the far past to vanish exponentially.
+        correct: true
+        feedback: >-
+          Exactly. This proves vanishing gradients are not just an initialization accident — in a plain RNN, robust memory and long-range gradient flow directly oppose each other.
+      - text: >-
+          Storing a bit requires $\rho(W_{hh}) > 2$, which makes forward states overflow to $\pm\infty$ despite $\tanh$.
+        feedback: >-
+          $\tanh$ always bounds forward hidden states inside $(-1, 1)$; it is the *backward* gradient that explodes when $\rho_{\mathrm{eff}} > 1$, whereas robust storage pushes $\rho_{\mathrm{eff}} < 1$.
+      - text: >-
+          Vanishing gradients occur only when weights are initialized too small; rescaling initial weights by $1.5\times$ solves long-term memory permanently.
+        feedback: >-
+          Rescaling weights only shifts the initialization briefly; during training, latching robustly still pulls the dynamics into the contracting regime where distant gradients vanish.
+      - text: >-
+          Vanishing gradients occur only under truncated BPTT and disappear completely under Full BPTT.
+        feedback: >-
+          Even under Full BPTT, repeated multiplication by contracting Jacobians shrinks gradients exponentially with lag $k$.
+
+  - id: Q-6.1-trunc-staircase
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-6.1-4]
+    prompt: >-
+      A $16$-unit Elman RNN is trained on the $4$-symbol Echo task (`A, B, C, D`) with chunk-truncated BPTT of horizon $K = 4$ (carrying $h_t$ forward across chunk boundaries without reset). Which delays $d$ will it learn to $\approx 100\%$ accuracy, and which will stall near $25\%$ chance?
+    choices:
+      - text: >-
+          Delays $d \in \{1, 2, 3\}$ ($d < K$) reach $\approx 100\%$, while every delay $d \ge 4$ ($d \ge K$) stalls near $25\%$ chance because no backward gradient crosses the $K = 4$ cut.
+        correct: true
+        feedback: >-
+          Right. Inside a $K = 4$ chunk $\{0, 1, 2, 3\}$, $(K - d)/K$ positions deliver an intact $d$-step gradient only when $d < K$; at $d = 4$, even $t = 3$ needs $t - 4 = -1$, which is cut off.
+      - text: >-
+          All delays up to $d = 16$ reach $\approx 100\%$, because $h_t$ carries information forward across chunk boundaries.
+        feedback: >-
+          Forward state propagation lets an *already trained* rule run across chunks, but *learning* a delay $d$ requires the backward gradient to reach back $d$ steps.
+        misconception: MC-truncation-learns-long-range
+      - text: >-
+          Delays $d \in \{1, 2, 3, 4\}$ reach $\approx 100\%$, and only $d \ge 5$ fail.
+        feedback: >-
+          Check the boundary index: inside a $4$-step chunk $\{0, 1, 2, 3\}$, the maximum span between two positions is $3 - 0 = 3$, so $d = 4$ already crosses the truncation wall.
+      - text: >-
+          All delays stall near $25\%$, because truncated BPTT resets $h_t = 0$ at every chunk boundary.
+        feedback: >-
+          Truncated BPTT carries $h_t$ forward without reset and still backpropagates up to $K - 1 = 3$ steps inside every chunk.
+
+  - id: Q-6.1-clip-vanish
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-6.1-4]
+    prompt: >-
+      You train a $\tanh$ RNN on delay $d = 25$ with Full BPTT and global gradient-norm clipping at threshold $\tau = 5.0$. Diagnostics show $\lVert g \rVert \approx 0.002$ and accuracy stuck at chance. What effect does gradient clipping have on this vanishing-gradient problem?
+    choices:
+      - text: >-
+          None at all: because $\lVert g \rVert = 0.002 \le 5.0$, clipping is a strict no-op; it only caps exploding spikes ($\lVert g \rVert > \tau$) and cannot cure vanishing gradients.
+        correct: true
+        feedback: >-
+          Exact. Global norm clipping is one-sided: it prevents exploding cliffs from flinging parameters away, while leaving tiny vanished gradients completely untouched.
+      - text: >-
+          Lowering $\tau$ to $1.0$ boosts the small gradient back up toward $\tau$ and cures the vanishing gradient.
+        feedback: >-
+          Clipping never scales gradients *up* — whenever $\lVert g \rVert \le \tau$, it returns $g$ unchanged.
+        misconception: MC-clipping-fixes-vanishing
+      - text: >-
+          Clipping twists the small gradient away from steepest descent, causing the network to stall.
+        feedback: >-
+          Two errors at once: clipping does not fire at all when $\lVert g \rVert \le \tau$, and even when it does fire, global norm clipping preserves direction exactly.
+        misconception: MC-clipping-changes-direction
+      - text: >-
+          Clipping solves both exploding and vanishing gradients, so the stall must be caused only by the learning rate.
+        feedback: >-
+          Clipping cures only exploding gradients; breaking the vanishing-gradient wall requires an architectural change like the LSTM cell in Module 07.
+        misconception: MC-clipping-fixes-vanishing
+
+  - id: Q-6.1-clip-direction
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-6.1-4]
+    prompt: >-
+      On a Pascanu exploding-cliff step, the concatenated gradient vector is $g = (6, -8)$ and the threshold is $\tau = 5$. Compare global gradient-norm clipping with per-coordinate clipping to $[-5, 5]$.
+    choices:
+      - text: >-
+          Global norm clipping rescales $g$ to $(3, -4)$, giving $\lVert g_{\mathrm{clip}} \rVert = 5$ with cosine similarity $1$ (exact direction preserved); per-coordinate clipping yields $(5, -5)$, which twists the update direction.
+        correct: true
+        feedback: >-
+          Correct. $\lVert g \rVert = \sqrt{36 + 64} = 10$, so global norm clipping multiplies both coordinates by $\tau / \lVert g \rVert = 5/10 = 0.5$, keeping the exact direction of steepest descent.
+      - text: >-
+          Global norm clipping clamps each coordinate independently to $[-5, 5]$, giving $(5, -5)$ and changing the direction.
+        feedback: >-
+          That describes per-coordinate clipping, not global norm clipping. Global norm clipping scales the whole vector uniformly by $\tau / \lVert g \rVert$.
+        misconception: MC-clipping-changes-direction
+      - text: >-
+          Global norm clipping produces $(3, -4)$, which has cosine similarity $0.5$ with $(6, -8)$.
+        feedback: >-
+          Multiplying a vector by a positive scalar $0.5$ halves its *length* but keeps the angle at $0^\circ$, so cosine similarity is $1$, not $0.5$.
+        misconception: MC-clipping-changes-direction
+      - text: >-
+          Neither method alters $g$, because both coordinates have magnitude less than $10$.
+        feedback: >-
+          Both methods compare against $\tau = 5$: $\lVert g \rVert = 10 > 5$, and both $|6| > 5$ and $|-8| > 5$.
+
+  - id: Q-6.1-ppl-calc
+    type: numeric
+    level: basic
+    objectives: [OBJ-6.1-5]
+    prompt: >-
+      A character-level RNN achieves a validation cross-entropy loss of $\mathcal{L} = 1.6094$ nats/char (note $\ln 5 \approx 1.6094$). What is its perplexity $\mathrm{PPL} = \exp(\mathcal{L})$?
+    answer: 5
+    unit: ''
+    tolerance: 0.02
+    correctFeedback: >-
+      Exact: $\mathrm{PPL} = \exp(1.6094) = 5.0$ — on average the model is as uncertain as choosing uniformly among $5$ equally likely next characters.
+    wrongFeedback: >-
+      Perplexity is exponential in cross-entropy loss (measured in nats/char): compute $\mathrm{PPL} = e^{\mathcal{L}}$.
+    commonWrong:
+      - value: 1.6094
+        feedback: >-
+          $1.6094$ is the cross-entropy loss $\mathcal{L}$ in nats/char, not perplexity. Take $\exp(\mathcal{L}) = e^{1.6094} \approx 5$.
+        misconception: MC-perplexity-linear-in-loss
+      - value: 2.322
+        feedback: >-
+          $2.322 = 1.6094 / \ln 2$ is the loss in bits/char. To get perplexity, compute $e^{1.6094} = 2^{2.322} = 5$.
+
+  - id: Q-6.1-ppl-halve-loss
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-6.1-5]
+    prompt: >-
+      Model A has validation cross-entropy $\mathcal{L}_A = 4.0$ nats/char ($\mathrm{PPL}_A = e^4 \approx 54.6$). Model B cuts the cross-entropy in half to $\mathcal{L}_B = 2.0$ nats/char. How does $\mathrm{PPL}_B$ relate to $\mathrm{PPL}_A$?
+    choices:
+      - text: >-
+          $\mathrm{PPL}_B = \sqrt{\mathrm{PPL}_A} = e^2 \approx 7.39$, because perplexity is exponential in cross-entropy ($\mathrm{PPL} = e^{\mathcal{L}}$).
+        correct: true
+        feedback: >-
+          Correct: $e^{\mathcal{L}_A / 2} = (e^{\mathcal{L}_A})^{1/2} = \sqrt{\mathrm{PPL}_A}$. Halving the loss shrinks the effective branching factor dramatically from $54.6$ down to $7.39$.
+      - text: >-
+          $\mathrm{PPL}_B = \mathrm{PPL}_A / 2 \approx 27.3$, because halving cross-entropy cuts perplexity in half.
+        feedback: >-
+          Perplexity is exponential, not linear, in cross-entropy: $\mathrm{PPL}_B = e^{2.0} = \sqrt{e^{4.0}} \approx 7.39$.
+        misconception: MC-perplexity-linear-in-loss
+      - text: >-
+          $\mathrm{PPL}_B = \mathrm{PPL}_A - 2 \approx 52.6$, because subtracting $2$ nats subtracts $2$ from perplexity.
+        feedback: >-
+          Subtracting $\Delta \mathcal{L} = 2$ nats divides perplexity by $e^2 \approx 7.39$, rather than subtracting $2$.
+        misconception: MC-perplexity-linear-in-loss
+      - text: >-
+          $\mathrm{PPL}_B = \mathrm{PPL}_A^2$, because halving loss squares perplexity.
+        feedback: >-
+          Lower loss always means *lower* perplexity (less uncertainty), not higher: $e^{\mathcal{L}/2} = \sqrt{\mathrm{PPL}}$.
+
+  - id: Q-6.1-mod3-vs-echo
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-6.1-5]
+    prompt: >-
+      Elman's $1$-step truncation ($K = 1$) stalls near chance on Echo ($d = 4$), yet reaches $100\%$ accuracy on the mod-$3$ bit counter even on $10\,000$-bit test streams! Why?
+    choices:
+      - text: >-
+          On the mod-$3$ counter, every step's target supervises the *current* hidden state directly, so a $1$-step gradient teaches the transition rule $(h_{t-1}, x_t) \mapsto h_t$; on Echo ($d = 4$), intermediate steps give no supervision telling the cell what to store for $4$ steps.
+        correct: true
+        feedback: >-
+          Exactly. Once $K = 1$ teaches the $3$-cluster state transition rule cleanly, carrying $h_t$ forward lets that learned finite-state automaton run flawlessly for $10\,000$ bits.
+      - text: >-
+          Because $h_t$ is carried forward across all $10\,000$ steps, $K = 1$ can learn any long-range task once trained long enough.
+        feedback: >-
+          Echo ($d = 4$) also carries $h_t$ forward across the whole sequence, yet $K = 1$ fails permanently because delayed recall lacks immediate state supervision.
+        misconception: MC-truncation-learns-long-range
+      - text: >-
+          Because the mod-$3$ counter uses binary inputs (`0, 1`), which prevent gradients from vanishing.
+        feedback: >-
+          Binary vs $4$-symbol one-hot inputs do not change the spectral radius of $W_{hh}$; the key difference is per-step state supervision vs delayed credit assignment.
+      - text: >-
+          Because the mod-$3$ counter does not use the recurrent matrix $W_{hh}$.
+        feedback: >-
+          Counting modulo $3$ requires tracking the previous state through $W_{hh}$ at every single bit.

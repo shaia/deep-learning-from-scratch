@@ -1,0 +1,105 @@
+# Module 04 (AlexNet) misconception register — English and Hebrew side by side.
+- id: MC-dropout-at-test
+  title:
+    en: Keeping dropout turned on during evaluation or inference
+    he: השארת dropout פעיל בזמן הערכה או הסקה
+  belief:
+    en: >-
+      Because dropout was used during training, you should also randomly drop units with probability p at test time so the network sees the same distribution.
+    he: >-
+      מאחר ש-dropout הופעל בזמן האימון, צריך להשמיט באקראי יחידות בהסתברות ⁦p⁩ גם בזמן הבדיקה כדי שהרשת תראה את אותה התפלגות.
+  truth:
+    en: >-
+      At test time dropout is turned completely OFF (eval mode): every unit stays active so the full network approximates the average of all 2ⁿ thinned sub-networks deterministically, without random variance.
+    he: >-
+      בזמן הבדיקה מכבים את ⁦dropout⁩ לחלוטין (מצב הערכה): כל היחידות נשארות פעילות כך שהרשת המלאה מקרבת באופן דטרמיניסטי את הממוצע של כל ⁦2ⁿ⁩ תת-הרשתות המדוללות, ללא שונות אקראית.
+  remedy:
+    lesson: '4.1'
+    anchor: inverted-dropout
+    label:
+      en: Inverted dropout in training vs. evaluation mode
+      he: Inverted dropout במצב אימון מול מצב הערכה
+
+- id: MC-no-inverted-scale
+  title:
+    en: Forgetting the 1/(1 − p) scaling factor in inverted dropout
+    he: שכחת מקדם הקנה מידה 1/(1 − p) ב-inverted dropout
+  belief:
+    en: >-
+      Zeroing out fraction p of hidden units during training and leaving all units unchanged at test time keeps the expected signal to the next layer the same.
+    he: >-
+      איפוס חלק ⁦p⁩ מהיחידות הנסתרות באימון והשארת כל היחידות ללא שינוי בבדיקה שומרים על תוחלת האות לשכבה הבאה זהה.
+  truth:
+    en: >-
+      Without scaling survivors by 1/(1 − p) during training, training activations have expectation (1 − p)h while test-time activations have expectation h — causing a scale mismatch of 1/(1 − p) at inference.
+    he: >-
+      בלי להכפיל את היחידות השורדות ב-⁦1/(1 − p)⁩ בזמן האימון, תוחלת האקטיבציות באימון היא ⁦(1 − p)h⁩ בעוד שבבדיקה היא ⁦h⁩ — מה שיוצר אי-התאמת קנה מידה פי ⁦1/(1 − p)⁩ בהסקה.
+  remedy:
+    lesson: '4.1'
+    anchor: inverted-dropout
+    label:
+      en: Why inverted dropout scales by 1/(1 − p)
+      he: מדוע inverted dropout מכפיל ב-⁦1/(1 − p)⁩
+
+- id: MC-augmentation-adds-real-data
+  title:
+    en: Thinking data augmentation creates independent new datasets or can be replaced by dropout
+    he: המחשבה שהגדלת נתונים יוצרת נתונים חדשים לגמרי או ש-dropout יכול להחליף אותה
+  belief:
+    en: >-
+      Random crops and flips either manufacture completely independent real-world samples or do the same job as dropout so the two are interchangeable.
+    he: >-
+      חיתוכים ושיקופים אקראיים מייצרים דוגמאות עצמאיות חדשות לגמרי מהעולם האמיתי, או מבצעים אותה עבודה כמו ⁦dropout⁩ כך שאפשר להחליף ביניהם.
+  truth:
+    en: >-
+      Augmentation generates correlated views that encode known label-preserving symmetries (like left–right invariance); it cannot invent unseen object classes, nor can dropout substitute for missing symmetries (as mirror-glyphs proves).
+    he: >-
+      הגדלת נתונים יוצרת תצוגות מתואמות שמקודדות סימטריות משמרות-תווית (כמו שיקוף אופקי); היא אינה ממציאה מחלקות חדשות, ו-⁦dropout⁩ אינו יכול להחליף סימטריה חסרה (כפי שמוכיח ניסוי הסימנים המשוקפים).
+  remedy:
+    lesson: '4.1'
+    anchor: augmentation
+    label:
+      en: Data augmentation vs. dropout on mirror glyphs
+      he: הגדלת נתונים מול dropout בסימנים משוקפים
+
+- id: MC-stride-preserves-size
+  title:
+    en: Thinking stride only skips pixels while keeping the output feature map the same size as the input
+    he: המחשבה שפסיעה משאירה את ממדי מפת הפלט זהים לממדי הקלט
+  belief:
+    en: >-
+      Increasing stride S or omitting padding leaves the spatial output size equal to the input height H, or subtracts S instead of dividing by S.
+    he: >-
+      הגדלת הפסיעה ⁦S⁩ משאירה את ממד הפלט שווה ל-⁦H⁩ או רק מחסירה ⁦S⁩ במקום לחלק ב-⁦S⁩.
+  truth:
+    en: >-
+      Output size follows H_out = ⌊(H + 2P − K) / S⌋ + 1. Dividing by S shrinks each spatial axis by roughly a factor of S (cutting 2D positions by roughly S²).
+    he: >-
+      גודל הפלט מקיים ⁦H_out = ⌊(H + 2P − K) / S⌋ + 1⁩. החלוקה ב-⁦S⁩ מקטינה כל ציר מרחבי בערך פי ⁦S⁩ (ומקטינה את מספר המיקומים הדו-ממדיים בערך פי ⁦S²⁩).
+  remedy:
+    lesson: '4.1'
+    anchor: stride-padding
+    label:
+      en: Computing feature-map size with stride and padding
+      he: חישוב ממדי מפות מאפיינים עם פסיעה וריפוד
+
+- id: MC-overfit-means-bad-train
+  title:
+    en: Confusing overfitting with poor training performance
+    he: בלבול בין התאמת יתר לבין ביצועי אימון גרועים
+  belief:
+    en: >-
+      A model is overfitting when both its training loss and its validation loss remain high.
+    he: >-
+      מודל סובל מהתאמת יתר כאשר גם הפסד האימון וגם הפסד האימות נשארים גבוהים.
+  truth:
+    en: >-
+      High loss on both training and validation is underfitting (insufficient capacity or stalled optimization). Overfitting is specifically low training loss paired with high or rising validation loss — a wide generalization gap.
+    he: >-
+      הפסד גבוה גם באימון וגם באימות הוא התאמת חסר (קיבולת לא מספיקה או אופטימיזציה תקועה). התאמת יתר היא במפורש הפסד אימון נמוך מאוד לצד הפסד אימות גבוה או עולה — פער הכללה רחב.
+  remedy:
+    lesson: '4.1'
+    anchor: overfitting-curves
+    label:
+      en: Reading train-vs-validation loss curves
+      he: קריאת עקומות הפסד אימון מול אימות

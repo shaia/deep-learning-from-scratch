@@ -1,0 +1,391 @@
+# מאגר שאלות למודול 06 (שיעור 6.1) — עברית.
+# המזהים ומפתחות התשובות זהים במדויק לקובץ src/content/questions/en/ch6/6-1.yaml.
+lang: he
+chapter: 6
+questions:
+  - id: Q-6.1-weight-sharing
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-6.1-1]
+    prompt: >-
+      רשת RNN של אלמן עם $n_{\mathrm{in}} = 4$, $n_h = 16$ ו-$V = 4$ מאומנת על רצפים בני $24$ צעדים ומוערכת לאחר מכן על רצפים בני $96$ צעדים. כיצד משתנה מספר הפרמטרים הניתנים לאימון שלה?
+    choices:
+      - text: >-
+          הוא נשאר זהה ($404$ פרמטרים), משום שאותן מטריצות $W_{xh}, W_{hh}, b_h, W_{hy}, b_y$ בדיוק מופעלות שוב בכל צעד זמן.
+        correct: true
+        feedback: >-
+          נכון. אורך הזמן $T$ אינו מופיע כלל בספירת הפרמטרים: שיתוף כלל מעבר יחיד בכל צעד מאפשר לאותם $404$ פרמטרים לרוץ על רצפים בכל אורך שהוא.
+      - text: >-
+          הוא גדל פי ארבעה ל-$1\,616$ פרמטרים, משום שפרישה ל-$96$ צעדים יוצרת פי ארבעה מטריצות משקולות $W_{hh}^{(t)}$.
+        feedback: >-
+          הפרישה בזמן היא ייצוג של גרף החישוב, לא שכפול של פרמטרים חדשים. כל צעד משתף את אותה מטריצה יחידה $W_{hh}$.
+        misconception: MC-rnn-separate-weights-per-step
+      - text: >-
+          רק $W_{hh}$ גדלה פי $4$, בעוד $W_{xh}$ ו-$W_{hy}$ נשארות קבועות.
+        feedback: >-
+          כל חמשת מערכי הפרמטרים — כולל $W_{hh}$ — משותפים לאורך הזמן ואינם גדלים עם $T$.
+        misconception: MC-rnn-separate-weights-per-step
+      - text: >-
+          אי אפשר להריץ אותה על רצפים בני $96$ צעדים בלי לבנות שכבת קלט רחבה יותר.
+        feedback: >-
+          MLP עם חלון גלישה קבוע דורש בנייה מחדש לאורך אחר, בעוד RNN קורא פריט אחד בכל צעד ורץ ללא שינוי על כל אורך $T$.
+
+  - id: Q-6.1-param-count
+    type: numeric
+    level: basic
+    objectives: [OBJ-6.1-1]
+    prompt: >-
+      כמה פרמטרים ניתנים לאימון בסך הכול יש ל-RNN של אלמן עם $n_{\mathrm{in}} = 10$, $n_h = 20$ ואוצר מילים בפלט $V = 10$, כאשר הוא מופעל על רצפים באורך $T = 50$? (ספרו את $W_{xh}, W_{hh}, b_h, W_{hy}, b_y$.)
+    answer: 830
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      מדויק: $|W_{xh}| = 20 \times 10 = 200$, $|W_{hh}| = 20 \times 20 = 400$, $|b_h| = 20$, $|W_{hy}| = 10 \times 20 = 200$ ו-$|b_y| = 10$, ובסך הכול $830$ ללא תלות ב-$T = 50$.
+    wrongFeedback: >-
+      סכמו את $n_h n_{\mathrm{in}} + n_h^2 + n_h + V n_h + V$; זכרו שאורך הרצף $T$ אינו מכפיל את מספר הפרמטרים.
+    commonWrong:
+      - value: 41500
+        feedback: >-
+          $41\,500 = 830 \times 50$ מכפיל באורך הרצף $T = 50$. רשת RNN משתפת את אותם $830$ פרמטרים על פני כל $50$ הצעדים.
+        misconception: MC-rnn-separate-weights-per-step
+      - value: 800
+        feedback: >-
+          $800$ סופר רק את מטריצות המשקולות ($200 + 400 + 200$) ושוכח את וקטורי ההטיה $b_h$ ($20$) ו-$b_y$ ($10$).
+
+  - id: Q-6.1-window-vs-rnn
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-6.1-1]
+    prompt: >-
+      מדוע טען אלמן (1990) כי נשיאת מצב נסתר חוזר $h_t$ עדיפה על חלון גלישה מרחבי קבוע (כמו ה-MLP בן $7$ האותיות של NETtalk)?
+    choices:
+      - text: >-
+          שיתוף כלל מעבר אחד בזמן מאפשר לאותה תבנית לפעול בכל מיקום ואינו כופה חיתוך ארכיטקטוני קשיח על המרחק שממנו הקשר יכול להשפיע על $h_t$.
+        correct: true
+        feedback: >-
+          בדיוק. חלון קבוע מעוור את המודל לכל מה שמחוץ לרוחבו ומאלץ ללמוד מחדש את אותה מילה בכל הזזה; רקורסיה מטפלת במיקומים מוזזים באמצעות כלל משותף אחד.
+      - text: >-
+          RNN מקצה מטריצת משקולות נפרדת לכל צעד זמן, ולכן יש לו קיבולת פרמטרים גדולה בהרבה מ-MLP של חלון גלישה.
+        feedback: >-
+          RNN משתמש במטריצת מעבר *אחת* משותפת בכל צעדי הזמן, לא במטריצות נפרדות לכל צעד.
+        misconception: MC-rnn-separate-weights-per-step
+      - text: >-
+          MLP עם חלון גלישה אינו יכול להשתמש באקטיבציות לא-לינאריות כמו $\tanh$.
+        feedback: >-
+          MLP עם חלון גלישה יכול להשתמש בכל אקטיבציה; המגבלה שלו היא ארכיטקטונית (רוחב חלון קבוע וללא שיתוף בזמן).
+      - text: >-
+          RNN מעבד את כל $T$ צעדי הזמן במקביל, בעוד MLP של חלון גלישה חייב לרוץ באופן סדרתי.
+        feedback: >-
+          ההפך הוא הנכון: התלות של $h_t$ ב-$h_{t-1}$ הופכת את ה-RNN לסדרתי מטבעו על פני הזמן.
+
+  - id: Q-6.1-bptt-sum
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-6.1-2]
+    prompt: >-
+      בפיעפוע לאחור בזמן (BPTT) לאורך $T$ צעדים, כיצד נבנה הגרדיאנט $\partial \mathcal{L} / \partial W_{hh}$, ומדוע $\partial \mathcal{L} / \partial h_t$ מכיל שני איברים חיבוריים?
+    choices:
+      - text: >-
+          $\partial \mathcal{L} / \partial W_{hh}$ סוכם את $\frac{\partial \mathcal{L}}{\partial z_t} h_{t-1}^\top$ על פני כל $t = 0, \dots, T - 1$ כי $W_{hh}$ משותפת בכל צעד, ו-$\partial \mathcal{L} / \partial h_t$ סוכם את גרדיאנט הפלט מ-$y_t$ ואת הגרדיאנט מהעתיד $W_{hh}^\top \frac{\partial \mathcal{L}}{\partial z_{t+1}}$ כי $h_t$ מזין את שניהם.
+        correct: true
+        feedback: >-
+          נכון. שני הסכומים נובעים ישירות מכלל השרשרת הרב-משתני: פרמטרים משותפים צוברים תרומות מכל שימוש, ומצב שמתפצל סוכם את הגרדיאנטים מכל צרכניו.
+      - text: >-
+          כל צעד $t$ מעדכן מטריצה פרטית משלו $W_{hh}^{(t)}$ באמצעות $\frac{\partial \mathcal{L}}{\partial z_t} h_{t-1}^\top$ בלבד, בלי סכימה בזמן.
+        feedback: >-
+          יש רק מטריצה משותפת אחת $W_{hh}$, ולכן תרומת כל צעד חייבת להיסכם אל תוך אותו טנזור גרדיאנט.
+        misconception: MC-rnn-separate-weights-per-step
+      - text: >-
+          $\partial \mathcal{L} / \partial W_{hh}$ משתמש רק בצעד האחרון $t = T - 1$, כי מצבים מוקדמים נדרסים.
+        feedback: >-
+          כל צעד $t$ השתמש ב-$W_{hh}$ במעבר קדימה, ולכן BPTT שומר את כל $h_t$ וסוכם תרומות מ-$t = 0$ עד $T - 1$.
+      - text: >-
+          $\partial \mathcal{L} / \partial h_t$ כופל את גרדיאנט הפלט בגרדיאנט מהעתיד במקום לחבר ביניהם.
+        feedback: >-
+          כאשר משתנה מזין שני ענפים בגרף חישוב, גזירה לאחור *מחברת* את הגרדיאנטים הנכנסים.
+
+  - id: Q-6.1-bptt-scalar-grad
+    type: numeric
+    level: mid
+    objectives: [OBJ-6.1-2]
+    prompt: >-
+      נתון RNN בן יחידה אחת $h_t = \tanh(w x_t + u h_{t-1})$ עם $h_{-1} = 0$, $w = 0$, $u = 0.5$, קלטים $x_0 = 2,\; x_1 = 0$, והפסד $\mathcal{L} = \frac{1}{2}(h_1 - 1)^2$ המופעל בצעד $t = 1$ בלבד. משום ש-$w = 0$, מתקיים $h_0 = h_1 = 0$ ו-$1 - h_t^2 = 1$ בשני הצעדים. חשבו את גרדיאנט ה-BPTT המלא המדויק $\partial \mathcal{L} / \partial w$.
+    answer: -1
+    unit: ''
+    tolerance: 0.02
+    correctFeedback: >-
+      נכון: $\frac{\partial \mathcal{L}}{\partial z_1} = (h_1 - 1)(1 - h_1^2) = -1$, ולאחר מכן $\frac{\partial \mathcal{L}}{\partial z_0} = u \frac{\partial \mathcal{L}}{\partial z_1} (1 - h_0^2) = 0.5(-1)(1) = -0.5$. סכימה על פני הצעדים נותנת $\frac{\partial \mathcal{L}}{\partial w} = (-1)(0) + (-0.5)(2) = -1$.
+    wrongFeedback: >-
+      לכו אחורה מ-$t = 1$ אל $t = 0$: $\frac{\partial \mathcal{L}}{\partial z_1} = -1$, $\frac{\partial \mathcal{L}}{\partial z_0} = u \frac{\partial \mathcal{L}}{\partial z_1}$, ו-$\frac{\partial \mathcal{L}}{\partial w} = \frac{\partial \mathcal{L}}{\partial z_1} x_1 + \frac{\partial \mathcal{L}}{\partial z_0} x_0$.
+    commonWrong:
+      - value: 0
+        feedback: >-
+          $0$ מתקבל משימוש בצעד $t = 1$ בלבד (קטימת $K = 1$ של אלמן), שמתעלמת מהנתיב מ-$\mathcal{L}$ אחורה דרך $u$ אל $h_0$ ו-$x_0$.
+        misconception: MC-truncation-learns-long-range
+      - value: -0.5
+        feedback: >-
+          $-0.5$ הוא $\partial \mathcal{L} / \partial z_0$; זכרו להכפיל ב-$x_0 = 2$ כדי לקבל $\partial \mathcal{L} / \partial w = -1$.
+
+  - id: Q-6.1-bptt-order
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-6.1-2]
+    prompt: >-
+      ב-RNN דו-צעדי עם הפסד בשני הצעדים ($\mathcal{L} = \mathcal{L}_0(h_0) + \mathcal{L}_1(h_1)$), נניח שמאפסים את $W_{hh} = 0$ תוך השארת $W_{xh}, W_{hy} \ne 0$. מה קורה ל-$\partial \mathcal{L} / \partial h_0$ ול-$\partial \mathcal{L} / \partial W_{hh}$?
+    choices:
+      - text: >-
+          האיבר מהעתיד $W_{hh}^\top \frac{\partial \mathcal{L}}{\partial z_1}$ מתאפס כך ש-$\partial \mathcal{L} / \partial h_0$ שווה לגרדיאנט הפלט המקומי מ-$\mathcal{L}_0$ בלבד, בעוד $\partial \mathcal{L} / \partial W_{hh} = \frac{\partial \mathcal{L}}{\partial z_1} h_0^\top$ עדיין יכול להיות שונה מאפס.
+        correct: true
+        feedback: >-
+          מדויק. הצבת $W_{hh} = 0$ חוסמת מעבר גרדיאנט לאחור בזמן אל $h_0$, אך $W_{hh}$ עצמה עדיין מקבלת גרדיאנט $\frac{\partial \mathcal{L}}{\partial z_1} h_0^\top$ כל עוד $h_0$ ו-$\frac{\partial \mathcal{L}}{\partial z_1}$ שונים מאפס.
+      - text: >-
+          גם $\partial \mathcal{L} / \partial h_0$ וגם $\partial \mathcal{L} / \partial W_{hh}$ מתאפסים זהותית.
+        feedback: >-
+          בדקו את שתי הנוסחאות: $\partial \mathcal{L} / \partial h_0$ עדיין מקבל את $W_{hy}^\top (\partial \mathcal{L}_0 / \partial y_0)$, ו-$\partial \mathcal{L} / \partial W_{hh} = (\partial \mathcal{L} / \partial z_1) h_0^\top$ אינו מוכפל ב-$W_{hh}$.
+      - text: >-
+          $\partial \mathcal{L} / \partial h_0$ עדיין מקבל גרדיאנט מלא מ-$\mathcal{L}_1$ משום ש-$h_0$ חושב לפני $h_1$.
+        feedback: >-
+          כאשר $W_{hh} = 0$, המצב $h_1$ אינו תלוי כלל ב-$h_0$, ולכן $\partial h_1 / \partial h_0 = 0$ ו-$\mathcal{L}_1$ שולח אפס גרדיאנט אל $h_0$.
+      - text: >-
+          $\partial \mathcal{L} / \partial h_1$ מתאפס משום ש-$h_1$ אינו מקבל קלט חוזר.
+        feedback: >-
+          $h_1$ עדיין תלוי ב-$x_1$ ומזין את $\mathcal{L}_1$, ולכן גרדיאנט הפלט המקומי שלו אינו מושפע.
+
+  - id: Q-6.1-spectral-decay
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-6.1-3]
+    prompt: >-
+      רשת אלמן עם $\tanh$ מאותחלת במשקולות קסבייר כך ש-$\rho(W_{hh}) \approx 1.0$, ומאומנת עם BPTT מלא (ללא קטימה). מדוע נורמת הגרדיאנט $\lVert \partial \mathcal{L}_t / \partial h_{t-k} \rVert$ עדיין קטנה בערך פי $10$ בכל $8$ צעדים?
+    choices:
+      - text: >-
+          כל צעד אחורה מכפיל ב-$W_{hh}^\top\,\mathrm{diag}(1 - h_{t-j}^2)$, ומכיוון ש-$1 - h_{t-j}^2 < 1$ בכל פעם ש-$h_{t-j} \ne 0$, הגורם האפקטיבי לצעד יורד מתחת ל-$1$ ומצטבר מעריכית לאורך $k$ צעדים.
+        correct: true
+        feedback: >-
+          נכון. אפילו כש-$\rho(W_{hh}) \approx 1$, כל אקטיבציה שונה מאפס מכווצת את היעקוביאן בגורם $1 - h_{t-j}^2 < 1$, ויוצרת דעיכה מעריכית עם הפיגור $k$.
+      - text: >-
+          משום שקטימת נורמת גרדיאנט גלובלית מכווצת גרדיאנטים קטנים באופן מעריכי עם הפיגור $k$.
+        feedback: >-
+          קטימת נורמה גלובלית מכווצת גרדיאנטים רק כאשר $\lVert g \rVert > \tau$; היא לעולם אינה מכווצת גרדיאנטים קטנים או נעלמים.
+        misconception: MC-clipping-fixes-vanishing
+      - text: >-
+          משום שאתחול קסבייר מאלץ $\rho(W_{hh}) = 0.25$ לפי החוק העגול.
+        feedback: >-
+          אתחול קסבייר ממקם את הערכים העצמיים בתוך עיגול היחידה ($\rho \approx 1$), לא ב-$0.25$. גורם שיפוע ה-$\tanh$ ($1 - h_t^2 < 1$) הוא שדוחף את המכפלה מתחת ל-$1$.
+      - text: >-
+          משום ש-BPTT מלא קוטע אוטומטית גרדיאנטים אחרי $8$ צעדים.
+        feedback: >-
+          BPTT מלא אינו קוטע גרדיאנטים לעולם; הדעיכה נובעת אך ורק מכפל של $k$ יעקוביאנים מכווצים.
+
+  - id: Q-6.1-spectral-ratio
+    type: numeric
+    level: mid
+    objectives: [OBJ-6.1-3]
+    prompt: >-
+      לאורך הווקטור העצמי הדומיננטי של $W_{hh}$ בעל ערך עצמי בגודל $\rho = 1.25$, נניח שנגזרת ה-$\tanh$ נשארת קבועה בערך $1 - h_t^2 = 0.64$ בכל צעד. מהו גורם הכפל האפקטיבי של הגרדיאנט $(0.64\,\rho)^k$ אחרי $k = 4$ צעדים אחורה?
+    answer: 0.4096
+    unit: ''
+    tolerance: 0.02
+    correctFeedback: >-
+      מדויק: כל צעד מכפיל ב-$0.64 \times 1.25 = 0.80$, ולכן $4$ צעדים מכפילים ב-$0.80^4 = 0.4096$ — אפילו כש-$\rho > 1$, רוויית $\tanh$ מושכת את הגורם האפקטיבי מתחת ל-$1$.
+    wrongFeedback: >-
+      כפלו את שיפוע ה-$\tanh$ ($0.64$) ב-$\rho = 1.25$ לקבלת הגורם לצעד ($0.80$), והעלו בחזקת $k = 4$.
+    commonWrong:
+      - value: 2.4414
+        feedback: >-
+          $2.4414 = 1.25^4$ משמיט את גורם שיפוע ה-$\tanh$ ($1 - h_t^2 = 0.64$) בכל צעד.
+      - value: 3.2
+        feedback: >-
+          $3.2 = 4 \times 0.80$ מכפיל ב-$k$ במקום להעלות את הגורם לצעד $0.80$ בחזקת $k$.
+
+  - id: Q-6.1-bengio-dilemma
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-6.1-3]
+    prompt: >-
+      איזו סתירה בסיסית הוכיחו בנג'ו, סימאר ופרסקוני (1994) לגבי שמירת סיביות לטווח ארוך ב-RNN רגיל עם $\tanh$?
+    choices:
+      - text: >-
+          שמירה חסינה של סיבית מול רעש קלט מחייבת דינמיקה מכווצת ($\rho_{\mathrm{eff}} < 1$), שהיא בדיוק התנאי המתמטי שמאלץ גרדיאנטים מהעבר הרחוק לדעוך מעריכית.
+        correct: true
+        feedback: >-
+          בדיוק. זו ההוכחה שגרדיאנטים נעלמים אינם רק תקלת אתחול — ב-RNN פשוט, זיכרון חסין וזרימת גרדיאנט לטווח ארוך סותרים זה את זה ישירות.
+      - text: >-
+          שמירת סיבית דורשת $\rho(W_{hh}) > 2$, מה שגורם למצבים קדימה לגלוש אל $\pm\infty$ למרות $\tanh$.
+        feedback: >-
+          $\tanh$ חוסמת תמיד את המצבים קדימה בתחום $(-1, 1)$; הגרדיאנט *לאחור* הוא שמתפוצץ כש-$\rho_{\mathrm{eff}} > 1$, בעוד זיכרון חסין דוחף ל-$\rho_{\mathrm{eff}} < 1$.
+      - text: >-
+          גרדיאנטים נעלמים מופיעים רק כשמאתחלים משקולות קטנות מדי; הגדלת המשקולות ההתחלתיות פי $1.5$ פותרת זיכרון ארוך-טווח לצמיתות.
+        feedback: >-
+          הגדלת משקולות משנה רק את רגע האתחול; במהלך האימון, אחסון חסין עדיין מושך את הדינמיקה למשטר המכווץ שבו גרדיאנטים רחוקים נעלמים.
+      - text: >-
+          גרדיאנטים נעלמים מתרחשים רק ב-BPTT קטום ונעלמים לחלוטין ב-BPTT מלא.
+        feedback: >-
+          גם תחת BPTT מלא, כפל חוזר ביעקוביאנים מכווצים מקטין גרדיאנטים מעריכית עם הפיגור $k$.
+
+  - id: Q-6.1-trunc-staircase
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-6.1-4]
+    prompt: >-
+      רשת אלמן בת $16$ יחידות מאומנת על משימת ההד בת $4$ סמלים (`A, B, C, D`) עם BPTT קטום-מקטעים באופק $K = 4$ (תוך העברת $h_t$ קדימה בין מקטעים ללא איפוס). אילו השהיות $d$ תלמד הרשת לדיוק של כ-$100\%$, ואילו ייתקעו קרוב לניחוש אקראי ($25\%$)?
+    choices:
+      - text: >-
+          השהיות $d \in \{1, 2, 3\}$ ($d < K$) מגיעות לכ-$100\%$, בעוד כל השהיה $d \ge 4$ ($d \ge K$) נתקעת סביב $25\%$ משום שאף גרדיאנט לאחור אינו חוצה את חיתוך $K = 4$.
+        correct: true
+        feedback: >-
+          נכון. בתוך מקטע בן $K = 4$ צעדים $\{0, 1, 2, 3\}$, שבר של $(K - d)/K$ מהמיקומים מעביר גרדיאנט שלם בן $d$ צעדים רק כאשר $d < K$; ב-$d = 4$ אפילו $t = 3$ זקוק ל-$t - 4 = -1$, שנחתך.
+      - text: >-
+          כל ההשהיות עד $d = 16$ מגיעות לכ-$100\%$, משום ש-$h_t$ מעביר מידע קדימה מעבר לגבולות המקטע.
+        feedback: >-
+          העברת המצב קדימה מאפשרת לכלל *שכבר נלמד* לרוץ בין מקטעים, אך *למידת* השהיה $d$ מחייבת שהגרדיאנט לאחור יגיע $d$ צעדים אחורה.
+        misconception: MC-truncation-learns-long-range
+      - text: >-
+          השהיות $d \in \{1, 2, 3, 4\}$ מגיעות לכ-$100\%$, ורק $d \ge 5$ נכשלות.
+        feedback: >-
+          בדקו את אינדקס הקצה: במקטע בן $4$ צעדים $\{0, 1, 2, 3\}$, המרחק המרבי בין שני מיקומים הוא $3 - 0 = 3$, ולכן $d = 4$ כבר חוצה את קיר הקטימה.
+      - text: >-
+          כל ההשהיות נתקעות על $25\%$, משום ש-BPTT קטום מאפס את $h_t = 0$ בכל גבול מקטע.
+        feedback: >-
+          BPTT קטום מעביר את $h_t$ קדימה ללא איפוס ועדיין מפעפע גרדיאנטים עד $K - 1 = 3$ צעדים בתוך כל מקטע.
+
+  - id: Q-6.1-clip-vanish
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-6.1-4]
+    prompt: >-
+      אתם מאמנים RNN עם $\tanh$ על השהיה $d = 25$ עם BPTT מלא וקטימת נורמת גרדיאנט גלובלית בסף $\tau = 5.0$. האבחון מראה $\lVert g \rVert \approx 0.002$ ודיוק שתקוע על ניחוש אקראי. מהי השפעת קטימת הגרדיאנט על בעיית הגרדיאנט הנעלם הזו?
+    choices:
+      - text: >-
+          אין לה שום השפעה: מכיוון ש-$\lVert g \rVert = 0.002 \le 5.0$, הקטימה אינה עושה דבר; היא רק חוסמת קפיצות מתפוצצות ($\lVert g \rVert > \tau$) ואינה יכולה לרפא גרדיאנטים נעלמים.
+        correct: true
+        feedback: >-
+          מדויק. קטימת נורמה גלובלית היא חד-צדדית: היא מונעת מצוקי התפוצצות להעיף את הפרמטרים, אך משאירה גרדיאנטים זעירים שנעלמו ללא כל שינוי.
+      - text: >-
+          הנמכת $\tau$ ל-$1.0$ מגדילה את הגרדיאנט הקטן בחזרה לכיוון $\tau$ ומרפאת את הגרדיאנט הנעלם.
+        feedback: >-
+          קטימה לעולם אינה מגדילה גרדיאנטים — בכל פעם ש-$\lVert g \rVert \le \tau$, היא מחזירה את $g$ ללא שינוי.
+        misconception: MC-clipping-fixes-vanishing
+      - text: >-
+          הקטימה מסובבת את הגרדיאנט הקטן הרחק מכיוון הירידה התלולה ביותר וכך תוקעת את הרשת.
+        feedback: >-
+          שתי טעויות יחד: הקטימה כלל אינה מופעלת כאשר $\lVert g \rVert \le \tau$, וגם כשהיא מופעלת קטימת נורמה גלובלית משמרת את הכיוון במדויק.
+        misconception: MC-clipping-changes-direction
+      - text: >-
+          קטימה פותרת גם גרדיאנטים מתפוצצים וגם נעלמים, ולכן התקיעה נובעת מקצב הלמידה בלבד.
+        feedback: >-
+          קטימה מרפאת רק גרדיאנטים מתפוצצים; שבירת קיר הגרדיאנט הנעלם דורשת שינוי ארכיטקטוני כמו תא ה-LSTM במודול 07.
+        misconception: MC-clipping-fixes-vanishing
+
+  - id: Q-6.1-clip-direction
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-6.1-4]
+    prompt: >-
+      בצעד על צוק התפוצצות של פסקנו, וקטור הגרדיאנט המשורשר הוא $g = (6, -8)$ והסף הוא $\tau = 5$. השוו בין קטימת נורמת גרדיאנט גלובלית לבין קטימה נפרדת לכל קואורדינטה אל $[-5, 5]$.
+    choices:
+      - text: >-
+          קטימת נורמה גלובלית מכווצת את $g$ אל $(3, -4)$, נותנת $\lVert g_{\mathrm{clip}} \rVert = 5$ עם דמיון קוסינוס $1$ (שימור כיוון מדויק); קטימה לפי קואורדינטה נותנת $(5, -5)$ ומסובבת את כיוון העדכון.
+        correct: true
+        feedback: >-
+          נכון. $\lVert g \rVert = \sqrt{36 + 64} = 10$, ולכן קטימת נורמה גלובלית מכפילה את שתי הקואורדינטות ב-$\tau / \lVert g \rVert = 5/10 = 0.5$ ושומרת במדויק על כיוון הירידה התלולה ביותר.
+      - text: >-
+          קטימת נורמה גלובלית חותכת כל קואורדינטה בנפרד אל $[-5, 5]$, נותנת $(5, -5)$ ומשנה את הכיוון.
+        feedback: >-
+          זהו תיאור של קטימה לפי קואורדינטות, לא קטימת נורמה גלובלית. קטימת נורמה גלובלית מכפילה את הווקטור כולו באותו סקלר $\tau / \lVert g \rVert$.
+        misconception: MC-clipping-changes-direction
+      - text: >-
+          קטימת נורמה גלובלית נותנת $(3, -4)$, שדמיון הקוסינוס שלו עם $(6, -8)$ הוא $0.5$.
+        feedback: >-
+          הכפלת וקטור בסקלר חיובי $0.5$ חוצה את *אורכו* אך שומרת על זווית $0^\circ$, כך שדמיון הקוסינוס הוא $1$, לא $0.5$.
+        misconception: MC-clipping-changes-direction
+      - text: >-
+          אף אחת מהשיטות אינה משנה את $g$, משום ששתי הקואורדינטות קטנות בערכן המוחלט מ-$10$.
+        feedback: >-
+          שתי השיטות משוות מול $\tau = 5$: מתקיים $\lVert g \rVert = 10 > 5$, וגם $|6| > 5$ ו-$|-8| > 5$.
+
+  - id: Q-6.1-ppl-calc
+    type: numeric
+    level: basic
+    objectives: [OBJ-6.1-5]
+    prompt: >-
+      רשת RNN ברמת תו מגיעה להפסד אימות של אנטרופיה צולבת $\mathcal{L} = 1.6094$ nats/char (שימו לב: $\ln 5 \approx 1.6094$). מהי ה-perplexity שלה, $\mathrm{PPL} = \exp(\mathcal{L})$?
+    answer: 5
+    unit: ''
+    tolerance: 0.02
+    correctFeedback: >-
+      מדויק: $\mathrm{PPL} = \exp(1.6094) = 5.0$ — בממוצע אי-הוודאות של המודל שקולה לבחירה אחידה מתוך $5$ תווים אפשריים.
+    wrongFeedback: >-
+      המבוכה (perplexity) מעריכית באובדן האנטרופיה הצולבת (ב-nats/char): חשבו $\mathrm{PPL} = e^{\mathcal{L}}$.
+    commonWrong:
+      - value: 1.6094
+        feedback: >-
+          $1.6094$ הוא אובדן האנטרופיה הצולבת $\mathcal{L}$ ב-nats/char, לא ה-perplexity. חשבו $\exp(\mathcal{L}) = e^{1.6094} \approx 5$.
+        misconception: MC-perplexity-linear-in-loss
+      - value: 2.322
+        feedback: >-
+          $2.322 = 1.6094 / \ln 2$ הוא ההפסד בביטים לתו. כדי לקבל perplexity, חשבו $e^{1.6094} = 2^{2.322} = 5$.
+
+  - id: Q-6.1-ppl-halve-loss
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-6.1-5]
+    prompt: >-
+      למודל A יש הפסד אימות של $\mathcal{L}_A = 4.0$ nats/char ($\mathrm{PPL}_A = e^4 \approx 54.6$). מודל B חוצה את האנטרופיה הצולבת אל $\mathcal{L}_B = 2.0$ nats/char. מהו הקשר בין $\mathrm{PPL}_B$ לבין $\mathrm{PPL}_A$?
+    choices:
+      - text: >-
+          $\mathrm{PPL}_B = \sqrt{\mathrm{PPL}_A} = e^2 \approx 7.39$, משום ש-perplexity מעריכית באנטרופיה הצולבת ($\mathrm{PPL} = e^{\mathcal{L}}$).
+        correct: true
+        feedback: >-
+          נכון: $e^{\mathcal{L}_A / 2} = (e^{\mathcal{L}_A})^{1/2} = \sqrt{\mathrm{PPL}_A}$. חציית ההפסד מצמצמת דרמטית את מקדם ההסתעפות מ-$54.6$ ל-$7.39$.
+      - text: >-
+          $\mathrm{PPL}_B = \mathrm{PPL}_A / 2 \approx 27.3$, משום שחציית האנטרופיה הצולבת חוצה את ה-perplexity.
+        feedback: >-
+          perplexity מעריכית ולא לינארית באנטרופיה הצולבת: $\mathrm{PPL}_B = e^{2.0} = \sqrt{e^{4.0}} \approx 7.39$.
+        misconception: MC-perplexity-linear-in-loss
+      - text: >-
+          $\mathrm{PPL}_B = \mathrm{PPL}_A - 2 \approx 52.6$, משום שהפחתת $2$ nats מפחיתה $2$ מה-perplexity.
+        feedback: >-
+          הפחתת $\Delta \mathcal{L} = 2$ nats מחלקת את ה-perplexity ב-$e^2 \approx 7.39$, ולא מחסרת ממנה $2$.
+        misconception: MC-perplexity-linear-in-loss
+      - text: >-
+          $\mathrm{PPL}_B = \mathrm{PPL}_A^2$, משום שחציית ההפסד מעלה את ה-perplexity בריבוע.
+        feedback: >-
+          הפסד נמוך יותר פירושו תמיד perplexity *נמוכה* יותר (פחות אי-ודאות), לא גבוהה יותר: $e^{\mathcal{L}/2} = \sqrt{\mathrm{PPL}}$.
+
+  - id: Q-6.1-mod3-vs-echo
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-6.1-5]
+    prompt: >-
+      קטימת הצעד היחיד של אלמן ($K = 1$) נתקעת קרוב לניחוש במשימת ההד ($d = 4$), ובכל זאת מגיעה ל-$100\%$ דיוק במונה הסיביות מודולו $3$ אפילו על זרמים בני $10\,000$ סיביות! מדוע?
+    choices:
+      - text: >-
+          במונה מודולו $3$, היעד בכל צעד מפקח ישירות על המצב הנסתר *הנוכחי*, ולכן גרדיאנט בן צעד אחד מלמד את כלל המעבר $(h_{t-1}, x_t) \mapsto h_t$; במשימת ההד ($d = 4$), צעדי הביניים אינם מספקים פיקוח שאומר לתא מה לשמור ל-$4$ צעדים.
+        correct: true
+        feedback: >-
+          בדיוק. ברגע ש-$K = 1$ לימד היטב את כלל המעבר בין $3$ אשכולות המצב, העברת $h_t$ קדימה מאפשרת למכונת המצבים שנלמדה לרוץ ללא שגיאה על $10\,000$ סיביות.
+      - text: >-
+          משום ש-$h_t$ מועבר קדימה לאורך כל $10\,000$ הצעדים, $K = 1$ יכול ללמוד כל משימה ארוכת-טווח אם רק מאמנים מספיק זמן.
+        feedback: >-
+          גם במשימת ההד ($d = 4$) מעבירים את $h_t$ קדימה לאורך כל הרצף, ועדיין $K = 1$ נכשל לצמיתות כי זיכרון מושהה חסר פיקוח מיידי על המצב.
+        misconception: MC-truncation-learns-long-range
+      - text: >-
+          משום שמונה מודולו $3$ משתמש בקלטים בינאריים (`0, 1`), שמונעים מגרדיאנטים להיעלם.
+        feedback: >-
+          קלט בינארי לעומת קידוד one-hot של $4$ סמלים אינו משנה את הרדיוס הספקטרלי של $W_{hh}$; ההבדל המכריע הוא פיקוח צעד-אחר-צעד מול שיוך אחריות מושהה.
+      - text: >-
+          משום שמונה מודולו $3$ אינו משתמש במטריצה החוזרת $W_{hh}$.
+        feedback: >-
+          מנייה מודולו $3$ מחייבת מעקב אחרי המצב הקודם דרך $W_{hh}$ בכל סיבית וסיבית.

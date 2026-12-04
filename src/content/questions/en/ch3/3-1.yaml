@@ -1,0 +1,388 @@
+# Module 03 (Lesson 3.1) question bank — English.
+# Ids and answer keys are shared verbatim with src/content/questions/he/ch3/3-1.yaml.
+lang: en
+chapter: 3
+questions:
+  - id: Q-3.1-equivariance
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-3.1-1]
+    prompt: >-
+      A single convolutional layer produces a feature map $Y = f(X)$ for a centered digit $X$. If you shift the digit $3$ pixels to the right (staying away from the image border), what happens to the feature map $Y$?
+    choices:
+      - text: >-
+          The activations in the feature map shift $3$ pixels to the right as well: convolution is translation equivariant.
+        correct: true
+        feedback: >-
+          Correct. Because the exact same kernel slides to every position, $f(T_\delta X) = T_\delta f(X)$: shifting the input shifts the response map by the same displacement.
+      - text: >-
+          The feature map stays completely identical at every coordinate $(u, v)$, because convolution is translation invariant.
+        feedback: >-
+          A convolutional layer is translation *equivariant*, not invariant: the activation moves along with the object. Approximate invariance comes only later from pooling and spatial summarization.
+        misconception: MC-conv-is-translation-invariant
+      - text: >-
+          The feature map disappears, because the kernel was only trained on centered pixels.
+        feedback: >-
+          Weight sharing reuses the same kernel everywhere, so a shifted stroke triggers the exact same dot product at its new location.
+      - text: >-
+          The feature map flips sign everywhere because shifting changes the pixel order.
+        feedback: >-
+          Shifting changes *where* the dot product occurs, never the sign of the dot product over an identical patch.
+
+  - id: Q-3.1-mlp-permutation
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-3.1-1]
+    prompt: >-
+      Suppose you apply one fixed random permutation to all $784$ pixel positions of every MNIST image (training and test), turning every digit into unreadable static. How do a dense MLP and a CNN respond?
+    choices:
+      - text: >-
+          The MLP trains to essentially the same accuracy, whereas the CNN's accuracy collapses because local $5 \times 5$ patches no longer contain neighbouring pixels.
+        correct: true
+        feedback: >-
+          Exactly. A dense layer treats inputs as an unordered bag of $784$ numbers; a CNN's advantage comes precisely from exploiting 2D spatial locality, which permuting pixels destroys.
+      - text: >-
+          Both the MLP and the CNN collapse equally, because neither can recognise scrambled pixels.
+        feedback: >-
+          Permuting the columns of the MLP's first weight matrix undoes any fixed pixel permutation completely, so the MLP is permutation-invariant.
+      - text: >-
+          Both stay at the same accuracy, because weight sharing automatically adapts to any pixel order.
+        feedback: >-
+          Weight sharing assumes a $5 \times 5$ window contains adjacent pixels of one local stroke; random permutation breaks that locality prior.
+      - text: >-
+          The CNN stays accurate while the MLP collapses, because CNNs have fewer parameters.
+        feedback: >-
+          Fewer parameters help only when the architectural assumption (2D locality) actually holds on the data.
+
+  - id: Q-3.1-sharing-data-eff
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-3.1-1]
+    prompt: >-
+      Beyond saving memory, why does weight sharing make a convolutional network drastically more data-efficient than a dense network of the same output size?
+    choices:
+      - text: >-
+          Every spatial patch in every training image contributes gradient signal to the same shared kernel, so one $5 \times 5$ detector learns from hundreds of positions per image.
+        correct: true
+        feedback: >-
+          Right. Instead of forcing separate weights to rediscover what an edge looks like at every $(u, v)$ coordinate, weight sharing pools every spatial location's gradient into one kernel.
+      - text: >-
+          Weight sharing forces the convolutional output map to be completely invariant to object position from layer 1 onward.
+        feedback: >-
+          Convolution is translation *equivariant*, not invariant; its data efficiency comes from pooling gradients across all positions into shared kernel weights.
+        misconception: MC-conv-is-translation-invariant
+      - text: >-
+          Weight sharing increases the number of parameters proportionally to $H \times W$, giving the model more capacity per image.
+        feedback: >-
+          Weight sharing does the opposite: it makes parameter count independent of $H \times W$.
+        misconception: MC-conv-params-grow-with-hw
+      - text: >-
+          Weight sharing eliminates the need for backpropagation in the early layers.
+        feedback: >-
+          CNNs are still trained end-to-end by backpropagation; weight sharing simply sums each kernel's gradients over all positions.
+
+  - id: Q-3.1-out-size
+    type: numeric
+    level: basic
+    objectives: [OBJ-3.1-2]
+    prompt: >-
+      A $32 \times 32$ input image enters a convolutional layer with kernel size $K = 5$, zero-padding $P = 2$, and stride $S = 2$. What is the output height $H_{\mathrm{out}}$?
+    answer: 16
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Exact: $H_{\mathrm{out}} = \lfloor (32 + 2(2) - 5) / 2 \rfloor + 1 = \lfloor 31 / 2 \rfloor + 1 = 15 + 1 = 16$.
+    wrongFeedback: >-
+      Apply $H_{\mathrm{out}} = \lfloor (H + 2P - K) / S \rfloor + 1$ with $H = 32, P = 2, K = 5, S = 2$.
+    commonWrong:
+      - value: 15
+        feedback: >-
+          Remember the $+1$ in $\lfloor (H + 2P - K)/S \rfloor + 1$ for the initial kernel placement at index $0$.
+      - value: 14
+        feedback: >-
+          Check the padding term: $2P = 4$, not $P = 2$ (padding is added to *both* sides of the image).
+
+  - id: Q-3.1-param-hw
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-3.1-2]
+    prompt: >-
+      A convolutional layer has $C = 3$ input channels and $F = 8$ filters of size $3 \times 3$ (with biases). If you switch from $28 \times 28$ input images to $112 \times 112$ input images ($4\times$ taller and $4\times$ wider), what happens to this layer's parameter count?
+    choices:
+      - text: >-
+          It stays identical at $8 \times (3 \times 9 + 1) = 224$ parameters; only the compute (FLOPs) and output feature-map size grow.
+        correct: true
+        feedback: >-
+          Correct. $N_{\mathrm{params}} = F(C K_H K_W + 1)$ does not contain $H$ or $W$ at all — the same kernels simply slide across more positions.
+      - text: >-
+          It grows by a factor of $16$ because the image has $16$ times as many pixels.
+        feedback: >-
+          Parameter count grows with $H \times W$ only in a *dense* layer. Weight sharing keeps conv parameters independent of spatial size.
+        misconception: MC-conv-params-grow-with-hw
+      - text: >-
+          It grows by a factor of $4$ because each filter stretches to match the larger width.
+        feedback: >-
+          The kernel stays $3 \times 3$ regardless of input resolution, so its weight count never changes.
+        misconception: MC-conv-params-grow-with-hw
+      - text: >-
+          It stays identical at $8 \times (9 + 1) = 80$ parameters because each $3 \times 3$ filter reads only one channel.
+        feedback: >-
+          Each filter is a $3 \times 3 \times 3$ volume spanning *all* $C = 3$ input channels, giving $8 \times (27 + 1) = 224$ parameters, not $80$.
+        misconception: MC-conv-ignores-channels
+
+  - id: Q-3.1-param-channels
+    type: numeric
+    level: mid
+    objectives: [OBJ-3.1-2]
+    prompt: >-
+      In LeNet-5's second convolutional layer (`conv2`), $F = 16$ filters of spatial size $5 \times 5$ read $C = 6$ input feature maps (with one bias per filter). How many learnable parameters does `conv2` have in total?
+    answer: 2416
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Exact: each of the $16$ filters spans all $6$ channels ($6 \times 5 \times 5 = 150$ weights) plus $1$ bias, giving $16 \times 151 = 2{,}416$ parameters.
+    wrongFeedback: >-
+      Use $N_{\mathrm{params}} = F(C \cdot K_H \cdot K_W + 1)$ with $F = 16, C = 6, K_H = K_W = 5$.
+    commonWrong:
+      - value: 416
+        feedback: >-
+          $16 \times (25 + 1) = 416$ treats each filter as a 2D square ignoring the $C = 6$ input channels! Every filter is a $6 \times 5 \times 5$ volume.
+        misconception: MC-conv-ignores-channels
+      - value: 2400
+        feedback: >-
+          You computed the $16 \times 6 \times 25 = 2{,}400$ kernel weights and forgot the $16$ filter biases ($+16 \to 2{,}416$).
+
+  - id: Q-3.1-backward-flip
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-3.1-3]
+    prompt: >-
+      Deep learning libraries implement forward `conv2d` as cross-correlation (sliding $K$ without flipping it). Why does a $180^\circ$ kernel flip appear automatically in the backward gradient $\partial L / \partial X$?
+    choices:
+      - text: >-
+          Because pixel $X[h, w]$ fed output cell $(u, v)$ through tap $(p, q)$ whenever $u = h - p, v = w - q$, so summing over $(p, q)$ indexes $dY[h - p, w - q]$ in reverse.
+        correct: true
+        feedback: >-
+          Exactly. Forward cross-correlation reads $X[u + p, v + q]$; solving for $(u, v)$ turns $+$ into $-$, which is mathematically a full convolution with $K$ flipped along both axes.
+      - text: >-
+          Because gradient descent subtracts the gradient, flipping the sign of every weight in $K$.
+        feedback: >-
+          Negating weights changes their sign, not their spatial order $(p, q)$; the $180^\circ$ spatial flip comes from substituting $u = h - p, v = w - q$.
+      - text: >-
+          Because `conv2d` only works on symmetric kernels where flipping has no effect.
+        feedback: >-
+          Learned kernels are almost never symmetric; the flip genuinely reverses index order in $dX$ and is required to pass finite-difference gradient checks.
+      - text: >-
+          Because max pooling reverses the coordinate axes before passing gradients to `conv2d`.
+        feedback: >-
+          Max pooling only routes gradients to winning cells without flipping coordinates; the flip arises purely from differentiating cross-correlation.
+
+  - id: Q-3.1-grad-bias
+    type: numeric
+    level: basic
+    objectives: [OBJ-3.1-3]
+    prompt: >-
+      For a single image and one output filter $f$, the upstream gradient map $dY[0, f]$ is the $2 \times 2$ matrix with entries $2, -1$ on the top row and $3, 4$ on the bottom row. What is the bias gradient $\partial L / \partial b_f$?
+    answer: 8
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Right: $b_f$ adds with coefficient $1$ to every cell $(u, v)$ of filter $f$, so $\partial L / \partial b_f = \sum_{u,v} dY[0, f, u, v] = 2 - 1 + 3 + 4 = 8$.
+    wrongFeedback: >-
+      Sum all four entries of $dY[0, f]$: $\partial L / \partial b_f = \sum_{i,u,v} dY[i, f, u, v]$.
+    commonWrong:
+      - value: 2
+        feedback: >-
+          Do not average the $4$ entries — the chain rule sums the local derivatives across all spatial positions ($2 - 1 + 3 + 4 = 8$).
+
+  - id: Q-3.1-grad-sharing
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-3.1-3]
+    prompt: >-
+      How does the multivariable chain rule express the kernel weight gradient $\partial L / \partial K[f, c, p, q]$ in a valid stride-$1$ convolutional layer?
+    choices:
+      - text: >-
+          As the cross-correlation $\sum_{i, u, v} dY[i, f, u, v]\, X[i, c, u + p, v + q]$, summing contributions from every spatial position $(u, v)$ and batch item $i$ that shared that weight.
+        correct: true
+        feedback: >-
+          Correct. Because the single scalar $K[f, c, p, q]$ participates in every output cell $(u, v)$, the chain rule sums $dY \cdot X$ across all positions and batch items.
+      - text: >-
+          As $dY[0, f, p, q] \cdot X[0, c, p, q]$, evaluated only at the single coordinate $(p, q)$.
+        feedback: >-
+          That would ignore every other sliding position where $K[f, c, p, q]$ was reused — weight sharing means all $(u, v)$ positions must be summed.
+      - text: >-
+          As $\sum_{c} dY[i, f, u, v] \cdot K[f, c, p, q]$, summing over input channels instead of spatial positions.
+        feedback: >-
+          Each $K[f, c, p, q]$ belongs to one specific input channel $c$, and its derivative multiplies $dY$ by the *input* $X$, not by $K$.
+      - text: >-
+          It is always zero in the first layer because raw image pixels are not updated.
+        feedback: >-
+          We skip $dX$ in the first layer (pixels are fixed), *never* $dK$ — the first layer's kernels must be trained!
+
+  - id: Q-3.1-pool-params
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-3.1-4]
+    prompt: >-
+      A $16 \times 8 \times 8$ feature-map tensor passes through a standard $2 \times 2$ max-pooling layer (stride $2$). How many learnable parameters does this pooling layer add, and how does it backpropagate gradients?
+    choices:
+      - text: >-
+          $0$ learnable parameters; each window routes $100\%$ of its incoming gradient $dY$ to the winning max element and $0$ to the other three.
+        correct: true
+        feedback: >-
+          Correct. Standard max pooling is parameter-free and acts like a winner-takes-all switch whose forward pass records the winning index for backward routing.
+      - text: >-
+          $16 \times (4 + 1) = 80$ learnable parameters, updated by averaging $dY$ across each $2 \times 2$ window.
+        feedback: >-
+          Standard max pooling and average pooling have zero learnable weights — they do not hold trainable $2 \times 2$ kernels.
+        misconception: MC-pool-has-weights
+      - text: >-
+          $0$ learnable parameters; each window splits its incoming gradient equally as $dY / 4$ to all four cells.
+        feedback: >-
+          Equal $dY / 4$ splitting is the backward pass of *average* pooling, not max pooling.
+      - text: >-
+          $64$ learnable weights (one per $2 \times 2$ patch) because each window learns which corner to pick.
+        feedback: >-
+          The winner in max pooling is chosen directly by comparing activation values, with zero learnable parameters.
+        misconception: MC-pool-has-weights
+
+  - id: Q-3.1-rf-lenet
+    type: numeric
+    level: mid
+    objectives: [OBJ-3.1-4]
+    prompt: >-
+      In LeNet-5, an image passes through `conv1` ($K=5, S=1$), then `pool1` ($K=2, S=2$), then `conv2` ($K=5, S=1$). What is the width (in original input pixels) of the receptive field of a single `conv2` output cell?
+    answer: 14
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Exact: $\mathrm{RF}_1 = 5, J_1 = 1 \to \mathrm{RF}_2 = 6, J_2 = 2 \to \mathrm{RF}_3 = 6 + (5 - 1) \cdot 2 = 14$.
+    wrongFeedback: >-
+      Use $\mathrm{RF}_\ell = \mathrm{RF}_{\ell-1} + (K_\ell - 1) J_{\ell-1}$ and $J_\ell = J_{\ell-1} S_\ell$ starting from $\mathrm{RF}_0 = 1, J_0 = 1$.
+    commonWrong:
+      - value: 5
+        feedback: >-
+          $5$ is only `conv2`'s own kernel width on the *pooled* map! Each of those $5$ pooled cells summarizes a window of `conv1` cells, expanding the input receptive field to $14 \times 14$.
+        misconception: MC-rf-equals-kernel
+      - value: 10
+        feedback: >-
+          Close — $5$ `pool1` cells cover $10$ `conv1` cells ($0\dots 9$), and each `conv1` cell reads $5$ input pixels, stretching from pixel $0$ to $9 + 4 = 13$ ($14$ pixels total).
+
+  - id: Q-3.1-im2col-shape
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-3.1-4]
+    prompt: >-
+      Why is `im2col` followed by a matrix multiplication (`cols @ Kmat.T + b`) dramatically faster than the seven-loop implementation in NumPy, and what resource does it trade to achieve that speedup?
+    choices:
+      - text: >-
+          It duplicates overlapping input pixels into rows of `cols` (extra memory) so the entire convolution executes as a single highly optimized BLAS matrix multiply (GEMM).
+        correct: true
+        feedback: >-
+          Right. Interior pixels are copied up to $K_H K_W$ times, trading memory redundancy for a single cache-friendly GEMM that matches the 7-loop definition to machine precision.
+      - text: >-
+          It drops overlapping pixels to reduce floating-point operations by a factor of $K_H K_W$.
+        feedback: >-
+          `im2col` performs the exact same multiplications and additions as direct convolution (zero FLOPs dropped); the speedup comes from dense BLAS execution.
+      - text: >-
+          It approximates the convolution by ignoring cross-channel sums, trading accuracy for speed.
+        feedback: >-
+          `im2col` is algebraically exact — it matches direct multi-channel convolution to $\sim 10^{-15}$ in float64.
+        misconception: MC-conv-ignores-channels
+      - text: >-
+          It replaces all $5 \times 5$ kernels with $1 \times 1$ kernels during training.
+        feedback: >-
+          Each row of `cols` holds all $C \cdot K_H \cdot K_W$ patch values; the $5 \times 5$ kernel weights are reshaped, never shrunk.
+
+  - id: Q-3.1-lenet-vs-mlp
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-3.1-5]
+    prompt: >-
+      On MNIST, our modernized LeNet-5 achieves $98.46\%$ test accuracy with $44{,}426$ parameters, whereas Module 01's MLP reaches $\sim 97\%$ with $101{,}770$ parameters. What is the primary reason the smaller network wins?
+    choices:
+      - text: >-
+          Its architectural priors (locality, weight sharing, and hierarchical pooling) match 2D image geometry, so every weight learns reusable spatial features instead of memorizing pixel positions.
+        correct: true
+        feedback: >-
+          Exactly. Spending weights on structure that is actually true of images cuts the error rate in half using fewer than half the parameters.
+      - text: >-
+          LeNet-5 has fewer parameters purely because pooling layers learn compressed versions of the weights.
+        feedback: >-
+          Standard pooling layers have zero learnable weights; the parameter savings come from convolutional locality and weight sharing.
+        misconception: MC-pool-has-weights
+      - text: >-
+          Because a $5 \times 5$ kernel can never see more than a $5 \times 5$ patch of the input, preventing the network from ever overfitting global shapes.
+        feedback: >-
+          Stacked layers grow the receptive field to $16 \times 16$ after `pool2` (and full-image in the dense head); the win comes from hierarchical feature composition, not being trapped at $5 \times 5$.
+        misconception: MC-rf-equals-kernel
+      - text: >-
+          Because MNIST images are too large for an MLP to represent linear decision boundaries.
+        feedback: >-
+          An MLP can easily separate MNIST pixels — it simply wastes parameters memorizing translated strokes separately at every coordinate.
+
+  - id: Q-3.1-lenet-where-params
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-3.1-5]
+    prompt: >-
+      In our $44{,}426$-parameter LeNet-5 (`conv1` $6@5\times 5$, `conv2` $16@5\times 5$, `fc1` $256\to 120$, `fc2` $120\to 84$, `fc3` $84\to 10$), where do roughly $94\%$ of all parameters live?
+    choices:
+      - text: >-
+          In the fully-connected classifier head (`fc1`, `fc2`, `fc3` hold $41{,}854$ parameters), while both conv layers together use only $2{,}572$ parameters.
+        correct: true
+        feedback: >-
+          Right! `conv1` ($156$) + `conv2` ($2{,}416$) = $2{,}572$ parameters ($5.8\%$), while `fc1` alone ($30{,}840$) holds nearly $70\%$ of the network — a pattern that later motivated global average pooling in ResNet (Module 05).
+      - text: >-
+          In `conv1` and `conv2`, because sliding $5 \times 5$ kernels across $24 \times 24$ and $8 \times 8$ grids multiplies weights by spatial area.
+        feedback: >-
+          Spatial sliding does *not* multiply parameter count; weight sharing keeps `conv1 + conv2` at just $2{,}572$ parameters total.
+        misconception: MC-conv-params-grow-with-hw
+      - text: >-
+          In the two $2 \times 2$ max-pooling layers, which store downsampling matrices for every feature map.
+        feedback: >-
+          Max pooling has $0$ parameters.
+        misconception: MC-pool-has-weights
+      - text: >-
+          Evenly split: roughly $22{,}000$ in the conv layers and $22{,}000$ in the dense layers.
+        feedback: >-
+          The conv layers have only $156 + 2{,}416 = 2{,}572$ parameters, less than $6\%$ of the $44{,}426$ total.
+
+  - id: Q-3.1-lenet-1998-diff
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-3.1-5]
+    prompt: >-
+      In LeCun et al.'s original 1998 LeNet-5 paper, why were $28 \times 28$ MNIST digits zero-padded into $32 \times 32$ inputs before entering the first $5 \times 5$ valid convolution `C1`?
+    choices:
+      - text: >-
+          So that a $5 \times 5$ first-layer kernel could center directly on strokes near the original $28 \times 28$ border instead of only centering on pixels at least $2$ rows/columns inside.
+        correct: true
+        feedback: >-
+          Correct. With valid $5 \times 5$ convolutions, border pixels sit only at the outer edge of a window; adding a $2$-pixel border (`32×32`) lets `C1` center its $5 \times 5$ receptive field on every pixel of the $28 \times 28$ digit.
+      - text: >-
+          Because valid $5 \times 5$ convolutions cannot mathematically be computed on $28 \times 28$ images.
+        feedback: >-
+          $28 - 5 + 1 = 24$ is completely valid (and is what our build uses); the $32 \times 32$ padding was specifically for centering receptive fields on border strokes.
+      - text: >-
+          To increase the number of learnable weights in `C1` from $156$ to $256$.
+        feedback: >-
+          Changing input size from $28 \times 28$ to $32 \times 32$ does not change `C1`'s parameter count at all — it stays $6 \times 26 = 156$.
+        misconception: MC-conv-params-grow-with-hw
+      - text: >-
+          So that every `C1` feature map would become strictly translation invariant.
+        feedback: >-
+          Padding preserves border coverage; a convolutional layer remains translation equivariant, not invariant.
+        misconception: MC-conv-is-translation-invariant

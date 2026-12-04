@@ -1,0 +1,328 @@
+# שאלות מבחן למודול 05 (25 נקודות כל אחת, ≥ 13 נקודות פתוחות, סעיף אחרון פתוח עם בדיקת גבולות).
+# מזהים ומבנה תואמים במדויק לקובץ src/content/questions/en/ch5/bagrut.yaml.
+lang: he
+chapter: 5
+questions:
+  - id: Q-5-bagrut-1
+    type: bagrut
+    title: >-
+      דגרדציה, הנתיב המהיר +1 וקיצורים מוחלשים או מוגברים
+    prompt: >-
+      נתונה ערימה עמוקה של $L$ בלוקי שארית נקיים $x_{\ell+1} = \lambda\,x_\ell + \mathcal{F}_\ell(x_\ell)$, כאשר $\lambda \ge 0$ הוא קבוע כופל המוצב על כל קיצור (ב-ResNet תקנית $\lambda = 1$).
+    parts:
+      - label: א
+        type: mc
+        points: 5
+        objectives: [OBJ-5.1-1]
+        prompt: >-
+          כאשר $\lambda = 0$ (רשת רגילה), רשת קונבולוציה בת 56 שכבות משיגה על CIFAR-10 גם שגיאת אימון גבוהה יותר וגם שגיאת מבחן גבוהה יותר מרשת בת 20 שכבות. מדוע הדבר מאבחן דגרדציה ולא התאמת יתר?
+        choices:
+          - text: >-
+              התאמת יתר מורידה את שגיאת האימון ומעלה את שגיאת המבחן; שגיאת אימון גבוהה יותר ברשת בעלת כוח ביטוי רחב יותר מוכיחה כשל אופטימיזציה (דגרדציה).
+            correct: true
+            feedback: >-
+              נכון. הוספת 36 שכבות זהות מוכיחה שהרשת בת 56 השכבות יכולה להשתוות לשגיאת האימון של רשת 20 השכבות, ולכן כישלון בהתאמה לערכת האימון הוא דגרדציה ולא התאמת יתר.
+          - text: >-
+              הרשת בת 56 השכבות משננת רעש באימון, מה שמעלה בו-זמנית את שגיאת האימון ואת שגיאת המבחן.
+            feedback: >-
+              שינון רעש באימון *מקטין* את שגיאת האימון לכיוון אפס ופוגע במבחן. שגיאת אימון גבוהה יותר פוסלת התאמת יתר.
+            misconception: MC-degradation-is-overfitting
+          - text: >-
+              לרשת בת 56 שכבות יש כוח ביטוי קטן יותר מלרשת בת 20 שכבות משום שקונבולוציות מכווצות את מרחב המאפיינים.
+            feedback: >-
+              מאחר ששכבות זהות ניתנות לייצוג בתיאוריה, הוספת שכבות אינה יכולה להקטין את מחלקת הפונקציות התיאורטית.
+          - text: >-
+              נרמול אצווה אינו תואם לרשתות רגילות מעל 20 שכבות ותמיד מוציא NaN בצעד 0.
+            feedback: >-
+              אקטיבציות המעבר קדימה נשארות סופיות ובשונות יחידה עם BatchNorm; הבעיה היא התפוצצות גרדיאנטים לאחור וכשל אופטימיזציה, לא NaN בצעד 0.
+      - label: ב
+        type: numeric
+        points: 5
+        objectives: [OBJ-5.1-2]
+        prompt: >-
+          קחו בלוק שארית סקלרי יחיד ($\lambda = 1$) עם $\mathcal{F}_0(x) = w_2\,\mathrm{ReLU}(w_1 x)$, משקולות $w_1 = 0.4$, $w_2 = 0.5$, קלט $x_0 = 5$, וגרדיאנט במעלה הזרם $\frac{\partial L}{\partial x_1} = 10$. חשבו את $\frac{\partial L}{\partial x_0}$.
+        answer: 12
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          מדויק: $w_1 x_0 = 2 > 0$, לכן $\partial \mathcal{F}_0 / \partial x_0 = w_2 w_1 = 0.2$ ו-$\frac{\partial L}{\partial x_0} = 10 \times (1 + 0.2) = 12$.
+        wrongFeedback: >-
+          חשבו $\frac{\partial L}{\partial x_0} = \frac{\partial L}{\partial x_1}\left(1 + \frac{\partial \mathcal{F}_0}{\partial x_0}\right)$ עם $\frac{\partial \mathcal{F}_0}{\partial x_0} = w_2 w_1 = 0.2$.
+        commonWrong:
+          - value: 2
+            feedback: >-
+              $2 = 10 \times 0.2$ הוא הגרדיאנט של הרשת הרגילה ($\lambda = 0$); השמטתם את תרומת קיצור הזהות $+1$ (המוסיפה $+10$).
+      - label: ג
+        type: open
+        points: 15
+        objectives: [OBJ-5.1-2]
+        prompt: >-
+          פרשו את $x_{\ell+1} = \lambda\,x_\ell + \mathcal{F}_\ell(x_\ell)$ מ-$\ell = 0$ עד $L$, גזרו כדי למצוא את תרומת הקיצור הישירה אל $\frac{\partial L}{\partial x_0}$, העריכו את הגבר הקיצור $\lambda^L$ עבור $L = 40$ בערכים $\lambda = 0.95, 1.0, 1.05$, ובצעו בדיקות גבולות ב-$\lambda = 0$ וב-$\mathcal{F}_\ell \equiv 0$.
+        solution:
+          - kind: law
+            text: >-
+              מפעילים את נוסחת הרקורסיה $x_{\ell+1} = \lambda\,x_\ell + \mathcal{F}_\ell(x_\ell)$ שוב ושוב מ-$\ell = 0$ עד $\ell = L - 1$.
+          - kind: manipulation
+            text: >-
+              באינדוקציה, $x_L = \lambda^L x_0 + \sum_{i=0}^{L-1} \lambda^{L-1-i}\mathcal{F}_i(x_i)$. גזירה לפי כלל השרשרת נותנת $\frac{\partial L}{\partial x_0} = \frac{\partial L}{\partial x_L}\left(\lambda^L + \frac{\partial}{\partial x_0}\sum_{i=0}^{L-1}\lambda^{L-1-i}\mathcal{F}_i(x_i)\right)$.
+          - kind: substitution
+            text: >-
+              עבור $L = 40$, גורם הקיצור הישיר $\lambda^{40}$ שווה ל: $0.95^{40} \approx 0.1285$ (דועך כמעט פי $8$), $1.0^{40} = 1$ (נתיב יחידה מדויק), ו-$1.05^{40} \approx 7.040$ (מגביר פי $7$ ומתפוצץ מעריכית עם העומק).
+          - kind: limit
+            text: >-
+              בדיקת גבולות: ב-$\lambda = 0$, מתקיים $\lambda^L = 0$ וכל הקיצורים נעלמים, כך שהערימה קורסת חזרה לרשת רגילה $x_{\ell+1} = \mathcal{F}_\ell(x_\ell)$; כאשר $\mathcal{F}_\ell \equiv 0$ עם $\lambda = 1$, מתקיים $x_L = x_0$ ו-$\partial L/\partial x_0 = \partial L/\partial x_L$ זהותית בכל עומק.
+          - kind: result
+            text: >-
+              $\frac{\partial L}{\partial x_0} = \frac{\partial L}{\partial x_L}\left(\lambda^L + \frac{\partial}{\partial x_0}\sum_{i=0}^{L-1}\lambda^{L-1-i}\mathcal{F}_i(x_i)\right)$; רק קיצור זהות ללא סקאלה ($\lambda = 1$) משמר נתיב $+1$ מדויק לאורך כל עומק.
+        rubric:
+          - text: >-
+              פורש את הרקורסיה בצורה נקייה ל-$x_L = \lambda^L x_0 + \sum_{i=0}^{L-1}\lambda^{L-1-i}\mathcal{F}_i(x_i)$ וגוזר עבור $\partial L/\partial x_0$.
+            weight: 2
+          - text: >-
+              מחשב $0.95^{40} \approx 0.129$, $1.0^{40} = 1$ ו-$1.05^{40} \approx 7.04$ ומסביר מדוע $\lambda \ne 1$ שובר את הנתיב המהיר.
+          - text: >-
+              מאמת את שני הגבולות ($\lambda = 0$ משחזר רשת רגילה; $\mathcal{F}_\ell \equiv 0, \lambda = 1$ נותן זהות מדויקת).
+
+  - id: Q-5-bagrut-2
+    type: bagrut
+    title: >-
+      נרמול אצווה: מעבר קדימה, מצב הסקה וגרדיאנטים מקושרים
+    prompt: >-
+      ערוץ יחיד של נרמול אצווה מקבל מיני-אצוות אימון בת $m = 4$ אקטיבציות $x = [2, 2, 6, 6]$ עם פרמטרים נלמדים $\gamma = 2$, $\beta = 3$, $\epsilon = 0$, סטטיסטיקות רצות המאותחלות ב-$\bar{\mu}_0 = 0, \bar{\sigma}_0^2 = 1$, ותנע $\alpha = 0.1$.
+    parts:
+      - label: א
+        type: numeric
+        points: 5
+        objectives: [OBJ-5.1-3]
+        prompt: >-
+          חשבו את פלט נרמול האצווה במצב אימון $y_4$ המתאים ל-$x_4 = 6$.
+        answer: 5
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          מדויק: $\mu = (2 + 2 + 6 + 6)/4 = 4$, שונות מוטה $\sigma^2 = (4 + 4 + 4 + 4)/4 = 4 \Rightarrow \sigma = 2$. לכן $\hat{x}_4 = (6 - 4)/2 = +1$ ו-$y_4 = 2(1) + 3 = 5$.
+        wrongFeedback: >-
+          חשבו $\mu = 4$, שונות מוטה $\sigma^2 = 4$, ערך מנורמל $\hat{x}_4 = (6 - 4)/2$, ואז $y_4 = \gamma\hat{x}_4 + \beta$.
+        commonWrong:
+          - value: 1
+            feedback: >-
+              $1$ הוא הערך המנורמל $\hat{x}_4$; זכרו להפעיל $y_4 = \gamma \hat{x}_4 + \beta = 2(1) + 3 = 5$.
+      - label: ב
+        type: mc
+        points: 5
+        objectives: [OBJ-5.1-3]
+        prompt: >-
+          לאחר צעד אימון זה מעבירים את הרשת למצב `eval()` כדי לסווג דוגמת מבחן יחידה $x_{\mathrm{test}} = 5$. באילו ממוצע ושונות חייב נרמול האצווה להשתמש?
+        choices:
+          - text: >-
+              בסטטיסטיקות הרצות הקפואות $\bar{\mu}_1 = 0.4$ ו-$\bar{\sigma}_1^2 = 1.433$, כך שהחיזוי דטרמיניסטי ומוגדר היטב גם עבור $m = 1$.
+            correct: true
+            feedback: >-
+              נכון! $\bar{\mu}_1 = 0.9(0) + 0.1(4) = 0.4$, ובעזרת השונות הבלתי-מוטה $s^2 = \frac{4}{3}(4) = \frac{16}{3}$ מקבלים $\bar{\sigma}_1^2 = 0.9(1) + 0.1(\frac{16}{3}) \approx 1.433$.
+          - text: >-
+              בממוצע אצוות המבחן עצמה $\mu = 5$ ובשונות $\sigma^2 = 0$.
+            feedback: >-
+              על נקודת מבחן יחידה שונות האצווה היא $0$ ו-$x - \mu = 0$, מה שמקריס כל קלט אל $\beta$! הסקה תמיד משתמשת בסטטיסטיקות רצות קפואות.
+            misconception: MC-bn-same-at-test
+          - text: >-
+              בממוצע אפס ושונות יחידה ($\mu = 0, \sigma^2 = 1$), תוך מחיקת $\gamma$ ו-$\beta$.
+            feedback: >-
+              מצב `eval()` שומר על $\gamma, \beta$ ומשתמש בסטטיסטיקות הרצות שנצברו $\bar{\mu}, \bar{\sigma}^2$, לא בערכים קבועים $(0, 1)$.
+          - text: >-
+              בערכי אצוות האימון האחרונה $\mu = 4$ ו-$\sigma^2 = 4$ ללא ממוצע נע מעריכי.
+            feedback: >-
+              נרמול אצווה מעדכן ממוצעים נעים מעריכיים על פני אצוות רבות במקום להסתמך על הרעש של האצווה האחרונה בלבד.
+      - label: ג
+        type: open
+        points: 15
+        objectives: [OBJ-5.1-3]
+        prompt: >-
+          נניח שהגרדיאנט במעלה הזרם המגיע לערוץ זה באימון הוא $g = \partial L/\partial y = [3, 1, 2, -2]$. חשבו את $\partial L/\partial \beta$, את $\partial L/\partial \gamma$ ואת גרדיאנט הקלט המקושר המדויק $\partial L/\partial x = [\partial L/\partial x_1, \dots, \partial L/\partial x_4]$, הוכיחו גם ש-$\sum_{j=1}^4 \partial L/\partial x_j = 0$ וגם ש-$\sum_{j=1}^4 \hat{x}_j\,\partial L/\partial x_j = 0$, ובדקו את הגבול $g = [c, c, c, c]$.
+        solution:
+          - kind: formula
+            text: >-
+              עם $\hat{x} = [-1, -1, +1, +1]$, $m = 4$, $\gamma = 2$, $\sigma = 2$, $\epsilon = 0$: $\frac{\partial L}{\partial \beta} = \sum_i g_i$, $\frac{\partial L}{\partial \gamma} = \sum_i g_i \hat{x}_i$, ו-$\frac{\partial L}{\partial x_j} = \frac{\gamma}{m\sigma}\left(m g_j - \frac{\partial L}{\partial \beta} - \hat{x}_j \frac{\partial L}{\partial \gamma}\right)$.
+          - kind: substitution
+            text: >-
+              $\frac{\partial L}{\partial \beta} = 3 + 1 + 2 - 2 = 4$, ו-$\frac{\partial L}{\partial \gamma} = 3(-1) + 1(-1) + 2(1) + (-2)(1) = -4$. עם הגורם $\frac{\gamma}{m\sigma} = \frac{2}{8} = \frac{1}{4}$: $\partial L/\partial x_1 = \frac{1}{4}(12 - 4 - 4) = +1$, $\partial L/\partial x_2 = \frac{1}{4}(4 - 4 - 4) = -1$, $\partial L/\partial x_3 = \frac{1}{4}(8 - 4 + 4) = +2$, $\partial L/\partial x_4 = \frac{1}{4}(-8 - 4 + 4) = -2$.
+          - kind: manipulation
+            text: >-
+              אימות שתי זהויות האורתוגונליות: $\sum_j \partial L/\partial x_j = 1 - 1 + 2 - 2 = 0$ (ובאופן כללי $\sum_j (m g_j - \sum_i g_i - \hat{x}_j \frac{\partial L}{\partial \gamma}) = m\sum g_j - m\sum g_i - 0 = 0$ כי $\sum \hat{x}_j = 0$), וגם $\sum_j \hat{x}_j \partial L/\partial x_j = (-1)(1) + (-1)(-1) + (1)(2) + (1)(-2) = 0$ (בעזרת $\sum \hat{x}_j^2 = m$ עבור $\epsilon = 0$).
+          - kind: limit
+            text: >-
+              בדיקת גבולות: אם $g = [c, c, c, c]$ אחיד לאורך האצווה, אז $\partial L/\partial \beta = 4c$, $\partial L/\partial \gamma = c\sum \hat{x}_i = 0$, ו-$m g_j - \partial L/\partial \beta = 4c - 4c = 0$, מה שנותן $\partial L/\partial x \equiv [0, 0, 0, 0]$ (הזזה אחידה של $x$ אינה משנה את $\hat{x}$).
+          - kind: result
+            text: >-
+              $\partial L/\partial \beta = 4$, $\partial L/\partial \gamma = -4$, ו-$\partial L/\partial x = [+1, -1, +2, -2]$, המקיימים $\sum_j \partial L/\partial x_j = 0$ ו-$\sum_j \hat{x}_j \partial L/\partial x_j = 0$.
+        rubric:
+          - text: >-
+              מחשב נכון $\partial L/\partial \beta = 4$ ו-$\partial L/\partial \gamma = -4$ בעזרת $\hat{x} = [-1, -1, 1, 1]$.
+          - text: >-
+              מיישם את נוסחת המעבר לאחור המקושרת לקבלת $\partial L/\partial x = [+1, -1, +2, -2]$ (ולא הגרדיאנט הלא-מקושר של eval).
+            weight: 2
+          - text: >-
+              מאמת גם $\sum \partial L/\partial x_j = 0$ וגם $\sum \hat{x}_j \partial L/\partial x_j = 0$, ובודק את הגבול של $g$ קבוע.
+
+  - id: Q-5-bagrut-3
+    type: bagrut
+    title: >-
+      קיצורי הקטנת ממדים ותקציב הפרמטרים של איגום ממוצע גלובלי
+    prompt: >-
+      לרשת שארית ל-CIFAR-10 שלושה שלבים בצורות $(H \times W \times C)$ של $32\times 32\times 16$, $16\times 16\times 32$ ו-$8\times 8\times 64$, ואחריהם מסווג בן 10 מחלקות. שני בלוקי הקטנת ממדים בפסיעה 2 מבצעים את המעברים $16 \to 32$ ו-$32 \to 64$ ערוצים.
+    parts:
+      - label: א
+        type: mc
+        points: 5
+        objectives: [OBJ-5.1-4]
+        prompt: >-
+          אם שני בלוקי הקטנת הממדים משתמשים בקיצורי אפשרות (A) (תת-דגימה מרחבית בפסיעה 2 + ריפוד אפסים לערוצים הנוספים), כמה פרמטרים נלמדים נוספים יש ל-ResNet לעומת התאומה הרגילה שלה?
+        choices:
+          - text: >-
+              אפס: גם קיצורי זהות וגם קיצורי ריפוד אפסים באפשרות (A) אינם מוסיפים אף פרמטר נלמד.
+            correct: true
+            feedback: >-
+              נכון. כל משקולות הקונבולוציה וה-BatchNorm זהות לחלוטין בין ה-ResNet באפשרות (A) לבין התאומה הרגילה שלה.
+          - text: >-
+              $2{,}752$ פרמטרים נוספים משני קיצורי הקטנת הממדים.
+            feedback: >-
+              $2{,}752$ היא העלות של אפשרות (B) (קונבולוציית היטל $1\times 1$ + BN), ואילו אפשרות (A) משתמשת בריפוד אפסים ללא פרמטרים.
+            misconception: MC-skip-adds-params
+          - text: >-
+              פי שניים פרמטרים משום שכל בלוק שארית משכפל את ערוצי הקלט שלו.
+            feedback: >-
+              קיצורי זהות וריפוד אפסים אינם משכפלים משקולות נלמדות; הכפלת הערוצים מתבצעת רק בשכבות הקונבולוציה המשותפות לשתי התאומות.
+            misconception: MC-skip-adds-params
+          - text: >-
+              $650$ פרמטרים נוספים מאיגום ממוצע גלובלי.
+            feedback: >-
+              ל-GAP יש אפס פרמטרים והוא משותף לשתי התאומות; $650$ הוא הראש הלינארי הסופי $64 \to 10$.
+      - label: ב
+        type: numeric
+        points: 5
+        objectives: [OBJ-5.1-4]
+        prompt: >-
+          כעת מחליפים את שני מעברי השלבים ($16 \to 32$ ו-$32 \to 64$) לקיצורי אפשרות (B): קונבולוציית $1\times 1$ בפסיעה 2 ללא הטיה ואחריה BatchNorm ($\gamma, \beta$ לכל ערוץ פלט). כמה פרמטרים נלמדים מוסיפים שני הקיצורים יחד?
+        answer: 2752
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          מדויק: $(16 \times 32 + 2 \times 32) + (32 \times 64 + 2 \times 64) = (512 + 64) + (2048 + 128) = 576 + 2176 = 2752$.
+        wrongFeedback: >-
+          סכמו $C_{\mathrm{in}} C_{\mathrm{out}} + 2 C_{\mathrm{out}}$ על פני שני המעברים: $(16 \to 32)$ ו-$(32 \to 64)$.
+        commonWrong:
+          - value: 2560
+            feedback: >-
+              $2560 = 512 + 2048$ סופר רק את משקולות ה-$1\times 1$ ומשמיט את $2(32 + 64) = 192$ פרמטרי BatchNorm.
+      - label: ג
+        type: open
+        points: 15
+        objectives: [OBJ-5.1-4]
+        prompt: >-
+          כתבו את משוואות המעבר קדימה ולאחור של איגום ממוצע גלובלי (GAP) על מפת מאפיינים $x \in \R^{N \times C \times H \times W}$, חשבו את מספר הפרמטרים בראש GAP של ResNet ($64 \to 10$, עם הטיה) לעומת ראש צפוף משוטח בסגנון AlexNet ($8\times 8\times 64 \to 512 \to 10$, עם הטיות), ובדקו את הגבול המרחבי $H = W \to 1$.
+        solution:
+          - kind: formula
+            text: >-
+              מעבר קדימה של GAP: $y_{n,c} = \frac{1}{HW}\sum_{h=1}^H\sum_{w=1}^W x_{n,c,h,w}$ (אפס פרמטרים).
+          - kind: manipulation
+            text: >-
+              מעבר לאחור של GAP: מאחר שכל פיקסל מרחבי נכנס אל $y_{n,c}$ במקדם $\frac{1}{HW}$, כלל השרשרת מחלק את הגרדיאנט במעלה הזרם באופן אחיד: $\frac{\partial L}{\partial x_{n,c,h,w}} = \frac{1}{HW}\frac{\partial L}{\partial y_{n,c}}$.
+          - kind: substitution
+            text: >-
+              ראש GAP + שכבה לינארית ($64 \to 10$ עם הטיה): $64 \times 10 + 10 = 650$ פרמטרים. ראש צפוף משוטח ($4096 \to 512 \to 10$ עם הטיות): $(4096 \times 512 + 512) + (512 \times 10 + 10) = 2{,}097{,}664 + 5{,}130 = 2{,}102{,}794$ פרמטרים — גדול ביותר מפי $3{,}235$ מראש ה-GAP!
+          - kind: limit
+            text: >-
+              בדיקת גבולות: כאשר $H = W \to 1$, GAP הופך להעתקת הזהות $y_{n,c} = x_{n,c,1,1}$ עם הגבר לאחור $\frac{1}{1} = 1$, ושכבה משוטחת ישירה ($C \to 10$) מצטמצמת בדיוק לאותם $64 \times 10 + 10 = 650$ פרמטרים; החיסכון גדל לינארית עם $H \cdot W$ בשכבה יחידה ואף מהר יותר כשמוותרים על שכבה צפופה נסתרת.
+          - kind: result
+            text: >-
+              $\frac{\partial L}{\partial x_{n,c,h,w}} = \frac{1}{HW}\frac{\partial L}{\partial y_{n,c}}$; GAP מקצץ את ראש המסווג מ-$2{,}102{,}794$ פרמטרים ל-$650$ בלבד.
+        rubric:
+          - text: >-
+              כותב הן את המעבר קדימה $y_{n,c} = \frac{1}{HW}\sum_{h,w} x_{n,c,h,w}$ והן את המעבר לאחור $\frac{\partial L}{\partial x_{n,c,h,w}} = \frac{1}{HW}\frac{\partial L}{\partial y_{n,c}}$.
+            weight: 2
+          - text: >-
+              מחשב $650$ פרמטרים לראש GAP ו-$2{,}102{,}794$ לראש המשוטח $4096 \to 512 \to 10$.
+          - text: >-
+              בודק בצורה נקייה את הגבול המרחבי $H = W \to 1$.
+
+  - id: Q-5-bagrut-4
+    type: bagrut
+    title: >-
+      פרישת ResNet: נתיבי 2ⁿ, עמידות להסרת בלוקים וניפוץ גרדיאנטים
+    prompt: >-
+      רשת שארית פרושה מורכבת מ-$n = 12$ בלוקי שארית זהים ברצף ($x_{i+1} = x_i + \mathcal{F}_i(x_i)$) ללא הקטנת ממדים.
+    parts:
+      - label: א
+        type: numeric
+        points: 5
+        objectives: [OBJ-5.1-5]
+        prompt: >-
+          כמה נתיבים שונים מהקלט לפלט קיימים כאשר פורשים ResNet זו בת 12 בלוקים?
+        answer: 4096
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          מדויק: כל אחד מ-$12$ הבלוקים מציע $2$ בחירות (קיצור או ענף $\mathcal{F}_i$), מה שנותן $2^{12} = 4096$ נתיבים שונים.
+        wrongFeedback: >-
+          כל בלוק מכפיל את מספר הנתיבים פי $2$: חשבו $2^{12}$.
+        commonWrong:
+          - value: 12
+            feedback: >-
+              הבחירות מוכפלות לאורך הבלוקים ($2^{12} = 4096$), ולא מתחברות לינארית.
+      - label: ב
+        type: mc
+        points: 5
+        objectives: [OBJ-5.1-5]
+        prompt: >-
+          בניסוי הסרת בלוקים מוחקים 2 מתוך 12 הבלוקים בזמן מבחן ללא אימון מחדש. איזה אחוז מתוך $2^{12}$ הנתיבים נשאר שלם לגמרי, וכיצד הדבר משתווה למחיקת 2 בלוקים מרשת רגילה בת 12 בלוקים?
+        choices:
+          - text: >-
+              $25\%$ ($2^{10} = 1024$ נתיבים) נשארים שלמים ב-ResNet, ואילו $0\%$ נשארים שלמים ברשת הרגילה (שקורסת לניחוש אקראי).
+            correct: true
+            feedback: >-
+              נכון! מחיקת כל בלוק חוצה את מספר הנתיבים השורדים ($1/2 \times 1/2 = 1/4 = 25\%$), ומשאירה $1024$ נתיבים פעילים, בעוד שברשת רגילה יש שרשרת אחת שנשברת לגמרי.
+          - text: >-
+              $0\%$ נשארים שלמים בשתי הרשתות, משום שמחיקת שני בלוקים קוטעת את הנתיב היחיד מהקלט לפלט.
+            feedback: >-
+              ResNet אינה נשענת על נתיב סדרתי יחיד; $2^{12-2} = 1024$ נתיבים עוקפים לגמרי את שני הבלוקים שנמחקו.
+            misconception: MC-resnet-single-deep-path
+          - text: >-
+              $83.3\%$ ($10/12$) מהנתיבים נשארים שלמים הן ב-ResNet והן ברשת הרגילה.
+            feedback: >-
+              ב-ResNet כל בלוק שנמחק מסיר *מחצית* מהנתיבים ($2^{n-2}/2^n = 25\%$), וברשת רגילה מחיקת בלוק אחד כבר הורסת $100\%$ מהנתיבים.
+          - text: >-
+              $50\%$ ($2048$ נתיבים) נשארים שלמים ב-ResNet משום שמחיקת הבלוק השני אינה פוגעת בנתיבים נוספים.
+            feedback: >-
+              מחיקת הבלוק הראשון חוצה את הנתיבים ל-$2^{11} = 2048$; מחיקת בלוק שני שונה חוצה שוב את הנתיבים שנותרו ל-$2^{10} = 1024$ ($25\%$).
+      - label: ג
+        type: open
+        points: 15
+        objectives: [OBJ-5.1-5]
+        prompt: >-
+          עבור $n$ כללי, גזרו את מספר הנתיבים באורך $k$ (העוברים בדיוק דרך $k$ ענפים $\mathcal{F}_i$). עבור $n = 12$, חשבו את הספירות עבור $k = 0, 1, 2$ ואת אורך השיא $k = 6$; הסבירו כיצד תפיסת האנסמבל של וייט ואח׳ (2016) ומדידות ניפוץ הגרדיאנטים של בלדוצי ואח׳ (2017) מסבירות יחד מדוע ResNet עמוקה מתאמנת ביציבות; ובדקו את הגבולות $n = 1$ ו-$k = n$.
+        solution:
+          - kind: law
+            text: >-
+              כל נתיב מתאים לווקטור בינארי $b \in \{0, 1\}^n$ שבו $b_i = 1$ נכנס אל $\mathcal{F}_i$ ו-$b_i = 0$ עובר דרך קיצור הזהות.
+          - kind: manipulation
+            text: >-
+              מספר הנתיבים באורך $k$ הוא מספר הדרכים לבחור $k$ ענפים מתוך $n$: $\binom{n}{k} = \frac{n!}{k!(n-k)!}$, שסכומם $\sum_{k=0}^n \binom{n}{k} = 2^n$ ושיאם ב-$k = \lfloor n/2 \rfloor$.
+          - kind: substitution
+            text: >-
+              עבור $n = 12$: $\binom{12}{0} = 1$, $\binom{12}{1} = 12$, $\binom{12}{2} = 66$, ובשיא $k = 6$ מתקבל $\binom{12}{6} = \frac{12 \times 11 \times 10 \times 9 \times 8 \times 7}{720} = 924$ ($22.6\%$ מכל $4096$ הנתיבים).
+          - kind: manipulation
+            text: >-
+              וייט ואח׳ הראו שמאחר שאורכי הנתיבים מתפלגים בינומית והגרדיאנט דועך לאורך נתיבים ארוכים מאוד, רוב הגרדיאנט האפקטיבי באימון זורם דרך נתיבים קצרים יחסית (מה שהופך הסרת בלוק בודד למתונה). בלדוצי ואח׳ הראו שברשתות רגילות עמוקות גרדיאנטי הקלט מאבדים קורלציה מעריכית עם העומק לרעש לבן (ניפוץ גרדיאנטים), ואילו חיבורי קיצור מאטים את הדעיכה לתת-לינארית ומשמרים מבנה גרדיאנט קוהרנטי בין קלטים שכנים.
+          - kind: limit
+            text: >-
+              בדיקת גבולות: ב-$n = 1$, מתקיים $\binom{1}{0} = 1$ ו-$\binom{1}{1} = 1$ (רק קיצור הזהות ו-$\mathcal{F}_1$, בסך הכול $2$ נתיבים); ב-$k = n$, רק נתיב יחיד $\binom{n}{n} = 1$ עובר דרך כל הבלוקים (עבור $n = 12$, רק $1/4096 \approx 0.024\%$ מהנתיבים).
+          - kind: result
+            text: >-
+              $\binom{n}{k}$ נתיבים באורך $k$ (עבור $n = 12$: $1, 12, 66$ ב-$k = 0, 1, 2$ ושיא $924$ ב-$k = 6$); אנסמבל הנתיבים הקצרים יחד עם דעיכה תת-לינארית של ניפוץ הגרדיאנטים מסבירים את היציבות והעמידות להסרת בלוקים ב-ResNet.
+        rubric:
+          - text: >-
+              גוזר את הספירה הבינומית $\binom{n}{k}$ ומחשב נכון $\binom{12}{0}=1, \binom{12}{1}=12, \binom{12}{2}=66, \binom{12}{6}=924$.
+            weight: 2
+          - text: >-
+              מקשר בין אנסמבל הנתיבים הקצרים והעמידות להסרת בלוקים (וייט ואח׳) לבין דקורלציית ניפוץ הגרדיאנטים (בלדוצי ואח׳).
+          - text: >-
+              בודק את שני הגבולות $n = 1$ ו-$k = n$.

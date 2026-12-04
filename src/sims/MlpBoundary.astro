@@ -1,0 +1,7 @@
+---
+/** 2-layer MLP decision boundary figure for lesson MDX: <Spread figure={MlpBoundary} figureProps={{ mode: 'xor', hidden: 4, tasks: […] }}>. */
+import MlpBoundary, { type MlpBoundaryProps } from './MlpBoundary';
+type Props = MlpBoundaryProps;
+---
+
+<MlpBoundary client:visible {...Astro.props} />
