@@ -1,0 +1,87 @@
+---
+/**
+ * The lesson's laboratory card: links directly to the module's from-scratch C implementation,
+ * NumPy reference mirror, self-verifying notebook, and graded assignment in this repository.
+ *
+ * Usage in MDX: <Lab topic="00-perceptron" cFile="perceptron.c" pyFile="perceptron.py" />
+ */
+import { langOf } from '~/i18n';
+
+interface Props {
+  topic: string;
+  cFile?: string;
+  pyFile?: string;
+}
+
+const REPO = 'https://github.com/shaia/deep-learning-from-scratch/blob/main/topics';
+const { topic, cFile, pyFile } = Astro.props;
+const lang = langOf(Astro.url.pathname);
+const n = topic.slice(0, 2);
+const base = `${REPO}/${topic}`;
+const slug = topic.slice(3);
+const cHref = `${base}/c/${cFile ?? `${slug}.c`}`;
+const pyHref = `${base}/python/${pyFile ?? `${slug}.py`}`;
+const nbHref = `${base}/notebook.ipynb`;
+const asgnHref = `${base}/assignment.ipynb`;
+
+const T = {
+  en: {
+    kicker: 'Code & Laboratory',
+    title: `Module ${n} from scratch`,
+    body: 'Read the plain C and NumPy implementations side by side, step through the self-verifying notebook, and complete the graded assignment against the canonical test suite.',
+    notebook: 'Notebook',
+    assignment: 'Assignment',
+    cCode: 'C code',
+    pyCode: 'Python mirror',
+  },
+  he: {
+    kicker: 'קוד ומעבדה',
+    title: `מודול ${n} מאפס`,
+    body: 'קראו את מימושי ה-C וה-NumPy זה לצד זה, הריצו את המחברת המאמתת את עצמה, והשלימו את תרגיל הבית הבדוק מול סוויטת הבדיקות.',
+    notebook: 'מחברת',
+    assignment: 'תרגיל הגשה',
+    cCode: 'קוד C',
+    pyCode: 'מראת פייתון',
+  },
+}[lang];
+---
+
+<aside class="lab-card" data-lab={topic}>
+  <p class="kicker">{T.kicker}</p>
+  <p class="lab-title">{T.title}</p>
+  <p>{T.body}</p>
+  <div class="lab-links">
+    <a class="btn primary" href={nbHref} target="_blank" rel="noopener">{T.notebook}</a>
+    <a class="btn" href={asgnHref} target="_blank" rel="noopener">{T.assignment}</a>
+    <a class="btn ghost" href={cHref} target="_blank" rel="noopener">{T.cCode}</a>
+    <a class="btn ghost" href={pyHref} target="_blank" rel="noopener">{T.pyCode}</a>
+  </div>
+</aside>
+
+<style>
+  .lab-card {
+    margin: 1.4em 0;
+    padding: 16px 20px;
+    border: 1px solid var(--rule);
+    border-inline-start: 4px solid var(--work);
+    border-radius: 12px;
+    background: var(--paper-2);
+    font-family: var(--font-ui);
+    font-size: 0.95rem;
+  }
+  .lab-card .kicker {
+    margin: 0;
+  }
+  .lab-title {
+    margin: 2px 0 6px;
+    font-family: var(--font-serif);
+    font-size: 1.15rem;
+    font-weight: 700;
+  }
+  .lab-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+  }
+</style>

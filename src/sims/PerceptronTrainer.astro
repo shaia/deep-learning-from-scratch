@@ -1,0 +1,7 @@
+---
+/** Perceptron training figure for lesson MDX: <Spread figure={PerceptronTrainer} figureProps={{ mode: 'blobs', tasks: […] }}>. */
+import PerceptronTrainer, { type PerceptronTrainerProps } from './PerceptronTrainer';
+type Props = PerceptronTrainerProps;
+---
+
+<PerceptronTrainer client:visible {...Astro.props} />

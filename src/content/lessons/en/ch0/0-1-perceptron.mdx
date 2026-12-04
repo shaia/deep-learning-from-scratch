@@ -1,0 +1,475 @@
+---
+lang: en
+id: '0.1'
+chapter: 0
+order: 1
+title: 'The Perceptron: one line that learns, and the XOR wall'
+subtitle: 'A weighted sum, a threshold, a mistake-driven update rule that is guaranteed to finish — and the four-point wall that stalled neural networks for a decade'
+minutes: 75
+objectives:
+  - id: OBJ-0.1-1
+    text: 'Explain the McCulloch–Pitts threshold neuron (z = w·x + b, firing when z ≥ 0) and construct weights and bias for AND, OR, NOT, and NAND logic gates.'
+  - id: OBJ-0.1-2
+    text: 'Interpret the geometry of a linear decision boundary: w as its normal vector, b as the shift off the origin, and z / ‖w‖ as the signed perpendicular distance from a point to the line.'
+  - id: OBJ-0.1-3
+    text: 'Apply Rosenblatt’s learning rule (w ← w + η(y − ŷ)x, b ← b + η(y − ŷ)) by hand and show that every mistake update moves the pre-activation z of that point toward the correct side.'
+  - id: OBJ-0.1-4
+    text: 'State and prove Novikoff’s Perceptron Convergence Theorem (k ≤ (R / γ)²), and explain how the mistake bound depends on the data radius R, the margin γ, the dimension, and the dataset size.'
+  - id: OBJ-0.1-5
+    text: 'Prove algebraically and geometrically why no single perceptron can compute XOR, and explain why escaping the XOR wall requires stacked layers with a rule for training hidden weights.'
+  - id: OBJ-0.1-6
+    text: 'Verify a perceptron implementation across C, Python, and TypeScript using a deterministic RNG, and distinguish linearly separable convergence from non-separable oscillation.'
+prerequisites: []
+figures: [fig-0-1a, fig-0-1b, fig-0-1c]
+---
+
+import LogicGates from '~/sims/LogicGates.astro';
+import BoundaryGeometry from '~/sims/BoundaryGeometry.astro';
+import PerceptronTrainer from '~/sims/PerceptronTrainer.astro';
+
+<Spread
+  fig="fig-0-1a"
+  n="0.1a"
+  caption="A single McCulloch–Pitts threshold unit in the unit square. Each corner is labelled by the target output of the selected logic gate (blue = 0, red = 1); a dashed orange ring marks any corner the current boundary misclassifies. The green arrow points along the weight vector $w$ into the firing half-plane $z \ge 0$. Toggle gates or adjust $w_0, w_1, b$ directly."
+  figure={LogicGates}
+  figureProps={{ gate: 'and', tasks: ['or', 'nand', 'xor'] }}
+>
+
+<Hook title="Can a machine learn a decision from examples?">
+
+Every neural network in this book — every convolutional filter, every recurrent gate, every attention head in a billion-parameter language model — descends from a single idea that fits on an index card: multiply each input by a <Term id="weight">weight</Term>, add a <Term id="bias">bias</Term>, and fire if the total crosses zero.
+
+In **1943**, neurophysiologist Warren McCulloch and logician Walter Pitts showed that an idealised all-or-none neuron can compute logical propositions: wire enough of them together and you can build any logic circuit. Yet a McCulloch–Pitts circuit *cannot learn* — every connection strength is fixed by hand by its designer.
+
+In **1957**, psychologist Frank Rosenblatt added the missing piece: the <Term id="perceptron">perceptron</Term>. The unit stayed the same — a weighted sum (<Term id="pre-activation">pre-activation</Term>) passed through a <Term id="step-function">step function</Term> — but Rosenblatt gave it a mechanical update rule. Show it labelled examples, and its weights tune themselves. On the **Mark I Perceptron** built for the U.S. Navy, the weights were physical potentiometers turned by electric motors. The press predicted a conscious electronic embryo; twelve years later, Minsky and Papert proved the exact boundary of what one layer can ever compute, triggering the first AI winter.
+
+| Year | Milestone | What it added |
+|---|---|---|
+| 1943 | McCulloch & Pitts | Neuron as arithmetic — weights fixed by hand |
+| 1957–58 | Rosenblatt's perceptron | Weights learned automatically from mistakes |
+| 1969 | Minsky & Papert, *Perceptrons* | Rigorous proof of the single-layer limit (XOR) |
+| 1986 | Rumelhart, Hinton & Williams | Backpropagation across hidden layers (Module 01) |
+
+</Hook>
+
+<Predict
+  id="pred-0-1"
+  prompt="You train a single perceptron on the four XOR truth-table points with learning rate η = 0.1 for 100 epochs, and its accuracy never reaches 100%. What happens if you lower the learning rate to η = 0.001 and train for 100,000 epochs?"
+  choices={[
+    'It eventually converges to 100%, because smaller steps avoid overshooting.',
+    'It converges only if you initialise the weights randomly instead of at zero.',
+    'It still never reaches 100%: no straight line can separate XOR, regardless of learning rate or epochs.',
+    'It converges to 100% if you shuffle the four points each epoch.',
+  ]}
+  answer={2}
+>
+
+Test your intuition in the figures below: first try to place a straight line across the XOR corners by hand in figure 0.1a, then watch Rosenblatt's learning rule run on XOR in figure 0.1c.
+
+</Predict>
+
+<Explore title="One neuron is already four logic gates — and hits a wall on the fifth">
+
+<Step fig="fig-0-1a" set={{ gate: 'and', w0: 1, w1: 1, b: -1.5 }} id="gate-and">
+
+Start with **AND**: the unit should fire only when *both* inputs are $1$. Take $w = (1, 1)$ and $b = -1.5$. The sum $z = x_0 + x_1 - 1.5$ is negative at $(0,0)$, $(0,1)$, and $(1,0)$, and clears zero ($z = +0.5$) only at $(1,1)$. One straight line separates the single red corner from the three blue corners: $4/4$ matched.
+
+</Step>
+
+<Step fig="fig-0-1a" set={{ gate: 'or', w0: 1, w1: 1, b: -0.5 }} id="gate-or">
+
+Keep the exact same weights $w = (1, 1)$, and slide the bias up from $-1.5$ to $-0.5$. The line does not rotate at all — it slides down toward the origin until only $(0,0)$ stays on the silent side ($z = -0.5$). Now any single $1$ clears the threshold: that is **OR**, still $4/4$.
+
+</Step>
+
+<Step fig="fig-0-1a" set={{ gate: 'not', w0: -1, w1: 0, b: 0.5 }} id="gate-not">
+
+Set $w_0 = -1$, $w_1 = 0$, $b = 0.5$. Now the unit ignores $x_1$, fires when $x_0 = 0$ ($z = +0.5$), and stays silent when $x_0 = 1$ ($z = -0.5$). The boundary is vertical at $x_0 = 0.5$, computing **NOT** on a single input.
+
+</Step>
+
+<Step fig="fig-0-1a" set={{ gate: 'nand', w0: -1, w1: -1, b: 1.5 }} id="gate-nand">
+
+Negate every parameter of AND: $w = (-1, -1)$, $b = +1.5$. The green normal arrow flips to point toward the origin, reversing which half-plane fires. Every corner except $(1,1)$ now fires: that is **NAND**, a universal logic gate.
+
+</Step>
+
+<Step fig="fig-0-1a" set={{ gate: 'xor', w0: 1, w1: 1, b: -0.5 }} id="gate-xor">
+
+Now switch to **XOR**: fire at $(0,1)$ and $(1,0)$, stay silent at $(0,0)$ and $(1,1)$. Drag the sliders $w_0, w_1, b$ anywhere you like. Notice the orange mistake ring never disappears: you can always match three corners, never all four. Hold on to that failure — we will prove it in four lines of algebra.
+
+</Step>
+
+<Lab topic="00-perceptron" cFile="perceptron.c" pyFile="perceptron.py" />
+
+</Explore>
+
+</Spread>
+
+<Spread
+  fig="fig-0-1b"
+  n="0.1b"
+  caption="Geometry of $z = w \cdot x + b$. The green arrow is the weight vector $w$ anchored at the origin; the rust line is the decision boundary $z = 0$, always perpendicular to $w$. The dashed orange segment drops perpendicularly from the probe point $x$ to the boundary, and its signed length is $z / \lVert w \rVert$. Drag the tips of $w$ and $x$ or slide $b$."
+  figure={BoundaryGeometry}
+  figureProps={{ w0: 2.5, w1: 1.5, b: 0, px: -1.5, py: 2.2, tasks: ['rotate', 'shift', 'cross'] }}
+>
+
+<Explain title="The geometry: what the weights and bias mean" id="geometry">
+
+<Step fig="fig-0-1b" set={{ w0: 2.5, w1: 1.5, b: 0, px: -1.5, py: 2.2 }}>
+
+Strip a biological neuron down to arithmetic and you get the McCulloch–Pitts unit: form the dot product of the inputs $x \in \R^d$ with the weights $w \in \R^d$, add the bias $b$, and threshold at zero:
+
+<Formula tex="z = w \cdot x + b, \qquad \yhat = \begin{cases} 1 & z \ge 0 \\ 0 & z < 0 \end{cases}" label="The threshold neuron (pre-activation and step)" />
+
+The set of points where $z = 0$ is the <Term id="decision-boundary">decision boundary</Term> — a line in $\R^2$, a hyperplane in $\R^d$. Pick any two points $x^{(1)}, x^{(2)}$ on the boundary. Both satisfy $w \cdot x + b = 0$, so subtracting gives
+
+$$
+w \cdot \left(x^{(2)} - x^{(1)}\right) = 0
+$$
+
+**Fact 1: $w$ is the boundary's normal vector.** Because $w$ is perpendicular to every displacement along the boundary, rotating $w$ rotates the boundary with it, always at $90^\circ$. Moreover, moving from the boundary in the direction of $+w$ increases $z$, so $w$ points into the firing half-space $\hat{y} = 1$.
+
+</Step>
+
+<Step fig="fig-0-1b" set={{ w0: 2.5, w1: 1.5, b: -3.5, px: -1.5, py: 2.2 }}>
+
+**Fact 2: $b$ slides the boundary without rotating it.** When $b = 0$, the origin $x = 0$ satisfies $z = 0$, so the line passes through the origin. For general $b$, the point on the line closest to the origin is
+
+$$
+x_0 = -\frac{b}{\lVert w \rVert^2}\,w
+$$
+
+Check it: $w \cdot x_0 + b = -b + b = 0$. Making $b$ more *negative* pushes the boundary forward in the direction $+w$ (making it harder to fire, as in AND vs OR); making $b$ positive pushes it backward along $-w$. The slope never changes — $b$ translates, never rotates.
+
+</Step>
+
+<Step fig="fig-0-1b" set={{ w0: 3, w1: 4, b: -5, px: 3, py: 2 }}>
+
+**Fact 3: $z / \lVert w \rVert$ is the signed perpendicular distance.** Decompose any probe point $x$ as its closest point $x_\perp$ on the boundary plus a signed multiple $d$ of the unit normal $\hat{w} = w / \lVert w \rVert$: $x = x_\perp + d\,\hat{w}$. Plugging into $z = w \cdot x + b$ and using $w \cdot x_\perp + b = 0$ yields $z = d\,\lVert w \rVert$, hence
+
+<Formula tex="d(x) = \frac{z}{\lVert w \rVert} = \frac{w \cdot x + b}{\lVert w \rVert}" label="Signed perpendicular distance to the boundary" />
+
+Notice why dividing by $\lVert w \rVert$ is essential: multiplying both $w$ and $b$ by $10$ multiplies $z$ by $10$ without moving the boundary by a hair. The pre-activation $z$ scales with $\lVert w \rVert$; only $z / \lVert w \rVert$ is a geometric distance.
+
+</Step>
+
+</Explain>
+
+</Spread>
+
+<Spread
+  fig="fig-0-1c"
+  n="0.1c"
+  caption="Rosenblatt's perceptron learning rule in motion. Blue minus discs are class $0$; red plus discs are class $1$. A dark ring marks every misclassified point; an orange outer halo marks the point that just triggered an update. Toggle Blobs vs XOR, step one example or one epoch at a time, or click the plane to drop a new point and break separability."
+  figure={PerceptronTrainer}
+  figureProps={{ mode: 'blobs', lr: 0.06, epochs: 0, tasks: ['converge', 'xor', 'break'] }}
+>
+
+<Explain title="Rosenblatt's rule, Novikoff's theorem, and the XOR wall" id="rosenblatt">
+
+<Step fig="fig-0-1c" set={{ mode: 'blobs', lr: 0.06, epochs: 0 }}>
+
+How do we find $w$ and $b$ from data instead of setting them by hand? <Term id="rosenblatt-rule">Rosenblatt's rule</Term> starts at $w = 0, b = 0$ and sweeps through the dataset one <Term id="epoch">epoch</Term> at a time. On each labelled example $(x, y)$ with $y \in \{0, 1\}$, compute the error $y - \hat{y} \in \{-1, 0, +1\}$ and update with <Term id="learning-rate">learning rate</Term> $\eta > 0$:
+
+<Formula tex="w \leftarrow w + \eta\,(y - \yhat)\,x, \qquad b \leftarrow b + \eta\,(y - \yhat)" label="Rosenblatt's perceptron learning rule" />
+
+If $\hat{y} = y$, the error is $0$ and **nothing changes**. The rule is purely mistake-driven: no calculus, no loss derivative, no backpropagation.
+
+</Step>
+
+<Step fig="fig-0-1c" set={{ mode: 'blobs', lr: 0.06, epochs: 4 }}>
+
+**Why every mistake update pushes in the right direction.** Suppose $(x, y)$ is misclassified, so $e = y - \hat{y} \ne 0$. Evaluate the pre-activation at that *same* point immediately after the update:
+
+$$
+z' = w' \cdot x + b' = z + \eta\,(y - \yhat)\,(\lVert x \rVert^2 + 1)
+$$
+
+Because $\eta > 0$ and $\lVert x \rVert^2 + 1 \ge 1 > 0$, the change $z' - z$ always has the exact sign of the error $y - \hat{y}$. If $y = 1$ and $\hat{y} = 0$, $z$ was negative and strictly increases toward firing; if $y = 0$ and $\hat{y} = 1$, $z$ was non-negative and strictly decreases toward silence. In figure 0.1c, notice why the two blobs are centred at $(0.5, 0.5)$ and $(2.5, 2.5)$: because both sit on the same side of the origin, the bias $b$ must accumulate negative value over several epochs as the line swings into place.
+
+</Step>
+
+<Step fig="fig-0-1c" set={{ mode: 'blobs', lr: 0.06, epochs: 14 }} id="novikoff">
+
+**The Perceptron Convergence Theorem (Novikoff, 1962).** Local progress does not automatically prevent cycling — fixing one point could break another. Novikoff proved that when the dataset satisfies <Term id="linear-separability">linear separability</Term>, cycling is impossible. Fold the bias into the weight vector by appending $1$ to every input, $\tilde{x} = (x_0, \dots, x_{d-1}, 1)$, and write labels as $\tilde{y} \in \{-1, +1\}$ so a mistake satisfies $\tilde{y}\,(w \cdot \tilde{x}) \le 0$ and updates $w \leftarrow w + \tilde{y}\,\tilde{x}$.
+
+Assume every augmented input lies inside a ball of radius $R$ ($\lVert \tilde{x}_n \rVert \le R$) and there exists a unit vector $w^*$ ($\lVert w^* \rVert = 1$) with positive <Term id="margin">margin</Term> $\gamma > 0$ such that $\tilde{y}_n (w^* \cdot \tilde{x}_n) \ge \gamma$ for every example $n$. Starting from $w_0 = 0$, let $w_k$ be the weight vector after $k$ mistakes.
+
+First, **alignment grows linearly with $k$**: dotting each update with $w^*$ gives
+
+$$
+w^* \cdot w_k = w^* \cdot w_{k-1} + \tilde{y}\,(w^* \cdot \tilde{x}) \ge w^* \cdot w_{k-1} + \gamma \quad\Longrightarrow\quad w^* \cdot w_k \ge k\gamma
+$$
+
+Second, **squared length grows at most linearly with $k$**: because $\tilde{y}\,(w_{k-1} \cdot \tilde{x}) \le 0$ on a mistake,
+
+$$
+\lVert w_k \rVert^2 = \lVert w_{k-1} \rVert^2 + 2\,\tilde{y}\,(w_{k-1} \cdot \tilde{x}) + \lVert \tilde{x} \rVert^2 \le \lVert w_{k-1} \rVert^2 + R^2 \quad\Longrightarrow\quad \lVert w_k \rVert^2 \le k R^2
+$$
+
+Finally, **squeeze with Cauchy–Schwarz** ($w^* \cdot w_k \le \lVert w^* \rVert\,\lVert w_k \rVert = \lVert w_k \rVert$):
+
+$$
+k\gamma \le w^* \cdot w_k \le \lVert w_k \rVert \le \sqrt{k}\,R
+$$
+
+Squaring and dividing by $k\gamma^2$ yields Novikoff's bound:
+
+<Formula tex="k \le \left(\frac{R}{\gamma}\right)^{2}" label="Novikoff's Perceptron Convergence Theorem" />
+
+Look at what is *absent* from that formula: neither the number of examples $N$ nor the input dimension $d$ appears. Convergence depends purely on the geometry — the data reach $R$ divided by the gap $\gamma$.
+
+</Step>
+
+<Step fig="fig-0-1c" set={{ mode: 'xor', lr: 0.1, epochs: 25 }} id="xor-wall">
+
+**The wall: <Term id="xor">XOR</Term>.** Switch figure 0.1c to XOR and watch the boundary spin endlessly — accuracy never reaches $100\%$. This is not a bad learning rate or a short run; it is a theorem. Suppose some $(w_0, w_1, b)$ classified all four corners of XOR:
+
+- $(0,0) \mapsto 0$ requires $b < 0$.
+- $(1,0) \mapsto 1$ requires $w_0 + b \ge 0$.
+- $(0,1) \mapsto 1$ requires $w_1 + b \ge 0$.
+- $(1,1) \mapsto 0$ requires $w_0 + w_1 + b < 0$.
+
+Add the middle two inequalities: $w_0 + w_1 + 2b \ge 0$, so $w_0 + w_1 + b \ge -b$. Since the first line forces $b < 0$, we have $-b > 0$ and therefore $w_0 + w_1 + b > 0$ — flatly contradicting the fourth line $w_0 + w_1 + b < 0$. No single perceptron can compute XOR.
+
+<Note kind="warn">
+
+What the XOR proof does and does not say. Minsky and Papert (1969) proved that a *single* linear threshold unit cannot compute XOR (or higher-dimensional parity). They explicitly noted that a **two-layer** network of threshold units easily computes XOR — for example $(x_0 \text{ OR } x_1) \text{ AND } \text{NAND}(x_0, x_1)$. The missing piece in 1969 was not expressiveness; it was an algorithm to train the *hidden* layer's weights. That algorithm — backpropagation — is Module 01.
+
+</Note>
+
+</Step>
+
+### From scratch, bit-for-bit in C, Python, and TypeScript
+
+Every module in this course keeps a strict verification contract: the standalone **C11** implementation, the **NumPy** mirror, and the **TypeScript** port driving these figures share a deterministic 64-bit linear congruential generator (Knuth/PCG constants) and agree to $10^{-12}$ on the same seed. Here is the entire learning loop side by side:
+
+```c
+/* topics/00-perceptron/c/perceptron.c */
+typedef struct { double w0, w1, b; } Perceptron;
+
+static void train_epoch(Perceptron *p, double lr,
+                        double X[N_SAMPLES][N_FEATURES], int y[N_SAMPLES], int n) {
+    for (int i = 0; i < n; i++) {
+        int yhat = (p->w0 * X[i][0] + p->w1 * X[i][1] + p->b) >= 0.0 ? 1 : 0;
+        double err = (double)(y[i] - yhat);
+        p->w0 += lr * err * X[i][0];
+        p->w1 += lr * err * X[i][1];
+        p->b  += lr * err;
+    }
+}
+```
+
+```python
+# topics/00-perceptron/python/perceptron.py
+def train_epoch(p, lr, X, y, n):
+    for i in range(n):
+        x0, x1 = float(X[i, 0]), float(X[i, 1])
+        yhat = 1 if (p.w0 * x0 + p.w1 * x1 + p.b) >= 0.0 else 0
+        err = float(int(y[i]) - yhat)
+        p.w0 += lr * err * x0
+        p.w1 += lr * err * x1
+        p.b += lr * err
+```
+
+On the canonical symmetric blobs centred at $(-2,-2)$ and $(+2,+2)$ (seed $42$, $\eta = 0.1$, $20$ epochs), all three languages land on $w_0 = 0.179530902007$, $w_1 = 0.282360971316$, $b = -0.1$, reaching $100\%$ accuracy after just **1 mistake** (because the two blobs straddle the origin). On XOR over $100$ epochs ($400$ presentations), all three make **398 mistakes** and end stuck at $w = (-0.1, 0.0)$, $b = 0.0$, accuracy $50\%$.
+
+<Video src="media/00-perceptron.mp4" caption="Manim animation driven by the actual weight snapshots from `perceptron.c`: separating two blobs in a few nudges, then oscillating forever on XOR." />
+
+</Explain>
+
+</Spread>
+
+<Page>
+
+<Example id="ex-0-1-1" title="Wiring a NAND gate by hand">
+
+Construct weights $(w_0, w_1)$ and a bias $b$ so a single threshold neuron computes $\text{NAND}(x_0, x_1)$, which outputs $0$ only at $(1, 1)$ and $1$ on the other three corners of $\{0, 1\}^2$.
+
+<Solution>
+
+Write the four required inequalities for $z = w_0 x_0 + w_1 x_1 + b$:
+
+- $(0, 0) \mapsto 1$: $b \ge 0$.
+- $(1, 0) \mapsto 1$: $w_0 + b \ge 0$.
+- $(0, 1) \mapsto 1$: $w_1 + b \ge 0$.
+- $(1, 1) \mapsto 0$: $w_0 + w_1 + b < 0$.
+
+By symmetry between $x_0$ and $x_1$, try $w_0 = w_1 = -1$. The middle two inequalities ask for $b \ge 1$, while the last asks for $b < 2$. Choosing the midpoint $b = 1.5$ maximises the margin from zero on the closest corners:
+
+- $(0,0)$: $z = +1.5 \ge 0 \Rightarrow \hat{y} = 1$.
+- $(1,0)$ and $(0,1)$: $z = +0.5 \ge 0 \Rightarrow \hat{y} = 1$.
+- $(1,1)$: $z = -0.5 < 0 \Rightarrow \hat{y} = 0$.
+
+**Limit check:** Setting $b \to +\infty$ forces $z > 0$ at every corner (constant $1$), while $b \to -\infty$ forces constant $0$; $b = 1.5$ sits halfway between the thresholds $1$ and $2$ where $(1,0)/(0,1)$ and $(1,1)$ switch sides.
+
+</Solution>
+
+</Example>
+
+<Example id="ex-0-1-2" title="Signed distance and shifting the boundary">
+
+A perceptron has weights $w = (3, -4)$ and bias $b = 5$.
+
+(a) Find the signed perpendicular distance from $x = (2, 1)$ to the decision boundary and determine $\hat{y}$.
+
+(b) How far and in which direction does the boundary move if $b$ changes from $+5$ to $-5$ while $w$ stays fixed?
+
+<Solution>
+
+(a) First compute the pre-activation and weight norm:
+
+$$
+z = 3(2) + (-4)(1) + 5 = 7, \qquad \lVert w \rVert = \sqrt{3^2 + (-4)^2} = 5
+$$
+
+The signed perpendicular distance is $d = z / \lVert w \rVert = 7 / 5 = +1.4$. Since $z = 7 \ge 0$, the unit fires: $\hat{y} = 1$.
+
+(b) The closest point on the line to the origin is $x_0 = -(b / \lVert w \rVert^2)\,w$. Changing $b$ by $\Delta b = -5 - 5 = -10$ shifts the boundary by
+
+$$
+\Delta x_0 = -\frac{\Delta b}{\lVert w \rVert^2}\,w = \frac{10}{25}\,(3, -4) = (1.2, -1.6)
+$$
+
+Its magnitude is $|\Delta b| / \lVert w \rVert = 10 / 5 = 2.0$ units in the direction of $+w$ (the unit normal $\hat{w} = (0.6, -0.8)$), without rotating the line.
+
+**Limit check:** If we double both $w$ and $b$ to $(6, -8)$ and $10$, then $z$ doubles to $14$ and $\lVert w \rVert$ doubles to $10$, leaving $d = 14 / 10 = 1.4$ invariant — as a geometric distance must be.
+
+</Solution>
+
+</Example>
+
+<Example id="ex-0-1-3" title="One hand-computed Rosenblatt update">
+
+A perceptron currently has $w = (-0.4, 0.2)$, $b = -0.1$, and learning rate $\eta = 0.15$. It receives the training example $x = (2.0, -1.5)$ with true label $y = 1$. Compute the updated parameters and verify the pre-activation shift identity $z' - z = \eta (y - \hat{y})(\lVert x \rVert^2 + 1)$.
+
+<Solution>
+
+Compute the current pre-activation and prediction:
+
+$$
+z = (-0.4)(2.0) + (0.2)(-1.5) - 0.1 = -0.8 - 0.3 - 0.1 = -1.2 < 0 \quad\Longrightarrow\quad \yhat = 0
+$$
+
+The error is $y - \hat{y} = 1 - 0 = +1$, so Rosenblatt's rule gives
+
+$$
+w' = (-0.4, 0.2) + 0.15\,(+1)\,(2.0, -1.5) = (-0.1, -0.025), \qquad b' = -0.1 + 0.15 = 0.05
+$$
+
+Evaluating the new pre-activation at the same point $x = (2.0, -1.5)$:
+
+$$
+z' = (-0.1)(2.0) + (-0.025)(-1.5) + 0.05 = -0.2 + 0.0375 + 0.05 = -0.1125
+$$
+
+So $z' - z = -0.1125 - (-1.2) = +1.0875$. Comparing with the identity: $\lVert x \rVert^2 + 1 = 4.0 + 2.25 + 1 = 7.25$, and $\eta (y - \hat{y})(\lVert x \rVert^2 + 1) = 0.15 \times 1 \times 7.25 = +1.0875$ — exact agreement.
+
+**Limit check:** When $\eta \to 0$, $z' \to z$ (no movement); when $\hat{y} = y$, $y - \hat{y} = 0$ so $z' = z$ regardless of $\eta$ or $\lVert x \rVert$.
+
+</Solution>
+
+</Example>
+
+<Example id="ex-0-1-4" title="Novikoff's mistake bound on the AND gate">
+
+Compute the data radius $R$, the geometric margin $\gamma$, and Novikoff's mistake bound $(R / \gamma)^2$ for the AND truth table with augmented inputs $\tilde{x} = (x_0, x_1, 1)$ and the separating vector $w = (1, 1, -1.5)$.
+
+<Solution>
+
+The four augmented inputs are $(0,0,1)$, $(0,1,1)$, $(1,0,1)$, and $(1,1,1)$, with squared norms $1, 2, 2, 3$. Therefore the maximum radius is
+
+$$
+R = \sqrt{1^2 + 1^2 + 1^2} = \sqrt{3}
+$$
+
+Normalise the separating vector $w = (1, 1, -1.5)$:
+
+$$
+\lVert w \rVert = \sqrt{1^2 + 1^2 + (-1.5)^2} = \sqrt{4.25} = \frac{\sqrt{17}}{2}, \qquad w^* = \frac{w}{\lVert w \rVert}
+$$
+
+With $\pm 1$ labels ($\tilde{y} = +1$ at $(1,1)$ and $-1$ elsewhere), the unnormalised signed margins $\tilde{y}(w \cdot \tilde{x})$ are $+1.5, +0.5, +0.5, +0.5$. The minimum is $0.5$, so the geometric margin is
+
+$$
+\gamma = \frac{0.5}{\sqrt{17}/2} = \frac{1}{\sqrt{17}} \approx 0.2425
+$$
+
+Novikoff's ceiling on the number of mistakes starting from zero is therefore
+
+$$
+k \le \left(\frac{R}{\gamma}\right)^2 = \frac{3}{1/17} = 51
+$$
+
+(In practice, running `trainPm1Perceptron` on AND takes only a handful of mistakes — well inside $51$.)
+
+**Limit check:** As the two classes approach each other so $\gamma \to 0^+$, $(R/\gamma)^2 \to +\infty$, reflecting that barely separable data can demand arbitrarily many corrections, and non-separable data ($\gamma \le 0$) has no finite bound at all.
+
+</Solution>
+
+</Example>
+
+<Example id="ex-0-1-5" title="Why the learning rate cancels from zero initialisation">
+
+Show that two perceptrons starting from $w_0 = 0, b_0 = 0$ on the same dataset in the same order, one with $\eta_1 = 0.01$ and one with $\eta_2 = 10$, make the exact same sequence of predictions and mistakes.
+
+<Solution>
+
+We prove by induction on the step index $t$ that the parameters of run 2 satisfy $(w^{(2)}_t, b^{(2)}_t) = \frac{\eta_2}{\eta_1}\,(w^{(1)}_t, b^{(1)}_t)$.
+
+- **Base case ($t = 0$):** Both start at $(0, 0)$, so the proportionality holds trivially.
+- **Inductive step:** Assume $(w^{(2)}_t, b^{(2)}_t) = c\,(w^{(1)}_t, b^{(1)}_t)$ with $c = \eta_2 / \eta_1 > 0$. On the next example $x$, the pre-activations satisfy $z^{(2)} = c\,z^{(1)}$. Since $c > 0$, $z^{(2)} \ge 0$ if and only if $z^{(1)} \ge 0$, so both models output the **exact same** $\hat{y}$ and incur the exact same error $e = y - \hat{y}$. Updating then gives
+
+$$
+w^{(2)}_{t+1} = c\,w^{(1)}_t + c\,\eta_1\,e\,x = c\,w^{(1)}_{t+1}, \qquad b^{(2)}_{t+1} = c\,b^{(1)}_t + c\,\eta_1\,e = c\,b^{(1)}_{t+1}
+$$
+
+Thus the two runs share the identical decision boundary $z = 0$ and the identical mistake count at every single step.
+
+**Limit check:** If the initial weights are *non-zero* ($w_0 \ne 0$), the base case breaks: a large $\eta$ overwhelms $w_0$ immediately while a tiny $\eta$ moves slowly away from $w_0$, so $\eta$ matters whenever $w_0 \ne 0$.
+
+</Solution>
+
+</Example>
+
+<Example id="ex-0-1-6" title="Escaping XOR with two layers of perceptrons">
+
+Construct a two-layer network of McCulloch–Pitts threshold neurons that computes $\text{XOR}(x_0, x_1)$ exactly on all four corners of $\{0, 1\}^2$.
+
+<Solution>
+
+Use two hidden threshold neurons $h_1, h_2$ in the first layer and one output neuron $\hat{y}$ in the second:
+
+- $h_1 = \text{OR}(x_0, x_1)$: $z_1 = x_0 + x_1 - 0.5$.
+- $h_2 = \text{NAND}(x_0, x_1)$: $z_2 = -x_0 - x_1 + 1.5$.
+- $\hat{y} = \text{AND}(h_1, h_2)$: $z_{\text{out}} = h_1 + h_2 - 1.5$.
+
+Verify all four corners:
+
+- $(0,0) \mapsto (h_1, h_2) = (0, 1) \Rightarrow z_{\text{out}} = -0.5 \Rightarrow \hat{y} = 0$.
+- $(0,1) \mapsto (h_1, h_2) = (1, 1) \Rightarrow z_{\text{out}} = +0.5 \Rightarrow \hat{y} = 1$.
+- $(1,0) \mapsto (h_1, h_2) = (1, 1) \Rightarrow z_{\text{out}} = +0.5 \Rightarrow \hat{y} = 1$.
+- $(1,1) \mapsto (h_1, h_2) = (1, 0) \Rightarrow z_{\text{out}} = -0.5 \Rightarrow \hat{y} = 0$.
+
+Geometrically, the hidden layer maps the two silent corners $(0,0)$ and $(1,1)$ onto $(0,1)$ and $(1,0)$ while sending both firing corners $(0,1)$ and $(1,0)$ to $(1,1)$ — a space where a single straight line easily separates them.
+
+**Limit check:** If you collapse the hidden step functions into linear identities, a composition of two linear maps is still a single linear map $w_{\text{eff}} \cdot x + b_{\text{eff}}$, which immediately re-hits the XOR wall. Both the extra layer *and* the nonlinearity are indispensable.
+
+</Solution>
+
+</Example>
+
+<Check ids={['Q-0.1-gate-nand', 'Q-0.1-bias-shift', 'Q-0.1-signed-dist', 'Q-0.1-update-z', 'Q-0.1-novikoff-indep', 'Q-0.1-xor-proof']} />
+
+<Summary title="What we built — and what comes next">
+
+<Revisit id="pred-0-1" />
+
+A single perceptron is the cleanest lens into linear classification: $w$ sets the normal direction, $b$ slides the hyperplane off the origin, $z / \lVert w \rVert$ measures signed distance, and Rosenblatt's mistake-driven rule is guaranteed by Novikoff's theorem to finish in at most $(R/\gamma)^2$ mistakes whenever a separating hyperplane exists.
+
+Yet its strength is also its ceiling: one hyperplane cannot bend around XOR. We already saw that *two* layers of threshold units compute XOR effortlessly — what we still lack is a way to learn the hidden layer's weights from data. In **Module 01 (MLP + Backpropagation)** we replace the flat-derivative step function with a smooth nonlinearity and write the chain rule out by hand.
+
+</Summary>
+
+</Page>

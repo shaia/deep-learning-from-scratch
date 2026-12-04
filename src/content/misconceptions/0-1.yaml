@@ -1,0 +1,85 @@
+# Module 00 misconception register — English and Hebrew side by side.
+- id: MC-xor-needs-more-epochs
+  title:
+    en: Thinking XOR fails only because training needs more epochs or a different learning rate
+    he: המחשבה ש-XOR נכשל רק בגלל שחסרים אפוקים או שקצב הלמידה שגוי
+  belief:
+    en: If you train a single perceptron longer on XOR, or tune the learning rate η carefully, it will eventually converge to 100% accuracy.
+    he: אם נאמן פרצפטרון יחיד יותר אפוקים על XOR, או נכוון בעדינות את קצב הלמידה ⁦η⁩, הוא יתכנס לבסוף לדיוק של ⁦100%⁩.
+  truth:
+    en: No single perceptron can separate XOR at all — it is a mathematical impossibility proved in four lines of linear inequalities. Escaping XOR requires at least one hidden layer.
+    he: שום פרצפטרון יחיד אינו יכול להפריד ⁦XOR⁩ — זוהי אי-אפשרות מתמטית המוכחת בארבע שורות של אי-שוויונות לינאריים. כדי לפתור ⁦XOR⁩ נדרשת לפחות שכבה נסתרת אחת.
+  remedy:
+    lesson: '0.1'
+    anchor: xor-wall
+    label:
+      en: The four-line proof of the XOR wall
+      he: הוכחת אי-האפשרות של קיר ה-XOR
+
+- id: MC-bias-rotates-boundary
+  title:
+    en: Thinking the bias b rotates the decision boundary
+    he: המחשבה שההטיה b מסובבת את גבול ההחלטה
+  belief:
+    en: Changing the bias b tilts the slope of the decision boundary in the input plane.
+    he: שינוי ההטיה ⁦b⁩ משנה את השיפוע של גבול ההחלטה במישור הקלט.
+  truth:
+    en: The orientation of the boundary is fixed solely by the normal vector w. Changing b slides the boundary parallel to itself without rotating it; making b more negative shifts the line in the direction w points.
+    he: כיוון הגבול נקבע אך ורק על ידי וקטור הנורמל ⁦w⁩. שינוי ⁦b⁩ מחליק את הגבול במקביל לעצמו מבלי לסובב אותו; הקטנת ⁦b⁩ מזיזה את הקו בכיוון שאליו מצביע ⁦w⁩.
+  remedy:
+    lesson: '0.1'
+    anchor: geometry
+    label:
+      en: What the weights and bias mean geometrically
+      he: המשמעות הגאומטרית של המשקולות וההטיה
+
+- id: MC-z-equals-distance
+  title:
+    en: Equating pre-activation z with Euclidean distance to the boundary
+    he: זיהוי קדם-האקטיבציה z עם המרחק האוקלידי אל הגבול
+  belief:
+    en: The value z = w·x + b is the perpendicular distance from point x to the decision boundary.
+    he: הערך ⁦z = w·x + b⁩ הוא עצמו המרחק האנכי מהנקודה ⁦x⁩ אל גבול ההחלטה.
+  truth:
+    en: Multiplying w and b by 10 multiplies z by 10 without moving the boundary at all. The true signed perpendicular distance is z / ‖w‖.
+    he: הכפלת ⁦w⁩ ו-⁦b⁩ ב-10 מכפילה את ⁦z⁩ פי 10 בלי להזיז את הגבול כלל. המרחק האנכי המכוון האמיתי הוא ⁦z / ‖w‖⁩.
+  remedy:
+    lesson: '0.1'
+    anchor: geometry
+    label:
+      en: Signed distance z / ‖w‖
+      he: המרחק המכוון ⁦z / ‖w‖⁩
+
+- id: MC-bound-depends-on-n
+  title:
+    en: Thinking Novikoff’s mistake bound grows with dataset size or input dimension
+    he: המחשבה שחסם הטעויות של נוביקוב גדל עם גודל המדגם או ממד הקלט
+  belief:
+    en: Doubling the number of training points or moving to a higher-dimensional space automatically increases the Perceptron Convergence Theorem’s mistake bound.
+    he: הכפלת מספר דוגמאות האימון או מעבר לממד גבוה יותר מגדילה בהכרח את חסם הטעויות של משפט ההתכנסות.
+  truth:
+    en: Novikoff’s bound k ≤ (R / γ)² depends only on the data radius R and the geometric margin γ — neither the sample count N nor the dimension d appears in the formula.
+    he: חסם נוביקוב ⁦k ≤ (R / γ)²⁩ תלוי רק ברדיוס הנתונים ⁦R⁩ ובשוליים הגאומטריים ⁦γ⁩ — מספר הדוגמאות ⁦N⁩ וממד הקלט ⁦d⁩ כלל אינם מופיעים בנוסחה.
+  remedy:
+    lesson: '0.1'
+    anchor: novikoff
+    label:
+      en: The Perceptron Convergence Theorem
+      he: משפט ההתכנסות של הפרצפטרון
+
+- id: MC-update-on-correct
+  title:
+    en: Thinking Rosenblatt’s rule updates weights on correctly classified examples
+    he: המחשבה שכלל רוזנבלט מעדכן משקולות גם בדוגמאות שסווגו נכון
+  belief:
+    en: Every training point pushes the decision boundary farther away, even when the perceptron already classifies it correctly.
+    he: כל דוגמת אימון דוחפת את גבול ההחלטה הרחק ממנה, גם כשהפרצפטרון כבר סיווג אותה נכון.
+  truth:
+    en: When ŷ = y the error y − ŷ is zero, so Rosenblatt’s rule makes no update at all. Once every point is classified correctly, learning halts immediately.
+    he: כאשר ⁦ŷ = y⁩ השגיאה ⁦y − ŷ⁩ היא אפס, ולכן כלל רוזנבלט אינו משנה דבר. ברגע שכל הנקודות מסווגות נכון, הלמידה נעצרת מיד.
+  remedy:
+    lesson: '0.1'
+    anchor: rosenblatt
+    label:
+      en: Rosenblatt’s mistake-driven update rule
+      he: כלל העדכון מונע-הטעויות של רוזנבלט

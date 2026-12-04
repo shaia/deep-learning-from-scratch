@@ -1,0 +1,266 @@
+# Lesson 0.1 workbook — English (10 practice problems + 2 sourced challenge problems).
+# Structure and solution step kinds match src/content/workbook/he/0-1.yaml.
+lang: en
+lesson: '0.1'
+practice:
+  - id: W-0.1-01
+    level: basic
+    qualitative: true
+    objectives: [OBJ-0.1-1]
+    prompt: >-
+      Wire a single threshold neuron ($\hat{y} = 1$ iff $w_0 x_0 + w_1 x_1 + b \ge 0$) to compute $\text{NOR}(x_0, x_1)$, which fires only at $(0, 0)$ and stays silent on the other three corners. Explain how its parameters relate to the OR gate.
+    answer: >-
+      $w = (-1, -1),\; b = 0.5$ — the exact negation of the OR gate's parameters $w = (1, 1),\; b = -0.5$.
+    solution:
+      - kind: law
+        text: >-
+          NOR is the logical complement of OR: it fires iff $x_0 = 0$ and $x_1 = 0$.
+      - kind: manipulation
+        text: >-
+          Starting from OR ($z_{\text{OR}} = x_0 + x_1 - 0.5$), negate all parameters: $z_{\text{NOR}} = -x_0 - x_1 + 0.5$.
+      - kind: substitution
+        text: >-
+          Check all four corners: $(0,0) \mapsto +0.5 \ge 0$ (fires); $(1,0)$ and $(0,1) \mapsto -0.5 < 0$ (silent); $(1,1) \mapsto -1.5 < 0$ (silent).
+      - kind: result
+        text: >-
+          $w = (-1, -1),\; b = 0.5$; negating every parameter flips the firing half-plane.
+
+  - id: W-0.1-02
+    level: basic
+    objectives: [OBJ-0.1-1]
+    prompt: >-
+      A three-input threshold neuron computes $z = x_0 + x_1 + x_2 + b$ on binary inputs $\{0, 1\}^3$. Find the interval of biases $b$ for which this neuron computes the 3-bit majority function (fires iff at least two of the three inputs are $1$), and pick the midpoint.
+    answer: >-
+      $b \in [-2, -1)$, with midpoint $b = -1.5$.
+    solution:
+      - kind: given
+        text: >-
+          $x_0 + x_1 + x_2 \in \{0, 1\}$ must give $z < 0$, while $x_0 + x_1 + x_2 \in \{2, 3\}$ must give $z \ge 0$.
+      - kind: manipulation
+        text: >-
+          The binding inequalities are $1 + b < 0 \Rightarrow b < -1$ and $2 + b \ge 0 \Rightarrow b \ge -2$.
+      - kind: result
+        text: >-
+          $b \in [-2, -1)$; the maximum-margin midpoint is $b = -1.5$.
+
+  - id: W-0.1-03
+    level: basic
+    objectives: [OBJ-0.1-2]
+    prompt: >-
+      A perceptron has $w = (5, 12)$ and $b = -26$. Find the unit normal $\hat{w}$, the closest point on the boundary to the origin, and the signed perpendicular distance from $x = (4, 3)$ to the boundary.
+    answer: >-
+      $\hat{w} = (\tfrac{5}{13}, \tfrac{12}{13})$, closest point $x_0 = (\tfrac{10}{13}, \tfrac{24}{13})$ at distance $2$ from the origin, and signed distance $d(4,3) = +\tfrac{30}{13} \approx +2.31$.
+    solution:
+      - kind: formula
+        text: >-
+          $\lVert w \rVert = \sqrt{5^2 + 12^2} = 13$, $x_0 = -(b/\lVert w \rVert^2)w$, and $d(x) = (w \cdot x + b)/\lVert w \rVert$.
+      - kind: substitution
+        text: >-
+          $\hat{w} = (\tfrac{5}{13}, \tfrac{12}{13})$; $x_0 = \frac{26}{169}(5, 12) = \frac{2}{13}(5, 12) = (\tfrac{10}{13}, \tfrac{24}{13})$ (distance $2$ from the origin along $+\hat{w}$).
+      - kind: substitution
+        text: >-
+          At $x = (4, 3)$: $z = 5(4) + 12(3) - 26 = 20 + 36 - 26 = 30$, so $d = 30 / 13 \approx +2.31$.
+      - kind: result
+        text: >-
+          $\hat{w} = (\tfrac{5}{13}, \tfrac{12}{13})$, $x_0 = (\tfrac{10}{13}, \tfrac{24}{13})$, and $d(4, 3) = \tfrac{30}{13} \approx +2.31$.
+
+  - id: W-0.1-04
+    level: mid
+    qualitative: true
+    objectives: [OBJ-0.1-2]
+    prompt: >-
+      Two perceptrons have parameters $(w, b)$ and $(3w, 3b)$. A classmate claims the second perceptron is "three times more confident" because its pre-activation $z$ is three times larger at every point. Explain what is right and what is wrong in that claim.
+    answer: >-
+      $z$ does triple, but the decision boundary, every prediction $\hat{y}$, and every geometric distance $z/\lVert w \rVert$ are completely unchanged.
+    solution:
+      - kind: reasoning
+        text: >-
+          For any $x$, $z_2 = (3w)\cdot x + 3b = 3(w \cdot x + b) = 3z_1$, so $z_2$ and $z_1$ always have the exact same sign and vanish on the exact same boundary $w \cdot x + b = 0$.
+      - kind: reasoning
+        text: >-
+          The Euclidean distance from $x$ to the boundary is $z_2 / \lVert 3w \rVert = 3z_1 / (3\lVert w \rVert) = z_1 / \lVert w \rVert$, invariant under positive rescaling. Calling raw $z$ "confidence" confuses an arbitrary parameter scale with geometry.
+      - kind: result
+        text: >-
+          The classmate confuses raw scale with geometry: $z$ triples, but the classifier and all signed distances are identical.
+
+  - id: W-0.1-05
+    level: mid
+    objectives: [OBJ-0.1-3]
+    prompt: >-
+      A perceptron has $w = (0.5, -0.5)$, $b = 0.2$, and $\eta = 0.2$. It sees $x = (-1, 3)$ with true label $y = 1$. Compute the prediction, the updated $(w', b')$, and check whether $x$ is classified correctly immediately after this single update.
+    answer: >-
+      $\hat{y} = 0$, $w' = (0.3, 0.1)$, $b' = 0.4$; after the update $z' = +0.4 \ge 0$, so $x$ is now classified correctly ($\hat{y}' = 1$).
+    solution:
+      - kind: substitution
+        text: >-
+          Before update: $z = 0.5(-1) - 0.5(3) + 0.2 = -1.8 < 0$, so $\hat{y} = 0$ and error $e = 1 - 0 = +1$.
+      - kind: manipulation
+        text: >-
+          $w' = (0.5, -0.5) + 0.2(-1, 3) = (0.3, 0.1)$, and $b' = 0.2 + 0.2 = 0.4$.
+      - kind: substitution
+        text: >-
+          After update: $z' = 0.3(-1) + 0.1(3) + 0.4 = +0.4 \ge 0$, matching $z + \eta(\lVert x \rVert^2 + 1) = -1.8 + 0.2(1 + 9 + 1) = +0.4$.
+      - kind: result
+        text: >-
+          $w' = (0.3, 0.1),\; b' = 0.4,\; z' = +0.4$: the point flips from $\hat{y} = 0$ to the correct $\hat{y}' = 1$.
+
+  - id: W-0.1-06
+    level: mid
+    qualitative: true
+    objectives: [OBJ-0.1-3, OBJ-0.1-6]
+    prompt: >-
+      In `topics/00-perceptron/c/perceptron.c`, the two blobs are centred at $(-2, -2)$ and $(+2, +2)$ and converge in $1$ mistake. In figure 0.1c, the blobs are shifted to $(0.5, 0.5)$ and $(2.5, 2.5)$ and take roughly a dozen epochs. Why does translating both blobs by the same vector $(+2.5, +2.5)$ change the number of mistakes so dramatically?
+    answer: >-
+      Translating both blobs away from the origin increases the augmented radius $R$ while forcing the bias $b$ to build up from $0$ to about $-3\lVert w \rVert/\sqrt{2}$, shrinking the effective angular margin in augmented space $(x_0, x_1, 1)$.
+    solution:
+      - kind: reasoning
+        text: >-
+          With $w_0 = 0, b_0 = 0$, the first update places the boundary nearly through the origin. When the blobs straddle the origin symmetrically, a line through the origin already separates them.
+      - kind: reasoning
+        text: >-
+          When both blobs sit in the first quadrant, every separating line has a large negative bias $b \approx -(w_0 + w_1)\cdot 1.5$. In augmented coordinates $\tilde{x} = (x_0, x_1, 1)$, shifting the data increases $R = \max \lVert \tilde{x} \rVert$ and shrinks the augmented margin $\gamma$, raising Novikoff's bound $(R/\gamma)^2$.
+      - kind: result
+        text: >-
+          Shifting data off the origin increases $R/\gamma$ in augmented space and requires many updates to accumulate the bias $b$.
+
+  - id: W-0.1-07
+    level: mid
+    objectives: [OBJ-0.1-4]
+    prompt: >-
+      All augmented training vectors satisfy $\lVert \tilde{x}_n \rVert \le 5$, and a separating vector $w = (3, 4, 0)$ achieves $\tilde{y}_n(w \cdot \tilde{x}_n) \ge 2$ on every example. Find the geometric margin $\gamma$ and Novikoff's mistake ceiling.
+    answer: >-
+      $\gamma = 0.4$, and Novikoff's ceiling is $k \le (5 / 0.4)^2 = 156.25$, so at most $156$ mistakes.
+    solution:
+      - kind: formula
+        text: >-
+          Normalise $w$ to unit length: $\lVert w \rVert = \sqrt{3^2 + 4^2 + 0^2} = 5$, so $\gamma = \min_n \tilde{y}_n(w^* \cdot \tilde{x}_n) = 2 / 5 = 0.4$.
+      - kind: substitution
+        text: >-
+          Novikoff's bound gives $k \le (R/\gamma)^2 = (5 / 0.4)^2 = 12.5^2 = 156.25$.
+      - kind: reasoning
+        text: >-
+          Since the mistake count $k$ is an integer, $k \le 156$.
+      - kind: result
+        text: >-
+          $\gamma = 0.4$, and at most $156$ mistakes can occur.
+
+  - id: W-0.1-08
+    level: bagrut
+    objectives: [OBJ-0.1-4]
+    prompt: >-
+      Suppose we scale every input feature vector $x_n$ by a factor of $10$ (leaving the bias coordinate $1$ unchanged in $\tilde{x}_n = (10 x_{n,0}, 10 x_{n,1}, 1)$). Does Novikoff's mistake bound $(R/\gamma)^2$ stay invariant, or can it change? Explain with a concrete check on $(x_0, x_1)$ passing through the origin ($b = 0$) versus offset from the origin ($b \ne 0$).
+    answer: >-
+      It is invariant when $b^* = 0$ and the bias coordinate is absent; with the augmented constant $1$, scaling only $x$ changes the relative weight of the bias coordinate and alters $(R/\gamma)^2$.
+    solution:
+      - kind: reasoning
+        text: >-
+          Without a bias coordinate (homogeneous hyperplane through the origin), scaling every $x_n \to 10 x_n$ multiplies both $R$ and $\gamma$ by $10$, leaving $(R/\gamma)^2$ strictly unchanged.
+      - kind: manipulation
+        text: >-
+          With augmented $\tilde{x}_n = (10 x_n, 1)$, if the separator requires bias $b^* \ne 0$, the new separator scales as $(w^*/10, b^*)$ (or $(w^*, 10 b^*)$). When $10\lVert x_n \rVert \gg 1$, $R \approx 10 R_x$, while $\gamma$ depends on $\lVert (w^*, 10 b^*) \rVert$, changing the ratio $R/\gamma$ whenever $b^* \ne 0$.
+      - kind: result
+        text: >-
+          Pure homogeneous scaling leaves $(R/\gamma)^2$ invariant, whereas scaling features relative to the fixed bias constant $1$ changes $(R/\gamma)^2$ — which is why centring and standardising inputs helps perceptron convergence.
+
+  - id: W-0.1-09
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-0.1-5]
+    prompt: >-
+      Consider the 16 possible Boolean functions $f:\{0,1\}^2 \to \{0,1\}$ of two binary inputs. How many of them are linearly separable (computable by a single perceptron), and which exact functions are NOT linearly separable?
+    answer: >-
+      $14$ of the $16$ Boolean functions are linearly separable; only the $2$ diagonal functions XOR and XNOR are not.
+    solution:
+      - kind: reasoning
+        text: >-
+          There are $2^4 = 16$ ways to assign $0/1$ labels to the four corners of the unit square.
+      - kind: reasoning
+        text: >-
+          Constant functions ($2$), single-corner isolations ($8$: four with one $1$ and four with one $0$), and adjacent-pair splits ($4$: $x_0, \neg x_0, x_1, \neg x_1$) can all be cut by one straight line: $2 + 8 + 4 = 14$.
+      - kind: reasoning
+        text: >-
+          Only the $2$ assignments that place identical labels on opposite diagonals — XOR and XNOR — cannot be separated by any straight line.
+      - kind: result
+        text: >-
+          $14$ functions are linearly separable; only XOR and XNOR fail.
+
+  - id: W-0.1-10
+    level: bagrut
+    objectives: [OBJ-0.1-5, OBJ-0.1-6]
+    prompt: >-
+      Show that if you augment the 2D inputs of XOR with a single hand-crafted nonlinear product feature $\phi(x_0, x_1) = (x_0, x_1, x_0 x_1) \in \R^3$, a *single* perceptron in $\R^3$ can now separate XOR. Give explicit weights $(w_0, w_1, w_2)$ and bias $b$, and verify all four corners.
+    answer: >-
+      $w = (1, 1, -2),\; b = -0.5$ separates XOR in the 3D feature space $(x_0, x_1, x_0 x_1)$.
+    solution:
+      - kind: formula
+        text: >-
+          Evaluate $z = w_0 x_0 + w_1 x_1 + w_2 (x_0 x_1) + b$ on the four lifted points $(0,0,0)$, $(0,1,0)$, $(1,0,0)$, and $(1,1,1)$.
+      - kind: manipulation
+        text: >-
+          Start from OR ($x_0 + x_1 - 0.5$), which already classifies $(0,0)$, $(0,1)$, and $(1,0)$ correctly and only overshoots at $(1,1)$ where $z = +1.5$. Subtracting $2 x_0 x_1$ leaves the first three corners untouched and drops $(1,1)$ to $1 + 1 - 2 - 0.5 = -0.5 < 0$.
+      - kind: substitution
+        text: >-
+          Verify all four corners with $z = x_0 + x_1 - 2 x_0 x_1 - 0.5$: $(0,0) \mapsto -0.5$ ($0$); $(0,1) \mapsto +0.5$ ($1$); $(1,0) \mapsto +0.5$ ($1$); $(1,1) \mapsto -0.5$ ($0$).
+      - kind: result
+        text: >-
+          $w = (1, 1, -2),\; b = -0.5$. Deep learning replaces hand-crafted features like $x_0 x_1$ with learned hidden layers.
+
+challenge:
+  - id: W-0.1-c1
+    stars: 1
+    objectives: [OBJ-0.1-5]
+    prompt: >-
+      **$d$-bit parity is never linearly separable.** Generalise the 2-bit XOR proof to any dimension $d \ge 2$: let $\text{PARITY}_d(x) = (x_1 + \dots + x_d) \bmod 2$ on $\{0, 1\}^d$. Show that no single perceptron $(w, b)$ can compute $\text{PARITY}_d$ for any $d \ge 2$.
+    answer: >-
+      Restricting $x_3 = \dots = x_d = 0$ reduces any $d$-bit parity perceptron to a 2-bit XOR perceptron on $(x_1, x_2)$, which is impossible.
+    solution:
+      - kind: law
+        text: >-
+          Suppose $(w_1, \dots, w_d, b)$ computes $\text{PARITY}_d(x)$ for all $x \in \{0, 1\}^d$.
+      - kind: manipulation
+        text: >-
+          Restrict to the four inputs with $x_3 = x_4 = \dots = x_d = 0$. On this 2D slice, $z = w_1 x_1 + w_2 x_2 + b$, and $\text{PARITY}_d(x_1, x_2, 0, \dots, 0) = \text{XOR}(x_1, x_2)$.
+      - kind: reasoning
+        text: >-
+          The four inequalities $b < 0$, $w_1 + b \ge 0$, $w_2 + b \ge 0$, and $w_1 + w_2 + b < 0$ yield $w_1 + w_2 + b \ge -b > 0$, contradicting $w_1 + w_2 + b < 0$.
+      - kind: result
+        text: >-
+          No single-layer perceptron can compute $d$-bit parity for any $d \ge 2$.
+    source:
+      name: Minsky & Papert, Perceptrons (MIT Press)
+      year: 1969
+      problem: Chapter 3, The Parity Predicate (Theorem 3.1)
+      url: https://mitpress.mit.edu/9780262630221/perceptrons/
+      verified: '2026-12-03'
+      adapted: true
+
+  - id: W-0.1-c2
+    stars: 2
+    objectives: [OBJ-0.1-4]
+    prompt: >-
+      **Non-zero initial weights in Novikoff's theorem.** Suppose a perceptron starts from an arbitrary non-zero weight vector $w_0 \in \R^{d+1}$ instead of $w_0 = 0$, and runs the $\pm 1$ mistake-driven rule $w_m = w_{m-1} + \tilde{y}\,\tilde{x}$ on data with radius $R$ and unit-normal margin $\gamma > 0$. Prove that the algorithm still terminates in finitely many mistakes, and derive an explicit upper bound on $k$ in terms of $R, \gamma$, and $\lVert w_0 \rVert$.
+    answer: >-
+      Tracking $\lVert w_k - \alpha w^* \rVert^2$ (or comparing $w^* \cdot w_k$ and $\lVert w_k \rVert^2$ with the initial offset) yields a finite quadratic bound $k \le \left(\frac{R + \sqrt{R^2 + 4\gamma \lVert w_0 \rVert}}{2\gamma}\right)^2$ (or cleanly $k \le \frac{\lVert w_0 - \alpha w^* \rVert^2}{2\alpha\gamma - R^2}$ for any $\alpha > R^2/(2\gamma)$).
+    solution:
+      - kind: law
+        text: >-
+          For any positive scalar $\alpha > 0$, track the squared distance from $w_m$ to the scaled solution $\alpha w^*$.
+      - kind: manipulation
+        text: >-
+          On mistake $m$: $\lVert w_m - \alpha w^* \rVert^2 = \lVert w_{m-1} - \alpha w^* \rVert^2 + 2\tilde{y}(w_{m-1} \cdot \tilde{x}) - 2\alpha\tilde{y}(w^* \cdot \tilde{x}) + \lVert \tilde{x} \rVert^2 \le \lVert w_{m-1} - \alpha w^* \rVert^2 - 2\alpha\gamma + R^2$.
+      - kind: manipulation
+        text: >-
+          Summing over $k$ mistakes and using $\lVert w_k - \alpha w^* \rVert^2 \ge 0$ gives $k(2\alpha\gamma - R^2) \le \lVert w_0 - \alpha w^* \rVert^2$. Choosing $\alpha = R^2/\gamma$ yields $k R^2 \le \lVert w_0 - (R^2/\gamma)w^* \rVert^2 \le (\lVert w_0 \rVert + R^2/\gamma)^2$.
+      - kind: limit
+        text: >-
+          Limit check: setting $w_0 = 0$ reduces the bound to $k \le (R^2/\gamma)^2 / R^2 = (R/\gamma)^2$, recovering Novikoff's exact zero-start bound.
+      - kind: result
+        text: >-
+          $k \le \left(\frac{\lVert w_0 \rVert}{R} + \frac{R}{\gamma}\right)^2 < \infty$, proving finite convergence from any starting weight vector $w_0$.
+    source:
+      name: Novikoff, On Convergence Proofs on Perceptrons (Proc. Symp. Math. Theory of Automata)
+      year: 1962
+      problem: Generalised starting-vector convergence bound
+      url: https://ieeexplore.ieee.org/document/5389098
+      verified: '2026-12-03'
+      adapted: true

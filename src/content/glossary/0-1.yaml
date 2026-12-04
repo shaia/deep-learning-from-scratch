@@ -1,0 +1,139 @@
+# Module 00 (The Perceptron) glossary — English and Hebrew side by side.
+- id: perceptron
+  term:
+    en: Perceptron
+    he: פרצפטרון
+  definition:
+    en: >-
+      A single-layer linear threshold classifier that computes $z = w \cdot x + b$, outputs $1$ when $z \ge 0$ and $0$ otherwise, and updates its weights from mistakes using Rosenblatt's rule.
+    he: >-
+      מסווג סף לינארי חד-שכבתי המחשב $z = w \cdot x + b$, מוציא $1$ כאשר $z \ge 0$ ו-$0$ אחרת, ומעדכן את משקולותיו מתוך טעויות לפי כלל רוזנבלט.
+  lesson: '0.1'
+
+- id: pre-activation
+  term:
+    en: Pre-activation
+    he: קדם-אקטיבציה
+  symbol: '$z$'
+  definition:
+    en: >-
+      The weighted sum plus bias $z = w \cdot x + b$ computed before applying the threshold (or nonlinearity). Its sign determines the perceptron's class prediction and $|z|/\lVert w \rVert$ is the distance to the boundary.
+    he: >-
+      הסכום המשוקלל בתוספת ההטיה $z = w \cdot x + b$ המחושב לפני הפעלת הסף (או הפונקציה הלא-לינארית). סימנו קובע את חיזוי הפרצפטרון, ו-$|z|/\lVert w \rVert$ הוא המרחק אל גבול ההחלטה.
+  lesson: '0.1'
+
+- id: weight
+  term:
+    en: Weight vector
+    he: וקטור משקולות
+  symbol: '$w$'
+  definition:
+    en: >-
+      The vector of learned connection strengths $w = (w_0, \dots, w_{d-1})$. Geometrically, $w$ is normal (perpendicular) to the decision boundary $w \cdot x + b = 0$ and points into the firing half-space.
+    he: >-
+      וקטור עוצמות החיבור הנלמדות $w = (w_0, \dots, w_{d-1})$. גאומטרית, $w$ מאונך לגבול ההחלטה $w \cdot x + b = 0$ ומצביע אל תוך חצי-המרחב שבו היחידה יורה.
+  lesson: '0.1'
+
+- id: bias
+  term:
+    en: Bias
+    he: הטיה
+  symbol: '$b$'
+  definition:
+    en: >-
+      The additive scalar $b$ in $z = w \cdot x + b$ (equal to minus the classical McCulloch–Pitts threshold $\theta$). Changing $b$ slides the decision boundary parallel to itself off the origin without rotating it.
+    he: >-
+      הסקלר החיבורי $b$ בביטוי $z = w \cdot x + b$ (שווה למינוס הסף הקלאסי $\theta$ של מקאלוך-פיטס). שינוי $b$ מחליק את גבול ההחלטה במקביל לעצמו הרחק מהראשית מבלי לסובב אותו.
+  lesson: '0.1'
+
+- id: step-function
+  term:
+    en: Step function
+    he: פונקציית מדרגה
+  symbol: '$H(z)$'
+  definition:
+    en: >-
+      The Heaviside threshold activation that returns $1$ for $z \ge 0$ and $0$ for $z < 0$. Its derivative is zero everywhere away from $z = 0$, which prevents gradient-based training across multiple layers.
+    he: >-
+      פונקציית הסף של הביסייד המחזירה $1$ עבור $z \ge 0$ ו-$0$ עבור $z < 0$. נגזרתה אפס בכל מקום פרט ל-$z = 0$, ולכן אי אפשר לאמן בעזרתה שכבות מרובות בגזירה.
+  lesson: '0.1'
+
+- id: decision-boundary
+  term:
+    en: Decision boundary
+    he: גבול החלטה
+  symbol: '$w \cdot x + b = 0$'
+  definition:
+    en: >-
+      The set of inputs where the classifier switches its prediction. For a single perceptron in $\R^d$, it is the hyperplane $w \cdot x + b = 0$ — a straight line in two dimensions.
+    he: >-
+      קבוצת הקלטים שבה המסווג מחליף את החיזוי שלו. עבור פרצפטרון יחיד ב-$\R^d$, זהו העל-מישור $w \cdot x + b = 0$ — קו ישר בשני ממדים.
+  lesson: '0.1'
+
+- id: linear-separability
+  term:
+    en: Linear separability
+    he: פרידות לינארית
+  definition:
+    en: >-
+      A dataset is linearly separable if there exists a hyperplane $w^* \cdot x + b^* = 0$ that places all positive examples strictly on one side and all negative examples strictly on the other.
+    he: >-
+      קבוצת נתונים היא פרידה לינארית אם קיים על-מישור $w^* \cdot x + b^* = 0$ הממקם את כל הדוגמאות החיוביות בצד אחד ואת כל השליליות בצד השני.
+  lesson: '0.1'
+
+- id: learning-rate
+  term:
+    en: Learning rate
+    he: קצב למידה
+  symbol: '$\eta$'
+  definition:
+    en: >-
+      The positive scalar $\eta$ that scales each parameter update. For a perceptron initialised at zero, $\eta$ scales the weights uniformly and does not change which mistakes occur or how many mistakes convergence takes.
+    he: >-
+      הסקלר החיובי $\eta$ המכפיל כל עדכון פרמטרים. בפרצפטרון המאותחל באפס, $\eta$ רק משנה את קנה המידה של המשקולות ואינו משנה אילו טעויות מתרחשות או כמה טעויות דרושות להתכנסות.
+  lesson: '0.1'
+
+- id: rosenblatt-rule
+  term:
+    en: Rosenblatt's rule
+    he: כלל רוזנבלט
+  definition:
+    en: >-
+      The mistake-driven perceptron update $w \leftarrow w + \eta(y - \hat{y})x$ and $b \leftarrow b + \eta(y - \hat{y})$. Correct predictions leave the parameters untouched; each mistake nudges $w$ toward the true class.
+    he: >-
+      כלל העדכון מונע-הטעויות של הפרצפטרון: $w \leftarrow w + \eta(y - \hat{y})x$ ו-$b \leftarrow b + \eta(y - \hat{y})$. חיזויים נכונים אינם משנים דבר; כל טעות דוחפת את $w$ לכיוון המחלקה הנכונה.
+  lesson: '0.1'
+
+- id: margin
+  term:
+    en: Margin
+    he: שוליים
+  symbol: '$\gamma$'
+  definition:
+    en: >-
+      The smallest signed distance from any training example to a unit-normal separating hyperplane: $\gamma = \min_n y_n (w^* \cdot x_n) > 0$. A wider margin guarantees fewer mistakes in Novikoff's bound $(R/\gamma)^2$.
+    he: >-
+      המרחק המכוון הקטן ביותר מדוגמת אימון כלשהי אל על-מישור מפריד בעל נורמל יחידה: $\gamma = \min_n y_n (w^* \cdot x_n) > 0$. שוליים רחבים יותר מבטיחים פחות טעויות בחסם נוביקוב $(R/\gamma)^2$.
+  lesson: '0.1'
+
+- id: xor
+  term:
+    en: XOR
+    he: XOR
+  definition:
+    en: >-
+      Exclusive-OR on two bits: outputs $1$ when the two inputs differ and $0$ when they agree. It is the canonical example of a Boolean function that is not linearly separable and cannot be computed by a single perceptron.
+    he: >-
+      או מוציא על שתי סיביות: מוציא $1$ כשהקלטים שונים ו-$0$ כשהם שווים. זוהי הדוגמה הקלאסית לפונקציה בוליאנית שאינה פרידה לינארית ואינה ניתנת לחישוב על ידי פרצפטרון יחיד.
+  lesson: '0.1'
+
+- id: epoch
+  term:
+    en: Epoch
+    he: אפוק
+  definition:
+    en: >-
+      One complete pass through every example in the training dataset.
+    he: >-
+      מעבר מלא אחד על כל הדוגמאות בערכת האימון.
+  lesson: '0.1'

@@ -1,0 +1,316 @@
+@import './tokens.css';
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(120% 80% at 50% 0%, var(--desk) 0%, var(--desk-2) 100%) fixed;
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: 19px;
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow-x: hidden;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  line-height: 1.2;
+  margin: 1.4em 0 0.5em;
+  text-wrap: balance;
+}
+h1 {
+  font-size: clamp(1.9rem, 4vw, 2.6rem);
+}
+h2 {
+  font-size: clamp(1.45rem, 2.6vw, 1.8rem);
+}
+h3 {
+  font-size: 1.2rem;
+}
+
+p {
+  margin: 0 0 1em;
+  text-wrap: pretty;
+}
+
+a {
+  color: var(--accent);
+  text-underline-offset: 3px;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.sr-only {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: absolute;
+  inset-inline-start: 12px;
+  top: -60px;
+  z-index: 50;
+  padding: 10px 14px;
+  background: var(--paper);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-card);
+}
+.skip-link:focus {
+  top: 12px;
+}
+
+/* ---------- bidi: math, code and quantities are LTR islands inside Hebrew ---------- */
+
+.katex,
+code,
+kbd,
+.ltr,
+.q {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+/* KaTeX offers a line break after every operator; in an RTL paragraph the halves of a
+   split formula would reorder. Inline math never wraps; long formulas belong in display math. */
+.katex {
+  white-space: nowrap;
+  font-size: 1.05em;
+}
+.katex-display {
+  direction: ltr;
+  margin: 0.9em 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 4px 0;
+}
+.katex-display > .katex {
+  white-space: nowrap;
+}
+.q {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* canvases and plots are math space: x grows to the right, always */
+canvas,
+.plot,
+.ltr-space {
+  direction: ltr;
+}
+
+/* ---------- code blocks (always LTR, scrollable inside their own box, dual-theme Shiki) ---------- */
+
+pre {
+  direction: ltr;
+  text-align: left;
+  margin: 1.1em 0;
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--rule);
+  background: var(--paper-2);
+  font-family: ui-monospace, 'Cascadia Code', 'Fira Code', Consolas, monospace;
+  font-size: 0.82rem;
+  line-height: 1.55;
+  overflow-x: auto;
+  max-width: 100%;
+}
+pre code {
+  background: none;
+  padding: 0;
+  font-size: inherit;
+}
+:not(pre) > code {
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  font-size: 0.86em;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--paper-2);
+  border: 1px solid var(--rule);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .astro-code,
+  :root:not([data-theme='light']) .astro-code span {
+    color: var(--shiki-dark) !important;
+    background-color: var(--shiki-dark-bg) !important;
+  }
+}
+:root[data-theme='dark'] .astro-code,
+:root[data-theme='dark'] .astro-code span {
+  color: var(--shiki-dark) !important;
+  background-color: var(--shiki-dark-bg) !important;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1.1em 0;
+  font-family: var(--font-ui);
+  font-size: 0.9rem;
+}
+th,
+td {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--rule);
+  text-align: start;
+}
+th {
+  font-weight: 600;
+  background: var(--paper-2);
+}
+
+/* ---------- handwriting ---------- */
+
+.hand {
+  font-family: var(--font-hand);
+  color: var(--hand);
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+/* ---------- shared UI atoms ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 0.95rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s, transform 0.15s;
+  text-decoration: none;
+}
+.btn:hover {
+  background: var(--paper-2);
+}
+.btn:active {
+  transform: translateY(1px);
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.btn.primary {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+.btn.primary:hover {
+  background: color-mix(in srgb, var(--ink) 88%, var(--accent));
+}
+.btn.ghost {
+  background: transparent;
+  border-color: transparent;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  font-family: var(--font-ui);
+  font-size: 0.82rem;
+  background: var(--paper-2);
+  color: var(--ink-2);
+}
+
+.kicker {
+  font-family: var(--font-ui);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+}
+
+.card {
+  background: var(--paper);
+  border: 1px solid var(--paper-edge);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+}
+
+.glass {
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+  border: 1px solid var(--glass-edge);
+  box-shadow: 0 10px 30px -10px rgba(28, 36, 51, 0.35);
+}
+
+/* still mode: the reader asked for no motion anywhere */
+:root[data-still='1'] *,
+:root[data-still='1'] *::before,
+:root[data-still='1'] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  body {
+    background: #fff;
+    color: #000;
+  }
+  .no-print,
+  .capsule,
+  .site-header {
+    display: none !important;
+  }
+}
+
+/* the page's reading direction, for boxes that must be LTR inside but hold prose */
+:root[dir='rtl'] {
+  --page-dir: rtl;
+}
+:root[dir='ltr'] {
+  --page-dir: ltr;
+}
+

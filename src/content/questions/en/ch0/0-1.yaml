@@ -1,0 +1,430 @@
+# Module 00 (Lesson 0.1) question bank — English.
+# Ids and answer keys are shared verbatim with src/content/questions/he/ch0/0-1.yaml.
+lang: en
+chapter: 0
+questions:
+  - id: Q-0.1-gate-nand
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-0.1-1]
+    prompt: >-
+      Which choice of weights $(w_0, w_1)$ and bias $b$ makes a single threshold neuron ($\hat{y} = 1$ iff $w_0 x_0 + w_1 x_1 + b \ge 0$) compute $\text{NAND}(x_0, x_1)$?
+    choices:
+      - text: >-
+          $w = (-1, -1),\; b = 1.5$
+        correct: true
+        feedback: >-
+          Correct. $z = -x_0 - x_1 + 1.5$ equals $+1.5$ at $(0,0)$, $+0.5$ at $(1,0)$ and $(0,1)$, and $-0.5$ at $(1,1)$ — firing everywhere except $(1,1)$.
+      - text: >-
+          $w = (1, 1),\; b = -1.5$
+        feedback: >-
+          That computes AND (fires only at $(1,1)$), the exact complement of NAND. Negating all three parameters flips the firing side.
+      - text: >-
+          $w = (-1, -1),\; b = 0.5$
+        feedback: >-
+          At $(1,0)$ this gives $z = -0.5 < 0$, so it computes NOR rather than NAND.
+      - text: >-
+          $w = (1, -1),\; b = 0.5$
+        feedback: >-
+          At $(0,1)$ this gives $z = -0.5 < 0$, while at $(1,1)$ it gives $z = +0.5 \ge 0$, which fails both corners for NAND.
+
+  - id: Q-0.1-gate-or-bias
+    type: numeric
+    level: basic
+    objectives: [OBJ-0.1-1]
+    prompt: >-
+      With fixed weights $w = (1, 1)$, what bias $b$ sits halfway between the silent corner $(0,0)$ and the closest firing corners $(1,0)$ and $(0,1)$ to compute $\text{OR}(x_0, x_1)$?
+    answer: -0.5
+    unit: ''
+    tolerance: 0.02
+    correctFeedback: >-
+      Right. $x_0 + x_1$ is $0$ at $(0,0)$ and $1$ at $(1,0)$ and $(0,1)$; putting the threshold at $0.5$ means $b = -0.5$.
+    wrongFeedback: >-
+      We need $0 + b < 0$ at $(0,0)$ and $1 + b \ge 0$ at $(1,0)$ and $(0,1)$, so $b \in [-1, 0)$ with midpoint $-0.5$.
+    commonWrong:
+      - value: 0.5
+        feedback: >-
+          Watch the sign: in $z = w \cdot x + b$, the threshold $\theta = 0.5$ corresponds to $b = -\theta = -0.5$.
+
+  - id: Q-0.1-mp-vs-rosenblatt
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-0.1-1]
+    prompt: >-
+      What decisive capability did Rosenblatt's perceptron (1957) add to the McCulloch–Pitts neuron (1943)?
+    choices:
+      - text: >-
+          An automatic learning rule that adjusts the weights from labelled mistakes instead of fixing them by hand.
+        correct: true
+        feedback: >-
+          Exactly. Both models used the same weighted-sum-plus-threshold unit; Rosenblatt introduced a mechanical rule to learn weights from data.
+      - text: >-
+          A smooth sigmoid activation so gradients could be backpropagated through hidden layers.
+        feedback: >-
+          Smooth activations and multi-layer backpropagation arrived decades later (Module 01). Rosenblatt's perceptron still used a hard step threshold.
+      - text: >-
+          Multiple hidden layers capable of solving XOR directly.
+        feedback: >-
+          Rosenblatt's classical perceptron learning theorem applies to a single trainable layer, which cannot solve XOR.
+      - text: >-
+          Convolutional weight sharing across two-dimensional image patches.
+        feedback: >-
+          Weight sharing for images came later with the Neocognitron and LeNet-5 (Module 03).
+
+  - id: Q-0.1-bias-shift
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-0.1-2]
+    prompt: >-
+      You keep a perceptron's weight vector $w \ne 0$ fixed and make its bias $b$ more negative. How does the decision boundary $w \cdot x + b = 0$ move?
+    choices:
+      - text: >-
+          It slides parallel to itself in the direction of $+w$ without rotating.
+        correct: true
+        feedback: >-
+          Correct. The normal $w$ sets the orientation, so the line never rotates. Its closest point to the origin is $-(b/\lVert w \rVert^2)w$, which moves along $+w$ as $b$ becomes more negative.
+      - text: >-
+          It rotates clockwise around the origin.
+        feedback: >-
+          The bias $b$ never changes the boundary's slope or normal vector $w$; only changing the direction of $w$ rotates the line.
+        misconception: MC-bias-rotates-boundary
+      - text: >-
+          It slides parallel to itself in the direction of $-w$ without rotating.
+        feedback: >-
+          Check the sign: at $x_0 = -(b/\lVert w \rVert^2)w$, making $b$ more negative makes $-b$ more positive, pushing the line along $+w$ (making it harder to fire).
+      - text: >-
+          It rotates until it becomes parallel to $w$.
+        feedback: >-
+          The boundary is always perpendicular to $w$, and changing $b$ only translates it parallel to itself.
+        misconception: MC-bias-rotates-boundary
+
+  - id: Q-0.1-signed-dist
+    type: numeric
+    level: mid
+    objectives: [OBJ-0.1-2]
+    prompt: >-
+      A perceptron has $w = (3, -4)$ and $b = 5$. What is the signed perpendicular distance from the point $x = (2, 1)$ to the decision boundary $w \cdot x + b = 0$?
+    answer: 1.4
+    unit: ''
+    tolerance: 0.02
+    correctFeedback: >-
+      Right: $z = 3(2) - 4(1) + 5 = 7$ and $\lVert w \rVert = \sqrt{3^2 + (-4)^2} = 5$, so $d = z / \lVert w \rVert = 7/5 = 1.4$.
+    wrongFeedback: >-
+      Compute $z = w \cdot x + b$ and divide by $\lVert w \rVert = \sqrt{w_0^2 + w_1^2}$.
+    commonWrong:
+      - value: 7
+        feedback: >-
+          $7$ is the raw pre-activation $z$, not the Euclidean distance. Divide by $\lVert w \rVert = 5$ to get $z/\lVert w \rVert = 1.4$.
+        misconception: MC-z-equals-distance
+
+  - id: Q-0.1-scale-invariant
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-0.1-2]
+    prompt: >-
+      You multiply every parameter $(w_0, w_1, b)$ of a perceptron by $10$. For any fixed point $x$, what happens to the decision boundary, the pre-activation $z$, and the signed perpendicular distance $d(x)$?
+    choices:
+      - text: >-
+          The boundary and $d(x)$ stay identical, while $z$ is multiplied by $10$.
+        correct: true
+        feedback: >-
+          Exactly. $10(w \cdot x + b) = 0$ defines the exact same line, and $10z / (10\lVert w \rVert) = z / \lVert w \rVert$ cancels the scale factor.
+      - text: >-
+          Both $z$ and the distance $d(x)$ are multiplied by $10$, because the point is now ten times farther from the boundary.
+        feedback: >-
+          The boundary did not move at all! Equating $z$ with distance forgets the factor $1/\lVert w \rVert$.
+        misconception: MC-z-equals-distance
+      - text: >-
+          The boundary shifts ten times farther from the origin while $d(x)$ stays unchanged.
+        feedback: >-
+          Because both $w$ and $b$ were multiplied by $10$, the offset $-(b/\lVert w \rVert^2)w$ scales by $10 \cdot 10 / 100 = 1$: the line does not budge.
+      - text: >-
+          All three — boundary, $z$, and $d(x)$ — remain unchanged.
+        feedback: >-
+          The pre-activation $z = w \cdot x + b$ is linear in $(w, b)$, so it multiplies by $10$.
+
+  - id: Q-0.1-correct-no-update
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-0.1-3]
+    prompt: >-
+      During Rosenblatt training on a point $(x, y)$ with $y = 1$, the perceptron computes $z = +0.02$ and predicts $\hat{y} = 1$. How does Rosenblatt's rule update $w$ and $b$?
+    choices:
+      - text: >-
+          It leaves $w$ and $b$ completely unchanged, because $y - \hat{y} = 0$.
+        correct: true
+        feedback: >-
+          Correct. Rosenblatt's rule is purely mistake-driven: even when $z = +0.02$ is barely on the right side, zero error means zero update.
+      - text: >-
+          It nudges $w$ in the direction of $+x$ to increase the margin above $+0.02$.
+        feedback: >-
+          Margin-maximising updates belong to SVMs or logistic regression, not Rosenblatt's perceptron rule. Here $y - \hat{y} = 0$ stops any change.
+        misconception: MC-update-on-correct
+      - text: >-
+          It shrinks $w$ slightly to prevent the weights from growing too large.
+        feedback: >-
+          Rosenblatt's rule has no weight decay term; correct classifications produce an exact zero update.
+        misconception: MC-update-on-correct
+      - text: >-
+          It updates $b$ by $+\eta$ while leaving $w$ unchanged.
+        feedback: >-
+          Both updates multiply by $(y - \hat{y}) = 0$, so neither $w$ nor $b$ changes.
+
+  - id: Q-0.1-update-z
+    type: numeric
+    level: mid
+    objectives: [OBJ-0.1-3]
+    prompt: >-
+      A perceptron with learning rate $\eta = 0.15$ misclassifies $x = (2.0, -1.5)$ (true label $y = 1$, prediction $\hat{y} = 0$). By how much does the pre-activation at that same point increase, $\Delta z = z' - z$?
+    answer: 1.0875
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Exact: $\Delta z = \eta (y - \hat{y}) (\lVert x \rVert^2 + 1) = 0.15 \times 1 \times (4 + 2.25 + 1) = 0.15 \times 7.25 = 1.0875$.
+    wrongFeedback: >-
+      Use $z' - z = \eta (y - \hat{y})(\lVert x \rVert^2 + 1)$, remembering the $+1$ from the bias update $b \leftarrow b + \eta(y - \hat{y})$.
+    commonWrong:
+      - value: 0.9375
+        feedback: >-
+          You computed $\eta \lVert x \rVert^2 = 0.9375$ and forgot the bias update $b \leftarrow b + \eta$, which adds another $\eta = 0.15$ to $z'$.
+
+  - id: Q-0.1-lr-from-zero
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-0.1-3]
+    prompt: >-
+      Two perceptrons both start at $w = 0, b = 0$ and visit the exact same dataset in the exact same order. Perceptron A uses $\eta = 0.01$; Perceptron B uses $\eta = 5.0$. How do their mistake counts compare?
+    choices:
+      - text: >-
+          They make the exact same sequence of mistakes and converge on the exact same step.
+        correct: true
+        feedback: >-
+          Right. From zero initialisation, B's parameters are always $500$ times A's parameters, so every pre-activation has the exact same sign and both make identical predictions.
+      - text: >-
+          Perceptron B converges $500$ times faster because its steps are $500$ times larger.
+        feedback: >-
+          Because the step activation depends only on the *sign* of $z$, scaling $(w, b)$ by a positive constant does not change the boundary at all.
+      - text: >-
+          Perceptron B overshoots and diverges while Perceptron A converges smoothly.
+        feedback: >-
+          Overshooting happens in gradient descent with a fixed non-zero curvature; in a zero-initialised threshold perceptron, positive rescaling preserves the sign of every $z$.
+      - text: >-
+          Perceptron A makes fewer mistakes because smaller steps stay closer to the origin.
+        feedback: >-
+          Distance from the origin does not affect $\text{sign}(w \cdot x + b)$: both runs share the exact same decision boundary at every step.
+
+  - id: Q-0.1-novikoff-indep
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-0.1-4]
+    prompt: >-
+      A linearly separable dataset of $N = 100$ points in $\R^2$ has radius $R$ and margin $\gamma$. You add $900$ more points (so $N = 1000$) that all still satisfy $\lVert \tilde{x} \rVert \le R$ and $\tilde{y}(w^* \cdot \tilde{x}) \ge \gamma$. What happens to Novikoff's mistake ceiling $(R/\gamma)^2$?
+    choices:
+      - text: >-
+          It stays exactly the same: the bound depends only on $R$ and $\gamma$, not on $N$.
+        correct: true
+        feedback: >-
+          Correct. Novikoff's theorem bounds the total number of *mistakes* by $(R/\gamma)^2$, independent of both sample count $N$ and dimension $d$.
+      - text: >-
+          It increases by a factor of $10$, because there are ten times as many points to check.
+        feedback: >-
+          More points can make each *epoch* longer, but the upper bound on total *mistakes* depends only on geometry ($R$ and $\gamma$), not on $N$.
+        misconception: MC-bound-depends-on-n
+      - text: >-
+          It increases by a factor of $\sqrt{10}$, because the mistake count scales like $\sqrt{N}$.
+        feedback: >-
+          Neither $N$ nor $\sqrt{N}$ appears in Novikoff's proof; the squeeze gives $k \le (R/\gamma)^2$ for any $N$.
+        misconception: MC-bound-depends-on-n
+      - text: >-
+          It drops by a factor of $10$, because more data always gives fewer mistakes.
+        feedback: >-
+          Adding points without increasing $\gamma$ or decreasing $R$ leaves $(R/\gamma)^2$ unchanged.
+
+  - id: Q-0.1-novikoff-calc
+    type: numeric
+    level: mid
+    objectives: [OBJ-0.1-4]
+    prompt: >-
+      A linearly separable dataset has maximum augmented radius $R = 4$ and geometric margin $\gamma = 0.5$. According to Novikoff's theorem, what is the maximum number of mistakes a zero-initialised perceptron can make?
+    answer: 64
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Exact: $(R/\gamma)^2 = (4 / 0.5)^2 = 8^2 = 64$ mistakes.
+    wrongFeedback: >-
+      Evaluate Novikoff's bound $k \le (R/\gamma)^2$.
+    commonWrong:
+      - value: 8
+        feedback: >-
+          $R/\gamma = 8$, and the bound squares that ratio: $(R/\gamma)^2 = 64$.
+
+  - id: Q-0.1-novikoff-halve-gamma
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-0.1-4]
+    prompt: >-
+      Two linearly separable datasets share the same radius $R$, but dataset B has half the geometric margin of dataset A ($\gamma_B = \gamma_A / 2$), and sits in $\R^{50}$ instead of $\R^2$. How does Novikoff's mistake bound compare?
+    choices:
+      - text: >-
+          Dataset B's bound is $4$ times larger, because of the halved margin; the higher dimension has no effect on the formula.
+        correct: true
+        feedback: >-
+          Right. $(R / (\gamma/2))^2 = 4(R/\gamma)^2$, and dimension $d$ never enters Novikoff's bound.
+      - text: >-
+          Dataset B's bound is $2$ times larger, because the margin halved.
+        feedback: >-
+          The ratio $R/\gamma$ is *squared* in Novikoff's bound, so halving $\gamma$ multiplies the ceiling by $2^2 = 4$.
+      - text: >-
+          Dataset B's bound is $100$ times larger, because both the halved margin and the $25\times$ higher dimension multiply the bound.
+        feedback: >-
+          Dimension $d$ does not appear in $k \le (R/\gamma)^2$ at all — only $R$ and $\gamma$ do.
+        misconception: MC-bound-depends-on-n
+      - text: >-
+          Dataset B's bound cannot be computed without knowing the number of training examples $N$.
+        feedback: >-
+          Novikoff's bound requires only $R$ and $\gamma$, never $N$.
+        misconception: MC-bound-depends-on-n
+
+  - id: Q-0.1-xor-proof
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-0.1-5]
+    prompt: >-
+      Why does a single perceptron fail to reach $100\%$ accuracy on XOR even after $100\,000$ epochs?
+    choices:
+      - text: >-
+          The four linear inequalities for XOR are algebraically contradictory ($w_0 + w_1 + b$ must be both $> 0$ and $< 0$), so no separating line exists.
+        correct: true
+        feedback: >-
+          Correct. Adding $w_0 + b \ge 0$ and $w_1 + b \ge 0$ with $b < 0$ forces $w_0 + w_1 + b > 0$, contradicting $w_0 + w_1 + b < 0$ at $(1,1)$.
+      - text: >-
+          The learning rate $\eta = 0.1$ is too large and causes the weights to overshoot the XOR solution.
+        feedback: >-
+          No learning rate can reach a solution that does not exist; XOR is provably not linearly separable.
+        misconception: MC-xor-needs-more-epochs
+      - text: >-
+          The dataset has only four points, which is too small for Rosenblatt's rule to learn from.
+        feedback: >-
+          AND, OR, and NAND also have only four points, and the perceptron solves all three easily. The barrier is geometry, not sample size.
+      - text: >-
+          Starting from $w = 0, b = 0$ traps the perceptron in a symmetric local minimum.
+        feedback: >-
+          No initialisation anywhere in $\R^3$ solves XOR, because the four inequalities have no simultaneous solution.
+        misconception: MC-xor-needs-more-epochs
+
+  - id: Q-0.1-xor-max-corners
+    type: numeric
+    level: basic
+    objectives: [OBJ-0.1-5]
+    prompt: >-
+      What is the maximum number of the four XOR corners that a single straight decision boundary can classify correctly at once?
+    answer: 3
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Right: a single line can isolate any one corner (e.g. matching $(0,0)$, $(0,1)$, $(1,0)$ like OR and missing only $(1,1)$), giving $3$ out of $4$, never $4$.
+    wrongFeedback: >-
+      Try slicing the unit square with one straight line: can it put one diagonal strictly on one side and the other diagonal on the other?
+
+  - id: Q-0.1-xor-two-layers
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-0.1-5]
+    prompt: >-
+      A two-layer network computes $h_1 = \text{OR}(x_0, x_1)$, $h_2 = \text{NAND}(x_0, x_1)$, and $\hat{y} = \text{AND}(h_1, h_2)$, solving XOR perfectly. What happens if you remove the step nonlinearity from the hidden units $h_1, h_2$ (leaving them purely linear)?
+    choices:
+      - text: >-
+          The whole network collapses into a single linear function of $(x_0, x_1)$ and can no longer solve XOR.
+        correct: true
+        feedback: >-
+          Exactly. A linear combination of linear functions is still a single linear function $w_{\text{eff}} \cdot x + b_{\text{eff}}$, putting you right back behind the XOR wall.
+      - text: >-
+          It still solves XOR, because having two weight matrices doubles the number of parameters.
+        feedback: >-
+          Extra linear layers add parameters without expanding the set of functions: $W_2(W_1 x + b_1) + b_2 = (W_2 W_1)x + (W_2 b_1 + b_2)$ is still one hyperplane.
+      - text: >-
+          It solves XOR only if a third linear hidden layer is added.
+        feedback: >-
+          Any depth of purely linear layers collapses to a single affine map.
+      - text: >-
+          It solves XOR faster, because linear hidden layers have constant non-zero derivatives.
+        feedback: >-
+          It has non-zero derivatives, but zero extra expressive power — it cannot represent XOR at all.
+
+  - id: Q-0.1-lcg-why
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-0.1-6]
+    prompt: >-
+      Why do the C, Python, and TypeScript implementations of Module 00 share a custom 64-bit integer LCG and generate blobs with arithmetic only (no `sin`, `log`, or `sqrt`)?
+    choices:
+      - text: >-
+          So all three languages generate the bit-for-bit identical dataset and weights on the same seed, making cross-language tests exact.
+        correct: true
+        feedback: >-
+          Correct. Library PRNGs differ across languages and transcendental functions can round differently by 1 ULP; integer LCG plus pure arithmetic makes agreement testable to $10^{-12}$.
+      - text: >-
+          Because the perceptron convergence theorem only holds for uniformly distributed boxes, not Gaussians.
+        feedback: >-
+          Novikoff's theorem holds for *any* bounded linearly separable dataset regardless of distribution.
+      - text: >-
+          Because C11 does not have `sin`, `log`, or `sqrt` in its standard library.
+        feedback: >-
+          C11's `<math.h>` (`libm`) has all of them; they are avoided purely so cross-language floating-point rounding stays identical.
+      - text: >-
+          Because a 64-bit LCG makes Rosenblatt's rule converge in fewer epochs.
+        feedback: >-
+          The RNG only builds the synthetic dataset; convergence speed depends on $R$ and $\gamma$.
+
+  - id: Q-0.1-blobs-vs-xor
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-0.1-6]
+    prompt: >-
+      You run Rosenblatt's rule on an unknown 2D dataset for $500$ epochs. Accuracy bounces repeatedly between $50\%$ and $75\%$, and the mistake count keeps climbing every epoch. What is the sound diagnosis?
+    choices:
+      - text: >-
+          The dataset is not linearly separable, so Novikoff's convergence guarantee does not apply and a single perceptron will oscillate forever.
+        correct: true
+        feedback: >-
+          Right. By Novikoff's theorem, any linearly separable dataset stops making mistakes after finitely many updates; persistent oscillation signals non-separability.
+      - text: >-
+          The learning rate is too high; cutting $\eta$ by $100$ will make it converge from zero initialisation.
+        feedback: >-
+          From zero initialisation, rescaling $\eta$ does not even change the sequence of mistakes.
+        misconception: MC-xor-needs-more-epochs
+      - text: >-
+          The RNG seed is unlucky; changing the seed will make the same data linearly separable.
+        feedback: >-
+          Linear separability is a geometric property of the dataset itself, not of a random seed.
+      - text: >-
+          The dataset simply needs $5000$ epochs instead of $500$.
+        feedback: >-
+          A periodic cycle of mistakes on a small dataset repeats indefinitely — more epochs will not break it.
+        misconception: MC-xor-needs-more-epochs
+
+  - id: Q-0.1-canonical-mistakes
+    type: numeric
+    level: bagrut
+    objectives: [OBJ-0.1-6]
+    prompt: >-
+      In the canonical C/Python/TypeScript experiment `run_blobs` (seed $42$, blobs centred at $(-2,-2)$ and $(+2,+2)$, spread $1.5$, starting at $w = (0,0), b = 0$), how many total mistake updates occur over all $20$ epochs before reaching $100\%$ accuracy?
+    answer: 1
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Exact! Because the two blobs straddle the origin, the very first point in class $0$ is misclassified at $z = 0$ and updates $w = (0.180, 0.282), b = -0.1$, which already separates all $100$ points. That is why figure 0.1c shifts both blobs into the first quadrant so you can watch the line swing across many updates.
+    wrongFeedback: >-
+      Check the lesson's C/Python verification note: because the canonical blobs straddle the origin, the very first update already separates both classes.

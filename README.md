@@ -1,61 +1,60 @@
-# Deep Learning From Scratch
+# Deep Learning From Scratch — a living textbook
 
-A coded, animated history of deep learning — re-derived from first principles.
+A coded, animated history of deep learning — rebuilt from first principles in **English and Hebrew**,
+combining interactive browser figures with bit-for-bit **C** and **Python** reference mirrors.
 
-We rebuild the field the way it actually grew: from the 1950s perceptron, through the
-backprop era, the vision revolution (AlexNet, ResNet), the sequence models (RNN, LSTM,
-attention), the Transformer, scaling laws, pipeline parallelism, and variational autoencoders.
+We rebuild the field the way it actually grew: from the 1950s perceptron, through backpropagation,
+the vision revolution (LeNet-5, AlexNet, ResNet), sequence models (RNN, LSTM, Seq2Seq, attention),
+the Transformer, scaling laws, pipeline parallelism, and variational autoencoders.
 
-Every idea is:
+Built on the bilingual Astro 7 "living book" platform (Astro 7, Preact, MDX, KaTeX, Pagefind search,
+Vitest, Playwright): every module pairs spreads of live interactive figures driven by text steps with
+worked examples, a graded question bank, exam-style review problems with rubrics, a 12-problem
+workbook, a glossary, misconception diagnostics, and side-by-side C/Python code and notebooks.
 
-- **implemented twice** — in **plain C** (as simple and dependency-free as possible) and in
-  **Python** (a NumPy reference mirror),
-- **explained intuition-first** — plain-language history before any math,
-- **animated to the max** — interactive web widgets you can play with, plus Manim videos,
-- **read as a book** — a linear, blog-style static site.
+## Migration & module status
 
-The curriculum follows **Ilya Sutskever's reading list**, with a 1943–2010 prehistory
-prepended. See [`docs/CURRICULUM.md`](docs/CURRICULUM.md) for the full module list and
-[`docs/ROADMAP.md`](docs/ROADMAP.md) for the master plan.
+The curriculum follows **Ilya Sutskever's reading list** with the 1943–2006 prehistory prepended
+(see [docs/CURRICULUM.md](docs/CURRICULUM.md) and [docs/porting-a-module.md](docs/porting-a-module.md)).
 
-## Why both C and Python?
-
-C forces the ideas into the open — no autograd, no hidden broadcasting, just arrays and the
-chain rule written out. Python (NumPy) mirrors the same structure so you can read them side by
-side, and lets us scale to real datasets comfortably. Neither leans on a deep-learning
-framework for the mechanism itself; each notebook then closes with a "framework mirrors"
-section that teaches how PyTorch, TensorFlow, and Keras express the same idea — and uses
-them to validate the from-scratch results.
+| Module | Lesson | C / Py / NB | Living book (en + he) |
+|---|---|---|---|
+| 00 The Perceptron | 0.1 | done (`topics/00-perceptron`) | **done (pilot)** |
+| 01 MLP + Backpropagation | 1.1 | done (`topics/01-mlp-backprop`) | planned |
+| 02 Making deep nets trainable | 2.1 | done (`topics/02-training-toolkit`) | planned |
+| 03 Convolutions & LeNet-5 | 3.1 | done (`topics/03-lenet`) | planned |
+| 04 AlexNet | 4.1 | done (`topics/04-alexnet`) | planned |
+| 05 ResNet | 5.1 | done (`topics/05-resnet`) | planned |
+| 06 RNN | 6.1 | done (`topics/06-rnn`) | planned |
+| 07 LSTM | 7.1 | done (`topics/07-lstm`) | planned |
+| 08–16 RNN Reg → VAE/VLAE | 8.1–16.1 | planned | planned |
 
 ## Repository layout
 
+```text
+src/         Astro 7 bilingual living-book platform (lessons, sims, dl/, assessment, UI)
+public/      Static assets and rendered Manim animations (public/media/)
+scripts/     Content linter (schemas, KaTeX, completeness, en/he parity)
+tests/       Vitest (tests/dl/, tests/unit/) and Playwright E2E (tests/e2e/)
+topics/      Per-module C11, Python (NumPy), notebooks, assignments, Manim scenes, tests
+lib/         Shared "nanograd" C and Python libraries
+data/        Dataset download and preparation scripts
+docs/        Roadmap, curriculum, conventions, paper references, porting guide
 ```
-docs/        roadmap, curriculum, conventions, paper references
-lib/         shared "nanograd" C + Python libraries (introduced once topics get heavy)
-topics/      one folder per idea: c/ python/ anim/ tests/ + README
-site/        the Astro static site (MDX posts + interactive widgets)
-animations/  shared Manim configuration and render pipeline
-data/        dataset download / preparation scripts
-tools/       build & render helpers
-```
 
-## Status
+## Run it
 
-**Module 00 (Perceptron)** is complete end-to-end through the full toolchain — C, Python,
-notebook, tests, animation, widget, and post. **Module 01 (MLP + Backpropagation)** follows.
-See the per-module status tracker in [`docs/CURRICULUM.md`](docs/CURRICULUM.md).
+```powershell
+# Living-book site & test gates
+npm install
+npm run dev            # http://localhost:4321/en/  and  /he/
+npm test               # Vitest DL + unit tests
+npm run lint:content   # Schemas, KaTeX, objectives, en/he parity
+npx astro check        # TypeScript & Astro checks
+npm run build          # Static site -> dist/ + Pagefind search index
+npx playwright test    # E2E (desktop + mobile, English + Hebrew)
 
-## Getting started
-
-```bash
-# C (standalone early modules)
-clang -O2 -std=c11 topics/00-perceptron/c/perceptron.c -o perceptron -lm && ./perceptron
-
-# Python mirror
+# Standalone C & Python implementations (e.g. Module 00)
+clang -O2 -std=c11 topics/00-perceptron/c/perceptron.c -o perceptron -lm
 python topics/00-perceptron/python/perceptron.py
-
-# The site
-cd site && npm install && npm run dev
 ```
-
-See [`docs/`](docs/) for the roadmap, curriculum, and per-area conventions.
