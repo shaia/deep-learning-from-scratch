@@ -1,0 +1,269 @@
+# שאלות סיכום ומבחן למודול 13 (25 נקודות לכל שאלה, ≥ 13 נקודות פתוחות, סעיף אחרון פתוח עם בדיקת גבולות).
+# מזהים ומבנה תואמים במדויק ל-src/content/questions/en/ch13/bagrut.yaml.
+lang: he
+chapter: 13
+questions:
+  # ── שאלה 1: קשב עצמי מנומל והוכחת שונות √d_k (25 נקודות) ──────────────────
+  - id: Q-13-bagrut-1
+    type: bagrut
+    title: >-
+      קשב עצמי מנומל-ממד וייצוב שונות
+    prompt: >-
+      נתבונן בראש קשב עצמי יחיד בממד מפתח/שאילתה $d_k = 64$. נניח שווקטור השאילתה $q \in \mathbb{R}^{64}$ ווקטור המפתח $k \in \mathbb{R}^{64}$ בעלי רכיבים בלתי-תלויים עם $\mathbb{E}[q_c] = \mathbb{E}[k_c] = 0$ ו-$\mathrm{Var}(q_c) = \mathrm{Var}(k_c) = 1$.
+    parts:
+      - label: א
+        type: numeric
+        points: 6
+        objectives: [OBJ-13.1-1]
+        prompt: >-
+          חשבו את סטיית התקן $\sigma_{\mathrm{raw}} = \sqrt{\mathrm{Var}(q \cdot k)}$ של המכפלה הפנימית הלא-מנומלת $q \cdot k$.
+        answer: 8
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          מדויק: $\mathrm{Var}(q \cdot k) = d_k = 64 \implies \sigma_{\mathrm{raw}} = \sqrt{64} = 8$.
+        wrongFeedback: >-
+          זכרו ש-$\mathrm{Var}(q \cdot k) = \sum_{c=1}^{d_k} \mathrm{Var}(q_c)\mathrm{Var}(k_c) = d_k$, ואז קחו שורש ריבועי.
+        commonWrong:
+          - value: 64
+            feedback: >-
+              $64$ היא השונות; סטיית התקן היא $\sqrt{64} = 8$.
+            misconception: MC-sqrt-dk-is-cosmetic
+      - label: ב
+        type: numeric
+        points: 6
+        objectives: [OBJ-13.1-1]
+        prompt: >-
+          כעת נניח שלשורת קשב מנומלת בת $2$ מפתחות יש לוגיטים $[s_1, s_2] = [2.0, 0.0]$ (לאחר חלוקה ב-$\sqrt{d_k}$). חשבו את משקל הקשב $\alpha_1 = \mathrm{softmax}(s)_1$ בדיוק של שלוש ספרות אחרי הנקודה.
+        answer: 0.881
+        unit: ''
+        tolerance: 0.02
+        correctFeedback: >-
+          מדויק: $\alpha_1 = \frac{e^2}{e^2 + 1} = \frac{7.3891}{8.3891} \approx 0.8808$.
+        wrongFeedback: >-
+          חשבו $\alpha_1 = \frac{e^{2.0}}{e^{2.0} + e^{0.0}}$.
+      - label: ג
+        type: open
+        points: 13
+        objectives: [OBJ-13.1-1]
+        prompt: >-
+          הוכיחו שחלוקה ב-$\sqrt{d_k}$ מניבה $\mathrm{Var}(q \cdot k / \sqrt{d_k}) = 1$, הסבירו כיצד השמטת המחלק משפיעה על גרדיאנט ה-softmax $\frac{\partial \alpha_i}{\partial s_j} = \alpha_i(\delta_{ij} - \alpha_j)$ ב-$d_k$ גדול, ונתחו את הגבול $d_k \to \infty$ עם ובלי נרמול.
+        solution:
+          - kind: law
+            text: >-
+              מאי-תלות הרכיבים ומכך שהממוצע $0$ והשונות $1$, מתקיים $\mathrm{Var}(q_c k_c) = \mathbb{E}[q_c^2]\mathbb{E}[k_c^2] = 1$, ולכן $\mathrm{Var}(q \cdot k) = \sum_{c=1}^{d_k} 1 = d_k$.
+          - kind: manipulation
+            text: >-
+              נרמול ב-$1/\sqrt{d_k}$ נותן $\mathrm{Var}\!\left(\frac{q \cdot k}{\sqrt{d_k}}\right) = \frac{1}{(\sqrt{d_k})^2}\,\mathrm{Var}(q \cdot k) = \frac{d_k}{d_k} = 1$.
+          - kind: formula
+            text: >-
+              היעקוביאן של softmax הוא $\frac{\partial \alpha_i}{\partial s_j} = \alpha_i(\delta_{ij} - \alpha_j)$. ללא נרמול, הלוגיטים גדלים כ-$O(\sqrt{d_k})$ ודוחפים את $\alpha$ לווקטור חד-חם שבו $\alpha_i(1 - \alpha_i) \approx 0$ והגרדיאנטים נעלמים.
+          - kind: limit
+            text: >-
+              בדיקת גבולות: כאשר $d_k \to \infty$ ללא נרמול, פערי הלוגיטים מתבדרים כ-$\sqrt{d_k} \to \infty$, ו-softmax מתנוון ל-argmax קשיח לא-גזיר עם גרדיאנט אפס; עם חלוקה ב-$\sqrt{d_k}$, שונות הלוגיט נשארת $1$ לכל $d_k$.
+          - kind: result
+            text: >-
+              חלוקה ב-$\sqrt{d_k}$ שומרת על $\mathrm{Var}(q \cdot k / \sqrt{d_k}) = 1$ ועל גרדיאנטים בריאים ב-softmax לכל רוחב ראש $d_k$.
+        rubric:
+          - text: >-
+              מוכיח באופן נקי ש-$\mathrm{Var}(q \cdot k / \sqrt{d_k}) = 1$ מאי-תלות ותכונת השונות.
+            weight: 2
+          - text: >-
+              מקשר בין לוגיטים גדולים לרוויית softmax ולהיעלמות היעקוביאן $\alpha_i(\delta_{ij} - \alpha_j)$.
+            weight: 2
+          - text: >-
+              מנתח את הגבול $d_k \to \infty$ עם ובלי נרמול.
+
+  # ── שאלה 2: קשב רב-ראשים ותקציב פרמטרים/FLOPs (25 נקודות) ─────────────────
+  - id: Q-13-bagrut-2
+    type: bagrut
+    title: >-
+      ממדים, פרמטרים ותקציב FFN בקשב רב-ראשים
+    prompt: >-
+      בלוק מקודד של טרנספורמר משתמש ברוחב $d_{\mathrm{model}} = 512$, ב-$h = 8$ ראשי קשב ($d_k = d_v = d_{\mathrm{model}}/h$) וברשת FFN לפי מיקום ברוחב פנימי $d_{\mathrm{ff}} = 4\, d_{\mathrm{model}} = 2048$. הזניחו וקטורי הטיה לכל אורך השאלה.
+    parts:
+      - label: א
+        type: numeric
+        points: 6
+        objectives: [OBJ-13.1-2]
+        prompt: >-
+          חשבו את סך הפרמטרים בתת-שכבת הקשב רב-הראשים ($W^Q, W^K, W^V, W^O$) במיליונים (בדיוק של שלוש ספרות אחרי הנקודה).
+        answer: 1.049
+        unit: 'M'
+        tolerance: 0.02
+        correctFeedback: >-
+          מדויק: $4 \times 512^2 = 1\,048\,576 \approx 1.049\text{M}$ פרמטרים.
+        wrongFeedback: >-
+          השתמשו ב-$P_{\mathrm{MHA}} = h \cdot 3\, d_{\mathrm{model}} (d_{\mathrm{model}}/h) + d_{\mathrm{model}}^2 = 4\, d_{\mathrm{model}}^2$.
+      - label: ב
+        type: numeric
+        points: 6
+        objectives: [OBJ-13.1-2]
+        prompt: >-
+          חשבו את סך הפרמטרים ברשת ה-FFN לפי מיקום ($W_1 \in \mathbb{R}^{512 \times 2048}$ ו-$W_2 \in \mathbb{R}^{2048 \times 512}$) במיליונים (בדיוק של שלוש ספרות אחרי הנקודה).
+        answer: 2.097
+        unit: 'M'
+        tolerance: 0.02
+        correctFeedback: >-
+          מדויק: $2 \times 512 \times 2048 = 8 \times 512^2 = 2\,097\,152 \approx 2.097\text{M}$ פרמטרים (פי שניים מ-MHA!).
+        wrongFeedback: >-
+          ספרו גם את $W_1$ ($512 \times 2048$) וגם את $W_2$ ($2048 \times 512$), סך הכל $8\, d_{\mathrm{model}}^2$.
+      - label: ג
+        type: open
+        points: 13
+        objectives: [OBJ-13.1-2]
+        prompt: >-
+          הראו אלגברית שפיצול הרוחב $d_{\mathrm{model}}$ אל $h$ ראשים ברוחב $d_k = d_{\mathrm{model}}/h$ משאיר גם את מספר הפרמטרים וגם את פעולות $Q K^{\top}$ ללא שינוי לעומת $h = 1$, הסבירו את היתרון הייצוגי של ריבוי ראשים, והעריכו את הגבולות הקיצוניים $h = 1$ ו-$h = d_{\mathrm{model}}$.
+        solution:
+          - kind: manipulation
+            text: >-
+              פרמטרים: $h \cdot 3\, d_{\mathrm{model}} \frac{d_{\mathrm{model}}}{h} + d_{\mathrm{model}}^2 = 4\, d_{\mathrm{model}}^2$. פעולות כפל-חיבור ב-$Q K^{\top}$: $h \cdot \left(n^2 \cdot \frac{d_{\mathrm{model}}}{h}\right) = n^2 d_{\mathrm{model}}$. שניהם אינם תלויים ב-$h$.
+          - kind: law
+            text: >-
+              יתרון ייצוגי: כל ראש לומד תת-מרחב הטלה נפרד $(W_r^Q, W_r^K, W_r^V)$ ומפת קשב נפרדת בגודל $n \times n$, וכך תחביר, ליבת-אזכור וקרבה מקומית מיוצגים בו-זמנית מבלי להתערבב לממוצע אחד.
+          - kind: limit
+            text: >-
+              בדיקת גבולות: ב-$h = 1$, כל אסימון מקבל התפלגות קשב אחת ממוזגת בלבד; בקצה הנגדי $h = d_{\mathrm{model}}$ ($d_k = 1$), כל ראש משווה סקלרים חד-ממדיים בלבד ומאבד כושר הבעה כיווני בתת-מרחבים.
+          - kind: result
+            text: >-
+              פיצול רב-ראשים עם $d_k = d_{\mathrm{model}}/h$ שומר על $4\, d_{\mathrm{model}}^2$ פרמטרים ו-$O(n^2 d_{\mathrm{model}})$ FLOPs תוך פתיחת $h$ תת-מרחבי קשב מתמחים.
+        rubric:
+          - text: >-
+              מוכיח שהגורם $h$ מצטמצם גם בפרמטרים ($4\,d_{\mathrm{model}}^2$) וגם ב-FLOPs של $Q K^{\top}$ ($n^2 d_{\mathrm{model}}$).
+            weight: 2
+          - text: >-
+              מסביר בבהירות התמחות של תת-מרחבים מקבילים.
+            weight: 2
+          - text: >-
+              מנתח את שני הגבולות $h = 1$ ו-$h = d_{\mathrm{model}}$.
+
+  # ── שאלה 3: קידודי מיקום ומסכה סיבתית (25 נקודות) ─────────────────────────
+  - id: Q-13-bagrut-3
+    type: bagrut
+    title: >-
+      שוויון לתמורה, קידודי מיקום סינוסואידליים ומיסוך סיבתי
+    prompt: >-
+      נתבונן במפענח טרנספורמר ברוחב $d_{\mathrm{model}} = 64$ הרץ על רצף באורך $n = 8$ אסימונים.
+    parts:
+      - label: א
+        type: numeric
+        points: 6
+        objectives: [OBJ-13.1-3]
+        prompt: >-
+          חשבו את הנורמה האוקלידית בריבוע המדויקת $\|\mathrm{PE}(\mathrm{pos})\|_2^2$ של וקטור קידוד המיקום הסינוסואידלי של ווסוואני ועמיתיו במיקום $\mathrm{pos} = 5$.
+        answer: 32
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          מדויק: $d_{\mathrm{model}}/2 = 64 / 2 = 32$ כי כל זוג $(\sin, \cos)$ מקיים $\sin^2 + \cos^2 = 1$.
+        wrongFeedback: >-
+          סכמו $\sin^2(\omega_i \mathrm{pos}) + \cos^2(\omega_i \mathrm{pos}) = 1$ על פני כל $d_{\mathrm{model}}/2 = 32$ הזוגות.
+      - label: ב
+        type: numeric
+        points: 6
+        objectives: [OBJ-13.1-4]
+        prompt: >-
+          כמה תאים מעל האלכסון הראשי ($j > i$) במטריצת הקשב בגודל $8 \times 8$ של המפענח מקבלים $-\infty$ מהמסכה הסיבתית?
+        answer: 28
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          מדויק: $\frac{n(n - 1)}{2} = \frac{8 \times 7}{2} = 28$ תאי עתיד ממוסכים.
+        wrongFeedback: >-
+          ספרו תאים עם $j > i$: $\frac{n(n - 1)}{2}$.
+        commonWrong:
+          - value: 36
+            feedback: >-
+              $36 = \frac{8 \times 9}{2}$ סופר את האלכסון והמשולש התחתון הגלויים; $28$ תאים נמצאים ממש מעל האלכסון.
+            misconception: MC-causal-mask-zeroes-after-softmax
+      - label: ג
+        type: open
+        points: 13
+        objectives: [OBJ-13.1-3, OBJ-13.1-4]
+        prompt: >-
+          הוכיחו שקשב עצמי טהור ללא מסכה וללא קידודי מיקום הוא שווה-תמורה ($f(P X) = P f(X)$ לכל מטריצת תמורה $P$), הסבירו מדוע הוספת $-\infty$ (ולא $0$) לפני softmax אוכפת סיבתיות ללא דליפה, והעריכו את הגבול של הסרת קידודי מיקום במקודד לא-ממוסך מול מפענח סיבתי.
+        solution:
+          - kind: manipulation
+            text: >-
+              החלפת $X \mapsto P X$ מעתיקה $Q \mapsto P Q$, $K \mapsto P K$, $V \mapsto P V$. לכן $(P Q)(P K)^{\top} = P(Q K^{\top})P^{\top}$. מאחר ש-$\mathrm{softmax}$ שורה-שורה מתחלף עם תמורות שורות ועמודות, $\mathrm{softmax}(P S P^{\top})(P V) = P\,\mathrm{softmax}(S)\,P^{\top} P V = P\,\mathrm{softmax}(S) V$ (מהזהות $P^{\top} P = I$).
+          - kind: law
+            text: >-
+              במפענח סיבתי, הוספת $-\infty$ ל-$j > i$ לפני softmax נותנת $\exp(-\infty) = 0$ זהותית ומנרמלת את $j \le i$ לסכום $1$, בעוד הצבת $0$ בלוגיטים נותנת $\exp(0) = 1 > 0$ ומדליפה אסימוני עתיד!
+          - kind: limit
+            text: >-
+              בדיקת גבולות: בהיעדר קידודי מיקום, מקודד לא-ממוסך הוא שווה-תמורה לחלוטין ועיוור לגמרי לסדר; במפענח סיבתי, המסכה המשולשת עצמה שוברת חלקית את סימטריית התמורה (מיקום $i$ רואה בדיוק $i + 1$ מפתחות), אך PE/RoPE מפורש מספק אות מרחק יחסי חד בהרבה.
+          - kind: result
+            text: >-
+              קשב עצמי טהור מקיים $f(P X) = P f(X)$; קידוד מיקום סינוסואידלי מזריק סדר נקי ומיסוך $-\infty$ מונע דליפת עתיד.
+        rubric:
+          - text: >-
+              מציג הוכחה אלגברית מלאה של $f(P X) = P f(X)$ באמצעות $P^{\top} P = I$.
+            weight: 2
+          - text: >-
+              מבחין בבהירות בין $\exp(-\infty) = 0$ לבין $\exp(0) = 1$.
+            weight: 2
+          - text: >-
+              מבצע השוואת גבול תקינה בין מקודד ללא PE לבין מפענח סיבתי ללא PE.
+
+  # ── שאלה 4: LayerNorm מול BatchNorm ונקודת החצייה של הסיבוכיות (25 נקודות) ─
+  - id: Q-13-bagrut-4
+    type: bagrut
+    title: >-
+      נרמול שכבה ונקודת החצייה בסיבוכיות בין קשב עצמי ל-RNN
+    prompt: >-
+      שכבת טרנספורמר ברוחב $d = 1024$ מעבדת רצף באורך $n$. השוו את הסיבוכיות המובילה שלה $O(n^2 d)$ לזו של RNN ($O(n d^2)$), ובחנו את נרמול השכבה על פרוסת אסימון בת $4$ ממדים $x = [1, 3, 5, 7]$.
+    parts:
+      - label: א
+        type: numeric
+        points: 6
+        objectives: [OBJ-13.1-4]
+        prompt: >-
+          עבור $x = [1, 3, 5, 7]$ עם $\gamma = \mathbf{1}$, $\beta = \mathbf{0}$ ו-$\varepsilon = 0$, חשבו את הקואורדינטה המנורמלת הגדולה ביותר $\max_c \mathrm{LayerNorm}(x)_c$ (בדיוק של שלוש ספרות אחרי הנקודה).
+        answer: 1.342
+        unit: ''
+        tolerance: 0.02
+        correctFeedback: >-
+          מדויק: $\mu = 4$, $\sigma^2 = 5$, ולכן $\hat{x}_4 = (7 - 4)/\sqrt{5} \approx 1.3416$.
+        wrongFeedback: >-
+          חשבו $\mu = 4$ ו-$\sigma = \sqrt{\frac{9+1+1+9}{4}} = \sqrt{5}$, ואז חלקו את $7 - 4$ ב-$\sqrt{5}$.
+      - label: ב
+        type: numeric
+        points: 6
+        objectives: [OBJ-13.1-5]
+        prompt: >-
+          באיזה אורך רצף חצייה מדויק $n^*$ משתוות ספירות הפעולות המובילות $n^2 d$ (קשב עצמי) ו-$n d^2$ (RNN) עבור $d = 1024$?
+        answer: 1024
+        unit: 'אסימונים'
+        tolerance: 0.01
+        correctFeedback: >-
+          מדויק: $n^2 d = n d^2 \implies n^* = d = 1024$ אסימונים.
+        wrongFeedback: >-
+          השוו $n^2 d = n d^2$ ופתרו עבור $n$.
+      - label: ג
+        type: open
+        points: 13
+        objectives: [OBJ-13.1-4, OBJ-13.1-5]
+        prompt: >-
+          השוו בין קשב עצמי ל-RNN מבחינת (1) אורך נתיב מרבי, (2) עומק אימון סדרתי ו-(3) התאמת LayerNorm מול BatchNorm לרצפים באורך משתנה, ונתחו את שני הגבולות האסימפטוטיים $n \ll d$ ו-$n \gg d$.
+        solution:
+          - kind: law
+            text: >-
+              קשב עצמי משיג אורך נתיב מרבי $O(1)$ ו-$O(1)$ פעולות אימון סדרתיות לעומת אורך נתיב $O(n)$ ו-$O(n)$ צעדים סדרתיים ב-RNN, ובכך מבטל צווארי בקבוק סדרתיים ודעיכת גרדיאנטים ארוכת-טווח.
+          - kind: manipulation
+            text: >-
+              LayerNorm מנרמל כל אסימון בנפרד לאורך $d_{\mathrm{model}}$ המאפיינים שלו (ללא צימוד באצווה, ללא עיוותי ריפוד, התנהגות זהה בגודל אצווה $1$ בהסקה), בניגוד ל-BatchNorm שממצע על פני דוגמאות שונות.
+          - kind: limit
+            text: >-
+              בדיקת גבולות על $\frac{n^2 d}{n d^2} = \frac{n}{d}$: כאשר $n/d \to 0$ (הקשרים קצרים/בינוניים), קשב עצמי מנצח גם ב-FLOPs וגם במקביליות $O(1)$; כאשר $n/d \to \infty$ (הקשרים ארוכים מאוד), העלות הריבועית $O(n^2 d)$ וזיכרון מטריצת הקשב $O(n^2)$ שולטים, מה שמניע FlashAttention וארכיטקטורות תת-ריבועיות.
+          - kind: result
+            text: >-
+              קשב עצמי ממיר סקאלה ריבועית באורך $O(n^2 d)$ תמורת אורך נתיב $O(1)$ ועומק מקבילי $O(1)$, בשילוב LayerNorm בלתי-תלוי באצווה.
+        rubric:
+          - text: >-
+              משווה במדויק בין אורך נתיב ועומק סדרתי $O(1)$ מול $O(n)$.
+            weight: 2
+          - text: >-
+              מבחין בבהירות בין LayerNorm לפי אסימון לבין BatchNorm לפי אצווה.
+            weight: 2
+          - text: >-
+              מנתח במדויק את שני הגבולות $n \ll d$ ו-$n \gg d$.
