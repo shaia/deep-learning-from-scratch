@@ -1,0 +1,47 @@
+---
+lang: he
+chapter: 10
+title: 'מודול 10 בעמוד אחד: מנגנון הקשב (בהדנאו ולואונג)'
+---
+
+## הרעיון הגדול
+
+**מנגנון הקשב (Attention)** (בהדנאו, צ'ו ובנג'יו 2014; לואונג ועמיתיו 2015) שובר את צוואר הבקבוק של הוקטור הקבוע ב-Seq2Seq באמצעות שמירת **כל $T$ ייצוגי המקודד הדו-כיווני** $\{h_1, \dots, h_T\}$ וחישוב **וקטור הקשר דינמי** רענן $c_i = \sum_{j=1}^T \alpha_{ij} h_j$ בכל צעד יעד $i$. מאחר שמשקלי ה-softmax $\alpha_{ij}$ גזירים בצורה חלקה וניגשים לכל מילת מקור בקפיצה ישירה אחת, הקשב מטפל במשפטים ארוכים ובהיפוכי סדר מילים בקלות — והופך למנוע הליבה של רשתות מצביע (מודול 11) ושל הטרנספורמר (מודול 13).
+
+## מה חייבים לזכור
+
+<Formula tex="e_{ij} = a\!\big(s_{i-1},\, h_j\big), \qquad \alpha_{ij} = \frac{\exp(e_{ij} / \tau)}{\sum_{k=1}^{T} \exp(e_{ik} / \tau)}, \qquad c_i = \sum_{j=1}^{T} \alpha_{ij}\, h_j" label="קשב רך בשלושה שלבים: ציון, משקלי softmax ווקטור הקשר" />
+
+<Formula tex="e_{ij}^{\mathrm{add}} = v_a^{\top}\tanh\!\big(W_a s_{i-1} + U_a h_j\big), \qquad e_{ij}^{\mathrm{dot}} = s_i^{\top} h_j, \qquad e_{ij}^{\mathrm{gen}} = s_i^{\top} W_a h_j" label="מנקד חיבורי של בהדנאו מול מנקד מכפלה פנימית ובילינארי של לואונג" />
+
+<Formula tex="\frac{\partial \mathcal{L}}{\partial h_j} = \alpha_{ij}\,\frac{\partial \mathcal{L}}{\partial c_i}, \qquad \frac{\partial \mathcal{L}}{\partial e_{ij}} = \alpha_{ij}\!\left(g_{\alpha,j} - \sum_{k=1}^{T} \alpha_{ik}\, g_{\alpha,k}\right), \qquad g_{\alpha,j} = h_j^{\top}\frac{\partial \mathcal{L}}{\partial c_i}" label="המעבר לאחור המדויק דרך קשב רך" />
+
+<Formula tex="h_j = \begin{bmatrix}\overrightarrow{h}_j \\ \overleftarrow{h}_j\end{bmatrix} \in \mathbb{R}^{2H}" label="ייצוג מקודד דו-כיווני במיקום מקור j" />
+
+- **גשר זיכרון דינמי בגודל $O(T d)$:** שמירת כל $T$ הייצוגים במקום רק $h_T$ מבטלת את ירידת ה-BLEU במשפטים ארוכים. ראו <LessonLink id="10.1" anchor="breaking-bottleneck">שבירת צוואר הבקבוק</LessonLink>.
+- **גבולות הטמפרטורה:** $\tau \to 0^+$ מחדד קשב רך אל $\arg\max$ קשיח ($H \to 0$); $\tau \to \infty$ משטח משקלים לממוצע אחיד $1/T$ ($H \to \ln T$). ראו <LessonLink id="10.1" anchor="three-step-attention">קשב רך בשלושה שלבים</LessonLink>.
+- **עלות יישור ריבועית:** ניקוד כל זוג יעד–מקור דורש $O(T T^\prime)$ אנרגיות יישור ו-$O(T T^\prime d)$ פעולות חישוב. ראו <LessonLink id="10.1" anchor="scorers-and-cost">מנקדים ועלות</LessonLink>.
+
+## טעויות נפוצות
+
+- **„לקשב עדיין יש צוואר בקבוק כי $c_i \in \mathbb{R}^d$.”** לא נכון: בכל צעד $i$ מורכב $c_i$ *שונה* מתוך כל $T$ הייצוגים השמורים (קיבולת $O(T d)$). ראו <LessonLink id="10.1" anchor="breaking-bottleneck">שבירת צוואר הבקבוק</LessonLink>.
+- **„השתמשו בציונים הגולמיים $e_{ij}$ ישירות בלי softmax.”** אנרגיות גולמיות עלולות להיות שליליות ולא חסומות; softmax מבטיח $\alpha_{ij} > 0$ ו-$\sum_j \alpha_{ij} = 1$. ראו <LessonLink id="10.1" anchor="three-step-attention">קשב רך בשלושה שלבים</LessonLink>.
+- **„קשב קשיח מתאמן ישירות בפיעפוע לאחור רגיל.”** לא נכון: ל-$\arg\max$/דגימה בדידה יש נגזרת אפס כמעט בכל מקום והם דורשים REINFORCE. ראו <LessonLink id="10.1" anchor="soft-vs-hard">קשב רך מול קשיח</LessonLink>.
+- **„קשב נכשל בהיפוכי סדר מילים.”** לא נכון: כל מילת מקור רחוקה קפיצה אחת, ומתקבלים אנטי-אלכסונים חדים כמו *European Economic Area* $\leftrightarrow$ *zone économique européenne*. ראו <LessonLink id="10.1" anchor="alignment-reordering">יישור ושינוי סדר</LessonLink>.
+- **„משקל גבוה $\alpha_{ij}$ הוא הסבר סיבתי מובטח.”** לא נכון: ערבוב דו-כיווני ב-$h_j$ ומצב המפענח $s_{i-1}$ פירושם ש-$\alpha_{ij}$ מראה ניתוב, לא הוכחה סיבתית מוחלטת.
+
+## איך פותרים
+
+1. **חשבו בשלושה שלבים:** (1) ציונים גולמיים $e_{ij}$, (2) חיסור $\max_k e_{ik}$ ו-softmax לקבלת $\alpha_{ij}$ (ודאו $\sum_j \alpha_{ij} = 1$), (3) סכום משוקלל $c_i = \sum_j \alpha_{ij} h_j$.
+2. **גזרו בצורה נקייה:** חשבו $g_{\alpha,j} = h_j^{\top} dc_i$, קו בסיס $b = \sum_k \alpha_{ik} g_{\alpha,k}$, ואז $de_{ij} = \alpha_{ij}(g_{\alpha,j} - b)$ (בדקו ש-$\sum_j de_{ij} = 0$!).
+3. **עקבו אחר ממדים דו-כיווניים:** BiRNN עם $H$ יחידות לכל כיוון מפיק ייצוגים $h_j$ ווקטורי הקשר $c_i$ מממד $2H$.
+4. **ספרו פרמטרים במנקד:** חיבורי של בהדנאו עולה $d_a(d_s + d_h + 1)$; בילינארי של לואונג עולה $d_s d_h$; מכפלה פנימית עולה $0$ (ומחייבת $d_s = d_h$).
+5. **בדקו גבולות:** $\tau \to 0^+$ (חד-חם קשיח, אפס גרדיאנט ציון), $\tau \to \infty$ (ממוצע אחיד $1/T$), ו-$T = 1$ (מתלכד עם Seq2Seq פשוט).
+
+## רשימת בדיקה לפני מבחן
+
+- אני יודע להסביר כיצד שמירת $\{h_1, \dots, h_T\}$ וחישוב $c_i$ בכל צעד שוברים את צוואר הבקבוק של Seq2Seq.
+- אני יודע לבצע ביד את המעבר קדימה בשלושה שלבים ואת המעבר לאחור המדויק ($dh_j, d\alpha_{ij}, de_{ij}$) של קשב רך.
+- אני יודע להשוות בין הקשב החיבורי של בהדנאו למכפלה הפנימית והבילינארי של לואונג במשוואות, במספר פרמטרים ובסיבוכיות $O(T T^\prime)$.
+- אני יודע להסביר מדוע המקודד דו-כיווני ($h_j \in \mathbb{R}^{2H}$) בעוד המפענח חייב להישאר סיבתי.
+- אני יודע לפרש מפות חום לא-מונוטוניות, לחשב אנטרופיית קשב $H(\alpha_i)$, להבחין בין קשב רך לקשיח ולהסביר מדוע $\alpha_{ij}$ אינו הסבר סיבתי אוטומטי.
