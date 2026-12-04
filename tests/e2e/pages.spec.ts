@@ -24,6 +24,7 @@ const PAGES = [
   'practice/ch12/', 'test/ch12/', 'summary/ch12/', 'workbook/12-1/',
   'practice/ch13/', 'test/ch13/', 'summary/ch13/', 'workbook/13-1/',
   'practice/ch14/', 'test/ch14/', 'summary/ch14/', 'workbook/14-1/',
+  'practice/ch15/', 'test/ch15/', 'summary/ch15/', 'workbook/15-1/',
   'me/', 'formulas/', 'glossary/', 'search/',
 ];
 

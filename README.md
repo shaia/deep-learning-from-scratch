@@ -34,7 +34,8 @@ The curriculum follows **Ilya Sutskever's reading list** with the 1943–2006 pr
 | 12 Order Matters: Seq2Seq for Sets | 12.1 | planned | **done** |
 | 13 The Transformer | 13.1 | planned | **done** |
 | 14 Scaling Laws | 14.1 | planned | **done** |
-| 15–16 GPipe → VAE/VLAE | 15.1–16.1 | planned | planned |
+| 15 GPipe & Pipeline Parallelism | 15.1 | planned | **done** |
+| 16 VAE → Variational Lossy Autoencoder | 16.1 | planned | planned |
 
 ## Repository layout
 
