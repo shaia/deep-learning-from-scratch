@@ -1,0 +1,46 @@
+---
+lang: en
+chapter: 13
+title: 'Module 13 in one page: The Transformer'
+---
+
+## The big idea
+
+The **Transformer** (Vaswani et al., 2017) discards recurrence and convolution completely, replacing them with stacked **scaled dot-product multi-head self-attention**, position-wise feed-forward layers, residual connections, Layer Normalization, and positional encodings. Every token communicates directly with every other token in $O(1)$ path length and $O(1)$ sequential training operations, unlocking GPU parallelism at unprecedented scale.
+
+## What to remember
+
+<Formula tex="\mathrm{Attention}(Q, K, V) = \mathrm{softmax}\!\left(\frac{Q K^{\top}}{\sqrt{d_k}} + M\right) V" label="Scaled dot-product self-attention with optional causal mask M" />
+
+<Formula tex="\mathrm{MultiHead}(Q, K, V) = \mathrm{Concat}(\mathrm{head}_1, \dots, \mathrm{head}_h)\, W^O, \qquad d_k = \frac{d_{\mathrm{model}}}{h}" label="Multi-head subspace splitting at constant total width" />
+
+<Formula tex="\mathrm{PE}(\mathrm{pos}, 2i) = \sin\!\left(\frac{\mathrm{pos}}{10000^{2i / d_{\mathrm{model}}}}\right), \qquad \mathrm{PE}(\mathrm{pos}, 2i + 1) = \cos\!\left(\frac{\mathrm{pos}}{10000^{2i / d_{\mathrm{model}}}}\right)" label="Sinusoidal positional encodings injecting absolute and relative order" />
+
+<Formula tex="\mathrm{LayerNorm}(x) = \gamma \odot \frac{x - \mu}{\sqrt{\sigma^2 + \varepsilon}} + \beta" label="Per-token Layer Normalization across d_model features" />
+
+- **$\mathbf{1/\sqrt{d_k}}$ variance proof:** For unit-variance coordinates, $\mathrm{Var}(q \cdot k) = d_k$; dividing by $\sqrt{d_k}$ restores unit variance and stops softmax saturation. See <LessonLink id="13.1" anchor="scaled-dot-product-math">scaled dot-product math</LessonLink>.
+- **Multi-head accounting:** $h$ heads of width $d_k = d_{\mathrm{model}} / h$ cost the same $4\,d_{\mathrm{model}}^2$ projection weights and $O(n^2 d_{\mathrm{model}})$ FLOPs as one full-width head. See <LessonLink id="13.1" anchor="multi-head-math">multi-head attention</LessonLink>.
+- **Causal masking:** Add $-\infty$ to upper-triangular logits $j > i$ *before* softmax so future weights are exactly $0$. See <LessonLink id="13.1" anchor="causal-mask-and-layernorm">causal mask and LayerNorm</LessonLink>.
+- **Complexity crossover:** Self-attention costs $O(n^2 d)$ vs RNN $O(n d^2)$, crossing over at $n = d$, while keeping $O(1)$ path length and $O(1)$ sequential depth. See <LessonLink id="13.1" anchor="complexity-and-parallelism">complexity comparison</LessonLink>.
+
+## Common mistakes
+
+- **"Self-attention knows word order automatically without positional encodings."** False: unmasked self-attention is strictly permutation-equivariant until positional encodings break symmetry. See <LessonLink id="13.1" anchor="positional-encoding-math">positional encoding</LessonLink>.
+- **"Set masked logits to $0$ before softmax to block future tokens."** False: $\exp(0) = 1 > 0$ leaks future tokens! Always add $-\infty$ before softmax. See <LessonLink id="13.1" anchor="causal-mask-and-layernorm">causal mask</LessonLink>.
+- **"LayerNorm averages across the mini-batch like BatchNorm."** False: LayerNorm normalizes *one token across its $d_{\mathrm{model}}$ features* — never across sentences in the batch. See <LessonLink id="13.1" anchor="causal-mask-and-layernorm">LayerNorm</LessonLink>.
+- **"Self-attention is always cheaper than an RNN."** False: it is quadratic in $n$ ($O(n^2 d)$) and overtakes an RNN in FLOPs whenever $n > d$. See <LessonLink id="13.1" anchor="complexity-and-parallelism">complexity comparison</LessonLink>.
+
+## How to solve
+
+1. **Scaling & softmax questions:** Check $\mathrm{Var}(q \cdot k) = d_k$, divide logits by $\sqrt{d_k}$, apply causal $-\infty$ mask if autoregressive, then compute $\mathrm{softmax}$ row by row.
+2. **Dimension & parameter accounting:** Compute $d_k = d_{\mathrm{model}}/h$, MHA weights $= 4\, d_{\mathrm{model}}^2$, FFN weights $= 2\, d_{\mathrm{model}}\, d_{\mathrm{ff}} = 8\, d_{\mathrm{model}}^2$, and masked count $= n(n-1)/2$.
+3. **Positional encoding checks:** Verify $\|\mathrm{PE}(\mathrm{pos})\|_2^2 = d_{\mathrm{model}}/2$ and $\mathrm{PE}(\mathrm{pos})\cdot\mathrm{PE}(\mathrm{pos}+k) = \sum_i \cos(\omega_i k)$.
+4. **Complexity questions:** Compare $n^2 d$ against $n d^2$ (ratio $n/d$), path lengths ($1$ vs $n$), and sequential steps ($1$ vs $n$).
+
+## Checklist before an exam
+
+- Can you derive $\mathrm{Var}(q \cdot k / \sqrt{d_k}) = 1$ in two lines and explain softmax gradient saturation?
+- Can you compute $d_k$, MHA parameters ($4 d_{\mathrm{model}}^2$), and FFN parameters ($8 d_{\mathrm{model}}^2$)?
+- Can you prove pure unmasked self-attention is permutation-equivariant and explain how sinusoidal PE encodes relative shifts?
+- Can you explain why $-\infty$ before softmax (not $0$) enforces causality and why LayerNorm beats BatchNorm in Transformers?
+- Can you state Vaswani et al.’s Table 1 comparison ($O(n^2 d)$, $O(1)$ seq ops, $O(1)$ path length) and find the $n = d$ crossover?

@@ -1,0 +1,95 @@
+# Module 13 misconception register — English and Hebrew side by side.
+- id: MC-transformer-no-position-needed
+  title:
+    en: Thinking self-attention automatically knows word order without positional encodings
+    he: המחשבה שקשב עצמי יודע אוטומטית את סדר המילים ללא קידודי מיקום
+  belief:
+    en: Because tokens are stored in a matrix X row by row, matrix multiplication Q K^⊤ automatically preserves word order even without positional encodings.
+    he: מאחר שהאסימונים מאוחסנים במטריצה ⁦X⁩ שורה אחר שורה, כפל המטריצות ⁦Q K^⊤⁩ שומר אוטומטית על סדר המילים גם ללא קידודי מיקום.
+  truth:
+    en: >-
+      Pure unmasked self-attention computes dot products between all token pairs identically regardless of index: permuting the input rows permutes the output rows identically (permutation equivariance). Without positional encodings, “dog bit man” and “man bit dog” are indistinguishable to an unmasked encoder.
+    he: >-
+      קשב עצמי טהור ולא-ממוסך מחשב מכפלות פנימיות בין כל זוגות האסימונים באופן זהה ללא תלות באינדקס: ערבוב שורות הקלט מערבב בדיוק באותו אופן את שורות הפלט (שוויון לתמורה). ללא קידודי מיקום, "כלב נשך אדם" ו"אדם נשך כלב" בלתי ניתנים להבחנה במקודד לא-ממוסך.
+  remedy:
+    lesson: '13.1'
+    anchor: positional-encoding-math
+    label:
+      en: Permutation equivariance and sinusoidal positional encodings
+      he: שוויון לתמורה וקידודי מיקום סינוסואידליים
+
+- id: MC-sqrt-dk-is-cosmetic
+  title:
+    en: Treating the 1/√d_k factor as an optional hyperparameter rather than variance stabilization
+    he: התייחסות לגורם ⁦1/√d_k⁩ כהיפר-פרמטר שולי ולא כייצוב שונות הכרחי
+  belief:
+    en: Dividing Q K^⊤ by √d_k is just a cosmetic rescaling that leaves softmax behavior and gradient flow basically unchanged.
+    he: חלוקת ⁦Q K^⊤⁩ ב-⁦√d_k⁩ היא רק שינוי קנה מידה קוסמטי שכמעט אינו משפיע על התנהגות ה-⁦softmax⁩ ועל זרימת הגרדיאנטים.
+  truth:
+    en: >-
+      When query and key coordinates have zero mean and unit variance, their dot product sums d_k independent products, so its variance grows linearly as d_k (std √d_k). Without dividing by √d_k, large d_k drives logits to huge magnitudes where softmax saturates into one-hot peaks with vanishing gradients.
+    he: >-
+      כאשר לרכיבי השאילתה והמפתח ממוצע אפס ושונות 1, המכפלה הפנימית סוכמת ⁦d_k⁩ מכפלות בלתי-תלויות ולכן שונותה גדלה לינארית כ-⁦d_k⁩ (סטיית תקן ⁦√d_k⁩). ללא חלוקה ב-⁦√d_k⁩, ערכי ⁦d_k⁩ גדולים דוחפים את הלוגיטים לערכים קיצוניים שבהם ⁦softmax⁩ רווה לשיאים חדים עם גרדיאנטים נעלמים.
+  remedy:
+    lesson: '13.1'
+    anchor: scaled-dot-product-math
+    label:
+      en: Scaled dot-product self-attention and the √d_k proof
+      he: קשב מכפלה פנימית מנומל והוכחת ⁦√d_k⁩
+
+- id: MC-self-attention-linear-cost
+  title:
+    en: Assuming self-attention is cheaper than an RNN for arbitrarily long sequences
+    he: ההנחה שקשב עצמי זול יותר מ-RNN לכל אורך רצף שהוא
+  belief:
+    en: Because Transformers are faster on GPUs, self-attention always uses fewer floating-point operations than an RNN no matter how long the sequence n gets.
+    he: מאחר שטרנספורמרים מהירים יותר על GPUs, קשב עצמי תמיד צורך פחות פעולות חישוב מ-RNN ללא קשר לאורך הרצף ⁦n⁩.
+  truth:
+    en: >-
+      Standard self-attention computes an n×n score matrix, costing O(n² d) time and O(n²) memory per layer, whereas an RNN costs O(n d²) time. Self-attention wins in FLOPs when n < d and always wins in O(1) parallel depth, but becomes quadratically more expensive whenever n ≫ d.
+    he: >-
+      קשב עצמי תקני מחשב מטריצת ציונים בגודל ⁦n×n⁩ בעלות זמן ⁦O(n² d)⁩ וזיכרון ⁦O(n²)⁩ לשכבה, בעוד ⁦RNN⁩ עולה ⁦O(n d²)⁩. קשב עצמי זול יותר ב-FLOPs כש-⁦n < d⁩ ותמיד מנצח במקביליות ⁦O(1)⁩, אך הופך יקר בריבוע כאשר ⁦n ≫ d⁩.
+  remedy:
+    lesson: '13.1'
+    anchor: complexity-and-parallelism
+    label:
+      en: Self-attention vs RNNs vs convolutions (complexity & parallelism)
+      he: השוואת סיבוכיות ומקביליות בין קשב עצמי, RNN וקונבולוציה
+
+- id: MC-causal-mask-zeroes-after-softmax
+  title:
+    en: Zeroing upper-triangular entries with 0 before softmax (or masking after softmax without renormalizing)
+    he: איפוס תאי העתיד ב-0 לפני softmax (או מיסוך אחרי softmax ללא נרמול מחדש)
+  belief:
+    en: To prevent a decoder from seeing future tokens j > i, you simply overwrite those entries in the score matrix with 0 before softmax.
+    he: כדי למנוע ממפענח לראות אסימוני עתיד ⁦j > i⁩, פשוט מציבים ⁦0⁩ בתאים אלה במטריצת הציונים לפני ⁦softmax⁩.
+  truth:
+    en: >-
+      Setting a logit to 0 yields exp(0) = 1 > 0, which still leaks huge probability mass from future tokens! You must add −∞ to future logits BEFORE softmax so exp(−∞) = 0 and the remaining past weights automatically sum to 1.
+    he: >-
+      הצבת ⁦0⁩ בלוגיט נותנת ⁦exp(0) = 1 > 0⁩, שעדיין מדליפה מסת הסתברות גדולה מאסימוני עתיד! חובה להוסיף ⁦−∞⁩ ללוגיטים העתידיים לפני ⁦softmax⁩ כדי ש-⁦exp(−∞) = 0⁩ ומשקלי העבר הנותרים יסתכמו אוטומטית ל-1.
+  remedy:
+    lesson: '13.1'
+    anchor: causal-mask-and-layernorm
+    label:
+      en: Causal masking (−∞ before softmax) and Layer Normalization
+      he: מיסוך סיבתי (⁦−∞⁩ לפני softmax) ונרמול שכבה
+
+- id: MC-layernorm-averages-across-batch
+  title:
+    en: Confusing Layer Normalization with Batch Normalization
+    he: בלבול בין נרמול שכבה (LayerNorm) לבין נרמול אצווה (BatchNorm)
+  belief:
+    en: Layer Normalization averages activations across all examples in the mini-batch and tracks running mean/variance statistics for inference, just like BatchNorm.
+    he: נרמול שכבה ממצע אקטיבציות על פני כל הדוגמאות באצווה ושומר סטטיסטיקות ממוצע/שונות רצות להסקה, בדיוק כמו נרמול אצווה.
+  truth:
+    en: >-
+      BatchNorm averages across different examples in the mini-batch (requiring running statistics at test time and breaking at batch size 1). LayerNorm averages across the d_model features of a single token independently, so training and inference use the exact same computation at any batch size or sequence length.
+    he: >-
+      נרמול אצווה ממצע על פני דוגמאות שונות באצווה (מחייב סטטיסטיקות רצות בהסקה ונשבר בגודל אצווה 1). נרמול שכבה ממצע על פני ⁦d_model⁩ המאפיינים של אסימון יחיד בנפרד, כך שהאימון וההסקה מבצעים בדיוק אותו חישוב בכל גודל אצווה או אורך רצף.
+  remedy:
+    lesson: '13.1'
+    anchor: causal-mask-and-layernorm
+    label:
+      en: Causal masking (−∞ before softmax) and Layer Normalization
+      he: מיסוך סיבתי (⁦−∞⁩ לפני softmax) ונרמול שכבה

@@ -688,7 +688,57 @@ export const chapters: Chapter[] = [
       },
     ],
   },
-  planned(13, 'transformers', 'The Transformer', 'הטרנספורמר'),
+  {
+    n: 13,
+    part: 'transformers',
+    title: { en: 'The Transformer', he: 'הטרנספורמר' },
+    lessons: [
+      {
+        id: '13.1',
+        title: {
+          en: 'The Transformer: scaled dot-product self-attention, multi-head projections, and positional encoding',
+          he: 'הטרנספורמר: קשב עצמי מנומל-ממד, ריבוי ראשים וקידוד מיקום',
+        },
+        objectives: [
+          {
+            id: 'OBJ-13.1-1',
+            text: {
+              en: 'Write Vaswani et al.’s (2017) scaled dot-product self-attention Attention(Q,K,V) = softmax(Q K^⊤ / √d_k) V and prove why dividing by √d_k prevents dot-product variance from growing as d_k and saturating softmax.',
+              he: `לכתוב את קשב המכפלה הפנימית המנומל של ווסוואני ועמיתיו (2017) ${f('Attention(Q,K,V) = softmax(Q K^⊤ / √d_k) V')} ולהוכיח מדוע החלוקה ב-${f('√d_k')} מונעת מהשונות לצמוח כ-${f('d_k')} ומרוויית ה-${f('softmax')}.`,
+            },
+          },
+          {
+            id: 'OBJ-13.1-2',
+            text: {
+              en: 'Explain how Multi-Head Attention projects Q, K, V into h parallel subspaces of dimension d_k = d_model / h, computes attention independently per head, and concatenates outputs at roughly the same compute cost as a single full-width head.',
+              he: `להסביר כיצד קשב רב-ראשים מטיל את ${f('Q, K, V')} אל ${f('h')} תת-מרחבים מקבילים בממד ${f('d_k = d_model / h')}, מחשב קשב בנפרד בכל ראש ומחבר אותם בעלות חישוב דומה לראש יחיד רחב.`,
+            },
+          },
+          {
+            id: 'OBJ-13.1-3',
+            text: {
+              en: 'Explain why pure self-attention is permutation-equivariant and derive how sinusoidal positional encodings PE(pos, 2i) = sin(pos / 10000^(2i/d_model)) inject absolute and relative token order.',
+              he: `להסביר מדוע קשב עצמי טהור הוא שווה-תמורה ולגזור כיצד קידודי מיקום סינוסואידליים ${f('PE(pos, 2i) = sin(pos / 10000^(2i/d_model))')} מזריקים סדר מוחלט ויחסי של אסימונים.`,
+            },
+          },
+          {
+            id: 'OBJ-13.1-4',
+            text: {
+              en: 'Explain the role of the upper-triangular causal mask (−∞ before softmax) in autoregressive decoder self-attention, and contrast Layer Normalization (across features per token) with Batch Normalization (across batch).',
+              he: `להסביר את תפקיד המסכה הסיבתית המשולשת העליונה (${f('−∞')} לפני ${f('softmax')}) בקשב עצמי אוטורגרסיבי במפענח, ולהשוות בין נרמול שכבה (על מאפיינים לכל אסימון) לבין נרמול אצווה.`,
+            },
+          },
+          {
+            id: 'OBJ-13.1-5',
+            text: {
+              en: 'Compare Transformer self-attention against RNNs and convolutions on maximum path length O(1) vs O(n), parallelizability across sequence positions, and O(n² d) vs O(n d²) complexity.',
+              he: `להשוות בין קשב עצמי בטרנספורמר לבין ${f('RNN')} וקונבולוציה מבחינת אורך נתיב מרבי ${f('O(1)')} מול ${f('O(n)')}, מקביליות על פני מיקומים, וסיבוכיות ${f('O(n² d)')} מול ${f('O(n d²)')}.`,
+            },
+          },
+        ],
+      },
+    ],
+  },
   planned(14, 'transformers', 'Scaling Laws', 'חוקי קנה מידה'),
   planned(15, 'transformers', 'GPipe & Pipeline Parallelism', 'GPipe ומקביליות צינור'),
   planned(16, 'generative', 'VAE → Variational Lossy Autoencoder', 'מקודד אוטומטי וריאציוני (VAE → VLAE)'),

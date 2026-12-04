@@ -1,0 +1,269 @@
+# Module 13 review problems (25 points each, ≥ 13 open points, last part open with limit check).
+# Ids and structure match src/content/questions/he/ch13/bagrut.yaml.
+lang: en
+chapter: 13
+questions:
+  # ── Problem 1: Scaled dot-product attention & √d_k variance proof (25 pts) ─
+  - id: Q-13-bagrut-1
+    type: bagrut
+    title: >-
+      Scaled dot-product self-attention and variance stabilization
+    prompt: >-
+      Consider a single self-attention head with key/query dimension $d_k = 64$. Suppose query vector $q \in \mathbb{R}^{64}$ and key vector $k \in \mathbb{R}^{64}$ have independent coordinates with $\mathbb{E}[q_c] = \mathbb{E}[k_c] = 0$ and $\mathrm{Var}(q_c) = \mathrm{Var}(k_c) = 1$.
+    parts:
+      - label: a
+        type: numeric
+        points: 6
+        objectives: [OBJ-13.1-1]
+        prompt: >-
+          Compute the standard deviation $\sigma_{\mathrm{raw}} = \sqrt{\mathrm{Var}(q \cdot k)}$ of the unscaled dot product $q \cdot k$.
+        answer: 8
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $\mathrm{Var}(q \cdot k) = d_k = 64 \implies \sigma_{\mathrm{raw}} = \sqrt{64} = 8$.
+        wrongFeedback: >-
+          Recall $\mathrm{Var}(q \cdot k) = \sum_{c=1}^{d_k} \mathrm{Var}(q_c)\mathrm{Var}(k_c) = d_k$, then take the square root.
+        commonWrong:
+          - value: 64
+            feedback: >-
+              $64$ is the variance; take $\sqrt{64} = 8$ for the standard deviation.
+            misconception: MC-sqrt-dk-is-cosmetic
+      - label: b
+        type: numeric
+        points: 6
+        objectives: [OBJ-13.1-1]
+        prompt: >-
+          Now suppose a $2$-key scaled attention row has logits $[s_1, s_2] = [2.0, 0.0]$ (after dividing by $\sqrt{d_k}$). Compute the attention weight $\alpha_1 = \mathrm{softmax}(s)_1$ to three decimal places.
+        answer: 0.881
+        unit: ''
+        tolerance: 0.02
+        correctFeedback: >-
+          Exact: $\alpha_1 = \frac{e^2}{e^2 + 1} = \frac{7.3891}{8.3891} \approx 0.8808$.
+        wrongFeedback: >-
+          Evaluate $\alpha_1 = \frac{e^{2.0}}{e^{2.0} + e^{0.0}}$.
+      - label: c
+        type: open
+        points: 13
+        objectives: [OBJ-13.1-1]
+        prompt: >-
+          Prove that dividing by $\sqrt{d_k}$ yields $\mathrm{Var}(q \cdot k / \sqrt{d_k}) = 1$, explain how forgetting the divisor affects the softmax gradient $\frac{\partial \alpha_i}{\partial s_j} = \alpha_i(\delta_{ij} - \alpha_j)$ at large $d_k$, and analyze the limit $d_k \to \infty$ with and without scaling.
+        solution:
+          - kind: law
+            text: >-
+              Because coordinates are independent with zero mean and unit variance, $\mathrm{Var}(q_c k_c) = \mathbb{E}[q_c^2]\mathbb{E}[k_c^2] = 1$, so $\mathrm{Var}(q \cdot k) = \sum_{c=1}^{d_k} 1 = d_k$.
+          - kind: manipulation
+            text: >-
+              Scaling by $1/\sqrt{d_k}$ gives $\mathrm{Var}\!\left(\frac{q \cdot k}{\sqrt{d_k}}\right) = \frac{1}{(\sqrt{d_k})^2}\,\mathrm{Var}(q \cdot k) = \frac{d_k}{d_k} = 1$.
+          - kind: formula
+            text: >-
+              The softmax Jacobian is $\frac{\partial \alpha_i}{\partial s_j} = \alpha_i(\delta_{ij} - \alpha_j)$. Without scaling, logit magnitudes grow as $O(\sqrt{d_k})$, pushing $\alpha$ toward a one-hot peak where $\alpha_i(1 - \alpha_i) \approx 0$ and gradients vanish.
+          - kind: limit
+            text: >-
+              Limit check: as $d_k \to \infty$ without scaling, logit gaps diverge as $\sqrt{d_k} \to \infty$, degenerating softmax into a non-differentiable hard argmax with zero gradient; with $1/\sqrt{d_k}$ scaling, logit variance remains fixed at $1$ for every $d_k$.
+          - kind: result
+            text: >-
+              Dividing by $\sqrt{d_k}$ keeps $\mathrm{Var}(q \cdot k / \sqrt{d_k}) = 1$ and preserves healthy softmax gradients across arbitrary head widths $d_k$.
+        rubric:
+          - text: >-
+              Proves $\mathrm{Var}(q \cdot k / \sqrt{d_k}) = 1$ cleanly from independence and variance scaling.
+            weight: 2
+          - text: >-
+              Connects large unscaled logits to softmax saturation and vanishing Jacobian $\alpha_i(\delta_{ij} - \alpha_j)$.
+            weight: 2
+          - text: >-
+              Evaluates the $d_k \to \infty$ limit with and without scaling.
+
+  # ── Problem 2: Multi-Head Attention & Parameter/FLOP Accounting (25 pts) ──
+  - id: Q-13-bagrut-2
+    type: bagrut
+    title: >-
+      Multi-Head Attention dimensions, parameters, and FFN budget
+    prompt: >-
+      A Transformer encoder block uses width $d_{\mathrm{model}} = 512$, $h = 8$ attention heads ($d_k = d_v = d_{\mathrm{model}}/h$), and a position-wise feed-forward network with inner width $d_{\mathrm{ff}} = 4\, d_{\mathrm{model}} = 2048$. Ignore bias vectors throughout.
+    parts:
+      - label: a
+        type: numeric
+        points: 6
+        objectives: [OBJ-13.1-2]
+        prompt: >-
+          Compute the total parameter count of the Multi-Head Attention sub-layer ($W^Q, W^K, W^V, W^O$) in millions (to three decimal places).
+        answer: 1.049
+        unit: 'M'
+        tolerance: 0.02
+        correctFeedback: >-
+          Exact: $4 \times 512^2 = 1\,048\,576 \approx 1.049\text{M}$ parameters.
+        wrongFeedback: >-
+          Use $P_{\mathrm{MHA}} = h \cdot 3\, d_{\mathrm{model}} (d_{\mathrm{model}}/h) + d_{\mathrm{model}}^2 = 4\, d_{\mathrm{model}}^2$.
+      - label: b
+        type: numeric
+        points: 6
+        objectives: [OBJ-13.1-2]
+        prompt: >-
+          Compute the total parameter count of the position-wise FFN ($W_1 \in \mathbb{R}^{512 \times 2048}$ and $W_2 \in \mathbb{R}^{2048 \times 512}$) in millions (to three decimal places).
+        answer: 2.097
+        unit: 'M'
+        tolerance: 0.02
+        correctFeedback: >-
+          Exact: $2 \times 512 \times 2048 = 8 \times 512^2 = 2\,097\,152 \approx 2.097\text{M}$ parameters (twice as large as MHA!).
+        wrongFeedback: >-
+          Count both $W_1$ ($512 \times 2048$) and $W_2$ ($2048 \times 512$), giving $8\, d_{\mathrm{model}}^2$.
+      - label: c
+        type: open
+        points: 13
+        objectives: [OBJ-13.1-2]
+        prompt: >-
+          Show algebraically that splitting width $d_{\mathrm{model}}$ into $h$ heads of width $d_k = d_{\mathrm{model}}/h$ leaves both parameter count and $Q K^{\top}$ FLOPs unchanged compared to $h = 1$, explain the representational advantage of multiple heads, and evaluate the extreme limits $h = 1$ and $h = d_{\mathrm{model}}$.
+        solution:
+          - kind: manipulation
+            text: >-
+              Parameters: $h \cdot 3\, d_{\mathrm{model}} \frac{d_{\mathrm{model}}}{h} + d_{\mathrm{model}}^2 = 4\, d_{\mathrm{model}}^2$. Attention $Q K^{\top}$ multiply-adds: $h \cdot \left(n^2 \cdot \frac{d_{\mathrm{model}}}{h}\right) = n^2 d_{\mathrm{model}}$. Both are independent of $h$.
+          - kind: law
+            text: >-
+              Representational benefit: each head learns a separate projection subspace $(W_r^Q, W_r^K, W_r^V)$ and separate $n \times n$ attention map, allowing syntax, coreference, and positional locality to be tracked simultaneously without averaging them together.
+          - kind: limit
+            text: >-
+              Limit check: at $h = 1$, every token gets only a single blended attention distribution; at the opposite extreme $h = d_{\mathrm{model}}$ ($d_k = 1$), each head compares only $1$D scalar numbers and loses directional subspace expressivity.
+          - kind: result
+            text: >-
+              Multi-head splitting with $d_k = d_{\mathrm{model}}/h$ preserves $4\, d_{\mathrm{model}}^2$ parameters and $O(n^2 d_{\mathrm{model}})$ FLOPs while unlocking $h$ specialized attention subspaces.
+        rubric:
+          - text: >-
+              Proves $h$ cancels in both projection parameters ($4\,d_{\mathrm{model}}^2$) and $Q K^{\top}$ FLOPs ($n^2 d_{\mathrm{model}}$).
+            weight: 2
+          - text: >-
+              Explains multi-subspace specialization clearly.
+            weight: 2
+          - text: >-
+              Analyzes both limits $h = 1$ and $h = d_{\mathrm{model}}$.
+
+  # ── Problem 3: Positional Encodings & Causal Masking (25 pts) ─────────────
+  - id: Q-13-bagrut-3
+    type: bagrut
+    title: >-
+      Permutation equivariance, sinusoidal positional encodings, and causal masking
+    prompt: >-
+      Consider a Transformer decoder of width $d_{\mathrm{model}} = 64$ running on a sequence of $n = 8$ tokens.
+    parts:
+      - label: a
+        type: numeric
+        points: 6
+        objectives: [OBJ-13.1-3]
+        prompt: >-
+          Compute the exact squared Euclidean norm $\|\mathrm{PE}(\mathrm{pos})\|_2^2$ of Vaswani et al.'s sinusoidal positional encoding vector at position $\mathrm{pos} = 5$.
+        answer: 32
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $d_{\mathrm{model}}/2 = 64 / 2 = 32$ because each $(\sin, \cos)$ pair satisfies $\sin^2 + \cos^2 = 1$.
+        wrongFeedback: >-
+          Sum $\sin^2(\omega_i \mathrm{pos}) + \cos^2(\omega_i \mathrm{pos}) = 1$ over all $d_{\mathrm{model}}/2 = 32$ pairs.
+      - label: b
+        type: numeric
+        points: 6
+        objectives: [OBJ-13.1-4]
+        prompt: >-
+          How many strictly upper-triangular entries ($j > i$) of the $8 \times 8$ decoder attention matrix are set to $-\infty$ by the causal mask?
+        answer: 28
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $\frac{n(n - 1)}{2} = \frac{8 \times 7}{2} = 28$ future entries masked.
+        wrongFeedback: >-
+          Count entries with $j > i$: $\frac{n(n - 1)}{2}$.
+        commonWrong:
+          - value: 36
+            feedback: >-
+              $36 = \frac{8 \times 9}{2}$ counts the visible diagonal + lower triangle; $28$ entries lie strictly above the diagonal.
+            misconception: MC-causal-mask-zeroes-after-softmax
+      - label: c
+        type: open
+        points: 13
+        objectives: [OBJ-13.1-3, OBJ-13.1-4]
+        prompt: >-
+          Prove that pure unmasked self-attention without positional encodings is permutation-equivariant ($f(P X) = P f(X)$ for any permutation matrix $P$), explain why adding $-\infty$ (not $0$) before softmax enforces causality with zero leakage, and evaluate the limit of removing positional encodings in an unmasked encoder vs a causal decoder.
+        solution:
+          - kind: manipulation
+            text: >-
+              Replacing $X \mapsto P X$ maps $Q \mapsto P Q$, $K \mapsto P K$, $V \mapsto P V$. Then $(P Q)(P K)^{\top} = P(Q K^{\top})P^{\top}$. Since row-wise softmax commutes with row/column permutations, $\mathrm{softmax}(P S P^{\top})(P V) = P\,\mathrm{softmax}(S)\,P^{\top} P V = P\,\mathrm{softmax}(S) V$ (using $P^{\top} P = I$).
+          - kind: law
+            text: >-
+              In a causal decoder, adding $-\infty$ for $j > i$ before softmax yields $\exp(-\infty) = 0$ identically and renormalizes $j \le i$ to sum to $1$, whereas setting logits to $0$ yields $\exp(0) = 1 > 0$ and leaks future tokens!
+          - kind: limit
+            text: >-
+              Limit check: with zero positional encodings, an unmasked encoder is strictly permutation-equivariant and completely order-blind; in a causal decoder, the triangular mask itself subtly breaks permutation symmetry (position $i$ sees exactly $i + 1$ keys), though explicit PE/RoPE provides sharp relative distance signals.
+          - kind: result
+            text: >-
+              Pure self-attention satisfies $f(P X) = P f(X)$; sinusoidal PE injects order cleanly and $-\infty$ causal masking prevents future leakage.
+        rubric:
+          - text: >-
+              Gives complete algebraic proof of $f(P X) = P f(X)$ using $P^{\top} P = I$.
+            weight: 2
+          - text: >-
+              Contrasts $\exp(-\infty) = 0$ against $\exp(0) = 1$ clearly.
+            weight: 2
+          - text: >-
+              Performs valid limit comparison between PE-free encoder and PE-free causal decoder.
+
+  # ── Problem 4: LayerNorm vs BatchNorm & Complexity Crossover (25 pts) ─────
+  - id: Q-13-bagrut-4
+    type: bagrut
+    title: >-
+      Layer Normalization and the self-attention vs RNN complexity crossover
+    prompt: >-
+      A Transformer layer with width $d = 1024$ processes a sequence of length $n$. Compare its leading attention complexity $O(n^2 d)$ with an RNN's $O(n d^2)$, and inspect Layer Normalization on a $4$-dimensional token slice $x = [1, 3, 5, 7]$.
+    parts:
+      - label: a
+        type: numeric
+        points: 6
+        objectives: [OBJ-13.1-4]
+        prompt: >-
+          For $x = [1, 3, 5, 7]$ with $\gamma = \mathbf{1}$, $\beta = \mathbf{0}$, and $\varepsilon = 0$, compute the largest normalized coordinate $\max_c \mathrm{LayerNorm}(x)_c$ (to three decimal places).
+        answer: 1.342
+        unit: ''
+        tolerance: 0.02
+        correctFeedback: >-
+          Exact: $\mu = 4$, $\sigma^2 = 5$, so $\hat{x}_4 = (7 - 4)/\sqrt{5} \approx 1.3416$.
+        wrongFeedback: >-
+          Compute $\mu = 4$ and $\sigma = \sqrt{\frac{9+1+1+9}{4}} = \sqrt{5}$, then divide $7 - 4$ by $\sqrt{5}$.
+      - label: b
+        type: numeric
+        points: 6
+        objectives: [OBJ-13.1-5]
+        prompt: >-
+          At what exact crossover sequence length $n^*$ do the leading-term operation counts $n^2 d$ (self-attention) and $n d^2$ (RNN) become equal for $d = 1024$?
+        answer: 1024
+        unit: 'tokens'
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $n^2 d = n d^2 \implies n^* = d = 1024$ tokens.
+        wrongFeedback: >-
+          Set $n^2 d = n d^2$ and solve for $n$.
+      - label: c
+        type: open
+        points: 13
+        objectives: [OBJ-13.1-4, OBJ-13.1-5]
+        prompt: >-
+          Compare self-attention against RNNs on (1) maximum path length, (2) sequential training depth, and (3) LayerNorm vs BatchNorm suitability for variable-length sequences, and analyze the two asymptotic limits $n \ll d$ and $n \gg d$.
+        solution:
+          - kind: law
+            text: >-
+              Self-attention achieves $O(1)$ maximum path length and $O(1)$ sequential training operations versus $O(n)$ path length and $O(n)$ sequential steps in an RNN, eliminating sequential bottlenecks and long-range gradient decay.
+          - kind: manipulation
+            text: >-
+              LayerNorm normalizes each token independently across its $d_{\mathrm{model}}$ features (no cross-batch coupling, no padding skew, identical behavior at batch size $1$ during inference), unlike BatchNorm which averages across examples.
+          - kind: limit
+            text: >-
+              Limit check on $\frac{n^2 d}{n d^2} = \frac{n}{d}$: as $n/d \to 0$ (short/medium contexts), self-attention wins in BOTH FLOPs and $O(1)$ parallelism; as $n/d \to \infty$ (ultra-long contexts), quadratic $O(n^2 d)$ compute and $O(n^2)$ attention-matrix memory dominate, motivating FlashAttention and sub-quadratic hybrids.
+          - kind: result
+            text: >-
+              Self-attention trades quadratic sequence scaling $O(n^2 d)$ for $O(1)$ path length and $O(1)$ parallel depth, paired with batch-independent LayerNorm.
+        rubric:
+          - text: >-
+              Correctly compares $O(1)$ vs $O(n)$ path length and sequential depth.
+            weight: 2
+          - text: >-
+              Contrasts per-token LayerNorm with cross-batch BatchNorm clearly.
+            weight: 2
+          - text: >-
+              Evaluates both asymptotic limits $n \ll d$ and $n \gg d$ accurately.

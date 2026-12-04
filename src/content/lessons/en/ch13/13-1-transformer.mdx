@@ -1,0 +1,269 @@
+---
+lang: en
+id: '13.1'
+chapter: 13
+order: 1
+title: 'The Transformer: scaled dot-product self-attention, multi-head projections, and positional encoding'
+subtitle: 'How Vaswani et al. discarded recurrence and convolutions completely with scaled dot-product self-attention, multi-head subspaces, sinusoidal positional encodings, causal masking, and LayerNorm'
+minutes: 75
+objectives:
+  - id: OBJ-13.1-1
+    text: 'Write Vaswani et al.’s (2017) scaled dot-product self-attention Attention(Q,K,V) = softmax(Q K^⊤ / √d_k) V and prove why dividing by √d_k prevents dot-product variance from growing as d_k and saturating softmax.'
+  - id: OBJ-13.1-2
+    text: 'Explain how Multi-Head Attention projects Q, K, V into h parallel subspaces of dimension d_k = d_model / h, computes attention independently per head, and concatenates outputs at roughly the same compute cost as a single full-width head.'
+  - id: OBJ-13.1-3
+    text: 'Explain why pure self-attention is permutation-equivariant and derive how sinusoidal positional encodings PE(pos, 2i) = sin(pos / 10000^(2i/d_model)) inject absolute and relative token order.'
+  - id: OBJ-13.1-4
+    text: 'Explain the role of the upper-triangular causal mask (−∞ before softmax) in autoregressive decoder self-attention, and contrast Layer Normalization (across features per token) with Batch Normalization (across batch).'
+  - id: OBJ-13.1-5
+    text: 'Compare Transformer self-attention against RNNs and convolutions on maximum path length O(1) vs O(n), parallelizability across sequence positions, and O(n² d) vs O(n d²) complexity.'
+prerequisites: ['10.1', '12.1']
+figures: [fig-13-1a]
+---
+
+import SelfAttentionLab from '~/sims/SelfAttentionLab.astro';
+
+<Spread
+  fig="fig-13-1a"
+  n="13.1a"
+  caption="Interactive Transformer self-attention lab: $6 \times 6$ multi-head attention weights $\alpha_{ij}$, sinusoidal positional encodings $\mathrm{PE}(\mathrm{pos}, d)$, and live variance-scaling comparison with and without $1/\sqrt{d_k}$."
+  figure={SelfAttentionLab}
+  figureProps={{ head: 0, scale: true, causal: false, usePE: true, dkDemo: 64, tasks: ['unscaled-collapse', 'causal-mask', 'switch-head'] }}
+>
+
+<Hook title="Throw away every recurrent wire — can pure attention run a sequence model?">
+
+In Module 10, Bahdanau and Luong attention cured the Seq2Seq bottleneck — yet the encoder and decoder were still recurrent LSTMs stepping sequentially through time $t = 1, 2, \dots, n$. In Module 12, Set2Set discarded the recurrent encoder altogether and replaced it with content-addressable attention over an unordered set.
+
+In June 2017, Vaswani, Shazeer, Parmar, Uszkoreit, Jones, Gomez, Kaiser, and Polosukhin took the final radical step in **“Attention Is All You Need”**: throw away recurrence *and* convolutions completely. Build the entire encoder and decoder out of stacked <Term id="self-attention">self-attention</Term> and position-wise feed-forward blocks — the **<Term id="transformer">Transformer</Term>**. Every token now talks directly to every other token in $O(1)$ sequential steps, unlocking massive GPU parallelism that made modern foundation models possible.
+
+</Hook>
+
+<Predict
+  id="pred-13-1"
+  prompt="Suppose a self-attention layer has head dimension d_k = 256, and query/key entries are independent with mean 0 and variance 1. If you forget the 1/√d_k factor inside softmax(Q K^⊤), what happens to the attention weights?"
+  choices={[
+    'Nothing changes because softmax is invariant to multiplying logits by a positive constant.',
+    'The dot-product standard deviation grows by √256 = 16, pushing softmax into near-one-hot saturation with vanishing gradients.',
+    'The attention weights collapse to a perfectly uniform 1/n distribution across all tokens.',
+    'The matrix Q K^⊤ becomes singular and cannot be inverted.',
+  ]}
+  answer={1}
+>
+
+Before inspecting the math, test your intuition on why that tiny $\frac{1}{\sqrt{d_k}}$ divisor appears in every Transformer paper ever written.
+
+</Predict>
+
+<Explore>
+
+<Step fig="fig-13-1a" set={{ head: 0, scale: false, causal: false, usePE: true, dkDemo: 128 }} id="step-unscaled-128">
+
+Turn **OFF** *Scale by $1/\sqrt{d_k}$* and raise $d_k$ to `128`. Watch the logit standard deviation $\sigma$ jump dramatically while the attention entropy $H$ collapses toward $0$ — almost all probability mass snaps onto a single key, starving gradients everywhere else!
+
+</Step>
+
+<Step fig="fig-13-1a" set={{ head: 0, scale: true, causal: true, usePE: true, dkDemo: 64 }} id="step-causal-on">
+
+Now restore *Scale by $1/\sqrt{d_k}$* and switch **ON** *Causal mask ($-\infty$)*. Every strictly upper-triangular entry ($j > i$, 15 out of 36 cells) becomes $-\infty$ before softmax, giving exact $0.00$ attention to future tokens while past weights remain smoothly normalized.
+
+</Step>
+
+</Explore>
+
+<Explain>
+
+<h3 id="transformer-architecture">1. The Transformer block at a glance</h3>
+
+Every layer in Vaswani et al.’s Transformer stacks two simple sub-layers wrapped in **residual connections** (Module 05) and **<Term id="layer-normalization">Layer Normalization</Term>**:
+
+1. **<Term id="multi-head-attention">Multi-Head Attention</Term>:** lets tokens exchange information across sequence positions in parallel.
+2. **Position-wise Feed-Forward Network (FFN):** applies the *same* two-layer MLP independently to every token position $x_i \in \mathbb{R}^{d_{\mathrm{model}}}$:
+   $$\mathrm{FFN}(x) = \max(0,\, x W_1 + b_1)\, W_2 + b_2$$
+   expanding the hidden width from $d_{\mathrm{model}}$ (e.g. $512$) to $d_{\mathrm{ff}} = 4\, d_{\mathrm{model}}$ ($2048$) and projecting back.
+
+In the original Post-LN formulation, each sub-layer is wrapped as $\mathrm{LayerNorm}(x + \mathrm{Sublayer}(x))$ (modern very deep LLMs commonly use Pre-LN, $x + \mathrm{Sublayer}(\mathrm{LayerNorm}(x))$, for smoother gradient flow without long learning-rate warmups).
+
+<h3 id="scaled-dot-product-math">2. Scaled Dot-Product Self-Attention and the √d_k proof</h3>
+
+Given an input matrix of $n$ token embeddings $X \in \mathbb{R}^{n \times d_{\mathrm{model}}}$, we form three learned linear projections — **<Term id="query-key-value">Queries, Keys, and Values</Term>**:
+
+<Formula tex="Q = X W^Q, \qquad K = X W^K, \qquad V = X W^V" label="Linear projections of token matrix X into Queries, Keys, and Values" />
+
+where $W^Q, W^K \in \mathbb{R}^{d_{\mathrm{model}} \times d_k}$ and $W^V \in \mathbb{R}^{d_{\mathrm{model}} \times d_v}$. **<Term id="scaled-dot-product">Scaled dot-product attention</Term>** then computes all $n \times n$ token-to-token similarities in one matrix multiply:
+
+<Formula tex="\mathrm{Attention}(Q, K, V) = \mathrm{softmax}\!\left(\frac{Q K^{\top}}{\sqrt{d_k}}\right) V" label="Vaswani et al. (2017) scaled dot-product self-attention" />
+
+**Why divide by $\sqrt{d_k}$?** Suppose the coordinates of a query vector $q \in \mathbb{R}^{d_k}$ and a key vector $k \in \mathbb{R}^{d_k}$ are independent random variables with mean $0$ and variance $1$. Then each product $q_c k_c$ has mean $0$ and variance $\mathrm{Var}(q_c k_c) = \mathrm{Var}(q_c)\,\mathrm{Var}(k_c) = 1$, and because the $d_k$ terms are independent:
+
+<Formula tex="\mathrm{Var}(q \cdot k) = \sum_{c=1}^{d_k} \mathrm{Var}(q_c k_c) = d_k \quad\Longrightarrow\quad \mathrm{Var}\!\left(\frac{q \cdot k}{\sqrt{d_k}}\right) = \frac{d_k}{(\sqrt{d_k})^2} = 1" label="Variance stabilization proof for 1/√d_k scaling" />
+
+Without the $1/\sqrt{d_k}$ divisor, the standard deviation of the raw logits grows as $\sqrt{d_k}$ (e.g. $8\times$ larger at $d_k = 64$, $16\times$ larger at $d_k = 256$). Large logits push $\mathrm{softmax}$ into extreme saturation where one weight approaches $1$, all others approach $0$, and the softmax Jacobian $\frac{\partial a_i}{\partial s_j} = a_i(\delta_{ij} - a_j)$ vanishes! Dividing by $\sqrt{d_k}$ restores unit logit variance regardless of head width $d_k$.
+
+<h3 id="multi-head-math">3. Multi-Head Attention: h parallel subspaces at the same cost</h3>
+
+A single attention matrix $\alpha \in \mathbb{R}^{n \times n}$ can only compute one weighted average per token — forcing syntax, coreference, and positional locality to fight over the same weights. Vaswani et al. instead run $h$ smaller attention heads in parallel, each with width $d_k = d_v = d_{\mathrm{model}} / h$:
+
+<Formula tex="\mathrm{MultiHead}(Q, K, V) = \mathrm{Concat}(\mathrm{head}_1, \dots, \mathrm{head}_h)\, W^O, \qquad \mathrm{head}_r = \mathrm{Attention}(Q W_r^Q, K W_r^K, V W_r^V)" label="Multi-Head Attention concatenating h subspace heads of dimension d_k = d_model / h" />
+
+Notice the elegant accounting trick in Transformer Base ($d_{\mathrm{model}} = 512$, $h = 8$): each head has width $d_k = 512 / 8 = 64$. Across all $8$ heads, the total projection parameter count is $h \cdot (3\, d_{\mathrm{model}} d_k) + d_{\mathrm{model}}^2 = 4\, d_{\mathrm{model}}^2$, and the attention FLOPs are $h \cdot O(n^2 d_k) = O(n^2 d_{\mathrm{model}})$ — **identical** to a single full-width head, yet each head specializes in a distinct relationship!
+
+<Step fig="fig-13-1a" set={{ head: 1, scale: true, causal: false, usePE: true, dkDemo: 64 }} id="explain-head2">
+
+Switch between **Head 1** and **Head 2** in the figure: Head 1 concentrates on local syntactic neighbors while Head 2 reaches across the sentence to link long-range nouns and determiners.
+
+</Step>
+
+<h3 id="positional-encoding-math">4. Permutation equivariance and Sinusoidal Positional Encodings</h3>
+
+Look back at Module 12: without recurrence, what happens if you shuffle the input rows $X \mapsto \pi(X)$ inside pure self-attention? Every query $q_{\pi(i)}$ still takes the exact same dot products with every key $k_{\pi(j)}$ and sums the exact same weighted values $v_{\pi(j)}$ — so the output rows simply shuffle by the exact same permutation $\pi$! Pure unmasked self-attention is **strictly permutation-equivariant** (a parallel set processor!).
+
+For language, however, *“the dog bit the man”* $\ne$ *“the man bit the dog”*. Vaswani et al. break permutation symmetry by adding deterministic **<Term id="positional-encoding">sinusoidal positional encodings</Term>** to the input token embeddings $X \leftarrow X + \mathrm{PE}$:
+
+<Formula tex="\mathrm{PE}(\mathrm{pos}, 2i) = \sin\!\left(\frac{\mathrm{pos}}{10000^{2i / d_{\mathrm{model}}}}\right), \qquad \mathrm{PE}(\mathrm{pos}, 2i + 1) = \cos\!\left(\frac{\mathrm{pos}}{10000^{2i / d_{\mathrm{model}}}}\right)" label="Sinusoidal positional encodings across geometric wavelengths" />
+
+Why sines and cosines across a geometric progression of wavelengths (from $2\pi$ up to $10000 \cdot 2\pi$)? By the angle-addition identities, shifting any position $\mathrm{pos}$ by a fixed offset $k$ applies an **exact $2 \times 2$ rotation matrix** $R_i(k)$ to each $(\sin, \cos)$ pair:
+
+$$\begin{bmatrix} \sin(\omega_i (\mathrm{pos} + k)) \\ \cos(\omega_i (\mathrm{pos} + k)) \end{bmatrix} = \begin{bmatrix} \cos(\omega_i k) & \sin(\omega_i k) \\ -\sin(\omega_i k) & \cos(\omega_i k) \end{bmatrix} \begin{bmatrix} \sin(\omega_i \mathrm{pos}) \\ \cos(\omega_i \mathrm{pos}) \end{bmatrix}$$
+
+Because $R_i(k)$ depends *only* on the relative offset $k$ and not on $\mathrm{pos}$, linear attention heads can easily attend by relative distance (and the dot product $\mathrm{PE}(\mathrm{pos}) \cdot \mathrm{PE}(\mathrm{pos} + k)$ depends solely on $k$!).
+
+<h3 id="causal-mask-and-layernorm">5. Causal masking (−∞ before softmax) and Layer Normalization</h3>
+
+In an autoregressive decoder (such as GPT or the Transformer decoder stack), we want to train on all $n$ target positions **in parallel** using teacher forcing — *without* letting position $i$ cheat by attending to future target tokens $j > i$. We enforce causality by adding an upper-triangular **<Term id="causal-mask">causal mask</Term>** $M \in \{0, -\infty\}^{n \times n}$ **before** $\mathrm{softmax}$:
+
+<Formula tex="\mathrm{CausalAttention}(Q, K, V) = \mathrm{softmax}\!\left(\frac{Q K^{\top}}{\sqrt{d_k}} + M\right) V, \qquad M_{ij} = \begin{cases} 0 & j \le i \\ -\infty & j > i \end{cases}" label="Causal masked self-attention with upper-triangular −∞ mask before softmax" />
+
+Why $-\infty$ and never $0$? Because $\exp(0) = 1 > 0$ still assigns non-zero probability to future tokens, whereas $\exp(-\infty) = 0$ guarantees **exact zero weight** on every future position $j > i$ and automatically renormalizes the remaining past weights $j \le i$ to sum to $1$.
+
+Alongside residuals, Transformers replace BatchNorm (Module 05) with **<Term id="layer-normalization">Layer Normalization</Term>** (Ba, Kiros & Hinton 2016), normalizing each token vector $x \in \mathbb{R}^{d_{\mathrm{model}}}$ across its *own* feature coordinates:
+
+<Formula tex="\mathrm{LayerNorm}(x) = \gamma \odot \frac{x - \mu}{\sqrt{\sigma^2 + \varepsilon}} + \beta, \qquad \mu = \frac{1}{d_{\mathrm{model}}}\sum_{c=1}^{d_{\mathrm{model}}} x_c, \qquad \sigma^2 = \frac{1}{d_{\mathrm{model}}}\sum_{c=1}^{d_{\mathrm{model}}} (x_c - \mu)^2" label="Per-token Layer Normalization across feature dimension d_model" />
+
+Unlike BatchNorm, LayerNorm never couples different sentences in a batch, needs no running statistics at inference, and works identically at batch size $1$ and variable sequence lengths.
+
+<h3 id="complexity-and-parallelism">6. Self-Attention vs RNNs vs Convolutions (Vaswani et al. Table 1)</h3>
+
+Why did the Transformer sweep aside RNNs across NLP and eventually vision and audio? Compare a single layer processing sequence length $n$ and width $d = d_{\mathrm{model}}$ (kernel width $k$ for CNN):
+
+| Layer type | Complexity per layer | Sequential operations | Maximum path length between tokens |
+|---|---|---|---|
+| **Self-Attention** | $O(n^2 \cdot d)$ | **$O(1)$** | **$O(1)$** |
+| **Recurrent (RNN / LSTM)** | $O(n \cdot d^2)$ | $O(n)$ | $O(n)$ |
+| **Convolutional (kernel $k$)** | $O(k \cdot n \cdot d^2)$ | $O(1)$ | $O(\log_k n)$ (dilated) or $O(n/k)$ |
+
+Two revolutions jump straight off the table:
+1. **Constant $O(1)$ path length:** Any token $x_1$ reaches token $x_n$ in a single hop — eliminating the recurrent gradient decay across $O(n)$ steps (Modules 06–07).
+2. **$O(1)$ sequential training operations:** All $n$ tokens are processed simultaneously as giant dense matrix multiplications (`GEMM`), saturating modern GPU tensor cores. The trade-off is the **$O(n^2 d)$ quadratic bottleneck** when context length $n \gg d$, motivating FlashAttention and sparse/linear attention variants in modern LLMs.
+
+</Explain>
+
+<Example title="Example 1 — Hand computation of scaled vs unscaled dot-product attention">
+
+Suppose $n = 2$ tokens have queries and keys of dimension $d_k = 4$:
+$q_1 = [2, 2, 2, 2]$, $k_1 = [1, 1, 1, 1]$, $k_2 = [0, 0, 0, 0]$, with scalar values $v_1 = 10$, $v_2 = 0$.
+
+Compute the attention weight $\alpha_{11}$ and output $o_1$ for token $1$:
+
+(a) **Without** $1/\sqrt{d_k}$ scaling.
+
+(b) **With** $1/\sqrt{d_k}$ scaling ($\sqrt{d_k} = 2$).
+
+- (a) **Unscaled:** raw dot products $s = [q_1 \cdot k_1,\, q_1 \cdot k_2] = [8, 0]$. Then $\alpha_{11} = \frac{e^8}{e^8 + e^0} = \frac{2980.96}{2981.96} \approx 0.9997$, $\alpha_{12} \approx 0.0003$, output $o_1 \approx 9.997$. Softmax is already severely saturated (gradient $\alpha_{11}(1 - \alpha_{11}) \approx 3.3 \times 10^{-4}$!).
+- (b) **Scaled ($\div \sqrt{4} = 2$):** scaled logits $s / 2 = [4, 0]$. Then $\alpha_{11} = \frac{e^4}{e^4 + 1} = \frac{54.60}{55.60} \approx 0.9820$, $\alpha_{12} \approx 0.0180$, output $o_1 \approx 9.820$, with a $54\times$ healthier gradient $\alpha_{11}(1 - \alpha_{11}) \approx 0.0177$!
+
+**Limit check:** As $d_k \to \infty$ with unit-variance coordinates, unscaled logit differences scale as $\sqrt{d_k} \to \infty$, driving $\alpha_{11} \to 1$ and $\alpha_{11}(1 - \alpha_{11}) \to 0$; dividing by $\sqrt{d_k}$ keeps logits $O(1)$ for every $d_k$.
+
+</Example>
+
+<Example title="Example 2 — Multi-Head parameter count and FLOPs in Transformer Base">
+
+Vaswani et al.’s Transformer Base uses $d_{\mathrm{model}} = 512$ and $h = 8$ heads.
+
+(a) What is the per-head dimension $d_k = d_v$?
+
+(b) Count the total trainable weight parameters in one Multi-Head Attention layer ($W^Q, W^K, W^V, W^O$, ignoring biases).
+
+(c) Compare the parameter count and $Q K^{\top}$ FLOPs against a single-head attention layer ($h = 1$, $d_k = 512$).
+
+- (a) $d_k = d_v = 512 / 8 = 64$.
+- (b) Each of the $8$ heads has $W_r^Q, W_r^K, W_r^V \in \mathbb{R}^{512 \times 64}$, totaling $8 \times 3 \times (512 \times 64) = 3 \times 512^2 = 786\,432$ parameters, plus the output projection $W^O \in \mathbb{R}^{512 \times 512}$ ($262\,144$ parameters). Grand total: $4 \times 512^2 = 1\,048\,576$ parameters ($\approx 1.05\text{M}$).
+- (c) A single-head layer ($h = 1, d_k = 512$) has the *exact same* $4 \times 512^2 = 1\,048\,576$ parameters and the *exact same* $Q K^{\top}$ multiply-adds ($8 \times n^2 \times 64 = 512\, n^2 = 1 \times n^2 \times 512$)! Splitting into $h$ heads gives $h$ independent attention patterns for essentially zero extra FLOPs.
+
+**Limit check:** If you mistakenly kept $d_k = d_{\mathrm{model}}$ inside *every* head instead of $d_{\mathrm{model}} / h$, both parameter count and attention FLOPs would blow up by a factor of $h = 8$.
+
+</Example>
+
+<Example title="Example 3 — Sinusoidal positional encoding values and relative-offset dot product">
+
+Consider a miniature Transformer with $d_{\mathrm{model}} = 4$. Compute $\mathrm{PE}(\mathrm{pos})$ for $\mathrm{pos} = 0$ and $\mathrm{pos} = 1$.
+
+Here the two frequency indices are $i = 0$ ($2i/4 = 0 \implies \omega_0 = 1/10000^0 = 1$) and $i = 1$ ($2i/4 = 0.5 \implies \omega_1 = 1/10000^{0.5} = 1/100 = 0.01$):
+
+- **$\mathrm{pos} = 0$:** $[\sin(0), \cos(0), \sin(0), \cos(0)] = [0,\, 1,\, 0,\, 1]$.
+- **$\mathrm{pos} = 1$:** $[\sin(1), \cos(1), \sin(0.01), \cos(0.01)] \approx [0.8415,\, 0.5403,\, 0.0100,\, 0.99995]$.
+
+Notice the dot product $\mathrm{PE}(\mathrm{pos}) \cdot \mathrm{PE}(\mathrm{pos} + 1) = \cos(1) + \cos(0.01) \approx 1.5403$ is **identical** for $\mathrm{pos} = 0$, $\mathrm{pos} = 5$, or $\mathrm{pos} = 100$ because $\sin a \sin b + \cos a \cos b = \cos(a - b)$!
+
+**Limit check:** For offset $k = 0$, $\mathrm{PE}(\mathrm{pos}) \cdot \mathrm{PE}(\mathrm{pos}) = \sum_{i=0}^{d/2 - 1} (\sin^2 + \cos^2) = d_{\mathrm{model}} / 2 = 2$, constant across all positions.
+
+</Example>
+
+<Example title="Example 4 — Causal mask: −∞ vs 0 bug on a 3-token decoder">
+
+A 3-token decoder has scaled logits $S = \begin{bmatrix} 1 & 2 & 3 \\ 0 & 1 & 2 \\ 1 & 0 & 1 \end{bmatrix}$. Compare row $1$ ($i = 0$, predicting token $2$ from token $1$ only) under:
+
+(a) The **correct** causal mask ($M_{0,1} = M_{0,2} = -\infty$ before softmax).
+
+(b) The **buggy** mask that sets future logits to $0$ before softmax ($[1, 0, 0]$).
+
+- (a) **Correct ($-\infty$):** masked logits $[1, -\infty, -\infty] \implies \mathrm{softmax} = [1.000,\, 0.000,\, 0.000]$. Token $0$ sees *only* itself — zero future leakage!
+- (b) **Buggy ($0$):** masked logits $[1, 0, 0] \implies \exp([1, 0, 0]) = [2.718, 1, 1]$, sum $4.718$, so $\alpha_0 = [0.576,\, 0.212,\, 0.212]$. Over **$42\%$ of the attention weight leaks straight from future tokens** $1$ and $2$!
+
+**Limit check:** In an $n \times n$ causal mask, exactly $\frac{n(n - 1)}{2}$ strictly upper-triangular entries are set to $-\infty$; for $n = 1$, $0$ entries are masked.
+
+</Example>
+
+<Example title="Example 5 — Per-token LayerNorm calculation">
+
+A single token has hidden vector $x = [2.0, 4.0, 6.0, 8.0]$ with $\gamma = [1, 1, 1, 1]$, $\beta = [0, 0, 0, 0]$, and $\varepsilon = 0$. Compute $\mathrm{LayerNorm}(x)$ and verify its mean and variance.
+
+- Mean across the $4$ features of this token: $\mu = \frac{2 + 4 + 6 + 8}{4} = 5.0$.
+- Variance: $\sigma^2 = \frac{(-3)^2 + (-1)^2 + 1^2 + 3^2}{4} = \frac{20}{4} = 5.0 \implies \sigma = \sqrt{5} \approx 2.2361$.
+- Normalized vector: $\hat{x} = \frac{1}{\sqrt{5}}[-3, -1, 1, 3] \approx [-1.3416,\, -0.4472,\, +0.4472,\, +1.3416]$.
+- Check: mean is $0$, variance is $\frac{9+1+1+9}{4 \times 5} = 1.0$, and changing *any other token* in the sequence or batch has **zero effect** on this vector!
+
+**Limit check:** Adding any constant shift $c$ to all coordinates of $x$ leaves $\mathrm{LayerNorm}(x + c\mathbf{1}) = \mathrm{LayerNorm}(x)$ invariant, and multiplying by any $a > 0$ (with $\varepsilon = 0$) leaves $\mathrm{LayerNorm}(a x) = \mathrm{LayerNorm}(x)$ scale-invariant.
+
+</Example>
+
+<Example title="Example 6 — When does self-attention cost more FLOPs than an RNN?">
+
+Using Vaswani et al.’s Table 1 leading terms — $O(n^2 d)$ for self-attention vs $O(n d^2)$ for an RNN — compare the operation ratio $\frac{n^2 d}{n d^2} = \frac{n}{d}$ for a model of width $d = 512$ at:
+
+(a) A sentence of length $n = 64$ tokens.
+
+(b) A long document of length $n = 8192$ tokens.
+
+- (a) **$n = 64 < d = 512$:** ratio $n / d = 64 / 512 = 0.125$ — self-attention uses **$8\times$ fewer** leading-term operations than an RNN *and* runs in $O(1)$ parallel depth!
+- (b) **$n = 8192 \gg d = 512$:** ratio $n / d = 8192 / 512 = 16$ — the quadratic $n \times n$ attention matrix now costs **$16\times$ more** FLOPs than an RNN (and stores $8192^2 \approx 67\text{M}$ entries per head), explaining why long-context LLMs require FlashAttention, KV caching, or sliding-window / state-space hybrids.
+
+**Limit check:** The exact crossover where $n^2 d = n d^2$ occurs at $n = d$ — when sequence length equals model width.
+
+</Example>
+
+<Check ids={['Q-13.1-scale-var', 'Q-13.1-multihead-dim', 'Q-13.1-pe-equiv', 'Q-13.1-causal-inf', 'Q-13.1-path-len']} />
+
+<Summary title="What you now know about the Transformer">
+
+- **Scaled dot-product self-attention:** $\mathrm{Attention}(Q, K, V) = \mathrm{softmax}(Q K^{\top} / \sqrt{d_k}) V$ stabilizes dot-product variance from $d_k$ back to $1$, preventing softmax saturation and vanishing gradients.
+- **Multi-Head Attention:** projecting into $h$ parallel subspaces of width $d_k = d_{\mathrm{model}} / h$ lets each head specialize in different syntactic or long-range relations at the same parameter and FLOP budget as one full-width head.
+- **Positional encodings break permutation equivariance:** pure self-attention is a set processor; sinusoidal $\sin/\cos$ encodings inject absolute position and linear relative-shift rotations.
+- **Causal masking & LayerNorm:** adding $-\infty$ to upper-triangular logits $j > i$ *before* softmax enables parallel autoregressive training with zero future leakage; LayerNorm normalizes each token independently across its $d_{\mathrm{model}}$ features.
+- **Constant path length & parallelism:** $O(1)$ maximum path length and $O(1)$ sequential steps unlock massive GPU scaling — leading directly to **Scaling Laws (Module 14)** and **GPipe pipeline parallelism (Module 15)**!
+
+<Revisit id="pred-13-1" />
+
+</Summary>
+
+</Spread>
