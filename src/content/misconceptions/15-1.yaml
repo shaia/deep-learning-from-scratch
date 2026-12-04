@@ -1,0 +1,95 @@
+# Module 15 misconception register — English and Hebrew side by side.
+- id: MC-naive-model-parallel-full-util
+  title:
+    en: Thinking naive layer-wise model parallelism keeps all K GPUs busy simultaneously
+    he: המחשבה שמקביליות מודל נאיבית לפי שכבות מעסיקה את כל K המאיצים בו-זמנית
+  belief:
+    en: Splitting a deep network's layers across K GPUs automatically gives a K× training speedup because every GPU holds only 1/K of the model.
+    he: חלוקת שכבות רשת עמוקה על פני ⁦K⁩ מאיצי GPU מעניקה אוטומטית האצה של פי ⁦K⁩ כי כל GPU מחזיק רק ⁦1/K⁩ מהמודל.
+  truth:
+    en: >-
+      Without micro-batching (M = 1), stage k+1 cannot start until stage k finishes the entire mini-batch! Only ONE GPU is active at any instant, leaving (K − 1)/K of all hardware idle (75% wasted on K = 4, 87.5% wasted on K = 8).
+    he: >-
+      ללא מיקרו-אצוות (⁦M = 1⁩), שלב ⁦k+1⁩ אינו יכול להתחיל עד ששלב ⁦k⁩ מסיים את כל המיני-אצווה! רק GPU אחד עובד בכל רגע, ושיעור ⁦(K − 1)/K⁩ מהחומרה בטל (75% בזבוז ב-⁦K = 4⁩, 87.5% ב-⁦K = 8⁩).
+  remedy:
+    lesson: '15.1'
+    anchor: naive-parallel-bottleneck
+    label:
+      en: Why giant models need model parallelism — and why naive splitting stalls
+      he: מדוע מודלי ענק זקוקים למקביליות מודל — ומדוע פיצול נאיבי נתקע
+
+- id: MC-microbatch-changes-math
+  title:
+    en: Assuming splitting a mini-batch into M micro-batches changes the optimization gradients (like noisy small-batch SGD)
+    he: ההנחה שפיצול מיני-אצווה ל-M מיקרו-אצוות משנה את הגרדיאנטים (כמו SGD רועש באצווה קטנה)
+  belief:
+    en: GPipe's micro-batching hurts convergence because each micro-batch updates weights immediately using noisy gradients of size N/M.
+    he: מיקרו-אצוות ב-GPipe פוגעות בהתכנסות מפני שכל מיקרו-אצווה מעדכנת מיד את המשקולות בעזרת גרדיאנטים רועשים בגודל ⁦N/M⁩.
+  truth:
+    en: >-
+      GPipe is strictly SYNCHRONOUS: it accumulates gradients across all M micro-batches and performs ONE weight update at the end of the pipeline flush. By linearity of differentiation, the accumulated gradient is mathematically bit-identical to a full mini-batch of size N (with LayerNorm; BatchNorm requires special ghost-batch handling).
+    he: >-
+      GPipe הוא סינכרוני לחלוטין: הוא צובר גרדיאנטים על פני כל ⁦M⁩ המיקרו-אצוות ומבצע עדכון משקולות יחיד בסוף ריקון הצינור. מלינאריות הגזירה, הגרדיאנט הנצבר זהה מתמטית למיני-אצווה מלאה בגודל ⁦N⁩ (עם LayerNorm; BatchNorm דורש טיפול מיוחד).
+  remedy:
+    lesson: '15.1'
+    anchor: synchronous-equivalence
+    label:
+      en: Exact mathematical equivalence of synchronous micro-batch accumulation
+      he: שקילות מתמטית מדויקת של צבירת גרדיאנטים סינכרונית במיקרו-אצוות
+
+- id: MC-bubble-independent-of-m
+  title:
+    en: Thinking the pipeline bubble stays fixed at (K − 1)/K even after adding micro-batches M
+    he: המחשבה שבועת הצינור נשארת קבועה על (K − 1)/K גם אחרי הוספת M מיקרו-אצוות
+  belief:
+    en: Pipeline parallelism always wastes (K − 1)/K of GPU time regardless of how many micro-batches M you stream through the pipeline.
+    he: מקביליות צינור תמיד מבזבזת ⁦(K − 1)/K⁩ מזמן ה-GPU ללא קשר למספר המיקרו-אצוות ⁦M⁩ שמוזרמות בצינור.
+  truth:
+    en: >-
+      The exact GPipe bubble fraction is O_bubble = (K − 1) / (M + K − 1). When M = 1 this equals (K − 1)/K, but as M grows (e.g. M = 4K), the bubble shrinks below 20% and utilization M/(M + K − 1) climbs past 80%!
+    he: >-
+      שבר הבועה המדויק ב-GPipe הוא ⁦O_bubble = (K − 1) / (M + K − 1)⁩. ב-⁦M = 1⁩ הוא שווה ל-⁦(K − 1)/K⁩, אך כש-⁦M⁩ גדל (למשל ⁦M = 4K⁩), הבועה צונחת מתחת ל-20% והניצולת ⁦M/(M + K − 1)⁩ עולה מעל 80%!
+  remedy:
+    lesson: '15.1'
+    anchor: gpipe-schedule-bubble
+    label:
+      en: GPipe micro-batch schedule and the exact bubble formula
+      he: לוח הזמנים של GPipe ונוסחת שבר הבועה המדויקת
+
+- id: MC-recomputation-doubles-memory
+  title:
+    en: Confusing activation recomputation with storing extra copies in memory (or thinking it costs 2× FLOPs)
+    he: בלבול בין חישוב מחדש של אקטיבציות לבין הכפלת הזיכרון (או מחשבה שהוא מכפיל FLOPs פי 2)
+  belief:
+    en: Activation recomputation (rematerialization) uses MORE GPU memory and doubles training FLOPs from 6ND to 12ND.
+    he: חישוב מחדש של אקטיבציות צורך יותר זיכרון GPU ומכפיל את ה-FLOPs של האימון פי 2 מ-⁦6ND⁩ אל ⁦12ND⁩.
+  truth:
+    en: >-
+      Rematerialization SLASHES peak activation memory per stage from O(N L / K) down to O(N + (L/K)(N/M)) by discarding internal activations during forward and recomputing only ONE micro-batch at a time during backward — costing only one extra forward pass (+2ND, i.e. 6ND → 8ND, a 33% FLOP overhead!).
+    he: >-
+      חישוב מחדש חותך דרמטית את שיא זיכרון האקטיבציות לשלב מ-⁦O(N L / K)⁩ אל ⁦O(N + (L/K)(N/M))⁩ על ידי זריקת אקטיבציות פנימיות בקדימה וחישוב מיקרו-אצווה אחת בכל פעם בלאחור — בעלות של מעבר קדימה נוסף אחד בלבד (⁦+2ND⁩, כלומר ⁦6ND → 8ND⁩, תקורה של 33% בלבד!).
+  remedy:
+    lesson: '15.1'
+    anchor: activation-recomputation-math
+    label:
+      en: Activation recomputation (rematerialization) memory and FLOP trade-off
+      he: פשרת הזיכרון וה-FLOPs בחישוב מחדש של אקטיבציות
+
+- id: MC-pipeline-eliminates-communication
+  title:
+    en: Thinking pipeline parallelism has zero inter-GPU communication or can replace data parallelism completely
+    he: המחשבה שמקביליות צינור מבטלת לחלוטין תקשורת בין מאיצים או מחליפה לגמרי מקביליות נתונים
+  belief:
+    en: Because each GPU owns separate layers, GPipe requires zero communication between GPUs and works better than data parallelism even when the model fits on one GPU.
+    he: מאחר שכל GPU מחזיק שכבות נפרדות, GPipe אינו דורש תקשורת בין מאיצים ועדיף על מקביליות נתונים גם כשהמודל נכנס ל-GPU בודד.
+  truth:
+    en: >-
+      Pipeline parallelism still sends boundary activation tensors forward and boundary gradients backward across stage links (which is very lightweight compared to tensor parallelism's per-layer AllReduce!). When a model fits on one GPU, pure data parallelism has ZERO pipeline bubble; real giant-LLM clusters combine 3D parallelism (Data + Tensor + Pipeline)!
+    he: >-
+      מקביליות צינור עדיין מעבירה טנסורי אקטיבציות גבול קדימה וגרדיאנטים לאחור בין השלבים (תקשורת קלה בהרבה מ-AllReduce בכל שכבה של מקביליות טנסורים!). כשהמודל נכנס ל-GPU בודד, למקביליות נתונים יש אפס בועה; אשכולות ענק אמיתיים משלבים מקביליות תלת-ממדית (נתונים + טנסורים + צינור)!
+  remedy:
+    lesson: '15.1'
+    anchor: parallelism-landscape
+    label:
+      en: Comparing Data, Tensor, GPipe, and 1F1B (3D parallelism)
+      he: השוואת מקביליות נתונים, טנסורים, GPipe ו-1F1B (מקביליות 3D)

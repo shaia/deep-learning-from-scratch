@@ -1,0 +1,230 @@
+# Lesson 15.1 workbook — English (10 practice problems + 2 sourced challenge problems).
+# Structure and solution step kinds match src/content/workbook/he/15-1.yaml.
+lang: en
+lesson: '15.1'
+practice:
+  - id: W-15.1-01
+    level: basic
+    qualitative: true
+    objectives: [OBJ-15.1-1]
+    prompt: >-
+      Explain why splitting a giant network's layers across $K = 4$ GPUs with $M = 1$ (naive model parallelism) gives $4\times$ more model memory capacity, yet leaves $75\%$ of the cluster idle at every instant.
+    answer: >-
+      Because stage $k+1$ cannot execute until stage $k$ finishes the entire mini-batch, only $1$ of the $4$ GPUs works at any instant, wasting $(K - 1)/K = 3/4 = 75\%$ of total GPU time.
+    solution:
+      - kind: reasoning
+        text: >-
+          Forward data dependencies force stage $0 \to 1 \to 2 \to 3$ sequentially, and backward gradient dependencies force stage $3 \to 2 \to 1 \to 0$ sequentially. Out of $2 K = 8$ time slots, each GPU works for only $2$ slots and sits idle for $6$ ($6/8 = 75\%$).
+      - kind: result
+        text: >-
+          Naive model parallelism expands memory $K\times$ but suffers $(K-1)/K = 75\%$ idle bubble.
+
+  - id: W-15.1-02
+    level: basic
+    objectives: [OBJ-15.1-2]
+    prompt: >-
+      Compute the GPipe bubble overhead $O_{\mathrm{bubble}}$ and GPU utilization $U$ for $K = 4$ stages and $M = 16$ micro-batches.
+    answer: >-
+      $O_{\mathrm{bubble}} = \frac{3}{19} \approx 15.8\%$; $U = \frac{16}{19} \approx 84.2\%$.
+    solution:
+      - kind: formula
+        text: >-
+          $O_{\mathrm{bubble}} = \frac{K - 1}{M + K - 1}$ and $U = \frac{M}{M + K - 1}$.
+      - kind: substitution
+        text: >-
+          $O_{\mathrm{bubble}} = \frac{3}{16 + 3} = \frac{3}{19} \approx 15.8\%$; $U = \frac{16}{19} \approx 84.2\%$.
+      - kind: result
+        text: >-
+          Bubble $= 15.8\%$, utilization $= 84.2\%$.
+
+  - id: W-15.1-03
+    level: basic
+    objectives: [OBJ-15.1-2]
+    prompt: >-
+      For $K = 4$ GPipe stages, what is the minimum integer $M$ needed to keep bubble overhead $\le 10\%$ ($U \ge 90\%$)?
+    answer: >-
+      $M = 27$ micro-batches.
+    solution:
+      - kind: manipulation
+        text: >-
+          Solve $\frac{K - 1}{M + K - 1} \le 0.10 \implies \frac{3}{M + 3} \le 0.10 \implies M + 3 \ge 30 \implies M \ge 27$.
+      - kind: result
+        text: >-
+          $M = 27$ micro-batches ($U = 27 / 30 = 90\%$).
+
+  - id: W-15.1-04
+    level: basic
+    qualitative: true
+    objectives: [OBJ-15.1-3]
+    prompt: >-
+      Why does GPipe's synchronous micro-batch accumulation match full-batch SGD gradients identically for Transformers using LayerNorm, and what goes subtly wrong if you forget to divide summed micro-batch means by $M$?
+    answer: >-
+      Frozen weights across all $M$ micro-batches and per-example independence of LayerNorm make $\frac{1}{M}\sum_m \nabla \mathcal{L}(\mathcal{B}_m) = \nabla \mathcal{L}(\mathcal{B})$ exact by linearity; forgetting to divide by $M$ inflates the gradient (and effective step size) by a factor of $M$!
+    solution:
+      - kind: reasoning
+        text: >-
+          Summing $M$ micro-batch mean gradients gives $M \cdot \nabla \mathcal{L}(\mathcal{B})$. Dividing each micro-batch loss by $M$ before `backward()` (or dividing the accumulated buffer by $M$ before `step()`) yields bit-exact full-batch gradients.
+      - kind: result
+        text: >-
+          Linearity + frozen weights guarantee exact equivalence; omitting $1/M$ inflates gradients by $M\times$.
+
+  - id: W-15.1-05
+    level: mid
+    objectives: [OBJ-15.1-4]
+    prompt: >-
+      A $32$-layer network ($L = 32$) runs on $K = 4$ GPipe stages ($8$ layers/stage) with global batch $N = 64$ and $M = 16$ micro-batches. Compute peak per-stage activation memory with and without recomputation and find the memory reduction factor.
+    answer: >-
+      Without recomputation: $512$ units; with recomputation: $96$ units ($5.33\times$ smaller!).
+    solution:
+      - kind: substitution
+        text: >-
+          $M_{\mathrm{std}} = (L/K) N = 8 \times 64 = 512$ units.
+      - kind: substitution
+        text: >-
+          $M_{\mathrm{rec}} = N + (L/K)(N/M) = 64 + 8 \times 4 = 96$ units; ratio $= 512 / 96 \approx 5.33\times$.
+      - kind: result
+        text: >-
+          $512$ vs $96$ units ($5.33\times$ reduction).
+
+  - id: W-15.1-06
+    level: mid
+    objectives: [OBJ-15.1-1]
+    prompt: >-
+      How many gigabytes ($1\text{ GB} = 10^9\text{ bytes}$) of GPU memory are needed solely for BF16 weights + BF16 gradients + FP32 Adam master/momentum/variance states ($16\text{ bytes/param}$) of a $175\text{B}$-parameter GPT-3-scale model?
+    answer: >-
+      $2800\text{ GB}$ ($2.8\text{ TB}$).
+    solution:
+      - kind: substitution
+        text: >-
+          $175 \times 10^9 \times 16\text{ bytes} = 2.8 \times 10^{12}\text{ bytes} = 2800\text{ GB}$.
+      - kind: result
+        text: >-
+          $2800\text{ GB}$ ($2.8\text{ TB}$), requiring at least $35$–$48$ $80\text{ GB}$ GPUs for static state + activations!
+
+  - id: W-15.1-07
+    level: mid
+    qualitative: true
+    objectives: [OBJ-15.1-4]
+    prompt: >-
+      Explain why activation recomputation trades a $+33\%$ FLOP increase ($6 N D \to 8 N D$) for a massive reduction in peak GPU memory, and when this trade actually speeds up *wall-clock* training time!
+    answer: >-
+      Recomputing only forward passes adds $+2 N D$ on top of $6 N D$ ($+33\%$), freeing enough memory to use larger batch sizes, larger $M$ (smaller pipeline bubble!), or fit a model without slow CPU offloading — often increasing net tokens/sec!
+    solution:
+      - kind: reasoning
+        text: >-
+          Without recomputation, memory limits force smaller micro-batches, smaller $M$ (huge bubble!), or slow offloading to host RAM. Paying $+33\%$ FLOPs on fast GPU tensor cores to unlock higher batch utilization and lower pipeline bubble frequently delivers higher real-world throughput!
+      - kind: result
+        text: >-
+          $+33\%$ FLOPs buys $5\times$–$10\times$ activation memory headroom, unlocking larger $M$ and higher GPU utilization.
+
+  - id: W-15.1-08
+    level: mid
+    objectives: [OBJ-15.1-2]
+    prompt: >-
+      Suppose a GPipe cluster has $K = 4$ stages and $M = 8$ micro-batches, and each micro-batch forward takes $t_F = 10\text{ ms}$ while each backward takes $t_B = 20\text{ ms}$ ($2\times$ forward, matching $4N$ vs $2N$!). Compute the total wall-clock time for one full step and confirm that the bubble fraction is still $\frac{K - 1}{M + K - 1}$!
+    answer: >-
+      Forward sweep $= 11 \times 10 = 110\text{ ms}$, backward sweep $= 11 \times 20 = 220\text{ ms}$, total $= 330\text{ ms}$; busy time per GPU $= 8(10 + 20) = 240\text{ ms}$, so bubble $= (330 - 240)/330 = 90/330 = 3/11 = \frac{K-1}{M+K-1}$ identically!
+    solution:
+      - kind: substitution
+        text: >-
+          Forward duration $= (M + K - 1) t_F = 11 \times 10 = 110\text{ ms}$; backward duration $= (M + K - 1) t_B = 11 \times 20 = 220\text{ ms}$; total $= 330\text{ ms}$.
+      - kind: manipulation
+        text: >-
+          Busy time per GPU $= M(t_F + t_B) = 8 \times 30 = 240\text{ ms}$. Utilization $= \frac{M(t_F + t_B)}{(M + K - 1)(t_F + t_B)} = \frac{M}{M + K - 1} = \frac{8}{11}$ — $(t_F + t_B)$ cancels cleanly!
+      - kind: result
+        text: >-
+          Total step $= 330\text{ ms}$, bubble $= 3/11 \approx 27.3\%$ — exact same formula even when $t_B = 2 t_F$!
+
+  - id: W-15.1-09
+    level: bagrut
+    objectives: [OBJ-15.1-5]
+    prompt: >-
+      A $K = 8$-stage pipeline runs $M = 32$ micro-batches, where each micro-batch stage-boundary activation tensor takes $0.5\text{ GB}$. Compare the peak boundary-activation buffer on Stage $0$ under GPipe vs synchronous **1F1B**.
+    answer: >-
+      GPipe buffers $M \times 0.5 = 16.0\text{ GB}$; 1F1B buffers only $K \times 0.5 = 4.0\text{ GB}$ ($4\times$ less memory!).
+    solution:
+      - kind: substitution
+        text: >-
+          GPipe runs all $M = 32$ forwards before receiving $B_1$, buffering $32 \times 0.5 = 16.0\text{ GB}$.
+      - kind: substitution
+        text: >-
+          1F1B starts releasing checkpoints after $K = 8$ warm-up forwards, capping peak buffered tensors at $8 \times 0.5 = 4.0\text{ GB}$.
+      - kind: result
+        text: >-
+          GPipe: $16.0\text{ GB}$ vs 1F1B: $4.0\text{ GB}$ ($4\times$ savings at identical bubble!).
+
+  - id: W-15.1-10
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-15.1-5]
+    prompt: >-
+      What happens to GPipe utilization if the $K$ stages are **unbalanced** — say Stage $3$ holds twice as many parameters/FLOPs as Stages $0, 1, 2$?
+    answer: >-
+      The slowest stage ("straggler") sets the pipeline clock period for every other stage, leaving faster stages waiting idle on every single micro-batch and inflating effective bubble far above $\frac{K-1}{M+K-1}$!
+    solution:
+      - kind: reasoning
+        text: >-
+          In a synchronous pipeline, micro-batch $m$ can only advance at the throughput of the bottleneck stage ($2\times$ slower here). Stages $0, 1, 2$ spend $50\%$ of every steady-state tick stalled waiting for Stage $3$, cutting overall cluster utilization nearly in half! That is why balancing compute per stage (e.g. accounting for embedding and vocabulary projection layers on the first/last stages) is critical in GPipe.
+      - kind: result
+        text: >-
+          Load imbalance lets the slowest stage dictate pipeline throughput, causing severe steady-state stalls on all faster stages.
+
+challenge:
+  - id: W-15.1-c1
+    stars: 2
+    objectives: [OBJ-15.1-2, OBJ-15.1-5]
+    prompt: >-
+      **Interleaved 1F1B (Virtual Pipeline Stages).** In Megatron-LM (Narayanan et al., 2021), instead of assigning one contiguous block of $L/K$ layers to each GPU, each GPU holds $v$ non-contiguous smaller chunks of $L/(K v)$ layers (virtual stages), cycling through the $K$ GPUs $v$ times per forward pass. Show that the pipeline bubble shrinks by a factor of $v$ to $O_{\mathrm{bubble, interleaved}} = \frac{K - 1}{v M + K - 1}$ (approximate form $\frac{K - 1}{v M}$ when $M \gg K$), and state the communication price paid for this $v\times$ bubble reduction!
+    answer: >-
+      Each virtual stage takes $1/v$ as long per slot while the same $M$ micro-batches execute $v$ passes ($v M$ busy slots vs $K - 1$ short bubble slots), shrinking bubble by $\sim v\times$, at the cost of $v\times$ more inter-stage point-to-point communication transfers!
+    solution:
+      - kind: formula
+        text: >-
+          Let $t_{\mathrm{full}}$ be the full stage time ($v = 1$). Splitting each GPU into $v$ virtual stages makes each chunk take $t_{\mathrm{chunk}} = t_{\mathrm{full}} / v$.
+      - kind: manipulation
+        text: >-
+          Filling and draining the pipeline across $K - 1$ neighboring GPUs now takes only $(K - 1) t_{\mathrm{chunk}} = \frac{K - 1}{v} t_{\mathrm{full}}$ per sweep, while total useful work per GPU stays $M t_{\mathrm{full}}$ ($v M$ chunks). Thus $O_{\mathrm{bubble}} = \frac{(K - 1)/v}{M + (K - 1)/v} = \frac{K - 1}{v M + K - 1}$!
+      - kind: reasoning
+        text: >-
+          Communication trade-off: each micro-batch now crosses every inter-GPU stage link $v$ times in forward and $v$ times in backward instead of once, multiplying point-to-point communication volume by $v\times$ (usually well worth it for $v = 2$–$4$ on fast InfiniBand!).
+      - kind: limit
+        text: >-
+          Limit check: setting $v = 1$ recovers exact GPipe/1F1B bubble $\frac{K - 1}{M + K - 1}$!
+      - kind: result
+        text: >-
+          Interleaved 1F1B cuts bubble to $\frac{K - 1}{v M + K - 1}$ ($\sim v\times$ smaller) in exchange for $v\times$ inter-stage communication.
+    source:
+      name: 'Narayanan et al., Efficient Large-Scale Language Model Training on GPU Clusters Using Megatron-LM (SC)'
+      year: 2021
+      problem: Section 2.2, Interleaved Pipeline Schedule
+      url: https://arxiv.org/abs/2104.04473
+      verified: '2026-12-04'
+      adapted: true
+
+  - id: W-15.1-c2
+    stars: 2
+    objectives: [OBJ-15.1-4]
+    prompt: >-
+      **Optimal sqrt(L) gradient checkpointing.** Suppose you train an $L$-layer chain on a *single* GPU ($K = 1, M = 1$) and save checkpoints every $s$ layers ($L/s$ saved boundary checkpoints), recomputing the $s$ internal layers during backward. (a) Express total peak activation memory $M_{\mathrm{peak}}(s)$ as a function of $s$. (b) Minimize $M_{\mathrm{peak}}(s)$ with respect to $s$ using calculus to prove Chen et al.'s (2016) celebrated **$O(\sqrt{L})$ memory law**!
+    answer: >-
+      (a) $M_{\mathrm{peak}}(s) = \frac{L}{s} + s$ (in single-layer activation units); (b) setting $\frac{d}{ds}(L/s + s) = -L/s^2 + 1 = 0$ gives $s^* = \sqrt{L}$ and $M_{\mathrm{peak}}(s^*) = 2\sqrt{L} = O(\sqrt{L})$!
+    solution:
+      - kind: formula
+        text: >-
+          Saving $1$ checkpoint every $s$ layers stores $L/s$ boundary tensors across the network, and during backward recomputing one $s$-layer segment requires $s$ internal tensors simultaneously: $M_{\mathrm{peak}}(s) = \frac{L}{s} + s$.
+      - kind: manipulation
+        text: >-
+          Differentiate and set to zero: $\frac{d M_{\mathrm{peak}}}{ds} = -\frac{L}{s^2} + 1 = 0 \implies s^* = \sqrt{L}$, with second derivative $2 L / s^3 > 0$ confirming a strict global minimum $M_{\mathrm{peak}}(\sqrt{L}) = 2\sqrt{L}$.
+      - kind: limit
+        text: >-
+          Limit check: for $L = 100$ layers, $s^* = 10$ reduces memory from $100$ layers down to $20$ ($5\times$ savings); for $L = 10\,000$ layers, $s^* = 100$ gives $200$ layers ($50\times$ savings) at the exact same $+33\%$ FLOP cost!
+      - kind: result
+        text: >-
+          Optimal checkpoint spacing $s^* = \sqrt{L}$ cuts activation memory from $O(L)$ down to $O(\sqrt{L})$ ($2\sqrt{L}$ layers).
+    source:
+      name: 'Chen et al., Training Deep Nets with Sublinear Memory Cost (arXiv) & Huang et al., GPipe (NeurIPS 2019)'
+      year: 2016
+      problem: Section 3, Sublinear O(sqrt(L)) Gradient Checkpointing
+      url: https://arxiv.org/abs/1604.06174
+      verified: '2026-12-04'
+      adapted: true

@@ -1,0 +1,263 @@
+---
+lang: en
+id: '15.1'
+chapter: 15
+order: 1
+title: 'GPipe: micro-batch pipeline parallelism, the bubble fraction, and activation recomputation'
+subtitle: 'How Huang et al. broke the single-GPU memory wall by partitioning giant networks across K accelerators, streaming M micro-batches to shrink the pipeline bubble to (K−1)/(M+K−1), and slashing memory with activation recomputation'
+minutes: 70
+objectives:
+  - id: OBJ-15.1-1
+    text: 'Explain why giant models outgrow single-accelerator memory and why naive layer-wise model parallelism leaves (K − 1)/K of all K devices idle at every instant.'
+  - id: OBJ-15.1-2
+    text: 'Construct Huang et al.’s (2018) GPipe micro-batch pipeline schedule for K stages and M micro-batches, and derive the exact pipeline bubble fraction O_bubble = (K − 1)/(M + K − 1) and hardware utilization U = M/(M + K − 1).'
+  - id: OBJ-15.1-3
+    text: 'Prove why synchronous gradient accumulation over M micro-batches of size N/M produces gradients mathematically identical to a single full mini-batch of size N (for layers without cross-example coupling such as LayerNorm).'
+  - id: OBJ-15.1-4
+    text: 'Derive the peak activation memory reduction of activation recomputation (rematerialization) in GPipe from O(N L / K) down to O(N + (L/K)(N/M)) per stage, and quantify its ~33% FLOP overhead (6 N D → 8 N D).'
+  - id: OBJ-15.1-5
+    text: 'Compare data parallelism, tensor/intra-layer parallelism, GPipe synchronous pipeline parallelism, and 1F1B schedules on memory footprint, communication volume, and bubble overhead.'
+prerequisites: ['13.1', '14.1']
+figures: [fig-15-1a]
+---
+
+import PipelineSchedule from '~/sims/PipelineSchedule.astro';
+
+<Spread
+  fig="fig-15-1a"
+  n="15.1a"
+  caption="Interactive GPipe pipeline schedule across $K$ accelerator stages and $M$ micro-batches. Blue cells ($F_1 \dots F_M$) show forward micro-batches, orange cells ($B_M \dots B_1$) show reverse-order backward passes, and hatched cells expose the idle pipeline bubble $O_{\mathrm{bubble}} = (K-1)/(M+K-1)$. Bottom bars compare peak per-stage activation memory with and without rematerialization."
+  figure={PipelineSchedule}
+  figureProps={{ K: 4, M: 4, recompute: true, tasks: ['naive-bubble', 'shrink-bubble', 'toggle-recompute'] }}
+>
+
+<Hook title="Scaling laws say train a 70B-parameter Transformer — but a single GPU only holds 80 GB!">
+
+Module 14 just showed that scaling model size $N$ up to tens or hundreds of billions of parameters delivers predictable power-law gains. Now try to fit a **70-billion-parameter** Transformer onto a single 80 GB GPU!
+
+Even in mixed precision (BF16 weights + FP32 master weights + FP32 Adam momentum & variance states), training consumes roughly **$16\text{ bytes}$ per parameter** — **$1.12\text{ terabytes}$ of memory** before you even store a single layer’s activations! Data parallelism (copying the whole model onto every GPU) cannot even start when one copy exceeds a GPU’s memory.
+
+You *must* split the model’s layers across $K$ accelerators (**<Term id="model-parallelism">model parallelism</Term>**). Yet naive layer-by-layer splitting creates a disaster: while GPU 0 computes layers 1–16, GPUs 1, 2, and 3 sit completely idle! In 2018, Yanping Huang and colleagues at Google Brain solved this bottleneck with **GPipe** — turning sequential model parallelism into a high-utilization assembly line via **<Term id="pipeline-parallelism">pipeline parallelism</Term>**.
+
+</Hook>
+
+<Predict
+  id="pred-15-1"
+  prompt="Suppose you split a giant network across K = 4 GPUs sequentially. First you run naive model parallelism (M = 1 full mini-batch). Then you switch to GPipe with M = 16 micro-batches. What fraction of total GPU time is wasted idle (the pipeline bubble) in each case?"
+  choices={[
+    '0% idle in both cases because all 4 GPUs own 1/4 of the layers.',
+    '75% idle for naive (M = 1), dropping to 3/19 ≈ 15.8% idle for GPipe (M = 16).',
+    '75% idle in both cases because micro-batching only reduces memory, not idle time.',
+    '25% idle for naive (M = 1), rising to 80% idle for GPipe (M = 16).',
+  ]}
+  answer={1}
+>
+
+Predict the idle bubble fraction before testing `Naive (M = 1)` vs `Sweet spot (M = 4K)` in Figure 15.1a.
+
+</Predict>
+
+<Explore>
+
+<Step fig="fig-15-1a" set={{ K: 4, M: 1, recompute: false }} id="step-naive-m1">
+
+Click **Naive ($M = 1$)** on $K = 4$ GPUs. Look at the giant hatched wasteland: at every single clock tick only **1 out of 4 GPUs** is busy! Exactly **$75.0\%$** of your expensive cluster sits completely idle, and peak memory without recomputation sits at full $1024$ units per stage.
+
+</Step>
+
+<Step fig="fig-15-1a" set={{ K: 4, M: 16, recompute: true }} id="step-gpipe-sweet">
+
+Now switch to **Sweet spot ($M = 4K = 16$)** and turn **ON** *Activation recomputation*. The Gantt chart fills densely with overlapping forward ($F_1 \dots F_{16}$) and backward ($B_{16} \dots B_1$) micro-batches: bubble overhead plunges from **$75.0\%$ down to $15.8\%$** ($84.2\%$ GPU utilization!), while activation recomputation slashes peak stage memory **$8\times$**!
+
+</Step>
+
+</Explore>
+
+<Explain>
+
+<h3 id="naive-parallel-bottleneck">1. Why giant models need model parallelism — and why naive splitting stalls</h3>
+
+Partition a deep $L$-layer network sequentially into $K$ contiguous stages assigned to $K$ accelerators ($\text{GPU } 0, \dots, \text{GPU } K-1$), each holding $L/K$ layers.
+
+In **naive model parallelism** ($M = 1$):
+- Forward pass: GPU $0$ runs $F_1$ (clock $0$), passes activations to GPU $1$ (clock $1$), …, up to GPU $K-1$ (clock $K-1$).
+- Backward pass: GPU $K-1$ runs $B_1$ (clock $K$), passes gradients back to GPU $K-2$, …, down to GPU $0$ (clock $2K-1$).
+
+Out of $2 K$ total clock ticks per device, each GPU works for only $2$ ticks ($1$ forward + $1$ backward) and sits idle for **$2(K - 1)$ ticks**! Hardware utilization is a dismal $1/K$, and the idle **<Term id="pipeline-bubble">pipeline bubble</Term>** is:
+
+$$O_{\mathrm{naive}} = \frac{K - 1}{K}$$
+
+Buying $K = 8$ GPUs under naive model parallelism wastes **$87.5\%$** of your compute budget!
+
+<h3 id="gpipe-schedule-bubble">2. GPipe micro-batch schedule and the exact bubble formula</h3>
+
+Huang et al. (2018) unlocked high utilization with **<Term id="batch-splitting">batch splitting</Term>**: split each global mini-batch of size $N$ into **$M$ equal <Term id="micro-batch">micro-batches</Term>** of size $N / M$ and stream them back-to-back through the $K$ stages:
+
+- **Forward sweep:** Micro-batch $m \in \{1, \dots, M\}$ enters stage $k \in \{0, \dots, K-1\}$ at clock slot $t = k + (m - 1)$. The last micro-batch exits stage $K - 1$ after exactly $T_{\mathrm{fwd}} = M + K - 1$ time slots.
+- **Backward sweep:** Immediately after forward finishes, gradients flow in reverse from stage $K - 1$ back to stage $0$ for $T_{\mathrm{bwd}} = M + K - 1$ slots.
+- **Synchronous barrier:** Once $B_1$ finishes on stage $0$, all $K$ devices apply the accumulated gradients simultaneously!
+
+Now count busy versus idle slots on every single device across the full $2(M + K - 1)$ timeline:
+- Busy slots per device $= 2 M$ ($M$ forwards + $M$ backwards).
+- Idle bubble slots per device $= 2(M + K - 1) - 2 M = 2(K - 1)$.
+
+Dividing idle (and busy) slots by total slots yields Huang et al.’s exact **GPipe bubble and utilization laws**:
+
+<Formula tex="O_{\mathrm{bubble}} = \frac{K - 1}{M + K - 1}, \qquad U = 1 - O_{\mathrm{bubble}} = \frac{M}{M + K - 1}" label="Exact GPipe pipeline bubble overhead and accelerator utilization" />
+
+Check the famous GPipe engineering rule of thumb: choose **$M \ge 4 K$**! Plugging $M = 4 K$ gives:
+$$O_{\mathrm{bubble}} = \frac{K - 1}{5 K - 1} < \frac{1}{5} = 20\% \quad\Longrightarrow\quad U > 80\%$$
+for *any* number of stages $K$!
+
+<h3 id="synchronous-equivalence">3. Exact mathematical equivalence of synchronous micro-batch accumulation</h3>
+
+Does splitting a mini-batch of size $N$ into $M$ micro-batches of size $N / M$ inject small-batch noise or hurt convergence? **No!** GPipe uses a **<Term id="synchronous-pipeline">synchronous pipeline update</Term>**: parameters $\theta$ are held frozen across all $M$ micro-batches while gradients are summed in an accumulation buffer, and updated *once* at the end.
+
+Because the empirical loss over a mini-batch $\mathcal{B} = \bigsqcup_{m=1}^{M} \mathcal{B}_m$ of size $N$ is an additive sum of per-example losses, linearity of differentiation guarantees **exact mathematical identity**:
+
+<Formula tex="\nabla_{\theta} \left(\frac{1}{N}\sum_{i \in \mathcal{B}} \ell(x_i, y_i; \theta)\right) = \frac{1}{M}\sum_{m=1}^{M} \nabla_{\theta} \left(\frac{1}{N/M}\sum_{i \in \mathcal{B}_m} \ell(x_i, y_i; \theta)\right)" label="Exact gradient equivalence between full mini-batch N and M synchronous micro-batches" />
+
+*(Subtle caveat from Module 05 vs Module 13: this exact equivalence holds automatically for **LayerNorm** because every token normalizes independently! For **BatchNorm**, computing statistics over a micro-batch of size $N/M$ slightly changes effective batch stats — known as ghost batch normalization — while running statistics track full-batch means.)*
+
+<h3 id="activation-recomputation-math">4. Activation recomputation (rematerialization): slashing peak memory</h3>
+
+Streaming $M$ micro-batches creates a new memory challenge: in standard GPipe (all forwards before all backwards), every stage must keep forward activations alive for **all $M$ micro-batches** until their backward passes return! Without intervention, per-stage activation memory stays $O\!\left(\frac{L}{K} \cdot N\right)$ (unchanged from naive $M = 1$).
+
+GPipe pairs micro-batching with **<Term id="activation-recomputation">activation recomputation</Term>** (gradient checkpointing, Chen et al. 2016):
+1. During the forward sweep, each stage saves **only the input boundary activations** arriving at the start of the stage across all $M$ micro-batches ($O(N)$ memory) and **discards** all internal activations of its $L/K$ layers!
+2. During the backward sweep, as each single micro-batch $m$ arrives (size $N/M$), the stage quickly **recomputes** its $L/K$ internal layers from that saved boundary checkpoint, immediately computes gradients, and frees the internal activations!
+
+Peak activation memory per accelerator plunges from $O\!\left(\frac{L}{K} N\right)$ down to:
+
+<Formula tex="M_{\mathrm{peak, rec}} = O\!\left(N + \frac{L}{K} \cdot \frac{N}{M}\right) \qquad\text{vs}\qquad M_{\mathrm{peak, std}} = O\!\left(\frac{L}{K} \cdot N\right)" label="Per-stage peak activation memory with vs without GPipe recomputation" />
+
+What is the compute price of recomputation? Exactly **one extra forward pass** ($+2 N D$ FLOPs on top of $6 N D$, turning training FLOPs into $8 N D$ — just a **$33\%$ compute overhead** to unlock $5\times$–$10\times$ larger models!).
+
+<Step fig="fig-15-1a" set={{ K: 8, M: 24, recompute: true }} id="explain-k8">
+
+Raise $K$ to `8` stages and $M$ to `24` micro-batches in Figure 15.1a. Even across $8$ sequential GPUs, bubble stays at $7/31 = 22.6\%$, while recomputation keeps peak activation memory compact per GPU!
+
+</Step>
+
+<h3 id="parallelism-landscape">5. Comparing Data, Tensor, GPipe, and 1F1B (3D Parallelism)</h3>
+
+Modern giant-LLM clusters (Megatron-LM, DeepSpeed, Pathways) combine all three axes of parallelism simultaneously (**3D Parallelism**):
+
+| Strategy | Splits what? | Fits $N > \text{1 GPU}$? | Communication per step | Bubble / memory note |
+|---|---|---|---|---|
+| **Data Parallelism (DP)** | Mini-batch examples across GPUs | No (unless sharded via ZeRO/FSDP) | AllReduce gradients once/step | **0% bubble**; full model per GPU |
+| **Tensor Parallelism (TP)** | Matrix multiplies *inside* each layer | Yes | **High** (AllReduce every layer — needs NVLink!) | 0% bubble; limited to intra-node GPUs |
+| **GPipe (F-then-B Pipeline)** | Contiguous layer stages + $M$ micro-batches | Yes | **Low** (point-to-point boundary activations only) | Bubble $\frac{K-1}{M+K-1}$; saves $M$ boundary inputs |
+| **1F1B Pipeline (PipeDream-Flush)** | Same stages, interleaves 1 Forward / 1 Backward | Yes | **Low** (same point-to-point links) | Same bubble $\frac{K-1}{M+K-1}$, but stores at most **$K$** in-flight micro-batches instead of $M$! |
+
+Notice why GPipe’s successor **1F1B** (one-forward-one-backward) became standard in Megatron-LM: by starting backward passes as soon as the first micro-batch reaches stage $K-1$, 1F1B keeps the exact same synchronous math and bubble fraction $\frac{K-1}{M+K-1}$ while bounding in-flight activation checkpoints by $K$ rather than $M$!
+
+</Explain>
+
+<Example title="Example 1 — Calculating GPipe bubble fraction and utilization">
+
+A giant Transformer is partitioned across $K = 8$ GPUs. Compute the GPipe bubble fraction $O_{\mathrm{bubble}} = \frac{K-1}{M+K-1}$ and utilization $U = \frac{M}{M+K-1}$ for:
+
+(a) Naive model parallelism ($M = 1$).
+
+(b) Moderate pipelining ($M = 8$).
+
+(c) Huang et al.’s recommended sweet spot ($M = 4 K = 32$).
+
+- (a) **$M = 1$:** $O_{\mathrm{bubble}} = \frac{7}{1 + 7} = \frac{7}{8} = \mathbf{87.5\%}$; utilization $U = \mathbf{12.5\%}$.
+- (b) **$M = 8$:** $O_{\mathrm{bubble}} = \frac{7}{8 + 7} = \frac{7}{15} \approx \mathbf{46.7\%}$; utilization $U = \frac{8}{15} \approx \mathbf{53.3\%}$.
+- (c) **$M = 32$:** $O_{\mathrm{bubble}} = \frac{7}{32 + 7} = \frac{7}{39} \approx \mathbf{17.9\%}$; utilization $U = \frac{32}{39} \approx \mathbf{82.1\%}$ — a **$6.6\times$ speedup** over naive model parallelism on the exact same $8$ GPUs!
+
+**Limit check:** Setting $K = 1$ (single GPU) gives $O_{\mathrm{bubble}} = 0 / M = 0\%$ for every $M \ge 1$; sending $M \to \infty$ drives $O_{\mathrm{bubble}} \to 0\%$ and $U \to 100\%$.
+
+</Example>
+
+<Example title="Example 2 — Choosing M to meet a target GPU utilization">
+
+You must train a $64$-layer Transformer split across $K = 6$ GPUs and your engineering SLA demands at least **$90\%$ GPU utilization** ($O_{\mathrm{bubble}} \le 10\%$). What is the minimum integer number of micro-batches $M$ required under GPipe?
+
+Set $U = \frac{M}{M + K - 1} \ge 0.90$ (equivalently $\frac{K - 1}{M + K - 1} \le 0.10$):
+$$\frac{5}{M + 5} \le 0.10 \implies 5 \le 0.10 M + 0.5 \implies 0.10 M \ge 4.5 \implies M \ge \mathbf{45}$$
+
+At $M = 45$ micro-batches, $U = \frac{45}{45 + 5} = \frac{45}{50} = 90.0\%$ exactly!
+
+**Limit check:** For general target bubble $\varepsilon \in (0, 1)$, solving $\frac{K-1}{M+K-1} \le \varepsilon$ gives $M \ge \frac{1 - \varepsilon}{\varepsilon}(K - 1)$; for $\varepsilon = 0.10$, $M \ge 9(K - 1) = 45$.
+
+</Example>
+
+<Example title="Example 3 — Quantifying GPipe activation recomputation memory savings">
+
+A $64$-layer network ($L = 64$) is split across $K = 4$ stages ($L/K = 16$ layers per GPU) with global mini-batch size $N = 64$ split into $M = 16$ micro-batches ($N/M = 4$ examples per micro-batch). In normalized layer-example activation units, compare peak per-stage activation memory:
+
+(a) Without recomputation: $M_{\mathrm{std}} = \frac{L}{K} \cdot N$.
+
+(b) With GPipe recomputation: $M_{\mathrm{rec}} = N + \frac{L}{K} \cdot \frac{N}{M}$.
+
+- (a) **Without recomputation:** $M_{\mathrm{std}} = 16 \times 64 = \mathbf{1024}$ units per GPU.
+- (b) **With GPipe recomputation:** boundary checkpoints ($N = 64$) + internal activations for one micro-batch ($16 \times 4 = 64$) $= \mathbf{128}$ units per GPU — an **$8.0\times$ reduction in peak activation memory**!
+
+**Limit check:** If $M = 1$ (no batch splitting), $M_{\mathrm{rec}} = N + \frac{L}{K} N$ gives no internal reduction (you still store one full batch of $L/K$ layers); if $L/K = 1$ (one layer per stage), $M_{\mathrm{std}} = N$ already equals boundary memory.
+
+</Example>
+
+<Example title="Example 4 — Verifying synchronous micro-batch gradient equivalence by hand">
+
+A scalar linear model $\hat{y} = w x$ with $w = 1$ has squared error $\ell(x, y) = \frac{1}{2}(w x - y)^2$ (so $\frac{\partial \ell}{\partial w} = (w x - y) x$) on a $4$-example mini-batch $(x, y) = \{(1, 3), (2, 2), (3, 7), (4, 4)\}$. Verify that:
+
+(a) The full mini-batch gradient ($N = 4$) and
+
+(b) The synchronously accumulated gradient over $M = 2$ micro-batches ($\{(1,3),(2,2)\}$ and $\{(3,7),(4,4)\}$) are **identical**.
+
+- Per-example gradients $g_i = (x_i - y_i) x_i$:
+  $g_1 = (1 - 3)(1) = -2$, $g_2 = (2 - 2)(2) = 0$, $g_3 = (3 - 7)(3) = -12$, $g_4 = (4 - 4)(4) = 0$.
+- (a) **Full batch ($N = 4$):** $g_{\mathrm{full}} = \frac{-2 + 0 - 12 + 0}{4} = \mathbf{-3.5}$.
+- (b) **Synchronous micro-batches ($M = 2$):** Micro-batch $1$ mean $g^{(1)} = \frac{-2 + 0}{2} = -1.0$; Micro-batch $2$ mean $g^{(2)} = \frac{-12 + 0}{2} = -6.0$. Accumulated mean: $\frac{g^{(1)} + g^{(2)}}{2} = \frac{-1.0 + (-6.0)}{2} = \mathbf{-3.5} = g_{\mathrm{full}}$ identically!
+
+**Limit check:** If instead you updated $w \leftarrow w - \eta g^{(1)}$ *before* computing micro-batch $2$ (asynchronous/small-batch SGD), $w$ would change to $1 + \eta \ne 1$ and micro-batch $2$ would compute a *different* gradient — breaking exact equivalence!
+
+</Example>
+
+<Example title="Example 5 — Memory footprint of a 70B-parameter Transformer in mixed precision">
+
+Estimate the minimum GPU memory required *just for model weights, gradients, and Adam optimizer states* (excluding activations!) for a $70\text{B}$-parameter Transformer trained in standard mixed precision:
+- BF16 weights: $2$ bytes/param
+- BF16 gradients: $2$ bytes/param
+- FP32 master weights + FP32 Adam $m$ and $v$: $4 + 4 + 4 = 12$ bytes/param (total **$16$ bytes/param**).
+
+- Total static state $= 70 \times 10^9 \times 16\text{ bytes} = 1.12 \times 10^{12}\text{ bytes} = \mathbf{1120\text{ GB}}$ ($\approx 1.04\text{ TiB}$).
+- Minimum number of $80\text{ GB}$ GPUs just to hold the static model state (leaving $\sim 25\%$ headroom for activations/buffers, i.e. $60\text{ GB}$ usable per GPU): $\lceil 1120 / 60 \rceil = \mathbf{19\text{ GPUs}}$ (typically $K = 32$ via $8$-way Tensor $\times$ $4$-way Pipeline parallelism!).
+
+**Limit check:** At inference time (BF16 weights only, no gradients or Adam states), memory drops $8\times$ to $70\text{B} \times 2 = 140\text{ GB}$ (fitting cleanly on two $80\text{ GB}$ GPUs!).
+
+</Example>
+
+<Example title="Example 6 — GPipe vs 1F1B in-flight activation checkpoints">
+
+A $K = 8$-stage pipeline runs $M = 32$ micro-batches per step with activation recomputation (saving $1$ stage-boundary activation tensor per in-flight micro-batch). Compare the peak number of saved boundary tensors stored simultaneously on Stage $0$ under:
+
+(a) **GPipe (all-forward-then-all-backward).**
+
+(b) **1F1B (one-forward-one-backward warm-up + steady state).**
+
+- (a) **GPipe:** Stage $0$ executes all $32$ forward passes before receiving a single backward pass, so it must buffer all **$M = 32$** boundary tensors simultaneously!
+- (b) **1F1B:** After $K = 8$ warm-up forward passes, Stage $0$ receives backward pass $B_1$ right after launching $F_8$ — freeing checkpoint $1$ immediately before launching $F_9$! Peak buffered tensors drop to **$K = 8$** ($4\times$ less boundary activation memory!) with the exact same bubble fraction $\frac{7}{39} = 17.9\%$!
+
+**Limit check:** When $M \le K$, GPipe and 1F1B buffer the exact same number of micro-batches ($M$); 1F1B’s memory advantage shines specifically in GPipe’s high-utilization regime $M \gg K$!
+
+</Example>
+
+<Check ids={['Q-15.1-naive-idle', 'Q-15.1-bubble-calc', 'Q-15.1-sync-equiv', 'Q-15.1-recomp-mem', 'Q-15.1-3d-compare']} />
+
+<Summary title="What you now know about GPipe & Pipeline Parallelism">
+
+- **Why naive model parallelism fails:** Splitting layers across $K$ GPUs with $M = 1$ keeps only $1$ GPU busy at a time, wasting $(K - 1)/K$ of the cluster as idle bubble.
+- **GPipe micro-batching & bubble formula:** Streaming $M$ micro-batches across $K$ stages shrinks the bubble to $O_{\mathrm{bubble}} = \frac{K-1}{M+K-1}$ and lifts utilization to $U = \frac{M}{M+K-1}$ ($> 80\%$ whenever $M \ge 4 K$).
+- **Exact synchronous equivalence:** Accumulating gradients across all $M$ micro-batches before one synchronized update gives gradients mathematically identical to full batch size $N$ (with LayerNorm).
+- **Activation recomputation:** Saving only stage-boundary checkpoints cuts per-stage peak activation memory from $O\!\left(\frac{L}{K} N\right)$ down to $O\!\left(N + \frac{L}{K}\frac{N}{M}\right)$ at only $+33\%$ extra FLOPs ($6 N D \to 8 N D$).
+- **3D parallelism & 1F1B:** Real frontier clusters pair lightweight point-to-point pipeline stages (upgraded to 1F1B to cap in-flight checkpoints at $K$) with intra-node Tensor Parallelism and outer Data Parallelism. Next, we close our journey with Era 4 — probabilistic generative models in **VAE → Variational Lossy Autoencoder (Module 16)**!
+
+<Revisit id="pred-15-1" />
+
+</Summary>
+
+</Spread>

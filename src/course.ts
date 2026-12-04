@@ -790,7 +790,57 @@ export const chapters: Chapter[] = [
       },
     ],
   },
-  planned(15, 'transformers', 'GPipe & Pipeline Parallelism', 'GPipe ומקביליות צינור'),
+  {
+    n: 15,
+    part: 'transformers',
+    title: { en: 'GPipe & Pipeline Parallelism', he: 'GPipe ומקביליות צינור' },
+    lessons: [
+      {
+        id: '15.1',
+        title: {
+          en: 'GPipe: micro-batch pipeline parallelism, the bubble fraction, and activation recomputation',
+          he: 'GPipe: מקביליות צינור במיקרו-אצוות, שבר הבועה וחישוב מחדש של אקטיבציות',
+        },
+        objectives: [
+          {
+            id: 'OBJ-15.1-1',
+            text: {
+              en: 'Explain why giant models outgrow single-accelerator memory and why naive layer-wise model parallelism leaves (K − 1)/K of all K devices idle at every instant.',
+              he: `להסביר מדוע מודלי ענק חורגים מזיכרון של מאיץ יחיד ומדוע מקביליות מודל נאיבית לפי שכבות משאירה חלק של ${f('(K − 1)/K')} מתוך ${f('K')} המאיצים בטלים בכל רגע.`,
+            },
+          },
+          {
+            id: 'OBJ-15.1-2',
+            text: {
+              en: 'Construct Huang et al.’s (2018) GPipe micro-batch pipeline schedule for K stages and M micro-batches, and derive the exact pipeline bubble fraction O_bubble = (K − 1)/(M + K − 1) and hardware utilization U = M/(M + K − 1).',
+              he: `לבנות את לוח הזמנים של צינור המיקרו-אצוות ב-${f('GPipe')} (הואנג ועמיתיו, 2018) עבור ${f('K')} שלבים ו-${f('M')} מיקרו-אצוות, ולגזור את שבר הבועה המדויק ${f('O_bubble = (K − 1)/(M + K − 1)')} ואת הניצולת ${f('U = M/(M + K − 1)')}.`,
+            },
+          },
+          {
+            id: 'OBJ-15.1-3',
+            text: {
+              en: 'Prove why synchronous gradient accumulation over M micro-batches of size N/M produces gradients mathematically identical to a single full mini-batch of size N (for layers without cross-example coupling such as LayerNorm).',
+              he: `להוכיח מדוע צבירת גרדיאנטים סינכרונית על פני ${f('M')} מיקרו-אצוות בגודל ${f('N/M')} מפיקה גרדיאנטים זהים מתמטית למיני-אצווה מלאה בגודל ${f('N')} (לשכבות ללא צימוד בין דוגמאות כמו ${f('LayerNorm')}).`,
+            },
+          },
+          {
+            id: 'OBJ-15.1-4',
+            text: {
+              en: 'Derive the peak activation memory reduction of activation recomputation (rematerialization) in GPipe from O(N L / K) down to O(N + (L/K)(N/M)) per stage, and quantify its ~33% FLOP overhead (6 N D → 8 N D).',
+              he: `לגזור את צמצום שיא זיכרון האקטיבציות באמצעות חישוב מחדש (rematerialization) ב-${f('GPipe')} מ-${f('O(N L / K)')} אל ${f('O(N + (L/K)(N/M))')} לשלב, ולכמת את תקורת החישוב של כ-${f('33%')} (${f('6 N D → 8 N D')}).`,
+            },
+          },
+          {
+            id: 'OBJ-15.1-5',
+            text: {
+              en: 'Compare data parallelism, tensor/intra-layer parallelism, GPipe synchronous pipeline parallelism, and 1F1B schedules on memory footprint, communication volume, and bubble overhead.',
+              he: `להשוות בין מקביליות נתונים, מקביליות טנסורים, מקביליות צינור סינכרונית (${f('GPipe')}) ותזמון ${f('1F1B')} מבחינת צריכת זיכרון, נפח תקשורת ותקורת הבועה.`,
+            },
+          },
+        ],
+      },
+    ],
+  },
   planned(16, 'generative', 'VAE → Variational Lossy Autoencoder', 'מקודד אוטומטי וריאציוני (VAE → VLAE)'),
 ];
 

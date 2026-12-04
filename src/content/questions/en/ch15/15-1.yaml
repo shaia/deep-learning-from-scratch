@@ -1,0 +1,390 @@
+# Module 15 (Lesson 15.1) question bank — English.
+# Ids and answer keys are shared verbatim with src/content/questions/he/ch15/15-1.yaml.
+lang: en
+chapter: 15
+questions:
+  # ── OBJ-15.1-1: Single-GPU memory wall & naive model parallelism ──────────
+  - id: Q-15.1-naive-idle
+    type: mc
+    level: basic
+    objectives: [OBJ-15.1-1]
+    prompt: >-
+      Under naive layer-wise model parallelism ($M = 1$ micro-batch) across $K = 8$ GPUs, what percentage of total GPU compute time sits completely idle as pipeline bubble?
+    choices:
+      - text: '$87.5\%$ ($\frac{7}{8}$)'
+        correct: true
+        feedback: >-
+          Correct: only $1$ of the $8$ GPUs executes at any instant, so $(K - 1)/K = 7/8 = 87.5\%$ of GPU time is wasted idle!
+      - text: '$0\%$ (all $8$ GPUs work in parallel)'
+        feedback: >-
+          Because layer stage $k+1$ depends on stage $k$'s output, without micro-batching only one GPU works at a time!
+        misconception: MC-naive-model-parallel-full-util
+      - text: '$12.5\%$ ($\frac{1}{8}$)'
+        feedback: >-
+          $12.5\% = 1/K$ is the active *utilization*; the wasted idle fraction is $(K - 1)/K = 87.5\%$.
+      - text: '$50\%$'
+        feedback: >-
+          Only $K = 2$ has a $50\%$ naive bubble; for $K = 8$ it is $7/8 = 87.5\%$.
+
+  - id: Q-15.1-why-model-parallel
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-15.1-1]
+    prompt: >-
+      Why can standard Data Parallelism (replicating the model onto every GPU) NOT train a $70\text{B}$-parameter Transformer on $80\text{ GB}$ GPUs?
+    choices:
+      - text: >-
+          Because mixed-precision weights, gradients, and FP32 Adam optimizer states consume $\sim 16\text{ bytes/param} \approx 1.12\text{ TB}$, vastly exceeding a single GPU's $80\text{ GB}$ memory even before activations.
+        correct: true
+        feedback: >-
+          Correct. Data parallelism requires each GPU to hold the entire model state (unless sharded by ZeRO/FSDP or split via model/pipeline parallelism).
+      - text: >-
+          Because Data Parallelism has an $87.5\%$ pipeline bubble on $8$ GPUs.
+        feedback: >-
+          Data Parallelism has $0\%$ pipeline bubble; its barrier here is single-GPU memory capacity!
+        misconception: MC-pipeline-eliminates-communication
+      - text: >-
+          Because Data Parallelism cannot be used with Transformer LayerNorm.
+        feedback: >-
+          Data Parallelism works cleanly with LayerNorm whenever a full model copy fits on one GPU.
+      - text: >-
+          Because Data Parallelism only supports batch size $1$.
+        feedback: >-
+          Data Parallelism splits large global batches across GPUs; it fails here strictly because the *model parameters + optimizer state* overflow one GPU.
+
+  - id: Q-15.1-naive-speedup
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-15.1-1]
+    prompt: >-
+      Suppose a model barely fits on $1$ GPU, and someone naively splits its layers across $K = 4$ GPUs with $M = 1$ (no pipelining). Ignoring communication latency, how does training throughput compare to the $1$-GPU baseline?
+    choices:
+      - text: >-
+          Throughput stays approximately $1\times$ (zero speedup!), because only $1$ GPU runs at a time while $3$ sit idle — naive model parallelism buys memory capacity, not speed!
+        correct: true
+        feedback: >-
+          Correct. With $M = 1$, $K = 4$ GPUs give $4\times$ memory capacity at $25\%$ per-GPU utilization ($4 \times 0.25 = 1\times$ aggregate throughput).
+      - text: >-
+          Throughput increases by $4\times$ because each GPU only runs $1/4$ of the layers.
+        feedback: >-
+          Each stage finishes $4\times$ faster, *but* all $4$ stages must still run sequentially one after another, so wall-clock time per step is unchanged!
+        misconception: MC-naive-model-parallel-full-util
+      - text: >-
+          Throughput increases by $16\times$.
+        feedback: >-
+          Adding idle sequential stages never creates superlinear speedup; utilization drops to $1/K$.
+        misconception: MC-naive-model-parallel-full-util
+      - text: >-
+          Throughput drops to $0$ because backpropagation cannot cross GPUs.
+        feedback: >-
+          Backpropagation passes boundary gradients cleanly across GPUs, yielding $\sim 1\times$ throughput (minus communication latency).
+
+  # ── OBJ-15.1-2: GPipe schedule, bubble fraction & utilization ─────────────
+  - id: Q-15.1-bubble-calc
+    type: mc
+    level: basic
+    objectives: [OBJ-15.1-2]
+    prompt: >-
+      In GPipe with $K = 4$ accelerator stages and $M = 12$ micro-batches, what is the exact pipeline bubble fraction $O_{\mathrm{bubble}} = \frac{K - 1}{M + K - 1}$?
+    choices:
+      - text: '$\frac{3}{15} = 20\%$'
+        correct: true
+        feedback: >-
+          Correct: $O_{\mathrm{bubble}} = \frac{4 - 1}{12 + 4 - 1} = \frac{3}{15} = 0.20$ ($20\%$ idle, $80\%$ active!).
+      - text: '$\frac{3}{4} = 75\%$'
+        feedback: >-
+          $75\%$ is the naive $M = 1$ bubble; streaming $M = 12$ micro-batches shrinks it to $(K-1)/(M+K-1) = 3/15 = 20\%$!
+        misconception: MC-bubble-independent-of-m
+      - text: '$\frac{12}{15} = 80\%$'
+        feedback: >-
+          $80\% = \frac{M}{M+K-1}$ is the active *utilization* $U$; the bubble overhead is $1 - U = 20\%$.
+      - text: '$\frac{4}{12} = 33.3\%$'
+        feedback: >-
+          Use $O_{\mathrm{bubble}} = \frac{K-1}{M+K-1} = \frac{3}{15} = 20\%$.
+
+  - id: Q-15.1-sweet-spot
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-15.1-2]
+    prompt: >-
+      Why do Huang et al. (2018) recommend choosing at least $M \ge 4 K$ micro-batches when running GPipe across $K$ stages?
+    choices:
+      - text: >-
+          Because $M \ge 4 K$ guarantees that the bubble fraction $\frac{K-1}{M+K-1} \le \frac{K-1}{5K-1} < 20\%$, keeping hardware utilization above $80\%$ for every $K$.
+        correct: true
+        feedback: >-
+          Correct. Since $(K-1)/(5K-1) < 1/5$ for all $K \ge 1$, $M \ge 4 K$ bounds idle bubble under $20\%$!
+      - text: >-
+          Because GPipe crashes unless $M$ is an exact multiple of $4 K$.
+        feedback: >-
+          GPipe runs for any $M \ge 1$; $M \ge 4 K$ is simply the efficiency rule of thumb to keep bubble under $20\%$.
+      - text: >-
+          Because increasing $M$ leaves the bubble unchanged at $(K-1)/K$ and only changes memory.
+        feedback: >-
+          Increasing $M$ directly shrinks the bubble $\frac{K-1}{M+K-1} \to 0$!
+        misconception: MC-bubble-independent-of-m
+      - text: >-
+          Because $M = 4 K$ reduces the bubble to exact $0\%$.
+        feedback: >-
+          A synchronous pipeline flush always has $2(K-1)$ idle slots per device, so bubble is strictly $> 0$ for finite $M$ and $K > 1$.
+
+  - id: Q-15.1-total-slots
+    type: mc
+    level: bagrut
+    objectives: [OBJ-15.1-2]
+    prompt: >-
+      In a GPipe timeline with $K = 5$ stages and $M = 10$ micro-batches (assuming equal unit compute time per forward or backward micro-batch slot), how many total time slots span one complete synchronous step (all forwards + all backwards)?
+    choices:
+      - text: '$2(M + K - 1) = 28$ slots'
+        correct: true
+        feedback: >-
+          Correct: forward sweep takes $M + K - 1 = 14$ slots and backward sweep takes $14$ slots, totaling $28$ slots (of which $20$ are busy and $8$ are bubble on each GPU).
+      - text: '$2 M = 20$ slots'
+        feedback: >-
+          $20$ counts only busy slots per GPU and omits the $2(K - 1) = 8$ fill/drain bubble slots!
+      - text: '$2 K = 10$ slots'
+        feedback: >-
+          $2 K$ is the timeline only for $M = 1$; with $M = 10$ micro-batches it is $2(M + K - 1) = 28$.
+      - text: '$2 M K = 100$ slots'
+        feedback: >-
+          Because GPipe overlaps micro-batches across stages in parallel, total time is $2(M + K - 1)$, NOT $2 M K$!
+
+  # ── OBJ-15.1-3: Synchronous micro-batch gradient equivalence ──────────────
+  - id: Q-15.1-sync-equiv
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-15.1-3]
+    prompt: >-
+      For a Transformer using LayerNorm (no cross-example normalization), how does GPipe's gradient after splitting mini-batch $N$ into $M = 16$ micro-batches compare to a single-GPU gradient on the full mini-batch $N$?
+    choices:
+      - text: >-
+          They are mathematically identical (up to floating-point rounding), because GPipe holds weights fixed across all $M$ micro-batches and accumulates gradients synchronously before one update.
+        correct: true
+        feedback: >-
+          Correct. Linearity of differentiation guarantees $\frac{1}{M}\sum_m \nabla \mathcal{L}(\mathcal{B}_m) = \nabla \mathcal{L}(\mathcal{B})$.
+      - text: >-
+          GPipe introduces $16\times$ noisier small-batch SGD updates because each micro-batch immediately mutates the weights.
+        feedback: >-
+          GPipe is strictly *synchronous*: it never mutates weights until all $M$ micro-batches finish and gradients are accumulated!
+        misconception: MC-microbatch-changes-math
+      - text: >-
+          GPipe computes gradients only on the last micro-batch $m = M$ and discards micro-batches $1 \dots M - 1$.
+        feedback: >-
+          Every micro-batch's gradient is accumulated into the shared buffer before updating weights.
+      - text: >-
+          GPipe's gradient is scaled down by a factor of $K$.
+        feedback: >-
+          Splitting layers across $K$ stages computes the exact same chain-rule derivatives across the full network.
+
+  - id: Q-15.1-bn-caveat
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-15.1-3]
+    prompt: >-
+      Why did Huang et al. (2018) note a special subtlety when running GPipe with Batch Normalization (Module 05), whereas Transformers with Layer Normalization (Module 13) require zero special handling?
+    choices:
+      - text: >-
+          BatchNorm computes mean/variance across the examples in a micro-batch of size $N/M$ (altering statistics when $N/M$ shrinks), whereas LayerNorm normalizes each token independently with zero cross-example coupling.
+        correct: true
+        feedback: >-
+          Correct. LayerNorm preserves bit-exact micro-batch equivalence automatically, while BatchNorm computes per-micro-batch stats during training (ghost batch norm).
+      - text: >-
+          BatchNorm cannot run on GPUs in parallel.
+        feedback: >-
+          BatchNorm runs fast on GPUs; the issue is strictly statistical coupling across examples inside a micro-batch.
+      - text: >-
+          LayerNorm updates weights after every micro-batch while BatchNorm waits until the end.
+        feedback: >-
+          GPipe always updates all parameters synchronously once per global mini-batch.
+        misconception: MC-microbatch-changes-math
+      - text: >-
+          LayerNorm eliminates the pipeline bubble completely.
+        feedback: >-
+          Bubble depends on $K$ and $M$, not on the normalization layer.
+
+  - id: Q-15.1-accum-scaling
+    type: mc
+    level: bagrut
+    objectives: [OBJ-15.1-3]
+    prompt: >-
+      When implementing synchronous gradient accumulation over $M = 8$ micro-batches in code, if your loss function returns the *mean* loss over each micro-batch, what must you divide each micro-batch loss (or accumulated gradient) by before calling `optimizer.step()`?
+    choices:
+      - text: 'Divide by $M = 8$ so the summed micro-batch means equal the exact global mini-batch mean.'
+        correct: true
+        feedback: >-
+          Correct: summing $M$ micro-batch means gives $M$ times the true global mean; dividing by $M$ restores exact equivalence to batch size $N$!
+      - text: 'Multiply by $M = 8$ to compensate for smaller micro-batches.'
+        feedback: >-
+          Multiplying by $M$ would inflate the gradient (and effective learning rate!) by $M^2 = 64\times$.
+      - text: 'Divide by $K$ (the number of GPU stages).'
+        feedback: >-
+          Stages partition *layers*, not examples; the averaging denominator is the micro-batch count $M$, not $K$.
+      - text: 'Do nothing — summing $8$ micro-batch means already equals the global mean.'
+        feedback: >-
+          Summing $8$ averages of size $N/8$ produces $8\times$ the true average gradient unless you divide by $M = 8$!
+        misconception: MC-microbatch-changes-math
+
+  # ── OBJ-15.1-4: Activation recomputation memory & +33% FLOPs ──────────────
+  - id: Q-15.1-recomp-mem
+    type: mc
+    level: basic
+    objectives: [OBJ-15.1-4]
+    prompt: >-
+      A $48$-layer network is split across $K = 4$ stages ($12$ layers/stage) with global batch $N = 32$ and $M = 8$ micro-batches ($N/M = 4$). Using GPipe's normalized activation memory model ($M_{\mathrm{std}} = \frac{L}{K} N$ vs $M_{\mathrm{rec}} = N + \frac{L}{K}\frac{N}{M}$), how many units of peak activation memory does each stage need WITH recomputation?
+    choices:
+      - text: '$32 + 12 \times 4 = 80$ units (down from $12 \times 32 = 384$ units!)'
+        correct: true
+        feedback: >-
+          Correct: $N = 32$ boundary activations across all $M$ micro-batches plus $12 \times 4 = 48$ internal activations for one micro-batch at a time $= 80$ units ($4.8\times$ smaller!).
+      - text: '$768$ units (double the standard $384$ units)'
+        feedback: >-
+          Recomputation *reduces* peak memory dramatically by discarding internal activations during forward!
+        misconception: MC-recomputation-doubles-memory
+      - text: '$384$ units (unchanged from standard backprop)'
+        feedback: >-
+          $384 = 12 \times 32$ is standard backprop *without* recomputation; recomputation slashes it to $80$ units.
+      - text: '$4$ units'
+        feedback: >-
+          Each stage must still save boundary inputs for all $M$ micro-batches ($N = 32$) plus $12$ internal layers for one micro-batch ($48$), totaling $80$.
+
+  - id: Q-15.1-recomp-flops
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-15.1-4]
+    prompt: >-
+      Why does GPipe's activation recomputation add roughly $33\%$ extra training FLOPs ($6 N D \to 8 N D$) rather than $100\%$?
+    choices:
+      - text: >-
+          Because standard training spends $2 N$ FLOPs/token forward and $4 N$ backward ($6 N$ total); recomputation re-runs ONLY the forward pass ($+2 N$), giving $8 N / 6 N = 4/3$ ($+33.3\%$).
+        correct: true
+        feedback: >-
+          Correct. Recomputing only forward activations ($+2 N$) avoids redoing backward ($4 N$), trading a modest $33\%$ compute overhead for huge memory savings!
+      - text: >-
+          Because recomputation doubles both forward and backward passes to $12 N D$.
+        feedback: >-
+          Backward is executed only once ($4 N$); only the forward pass ($2 N$) is recomputed, totaling $8 N D$.
+        misconception: MC-recomputation-doubles-memory
+      - text: >-
+          Because recomputation eliminates the backward pass completely.
+        feedback: >-
+          You still run full backpropagation ($4 N$); you recompute forward activations right before backpropagating through each stage.
+      - text: >-
+          Because recomputation runs only on $1/3$ of the layers.
+        feedback: >-
+          Full stage recomputation re-runs all internal forward layers of the stage ($+2 N$ out of $6 N$, which is $+1/3 = +33.3\%$).
+
+  - id: Q-15.1-recomp-boundary
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-15.1-4]
+    prompt: >-
+      During GPipe's forward pass with activation recomputation enabled, what activations MUST stage $k$ keep in GPU memory until the backward pass returns?
+    choices:
+      - text: >-
+          Only the stage-boundary input activations for all $M$ micro-batches ($O(N)$), discarding all $L/K$ internal layer activations inside stage $k$.
+        correct: true
+        feedback: >-
+          Correct. Those boundary inputs let stage $k$ re-execute its $L/K$ layers on one micro-batch at a time during backward!
+      - text: >-
+          All $L/K$ internal layer activations for all $M$ micro-batches ($O(N L / K)$).
+        feedback: >-
+          Saving all internal activations for all $M$ micro-batches is standard backprop *without* recomputation!
+        misconception: MC-recomputation-doubles-memory
+      - text: >-
+          Nothing at all ($0$ bytes of activations) — stage $k$ re-reads raw input pixels from disk.
+        feedback: >-
+          Stage $k$ needs its own input tensor (output of stage $k-1$) saved at the boundary so it can recompute independently without re-running stages $0 \dots k-1$.
+      - text: >-
+          Only the optimizer momentum buffers from Adam.
+        feedback: >-
+          Adam buffers store weight history, not the forward activations needed for chain-rule derivatives.
+
+  # ── OBJ-15.1-5: Comparing DP, TP, GPipe, and 1F1B (3D Parallelism) ────────
+  - id: Q-15.1-3d-compare
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-15.1-5]
+    prompt: >-
+      How does communication volume per Transformer layer compare between intra-layer Tensor Parallelism (Megatron-LM) and inter-layer Pipeline Parallelism (GPipe)?
+    choices:
+      - text: >-
+          Tensor Parallelism requires high-bandwidth AllReduce synchronization inside *every* layer (best within one NVLink node), whereas Pipeline Parallelism sends only lightweight point-to-point boundary tensors between stages (ideal across nodes!).
+        correct: true
+        feedback: >-
+          Correct. That is why 3D parallelism puts Tensor Parallelism inside fast intra-node NVLink links and Pipeline Parallelism across slower inter-node links!
+      - text: >-
+          Pipeline Parallelism requires zero communication between GPUs at all.
+        feedback: >-
+          Each stage must still send boundary activations forward and boundary gradients backward to its neighboring stage.
+        misconception: MC-pipeline-eliminates-communication
+      - text: >-
+          Tensor Parallelism communicates only once at the end of each epoch.
+        feedback: >-
+          Tensor Parallelism synchronizes split matrix multiplies via AllReduce *twice per Transformer layer* (MHA + FFN) on every micro-batch!
+      - text: >-
+          Both have identical communication patterns and identical bubble overhead.
+        feedback: >-
+          Tensor Parallelism has $0\%$ pipeline bubble but heavy per-layer AllReduce; Pipeline Parallelism has light point-to-point communication but a $\frac{K-1}{M+K-1}$ bubble.
+
+  - id: Q-15.1-1f1b-advantage
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-15.1-5]
+    prompt: >-
+      Compared to GPipe's original all-forward-then-all-backward schedule at $K = 4$ stages and $M = 32$ micro-batches, what is the primary advantage of the synchronous **1F1B** (one-forward-one-backward) pipeline schedule?
+    choices:
+      - text: >-
+          1F1B preserves the exact same synchronous math and bubble fraction $\frac{K-1}{M+K-1}$, but caps the number of simultaneously buffered in-flight micro-batches at $K = 4$ instead of $M = 32$ ($8\times$ less checkpoint memory!).
+        correct: true
+        feedback: >-
+          Correct. By interleaving 1 backward immediately after each forward in steady state, 1F1B frees old micro-batch checkpoints right away!
+      - text: >-
+          1F1B eliminates the pipeline bubble completely ($0\%$ bubble) for any $K$ and $M$.
+        feedback: >-
+          Synchronous 1F1B still has the exact same warm-up and cool-down bubble $\frac{K-1}{M+K-1}$ as GPipe!
+      - text: >-
+          1F1B removes the need for backpropagation.
+        feedback: >-
+          1F1B still runs every forward and backward micro-batch, just interleaved earlier to free memory.
+      - text: >-
+          1F1B eliminates all communication between stages.
+        feedback: >-
+          1F1B transfers the exact same boundary tensors between neighboring stages as GPipe.
+        misconception: MC-pipeline-eliminates-communication
+
+  - id: Q-15.1-when-dp-wins
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-15.1-5]
+    prompt: >-
+      Suppose your Transformer fits comfortably inside a single GPU's memory (weights + optimizer + activations), and you have $8$ GPUs available. Why is pure Data Parallelism generally preferred over $8$-stage GPipe pipeline parallelism?
+    choices:
+      - text: >-
+          Because pure Data Parallelism has $0\%$ pipeline bubble and overlaps gradient AllReduce with backpropagation, whereas $8$-stage GPipe pays a $\frac{7}{M+7}$ bubble and requires large $M$ (huge global batch) to stay efficient.
+        correct: true
+        feedback: >-
+          Correct. Pipeline parallelism is essential when the model *exceeds* single-GPU (or single-node TP) memory; when it fits on one GPU, Data Parallelism avoids the bubble completely!
+      - text: >-
+          Because GPipe cannot run on $8$ GPUs.
+        feedback: >-
+          GPipe scales easily to $8+$ stages, but incurs a $\frac{K-1}{M+K-1}$ bubble unnecessary when the model fits on $1$ GPU.
+      - text: >-
+          Because GPipe changes the mathematical gradients while Data Parallelism does not.
+        feedback: >-
+          Both synchronous GPipe and Data Parallelism compute the exact same full-batch gradient (with LayerNorm).
+        misconception: MC-microbatch-changes-math
+      - text: >-
+          Because Data Parallelism requires zero communication between GPUs.
+        feedback: >-
+          Data Parallelism runs an AllReduce to synchronize gradients across GPUs once per step, but avoids pipeline bubbles completely.
+        misconception: MC-pipeline-eliminates-communication
