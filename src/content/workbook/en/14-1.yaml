@@ -1,0 +1,230 @@
+# Lesson 14.1 workbook — English (10 practice problems + 2 sourced challenge problems).
+# Structure and solution step kinds match src/content/workbook/he/14-1.yaml.
+lang: en
+lesson: '14.1'
+practice:
+  - id: W-14.1-01
+    level: basic
+    qualitative: true
+    objectives: [OBJ-14.1-1]
+    prompt: >-
+      Explain in plain words why natural language cross-entropy loss $L(N, D)$ never reaches $0$ even as $N \to \infty$ and $D \to \infty$, and why subtracting $E$ reveals a straight line on log–log axes.
+    answer: >-
+      Human text has genuine intrinsic unpredictability (entropy $E > 0$), so even a Bayes-optimal model has $L \ge E$; subtracting $E$ isolates the pure power-law excess loss $L - E \propto C^{-\gamma}$, whose log is linear in $\log C$.
+    solution:
+      - kind: reasoning
+        text: >-
+          Even an infinitely large model seeing infinite text cannot predict genuinely random choices (such as a character's name or an arbitrary number), imposing an irreducible entropy floor $E > 0$. Taking logs of $L - E = K C^{-\gamma}$ gives $\log(L - E) = \log K - \gamma \log C$, a straight line of slope $-\gamma$.
+      - kind: result
+        text: >-
+          $L(N, D) \to E > 0$ due to natural language entropy; $\log(L - E)$ is strictly linear in $\log C$.
+
+  - id: W-14.1-02
+    level: basic
+    objectives: [OBJ-14.1-2]
+    prompt: >-
+      Using $C \approx 6 N D$, calculate the training compute in FLOPs for a $7\text{B}$-parameter Transformer trained on $1.5\text{T}$ tokens ($N = 7 \times 10^9$, $D = 1.5 \times 10^{12}$).
+    answer: >-
+      $C = 6.3 \times 10^{22}\text{ FLOPs}$.
+    solution:
+      - kind: formula
+        text: >-
+          $C = 6 N D$.
+      - kind: substitution
+        text: >-
+          $C = 6 \times (7 \times 10^9) \times (1.5 \times 10^{12}) = 63 \times 10^{21} = 6.3 \times 10^{22}\text{ FLOPs}$.
+      - kind: result
+        text: >-
+          $C = 6.3 \times 10^{22}\text{ FLOPs}$.
+
+  - id: W-14.1-03
+    level: basic
+    objectives: [OBJ-14.1-2]
+    prompt: >-
+      A lab has a budget of $C = 1.2 \times 10^{22}$ FLOPs and wants to follow Chinchilla's rule of thumb $D = 20 N$. Using $C = 6 N D$, find the resulting model size $N$ and training tokens $D$.
+    answer: >-
+      $N = 10\text{B}$ parameters, $D = 200\text{B}$ tokens.
+    solution:
+      - kind: manipulation
+        text: >-
+          Substitute $D = 20 N$ into $C = 6 N D$: $C = 120 N^2 \implies N = \sqrt{C / 120}$.
+      - kind: substitution
+        text: >-
+          $N = \sqrt{1.2 \times 10^{22} / 120} = \sqrt{10^{20}} = 10^{10} = 10\text{B}$ parameters; $D = 20 N = 200\text{B}$ tokens.
+      - kind: result
+        text: >-
+          $N = 10\text{B}$ parameters and $D = 200\text{B}$ tokens.
+
+  - id: W-14.1-04
+    level: basic
+    qualitative: true
+    objectives: [OBJ-14.1-4]
+    prompt: >-
+      Summarize in two sentences why 70B Chinchilla beat 280B Gopher at the same compute budget and what experimental choice caused Kaplan et al. (2020) to recommend oversized models.
+    answer: >-
+      280B Gopher was severely undertrained on only 300B tokens ($D/N \approx 1.1$), whereas 70B Chinchilla balanced parameters and data at 1.4T tokens ($D/N = 20$). Kaplan et al. evaluated mid-schedule checkpoints under a fixed cosine learning-rate horizon, artificially penalizing smaller models trained longer.
+    solution:
+      - kind: reasoning
+        text: >-
+          Gopher spent almost all of its FLOPs on parameter count while starving the model of tokens; Chinchilla matched the cosine LR decay length to each token budget $D$, revealing balanced $N \propto C^{0.5}, D \propto C^{0.5}$ scaling ($D \approx 20 N$).
+      - kind: result
+        text: >-
+          Balanced $D \approx 20 N$ scaling unlocked by horizon-matched cosine LR decay allowed 70B Chinchilla to decisively beat 280B Gopher.
+
+  - id: W-14.1-05
+    level: mid
+    objectives: [OBJ-14.1-3]
+    prompt: >-
+      Suppose a scaling fit gives $\alpha = 0.35$ and $\beta = 0.35$ (equal exponents). Compute $a = \frac{\beta}{\alpha+\beta}$, $b = \frac{\alpha}{\alpha+\beta}$, and $\gamma = \frac{\alpha\beta}{\alpha+\beta}$.
+    answer: >-
+      $a = 0.50$, $b = 0.50$, $\gamma = 0.175$.
+    solution:
+      - kind: substitution
+        text: >-
+          $a = \frac{0.35}{0.70} = 0.50$, $b = \frac{0.35}{0.70} = 0.50$, and $\gamma = \frac{0.35 \times 0.35}{0.70} = 0.175$.
+      - kind: result
+        text: >-
+          $a = 0.50$, $b = 0.50$, $\gamma = 0.175$.
+
+  - id: W-14.1-06
+    level: mid
+    objectives: [OBJ-14.1-1]
+    prompt: >-
+      An empirical curve obeys $L(C) - E = K C^{-0.20}$. If increasing compute from $C_1$ to $C_2$ multiplies $C$ by $1000\times$, what percentage of the excess loss $L - E$ is eliminated?
+    answer: >-
+      $1000^{-0.20} = 10^{-0.60} \approx 0.2512$, so roughly $74.9\%$ of the excess loss is eliminated!
+    solution:
+      - kind: formula
+        text: >-
+          Remaining fraction $= (C_2 / C_1)^{-\gamma} = 1000^{-0.20} = (10^3)^{-0.20} = 10^{-0.60} \approx 0.2512$.
+      - kind: substitution
+        text: >-
+          Eliminated fraction $= 1 - 0.2512 = 0.7488 \approx 74.9\%$.
+      - kind: result
+        text: >-
+          $74.9\%$ of the excess loss is eliminated by a $1000\times$ compute jump.
+
+  - id: W-14.1-07
+    level: mid
+    qualitative: true
+    objectives: [OBJ-14.1-3]
+    prompt: >-
+      Explain intuitively why, when $\alpha > \beta$ (parameter error drops *faster* with $N$ than data error drops with $D$), the compute-optimal rule $a = \frac{\beta}{\alpha+\beta} < \frac{\alpha}{\alpha+\beta} = b$ invests *more* of your extra compute into $D$ than into $N$.
+    answer: >-
+      Because $N$ already reduces error quickly per multiplicative step, whereas $D$ is the slower bottleneck — to keep the two error terms balanced along the frontier, you must grow the slower-improving axis ($D$) faster!
+    solution:
+      - kind: reasoning
+        text: >-
+          At the Lagrange optimum, $\alpha A N^{-\alpha} = \beta B D^{-\beta}$. Since both terms must decay at the *same* rate $C^{-\gamma}$ as $C$ grows, $N^{-\alpha} \propto D^{-\beta} \implies D \propto N^{\alpha / \beta}$. When $\alpha > \beta$, $\alpha/\beta > 1$, so $D$ must grow faster than $N$ to stop data error from dominating!
+      - kind: result
+        text: >-
+          Optimal scaling grows the slower-improving bottleneck faster ($D \propto N^{\alpha/\beta}$) so neither error term dominates.
+
+  - id: W-14.1-08
+    level: mid
+    objectives: [OBJ-14.1-2]
+    prompt: >-
+      A cluster of $256$ GPUs each sustaining $300\text{ TFLOP/s}$ ($3 \times 10^{14}\text{ FLOP/s}$) trains a Chinchilla-optimal $30\text{B}$ model on $600\text{B}$ tokens ($C = 6 N D$). How many **days** does the training run take (to two decimal places; $1\text{ day} = 86\,400\text{ s}$)?
+    answer: >-
+      $\approx 16.28\text{ days}$.
+    solution:
+      - kind: substitution
+        text: >-
+          Total compute $C = 6 \times (3 \times 10^{10}) \times (6 \times 10^{11}) = 1.08 \times 10^{23}\text{ FLOPs}$.
+      - kind: substitution
+        text: >-
+          Cluster throughput $= 256 \times 3 \times 10^{14} = 7.68 \times 10^{16}\text{ FLOP/s}$. Time $= \frac{1.08 \times 10^{23}}{7.68 \times 10^{16}} = 1\,406\,250\text{ s} \approx 16.28\text{ days}$.
+      - kind: result
+        text: >-
+          $16.28\text{ days}$.
+
+  - id: W-14.1-09
+    level: bagrut
+    objectives: [OBJ-14.1-5]
+    prompt: >-
+      An $8\text{B}$ model is trained on $15\text{T}$ tokens ($D/N = 1875$, LLaMA-3 8B scale). Compute (a) its training FLOPs $C_{\mathrm{train}} = 6 N D$, and (b) how many generated inference tokens $D_{\mathrm{inf}}$ (at $2 N$ FLOPs/token) match its entire training compute!
+    answer: >-
+      (a) $C_{\mathrm{train}} = 7.2 \times 10^{23}$ FLOPs; (b) $D_{\mathrm{inf}} = 45\text{T}$ tokens (just $3 \times D_{\mathrm{train}}$!).
+    solution:
+      - kind: substitution
+        text: >-
+          (a) $C_{\mathrm{train}} = 6 \times (8 \times 10^9) \times (1.5 \times 10^{13}) = 7.2 \times 10^{23}\text{ FLOPs}$.
+      - kind: manipulation
+        text: >-
+          (b) Set $2 N D_{\mathrm{inf}} = 6 N D_{\mathrm{train}} \implies D_{\mathrm{inf}} = 3 D_{\mathrm{train}} = 45\text{T}$ generated tokens — notice $N$ cancels out!
+      - kind: result
+        text: >-
+          $C_{\mathrm{train}} = 7.2 \times 10^{23}$ FLOPs; inference compute equals training compute at $D_{\mathrm{inf}} = 45\text{T}$ tokens.
+
+  - id: W-14.1-10
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-14.1-5]
+    prompt: >-
+      Explain the paradox of "smooth loss scaling vs sharp downstream benchmark jumps": why can cross-entropy validation loss follow a smooth power law across 6 orders of magnitude while a multi-step arithmetic benchmark jumps abruptly from $0\%$ to $60\%$ accuracy at a particular scale?
+    answer: >-
+      Cross-entropy measures continuous per-token log-probability (which improves smoothly with scale), whereas exact-match multi-step accuracy behaves like $p^k$ (nonlinearly amplifying smooth token-level gains once per-step accuracy $p$ crosses a threshold).
+    solution:
+      - kind: reasoning
+        text: >-
+          If solving a $k$-step reasoning task requires getting every token right with probability $p$, exact-match accuracy scales as $p^k$: when $p$ rises smoothly from $0.5 \to 0.8 \to 0.95$ on a $k = 10$-step task, $p^{10}$ jumps sharply from $0.1\% \to 10.7\% \to 59.9\%$! Thus smooth power-law improvements in token cross-entropy naturally produce sharp-looking accuracy curves on nonlinear discrete metrics (Schaeffer et al., 2023).
+      - kind: result
+        text: >-
+          Smooth power-law improvements in per-token cross-entropy translate into sharp transitions on nonlinear exact-match multi-step metrics.
+
+challenge:
+  - id: W-14.1-c1
+    stars: 2
+    objectives: [OBJ-14.1-3]
+    prompt: >-
+      **Exact Pareto frontier constant.** For $L(N, D) = E + A N^{-\alpha} + B D^{-\beta}$ subject to $6 N D = C$, substitute the exact Lagrange solution $N_{\mathrm{opt}}(C) = G (C/6)^a$, $D_{\mathrm{opt}}(C) = G^{-1}(C/6)^b$ (with $G = (\frac{\alpha A}{\beta B})^{1/(\alpha+\beta)}$) back into $L(N, D)$ to derive the exact closed-form constant $K$ in $L_{\mathrm{opt}}(C) = E + K (C/6)^{-\gamma}$. Verify your formula when $A = B = 1$ and $\alpha = \beta = 0.5$.
+    answer: >-
+      $K = \left(\frac{\alpha+\beta}{\beta}\right) A^{\frac{\beta}{\alpha+\beta}} B^{\frac{\alpha}{\alpha+\beta}} \left(\frac{\beta}{\alpha}\right)^{\frac{\alpha}{\alpha+\beta}} = (\alpha+\beta)\left(\frac{A}{\beta}\right)^{\frac{\beta}{\alpha+\beta}}\left(\frac{B}{\alpha}\right)^{\frac{\alpha}{\alpha+\beta}}$; at $A=B=1, \alpha=\beta=0.5$, $K = 2$.
+    solution:
+      - kind: formula
+        text: >-
+          At the optimum, $A N_{\mathrm{opt}}^{-\alpha} = A G^{-\alpha}(C/6)^{-\gamma}$ and from $\alpha A N^{-\alpha} = \beta B D^{-\beta}$ we have $B D_{\mathrm{opt}}^{-\beta} = \frac{\alpha}{\beta} A N_{\mathrm{opt}}^{-\alpha}$.
+      - kind: manipulation
+        text: >-
+          Adding both terms: $L_{\mathrm{opt}}(C) - E = \left(1 + \frac{\alpha}{\beta}\right) A \left(\frac{\beta B}{\alpha A}\right)^{\frac{\alpha}{\alpha+\beta}} (C/6)^{-\gamma} = (\alpha+\beta)\left(\frac{A}{\beta}\right)^{\frac{\beta}{\alpha+\beta}}\left(\frac{B}{\alpha}\right)^{\frac{\alpha}{\alpha+\beta}} (C/6)^{-\gamma}$.
+      - kind: limit
+        text: >-
+          Limit check: at $A = B = 1, \alpha = \beta = 0.5$, $K = (1.0)(2)^{0.5}(2)^{0.5} = 2$, matching $N_{\mathrm{opt}} = D_{\mathrm{opt}} = (C/6)^{0.5} \implies N^{-0.5} + D^{-0.5} = 2 (C/6)^{-0.25}$!
+      - kind: result
+        text: >-
+          $K = (\alpha+\beta)\left(\frac{A}{\beta}\right)^{\frac{\beta}{\alpha+\beta}}\left(\frac{B}{\alpha}\right)^{\frac{\alpha}{\alpha+\beta}}$.
+    source:
+      name: 'Hoffmann et al., Training Compute-Optimal Large Language Models (NeurIPS)'
+      year: 2022
+      problem: Section 3.3 & Appendix D, Parametric Scaling Law Optimization
+      url: https://arxiv.org/abs/2203.15556
+      verified: '2026-12-04'
+      adapted: true
+
+  - id: W-14.1-c2
+    stars: 2
+    objectives: [OBJ-14.1-5]
+    prompt: >-
+      **Inference-aware compute-optimal scaling.** Suppose a model will serve $D_{\mathrm{inf}}$ tokens at inference ($2 N$ FLOPs/token) after training on $D_{\mathrm{train}}$ tokens ($6 N D_{\mathrm{train}}$ FLOPs), so total lifecycle FLOPs are $C_{\mathrm{tot}} = 6 N D_{\mathrm{train}} + 2 N D_{\mathrm{inf}}$. Minimize $L(N, D_{\mathrm{train}}) = E + A N^{-\alpha} + B D_{\mathrm{train}}^{-\beta}$ at fixed $C_{\mathrm{tot}}$ using Lagrange multipliers to find the new optimality equation linking $\alpha A N^{-\alpha}$ and $\beta B D_{\mathrm{train}}^{-\beta}$. Show how $D_{\mathrm{inf}} > 0$ strictly increases the optimal ratio $D_{\mathrm{train}}/N$!
+    answer: >-
+      $\alpha A N^{-\alpha} = \left(1 + \frac{D_{\mathrm{inf}}}{3 D_{\mathrm{train}}}\right) \beta B D_{\mathrm{train}}^{-\beta}$; the factor $1 + \frac{D_{\mathrm{inf}}}{3 D_{\mathrm{train}}} > 1$ forces $D_{\mathrm{train}}$ larger and $N$ smaller than Chinchilla!
+    solution:
+      - kind: formula
+        text: >-
+          Form $\mathcal{J} = E + A N^{-\alpha} + B D^{-\beta} + \lambda(6 N D + 2 N D_{\mathrm{inf}} - C_{\mathrm{tot}})$ (writing $D = D_{\mathrm{train}}$).
+      - kind: manipulation
+        text: >-
+          Setting $\partial \mathcal{J}/\partial N = 0$ and $\partial \mathcal{J}/\partial D = 0$ gives $\alpha A N^{-\alpha} = \lambda N (6 D + 2 D_{\mathrm{inf}})$ and $\beta B D^{-\beta} = 6 \lambda N D$. Dividing the two equations cancels $\lambda N$: $\frac{\alpha A N^{-\alpha}}{\beta B D^{-\beta}} = 1 + \frac{D_{\mathrm{inf}}}{3 D}$.
+      - kind: limit
+        text: >-
+          Limit check: when $D_{\mathrm{inf}} = 0$, the multiplier is $1$ and we recover exact Chinchilla ($\alpha A N^{-\alpha} = \beta B D^{-\beta}$); when $D_{\mathrm{inf}} \gg 3 D$, the RHS grows huge, forcing smaller $N$ (higher capacity error) and much larger $D$ (heavy overtraining!).
+      - kind: result
+        text: >-
+          $\alpha A N^{-\alpha} = \left(1 + \frac{D_{\mathrm{inf}}}{3 D_{\mathrm{train}}}\right) \beta B D_{\mathrm{train}}^{-\beta}$, proving mathematically why serving demand shifts optimal models toward smaller $N$ and larger $D_{\mathrm{train}}/N$.
+    source:
+      name: 'Sardana et al., Beyond Chinchilla-Optimal: Accounting for Inference in Language Model Scaling Laws (ICML)'
+      year: 2024
+      problem: Section 3, Inference-Optimal Scaling Formulation
+      url: https://arxiv.org/abs/2401.00448
+      verified: '2026-12-04'
+      adapted: true

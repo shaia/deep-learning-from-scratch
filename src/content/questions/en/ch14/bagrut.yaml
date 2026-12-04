@@ -1,0 +1,269 @@
+# Module 14 review problems (25 points each, ≥ 13 open points, last part open with limit check).
+# Ids and structure match src/content/questions/he/ch14/bagrut.yaml.
+lang: en
+chapter: 14
+questions:
+  # ── Problem 1: C = 6 N D FLOPs & Chinchilla Loss Comparison (25 pts) ──────
+  - id: Q-14-bagrut-1
+    type: bagrut
+    title: 'Training compute C ≈ 6 N D and isoFLOP comparison'
+    prompt: >-
+      Consider Hoffmann et al.'s (2022) Chinchilla scaling law $L(N, D) = 1.69 + 406.4\, N^{-0.34} + 410.7\, D^{-0.28}$ and dense Transformer training compute $C = 6 N D$ FLOPs. Two teams share the exact same compute budget $C = 6.0 \times 10^{22}$ FLOPs: Team A trains $N_A = 100\text{B}$ ($10^{11}$) parameters, while Team B trains $N_B = 20\text{B}$ ($2 \times 10^{10}$) parameters.
+    parts:
+      - label: a
+        type: numeric
+        points: 6
+        objectives: [OBJ-14.1-2]
+        prompt: >-
+          How many training tokens $D_A$ (in billions) does Team A train on under $C = 6 N_A D_A = 6.0 \times 10^{22}$ FLOPs?
+        answer: 100
+        unit: 'B tokens'
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $D_A = \frac{6.0 \times 10^{22}}{6 \times 10^{11}} = 10^{11} = 100\text{B}$ tokens ($D_A / N_A = 1.0$, severely undertrained!).
+        wrongFeedback: >-
+          Solve $D_A = C / (6 N_A) = (6.0 \times 10^{22}) / (6 \times 10^{11})$.
+      - label: b
+        type: numeric
+        points: 6
+        objectives: [OBJ-14.1-2]
+        prompt: >-
+          How many training tokens $D_B$ (in billions) does Team B train on under the same budget $C = 6.0 \times 10^{22}$ FLOPs?
+        answer: 500
+        unit: 'B tokens'
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $D_B = \frac{6.0 \times 10^{22}}{6 \times 2 \times 10^{10}} = 5 \times 10^{11} = 500\text{B}$ tokens ($D_B / N_B = 25$, right near the Chinchilla optimum!).
+        wrongFeedback: >-
+          Solve $D_B = C / (6 N_B) = (6.0 \times 10^{22}) / (1.2 \times 10^{11})$.
+      - label: c
+        type: open
+        points: 13
+        objectives: [OBJ-14.1-1, OBJ-14.1-2]
+        prompt: >-
+          Evaluate $L(N_A, D_A)$ and $L(N_B, D_B)$ using Chinchilla's formula (note $(10^{11})^{-0.34} \approx 1.82 \times 10^{-4}$, $(2 \times 10^{10})^{-0.34} \approx 3.15 \times 10^{-4}$, $(10^{11})^{-0.28} \approx 8.32 \times 10^{-4}$, $(5 \times 10^{11})^{-0.28} \approx 5.30 \times 10^{-4}$), explain why Team B wins despite having $5\times$ fewer parameters, and perform limit checks as $N \to 0^+$ and $N \to \infty$ along the fixed-compute curve $D = C / (6 N)$.
+        solution:
+          - kind: substitution
+            text: >-
+              Team A ($100\text{B}$ params, $100\text{B}$ tokens): $L_A = 1.69 + 406.4(1.82 \times 10^{-4}) + 410.7(8.32 \times 10^{-4}) \approx 1.69 + 0.074 + 0.342 = 2.106\text{ nats}$.
+          - kind: substitution
+            text: >-
+              Team B ($20\text{B}$ params, $500\text{B}$ tokens): $L_B = 1.69 + 406.4(3.15 \times 10^{-4}) + 410.7(5.30 \times 10^{-4}) \approx 1.69 + 0.128 + 0.218 = 2.036\text{ nats}$ — winning by $0.070$ nats while being $5\times$ smaller to serve!
+          - kind: law
+            text: >-
+              Team A's data error ($0.342$) dwarfs its parameter error ($0.074$); reallocating FLOPs from excess parameters into $5\times$ more tokens cuts data error by $0.124$ nats at a cost of only $0.054$ nats of capacity error.
+          - kind: limit
+            text: >-
+              Limit check along $D = C/(6 N)$: as $N \to 0^+$, capacity error $A N^{-\alpha} \to +\infty$ (too tiny to represent language); as $N \to \infty$, $D = C/(6 N) \to 0^+$ so data error $B D^{-\beta} \to +\infty$ (giant untrained model). Hence $L(N, C/(6 N))$ must form a U-shaped valley with a unique interior minimum $N_{\mathrm{opt}}$.
+          - kind: result
+            text: >-
+              Team B ($L_B \approx 2.036$) decisively beats Team A ($L_A \approx 2.106$) at identical compute $C = 6 \times 10^{22}$ FLOPs, illustrating the U-shaped isoFLOP valley.
+        rubric:
+          - text: >-
+              Accurately evaluates $L_A \approx 2.106$ and $L_B \approx 2.036$ nats.
+            weight: 2
+          - text: >-
+              Explains clearly how balancing parameter error vs data error reduces total loss.
+            weight: 2
+          - text: >-
+              Evaluates both limits $N \to 0^+$ and $N \to \infty$ at fixed $C$ to prove U-shape existence.
+
+  # ── Problem 2: Lagrange-Multiplier Derivation of Optimal Exponents (25 pts) ─
+  - id: Q-14-bagrut-2
+    type: bagrut
+    title: 'Lagrange-multiplier derivation of compute-optimal scaling exponents'
+    prompt: >-
+      A multimodal Transformer family obeys $L(N, D) = E + A N^{-\alpha} + B D^{-\beta}$ with $\alpha = 0.30$, $\beta = 0.20$, and compute constraint $C = 6 N D$.
+    parts:
+      - label: a
+        type: numeric
+        points: 6
+        objectives: [OBJ-14.1-3]
+        prompt: >-
+          Compute the compute-optimal parameter exponent $a = \frac{\beta}{\alpha + \beta}$ in $N_{\mathrm{opt}} \propto C^a$.
+        answer: 0.4
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $a = \frac{0.20}{0.30 + 0.20} = \frac{0.20}{0.50} = 0.40$ (and $b = 0.60$).
+        wrongFeedback: >-
+          Compute $a = \beta / (\alpha + \beta) = 0.20 / (0.30 + 0.20)$.
+        commonWrong:
+          - value: 0.6
+            feedback: >-
+              $0.60 = \alpha / (\alpha + \beta)$ is the *data* exponent $b$; the parameter exponent is $a = \beta / (\alpha + \beta) = 0.40$.
+      - label: b
+        type: numeric
+        points: 6
+        objectives: [OBJ-14.1-3]
+        prompt: >-
+          Compute the Pareto frontier exponent $\gamma = \frac{\alpha \beta}{\alpha + \beta}$ in $L_{\mathrm{opt}}(C) - E \propto C^{-\gamma}$.
+        answer: 0.12
+        unit: ''
+        tolerance: 0.005
+        correctFeedback: >-
+          Exact: $\gamma = \frac{0.30 \times 0.20}{0.50} = 0.12$.
+        wrongFeedback: >-
+          Evaluate $\gamma = \alpha \beta / (\alpha + \beta) = 0.06 / 0.50$.
+      - label: c
+        type: open
+        points: 13
+        objectives: [OBJ-14.1-3]
+        prompt: >-
+          Derive $a = \frac{\beta}{\alpha+\beta}$, $b = \frac{\alpha}{\alpha+\beta}$, and $\gamma = \frac{\alpha\beta}{\alpha+\beta}$ from scratch using a Lagrange multiplier for $\min_{N,D} [E + A N^{-\alpha} + B D^{-\beta}]$ subject to $6 N D = C$. Then evaluate the two extreme limits $\beta \to 0^+$ (fixed $\alpha > 0$) and $\alpha = \beta$.
+        solution:
+          - kind: formula
+            text: >-
+              Form $\mathcal{J}(N, D, \lambda) = E + A N^{-\alpha} + B D^{-\beta} + \lambda(6 N D - C)$ and differentiate: $-\alpha A N^{-\alpha - 1} + 6\lambda D = 0$ and $-\beta B D^{-\beta - 1} + 6\lambda N = 0$.
+          - kind: manipulation
+            text: >-
+              Multiplying the first equation by $N$ and the second by $D$ equates both to $6\lambda N D$, giving $\alpha A N^{-\alpha} = \beta B D^{-\beta}$. Substituting $D = C/(6 N)$ gives $N^{\alpha+\beta} = \frac{\alpha A}{\beta B}(C/6)^{\beta}$, hence $N_{\mathrm{opt}} \propto C^{\beta/(\alpha+\beta)}$ and $D_{\mathrm{opt}} = C/(6 N_{\mathrm{opt}}) \propto C^{\alpha/(\alpha+\beta)}$.
+          - kind: manipulation
+            text: >-
+              Substituting back into excess loss: $N_{\mathrm{opt}}^{-\alpha} \propto C^{-\alpha\beta/(\alpha+\beta)}$ and $D_{\mathrm{opt}}^{-\beta} \propto C^{-\alpha\beta/(\alpha+\beta)}$, so $L_{\mathrm{opt}}(C) - E \propto C^{-\gamma}$ with $\gamma = \frac{\alpha\beta}{\alpha+\beta}$.
+          - kind: limit
+            text: >-
+              Limit check: as $\beta \to 0^+$ (data error improves painfully slowly), $a \to 0$ and $b \to 1$ — almost all new compute must be poured into more data $D$! When $\alpha = \beta$ (symmetric exponents), $a = b = \frac{1}{2}$ (equal scaling, just like Chinchilla's $D/N = \text{const}$) and $\gamma = \alpha / 2$.
+          - kind: result
+            text: >-
+              Lagrange optimality gives $a = \frac{\beta}{\alpha+\beta}$, $b = \frac{\alpha}{\alpha+\beta}$, and $\gamma = \frac{\alpha\beta}{\alpha+\beta}$ (here $0.40, 0.60, 0.12$).
+        rubric:
+          - text: >-
+              Sets up Lagrangian and derives marginal-balance law $\alpha A N^{-\alpha} = \beta B D^{-\beta}$.
+            weight: 2
+          - text: >-
+              Solves cleanly for $a, b, \gamma$ by substituting $D = C/(6 N)$.
+            weight: 2
+          - text: >-
+              Evaluates both limits $\beta \to 0^+$ and $\alpha = \beta$ with clear physical interpretation.
+
+  # ── Problem 3: Power-Law Multipliers & Log–Log Fitting (25 pts) ───────────
+  - id: Q-14-bagrut-3
+    type: bagrut
+    title: 'Power-law compute multipliers and the irreducible floor E'
+    prompt: >-
+      A compute-optimal language model family follows $L_{\mathrm{opt}}(C) = E + K C^{-\gamma}$ with $E = 1.69\text{ nats}$ and $\gamma = 0.15$. At compute $C_1 = 10^{21}\text{ FLOPs}$, the measured loss is $L_1 = 2.49\text{ nats}$.
+    parts:
+      - label: a
+        type: numeric
+        points: 6
+        objectives: [OBJ-14.1-1]
+        prompt: >-
+          What is the excess loss $L_1 - E$ (in nats) at $C_1 = 10^{21}$ FLOPs?
+        answer: 0.8
+        unit: 'nats'
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $2.49 - 1.69 = 0.80$ nats of reducible excess loss above the floor $E$.
+        wrongFeedback: >-
+          Subtract $E = 1.69$ from $L_1 = 2.49$.
+      - label: b
+        type: numeric
+        points: 6
+        objectives: [OBJ-14.1-1]
+        prompt: >-
+          By what factor must you multiply $C_1$ to cut the **excess loss** $L - E$ in half (from $0.80$ to $0.40$ nats)? Give your answer to the nearest integer.
+        answer: 102
+        unit: '×'
+        tolerance: 0.03
+        correctFeedback: >-
+          Exact: $2^{1/0.15} = 2^{6.6667} \approx 101.6 \approx 102\times$ more compute!
+        wrongFeedback: >-
+          Solve $(C_2 / C_1)^{-0.15} = 0.5 \implies C_2 / C_1 = 2^{1/0.15}$.
+        commonWrong:
+          - value: 2
+            feedback: >-
+              Doubling compute cuts excess loss only by $2^{-0.15} \approx 0.90$ (a $10\%$ drop), not $50\%$!
+            misconception: MC-loss-drops-linearly-with-compute
+      - label: c
+        type: open
+        points: 13
+        objectives: [OBJ-14.1-1, OBJ-14.1-5]
+        prompt: >-
+          Compute the predicted raw loss $L_2$ at $C_2 = 100\, C_1 = 10^{23}\text{ FLOPs}$ (note $100^{-0.15} = 10^{-0.30} \approx 0.5012$). Explain why someone fitting a naive straight line to $\log L$ (forgetting to subtract $E$) would mispredict $L_2$, and check the limits $C \to \infty$ and $\gamma \to 0^+$.
+        solution:
+          - kind: substitution
+            text: >-
+              Excess loss scales by $100^{-0.15} = 10^{-0.30} \approx 0.5012$, so $L_2 - E \approx 0.80 \times 0.5012 = 0.4010\text{ nats}$, giving $L_2 \approx 1.69 + 0.4010 = 2.091\text{ nats}$.
+          - kind: law
+            text: >-
+              If you forget to subtract $E$ and extrapolate $\log L$ linearly, you wrongly assume $L(C) \to 0$ as $C \to \infty$, systematically under-predicting loss at large $C$ (predicting impossibly low values below the true entropy floor $E$!).
+          - kind: limit
+            text: >-
+              Limit check: as $C \to \infty$ (with $\gamma > 0$), $K C^{-\gamma} \to 0$ so $L_{\mathrm{opt}}(C) \to E = 1.69 > 0$ (never $0$). As $\gamma \to 0^+$, the compute multiplier $2^{1/\gamma} \to \infty$, meaning scaling completely stalls and no finite cluster can halve excess loss.
+          - kind: result
+            text: >-
+              $L_2 \approx 2.091\text{ nats}$; subtracting $E$ is essential for valid log–log extrapolation because $L \to E > 0$ as $C \to \infty$.
+        rubric:
+          - text: >-
+              Computes $L_2 \approx 2.091$ nats accurately.
+            weight: 2
+          - text: >-
+              Explains why ignoring $E$ bends raw log–log plots and breaks extrapolation.
+            weight: 2
+          - text: >-
+              Evaluates both limits $C \to \infty$ and $\gamma \to 0^+$ accurately.
+
+  # ── Problem 4: Kaplan vs Chinchilla & Inference-Optimal Overtraining (25 pts)
+  - id: Q-14-bagrut-4
+    type: bagrut
+    title: 'Kaplan vs Chinchilla and lifecycle training + inference FLOPs'
+    prompt: >-
+      A lab needs a model deployed to serve $D_{\mathrm{inf}} = 2 \times 10^{13}$ ($20\text{T}$) generated tokens over its product lifetime (each generated token costs $\approx 2 N$ FLOPs at inference, while training costs $\approx 6 N D_{\mathrm{train}}$ FLOPs). Compare:
+      - **Model X (Chinchilla training-optimal):** $N_X = 50\text{B}$, $D_{\mathrm{train}, X} = 1.0\text{T}$ ($D/N = 20$).
+      - **Model Y (Inference-overtrained):** $N_Y = 10\text{B}$, $D_{\mathrm{train}, Y} = 8.0\text{T}$ ($D/N = 800$), reaching comparable quality.
+    parts:
+      - label: a
+        type: numeric
+        points: 6
+        objectives: [OBJ-14.1-5]
+        prompt: >-
+          Compute the total lifecycle FLOPs (training + inference) of **Model X** in units of $10^{23}$ FLOPs (to one decimal place).
+        answer: 23.0
+        unit: '× 10²³ FLOPs'
+        tolerance: 0.02
+        correctFeedback: >-
+          Exact: Training $= 6(5 \times 10^{10})(10^{12}) = 3.0 \times 10^{23}$; Inference $= 2(5 \times 10^{10})(2 \times 10^{13}) = 20.0 \times 10^{23}$; Total $= 23.0 \times 10^{23}$ FLOPs!
+        wrongFeedback: >-
+          Add $C_{\mathrm{train}} = 6 N_X D_{\mathrm{train}, X}$ and $C_{\mathrm{inf}} = 2 N_X D_{\mathrm{inf}}$, then divide by $10^{23}$.
+      - label: b
+        type: numeric
+        points: 6
+        objectives: [OBJ-14.1-5]
+        prompt: >-
+          Compute the total lifecycle FLOPs (training + inference) of **Model Y** in units of $10^{23}$ FLOPs (to one decimal place).
+        answer: 8.8
+        unit: '× 10²³ FLOPs'
+        tolerance: 0.02
+        correctFeedback: >-
+          Exact: Training $= 6(10^{10})(8 \times 10^{12}) = 4.8 \times 10^{23}$ ($1.6\times$ pricier to train!), Inference $= 2(10^{10})(2 \times 10^{13}) = 4.0 \times 10^{23}$ ($5\times$ cheaper!); Total $= 8.8 \times 10^{23}$ FLOPs!
+        wrongFeedback: >-
+          Add $C_{\mathrm{train}} = 6 N_Y D_{\mathrm{train}, Y}$ and $C_{\mathrm{inf}} = 2 N_Y D_{\mathrm{inf}}$, then divide by $10^{23}$.
+      - label: c
+        type: open
+        points: 13
+        objectives: [OBJ-14.1-4, OBJ-14.1-5]
+        prompt: >-
+          Explain why Model Y saves over $60\%$ of total lifecycle compute despite costing $60\%$ *more* to train, summarize why Chinchilla ($D \approx 20 N$) overturned Kaplan ($N \propto C^{0.73}$), and analyze the two limits $D_{\mathrm{inf}} \to 0$ and $D_{\mathrm{inf}} \to \infty$ (plus the data bottleneck when $D_{\mathrm{train}}$ approaches total internet text).
+        solution:
+          - kind: law
+            text: >-
+              Total lifecycle compute is $C_{\mathrm{total}} = 6 N D_{\mathrm{train}} + 2 N D_{\mathrm{inf}} = 2 N (3 D_{\mathrm{train}} + D_{\mathrm{inf}})$. Model Y pays an extra $1.8 \times 10^{23}$ FLOPs upfront to shrink $N$ by $5\times$, saving $16.0 \times 10^{23}$ FLOPs across $20\text{T}$ served tokens (net $61.7\%$ savings!).
+          - kind: law
+            text: >-
+              Kaplan vs Chinchilla: Kaplan fixed the cosine LR horizon across runs and concluded $N \propto C^{0.73}, D \propto C^{0.27}$ (leading to undertrained giants like Gopher $280\text{B}$); Hoffmann et al. tuned the cosine schedule to each run's token budget and discovered balanced $N \propto C^{0.5}, D \propto C^{0.5}$ ($D \approx 20 N$).
+          - kind: limit
+            text: >-
+              Limit check: as $D_{\mathrm{inf}} \to 0$ (model never deployed), $C_{\mathrm{total}} \to 6 N D_{\mathrm{train}}$ so Chinchilla's $D \approx 20 N$ is strictly optimal; as $D_{\mathrm{inf}} \to \infty$ (mass-deployed LLM), optimal $D_{\mathrm{train}}/N$ shifts far above $20$ until bounded by the **data bottleneck** (running out of fresh unique tokens).
+          - kind: result
+            text: >-
+              Model Y ($8.8 \times 10^{23}$) beats Model X ($23.0 \times 10^{23}$) by $61.7\%$, demonstrating why production models intentionally overtrain past Chinchilla's training-only optimum.
+        rubric:
+          - text: >-
+              Compares training vs inference FLOPs cleanly and computes the $\sim 62\%$ net lifecycle savings.
+            weight: 2
+          - text: >-
+              Accurately summarizes the cosine-schedule reason Chinchilla overturned Kaplan.
+            weight: 2
+          - text: >-
+              Evaluates both limits $D_{\mathrm{inf}} \to 0$ and $D_{\mathrm{inf}} \to \infty$ and notes the finite-data wall.

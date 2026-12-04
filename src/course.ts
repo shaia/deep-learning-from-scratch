@@ -739,7 +739,57 @@ export const chapters: Chapter[] = [
       },
     ],
   },
-  planned(14, 'transformers', 'Scaling Laws', 'חוקי קנה מידה'),
+  {
+    n: 14,
+    part: 'transformers',
+    title: { en: 'Scaling Laws', he: 'חוקי קנה מידה' },
+    lessons: [
+      {
+        id: '14.1',
+        title: {
+          en: 'Scaling Laws: power-law loss, compute-optimal allocation, and Kaplan vs Chinchilla',
+          he: 'חוקי קנה מידה: הפסד כחוק חזקה, הקצאה מיטבית לחישוב וקפלן מול צ׳ינצ׳ילה',
+        },
+        objectives: [
+          {
+            id: 'OBJ-14.1-1',
+            text: {
+              en: 'Explain empirical neural scaling laws L(N, D) = E + A N^(−α) + B D^(−β), interpret power-law straight lines on log–log axes, and explain the irreducible entropy floor E.',
+              he: `להסביר חוקי קנה מידה אמפיריים ${f('L(N, D) = E + A N^(−α) + B D^(−β)')}, לפרש קווים ישרים של חוק חזקה בצירים לוגריתמיים ולהסביר את רצפת האנטרופיה הבלתי-פריקה ${f('E')}.`,
+            },
+          },
+          {
+            id: 'OBJ-14.1-2',
+            text: {
+              en: 'Derive the standard Transformer training compute estimate C ≈ 6 N D FLOPs (2 N per token forward, 4 N backward) and distinguish model parameters N, training tokens D, and total compute budget C.',
+              he: `לגזור את אומדן החישוב הסטנדרטי לאימון טרנספורמר ${f('C ≈ 6 N D')} FLOPs (${f('2 N')} קדימה ו-${f('4 N')} לאחור לאסימון) ולהבחין בין מספר פרמטרים ${f('N')}, אסימוני אימון ${f('D')} ותקציב חישוב ${f('C')}.`,
+            },
+          },
+          {
+            id: 'OBJ-14.1-3',
+            text: {
+              en: 'Use Lagrange multipliers to minimize L(N, D) = E + A N^(−α) + B D^(−β) subject to C = 6 N D, obtaining compute-optimal exponents N_opt ∝ C^a and D_opt ∝ C^b with a = β/(α+β) and b = α/(α+β).',
+              he: `להשתמש בכופלי לגראנז׳ כדי למזער ${f('L(N, D) = E + A N^(−α) + B D^(−β)')} תחת האילוץ ${f('C = 6 N D')}, ולקבל את מעריכי הקצאת החישוב המיטבית ${f('N_opt ∝ C^a')} ו-${f('D_opt ∝ C^b')} עם ${f('a = β/(α+β)')} ו-${f('b = α/(α+β)')}.`,
+            },
+          },
+          {
+            id: 'OBJ-14.1-4',
+            text: {
+              en: 'Contrast Kaplan et al. (2020) (N ∝ C^0.73, D ∝ C^0.27 — favoring huge undertrained models) against Hoffmann et al. (2022) Chinchilla (N ∝ C^0.5, D ∝ C^0.5, D ≈ 20 N), and explain how learning-rate schedule horizon drove the difference.',
+              he: `להשוות בין קפלן ועמיתיו (2020) (${f('N ∝ C^0.73, D ∝ C^0.27')} — העדפת מודלים ענקיים בתת-אימון) לבין הופמן ועמיתיו (2022) צ׳ינצ׳ילה (${f('N ∝ C^0.5, D ∝ C^0.5, D ≈ 20 N')}), ולהסביר כיצד אופק קצב הלמידה הוביל להבדל.`,
+            },
+          },
+          {
+            id: 'OBJ-14.1-5',
+            text: {
+              en: 'Analyze practical trade-offs beyond training-compute optimality: inference-optimal overtraining (D ≫ 20 N), data bottlenecks, and why scaling laws predict smooth cross-entropy loss across orders of magnitude.',
+              he: `לנתח שיקולי פשרה מעשיים מעבר לאופטימליות חישוב באימון: אימון-יתר מיטבי להסקה (${f('D ≫ 20 N')}), צווארי בקבוק של נתונים ומדוע חוקי קנה מידה חוזים ירידה חלקה באנטרופיה הצולבת על פני סדרי גודל.`,
+            },
+          },
+        ],
+      },
+    ],
+  },
   planned(15, 'transformers', 'GPipe & Pipeline Parallelism', 'GPipe ומקביליות צינור'),
   planned(16, 'generative', 'VAE → Variational Lossy Autoencoder', 'מקודד אוטומטי וריאציוני (VAE → VLAE)'),
 ];

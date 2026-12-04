@@ -1,0 +1,44 @@
+---
+lang: en
+chapter: 14
+title: 'Module 14 in one page: Scaling Laws'
+---
+
+## The big idea
+
+**Neural scaling laws** (Kaplan et al., 2020; Hoffmann et al., 2022 Chinchilla) show that validation cross-entropy loss falls as a predictable power law across six+ orders of magnitude of model parameters $N$, training tokens $D$, and compute $C \approx 6 N D$. Optimizing $L(N, D)$ under fixed $C$ via Lagrange multipliers revealed that previous giant models were drastically undertrained — balanced Chinchilla scaling ($D \approx 20 N$) achieves lower loss at the exact same training compute and far lower inference cost.
+
+## What to remember
+
+<Formula tex="L(N, D) = E + \frac{A}{N^{\alpha}} + \frac{B}{D^{\beta}}" label="Chinchilla parametric scaling law (E = 1.69, A = 406.4, B = 410.7, α = 0.34, β = 0.28)" />
+
+<Formula tex="C \approx 6 N D\text{ FLOPs}" label="Dense Transformer training compute (2N forward + 4N backward per token)" />
+
+<Formula tex="N_{\mathrm{opt}}(C) \propto C^{a}, \qquad D_{\mathrm{opt}}(C) \propto C^{b}, \qquad a = \frac{\beta}{\alpha + \beta}, \qquad b = \frac{\alpha}{\alpha + \beta}, \qquad \gamma = \frac{\alpha\beta}{\alpha+\beta}" label="Lagrange-multiplier compute-optimal exponents and Pareto frontier slope γ" />
+
+- **Irreducible floor $E > 0$:** Cross-entropy never drops to $0$; plotting $\log(L - E)$ vs $\log C$ reveals the straight power-law line. See <LessonLink id="14.1" anchor="power-law-foundations">power-law foundations</LessonLink>.
+- **Marginal-balance condition:** At the isoFLOP minimum, $\alpha A N^{-\alpha} = \beta B D^{-\beta}$ (invest more compute in the slower-improving bottleneck!). See <LessonLink id="14.1" anchor="lagrange-compute-optimal">Lagrange derivation</LessonLink>.
+- **Kaplan vs Chinchilla:** Fixed cosine LR horizon led Kaplan to $N \propto C^{0.73}, D \propto C^{0.27}$; matching cosine decay to each run’s $D$ yielded Chinchilla’s balanced $N \propto C^{0.5}, D \propto C^{0.5}$ ($D \approx 20 N$). See <LessonLink id="14.1" anchor="kaplan-vs-chinchilla">Kaplan vs Chinchilla</LessonLink>.
+- **Inference-optimal overtraining:** Production models (like LLaMA-3) deliberately train far past $20 N$ tokens ($D \gg 20 N$) so a smaller $N$ slashes serving cost across trillions of inference tokens. See <LessonLink id="14.1" anchor="beyond-training-optimality">beyond training optimality</LessonLink>.
+
+## Common mistakes
+
+- **"Doubling compute cuts cross-entropy loss in half."** False: with $\gamma \approx 0.154$, halving excess loss $L - E$ takes roughly $2^{1/0.154} \approx 90\times$ more compute! See <LessonLink id="14.1" anchor="power-law-foundations">power-law foundations</LessonLink>.
+- **"Cross-entropy loss goes to $0$ as $N, D \to \infty$."** False: natural language has irreducible entropy $E > 0$. See <LessonLink id="14.1" anchor="power-law-foundations">irreducible floor</LessonLink>.
+- **"Train a fixed small model to full convergence to be compute-optimal."** False: compute-optimal training stops well before convergence, scaling $N$ and $D$ together along the Pareto envelope. See <LessonLink id="14.1" anchor="lagrange-compute-optimal">compute-optimal allocation</LessonLink>.
+- **"Kaplan and Chinchilla agree on $N$ vs $D$ scaling."** False: Kaplan favored oversized undertrained models ($N \propto C^{0.73}$), while Chinchilla showed balanced scaling ($D \approx 20 N$) wins decisively. See <LessonLink id="14.1" anchor="kaplan-vs-chinchilla">Kaplan vs Chinchilla</LessonLink>.
+
+## How to solve
+
+1. **FLOP budgeting:** Use $C = 6 N D$ for dense training ($8 N D$ with activation checkpointing) and $C_{\mathrm{inf}} \approx 2 N D_{\mathrm{inf}}$ for inference.
+2. **Lagrange optimality:** Given $\alpha$ and $\beta$, immediately compute $a = \frac{\beta}{\alpha+\beta}$, $b = \frac{\alpha}{\alpha+\beta}$, verify $a + b = 1$, and $\gamma = \alpha a = \beta b = \frac{\alpha\beta}{\alpha+\beta}$.
+3. **Scaling multipliers:** If compute multiplies by $k$, multiply $N_{\mathrm{opt}}$ by $k^a$, $D_{\mathrm{opt}}$ by $k^b$, and excess loss $L_{\mathrm{opt}} - E$ by $k^{-\gamma}$.
+4. **Compute needed for target excess loss:** To reduce $L - E$ by factor $r$, multiply compute by $r^{1/\gamma}$.
+
+## Checklist before an exam
+
+- Can you write $L(N, D) = E + A N^{-\alpha} + B D^{-\beta}$ and explain why subtracting $E$ makes the log–log plot linear?
+- Can you derive $C \approx 6 N D$ from $2 N$ forward + $4 N$ backward FLOPs per token?
+- Can you derive $a = \beta/(\alpha+\beta)$, $b = \alpha/(\alpha+\beta)$, and $\gamma = \alpha\beta/(\alpha+\beta)$ using Lagrange multipliers?
+- Can you explain why Chinchilla (70B, 1.4T tokens) beat Gopher (280B, 300B tokens) and what caused Kaplan’s discrepancy?
+- Can you calculate total training + inference FLOPs to justify overtraining past $D = 20 N$?
