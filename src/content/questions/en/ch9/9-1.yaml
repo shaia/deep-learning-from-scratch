@@ -1,0 +1,360 @@
+# Module 09 (Lesson 9.1) question bank — English.
+# Ids and answer keys are shared verbatim with src/content/questions/he/ch9/9-1.yaml.
+lang: en
+chapter: 9
+questions:
+  - id: Q-9.1-var-length
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-9.1-1]
+    prompt: >-
+      How does a Seq2Seq encoder–decoder map a $7$-word English sentence to an $11$-word French sentence without knowing $T^\prime = 11$ in advance?
+    choices:
+      - text: >-
+          The encoder reads the $7$ source tokens into a fixed thought vector $v$, and the decoder generates target tokens autoregressively until it predicts the special $\langle\mathrm{eos}\rangle$ stop token.
+        correct: true
+        feedback: >-
+          Correct. Stopping on $\langle\mathrm{eos}\rangle$ lets the target length $T^\prime$ vary freely and independently of $T$.
+      - text: >-
+          It pads the English input with $4$ dummy tokens because Seq2Seq strictly requires $T = T^\prime$.
+        feedback: >-
+          Seq2Seq decouples the encoder loop (length $T$) from the decoder loop (length $T^\prime$); they never need to match.
+        misconception: MC-seq2seq-same-length
+      - text: >-
+          It outputs all $11$ words simultaneously from one giant softmax layer of size $11 V$.
+        feedback: >-
+          The decoder emits one token at a time using $P(y_t \mid v, y_{<t})$ until predicting $\langle\mathrm{eos}\rangle$.
+      - text: >-
+          It grows the dimension of $v$ linearly to $11 H$ so each target word gets its own slice.
+        feedback: >-
+          The thought vector $v \in \mathbb{R}^H$ always keeps fixed dimension $H$.
+        misconception: MC-thought-vector-grows-with-length
+
+  - id: Q-9.1-factor-prob-num
+    type: numeric
+    level: basic
+    objectives: [OBJ-9.1-1]
+    prompt: >-
+      Under a Seq2Seq decoder, a $3$-token target sequence $(y_1, y_2, \langle\mathrm{eos}\rangle)$ receives step probabilities $P(y_1 \mid v) = 0.5$, $P(y_2 \mid v, y_1) = 0.4$, and $P(\langle\mathrm{eos}\rangle \mid v, y_1, y_2) = 0.8$. What is the joint sequence probability $P(y_1, y_2, \langle\mathrm{eos}\rangle \mid x)$?
+    answer: 0.16
+    unit: ''
+    tolerance: 0.005
+    correctFeedback: >-
+      Exact: $0.5 \times 0.4 \times 0.8 = 0.16$.
+    wrongFeedback: >-
+      Multiply the conditional probabilities along the chain rule: $\prod_{t=1}^{3} P(y_t \mid v, y_{<t})$.
+    commonWrong:
+      - value: 1.7
+        feedback: >-
+          Probabilities multiply (only *log*-probabilities add): $0.5 \times 0.4 \times 0.8 = 0.16$.
+      - value: 0.2
+        feedback: >-
+          Remember to include the $\langle\mathrm{eos}\rangle$ step probability ($0.8$) in the product!
+
+  - id: Q-9.1-nll-num
+    type: numeric
+    level: mid
+    objectives: [OBJ-9.1-1]
+    prompt: >-
+      If a target sequence of length $T^\prime = 4$ has joint probability $P(y_{1:4}^* \mid x) = e^{-6}$, what is the mean cross-entropy loss per token (in nats/token)?
+    answer: 1.5
+    unit: 'nats'
+    tolerance: 0.01
+    correctFeedback: >-
+      Exact: total NLL is $-\ln(e^{-6}) = 6$, so mean loss per token is $6 / 4 = 1.5$ nats/token.
+    wrongFeedback: >-
+      Divide total negative log-likelihood $-\ln P(y_{1:4}^* \mid x)$ by the target length $T^\prime = 4$.
+    commonWrong:
+      - value: 6
+        feedback: >-
+          $6$ is the *total* sequence NLL; divide by $T^\prime = 4$ for the mean per-token loss.
+
+  - id: Q-9.1-bottleneck-dim
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-9.1-2]
+    prompt: >-
+      A Seq2Seq model uses a $1$-layer encoder LSTM with hidden width $H = 512$. When it encodes a $60$-word sentence instead of a $10$-word sentence, what happens to the dimension of the thought vector $v = h_T^{\mathrm{enc}}$?
+    choices:
+      - text: >-
+          It remains fixed at $H = 512$, squeezing $6\times$ as many words into the same vector and creating the information bottleneck.
+        correct: true
+        feedback: >-
+          Correct. Because $v \in \mathbb{R}^{512}$ never grows with $T$, representation capacity per word shrinks as $H / T$.
+      - text: >-
+          It grows $6\times$ to $3072$ dimensions so every word keeps its own dedicated slot.
+        feedback: >-
+          A plain Seq2Seq encoder always hands over only its final fixed-size state $h_T^{\mathrm{enc}} \in \mathbb{R}^H$. (Keeping all $T$ encoder states is what Attention adds in Module 10!)
+        misconception: MC-thought-vector-grows-with-length
+      - text: >-
+          It shrinks to $512 / 6 \approx 85$ dimensions to match the decoder's memory budget.
+        feedback: >-
+          The vector dimension stays constant at $H = 512$; only the *effective capacity per word* $H / T$ shrinks.
+      - text: >-
+          The model refuses to accept the $60$-word sentence unless the target is also $60$ words.
+        feedback: >-
+          An encoder RNN accepts any length $T$ independently of $T^\prime$.
+        misconception: MC-seq2seq-same-length
+
+  - id: Q-9.1-bottleneck-budget-num
+    type: numeric
+    level: mid
+    objectives: [OBJ-9.1-2]
+    prompt: >-
+      An encoder with fixed thought-vector width $H = 1000$ processes a $T = 50$ word sentence. How many floating-point coordinates of $v$ are available per source word on average ($H / T$)?
+    answer: 20
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Exact: $H / T = 1000 / 50 = 20$ coordinates per word.
+    wrongFeedback: >-
+      Divide the fixed vector width $H = 1000$ by the source length $T = 50$.
+    commonWrong:
+      - value: 1000
+        feedback: >-
+          $1000$ is the total width shared across all $50$ words; per word it is $1000 / 50 = 20$.
+        misconception: MC-thought-vector-grows-with-length
+
+  - id: Q-9.1-bottleneck-curve
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-9.1-2]
+    prompt: >-
+      In Cho et al. (2014), why did plain RNN encoder–decoder BLEU scores fall sharply once source sentence length exceeded roughly $20$–$30$ words?
+    choices:
+      - text: >-
+          Every word, modifier, and clause of the entire source sentence must be compressed lossily into a single fixed-dimensional vector $v \in \mathbb{R}^H$ before decoding begins.
+        correct: true
+        feedback: >-
+          Correct. That fixed-vector information bottleneck directly motivated Bahdanau et al.'s Attention mechanism in Module 10.
+      - text: >-
+          Because the decoder stops after $20$ words regardless of $\langle\mathrm{eos}\rangle$.
+        feedback: >-
+          The decoder runs until emitting $\langle\mathrm{eos}\rangle$; the failure is losing source information inside $v$.
+      - text: >-
+          Because reversing the source sentence always degrades long sentences.
+        feedback: >-
+          Cho et al. did not reverse the source, and Sutskever et al. showed reversal actually *helps* long sentences significantly.
+        misconception: MC-reverse-hurts-long-sentences
+      - text: >-
+          Because the thought vector grows too large to fit in GPU memory past $30$ words.
+        feedback: >-
+          $v \in \mathbb{R}^H$ has constant size independent of $T$.
+        misconception: MC-thought-vector-grows-with-length
+
+  - id: Q-9.1-rev-lag-num
+    type: numeric
+    level: basic
+    objectives: [OBJ-9.1-3]
+    prompt: >-
+      In a monotonic $1$-to-$1$ translation of a $T = 20$ word sentence where the source is **reversed** $(x_{19}, \dots, x_0) \mapsto (y_0, \dots, y_{19})$, what is the aligned temporal lag $d_{\mathrm{rev}}(0)$ between reading the first source word $x_0$ and emitting the first target word $y_0$?
+    answer: 1
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Exact: $d_{\mathrm{rev}}(0) = 2(0) + 1 = 1$ step, slashed down from $T = 20$!
+    wrongFeedback: >-
+      Use $d_{\mathrm{rev}}(i) = 2i + 1$ for $i = 0$.
+    commonWrong:
+      - value: 20
+        feedback: >-
+          $20$ is the *average* lag (and the forward-order lag); for $x_0 \to y_0$ under source reversal the lag drops to $1$.
+      - value: 39
+        feedback: >-
+          $2(19) + 1 = 39$ is the *maximum* lag (for the last word $x_{19} \to y_{19}$), not the first word $x_0 \to y_0$.
+
+  - id: Q-9.1-rev-avg-num
+    type: numeric
+    level: mid
+    objectives: [OBJ-9.1-3]
+    prompt: >-
+      For the same $T = 20$ word sentence under **reversed** source order, what is the exact **average** aligned distance $\bar{d}_{\mathrm{rev}} = \frac{1}{20}\sum_{i=0}^{19}(2i + 1)$ across all $20$ word pairs?
+    answer: 20
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Exact: the sum of the first $20$ odd integers is $20^2 = 400$, so the average is $400 / 20 = 20 = T$ — unchanged from forward order!
+    wrongFeedback: >-
+      Recall $\sum_{i=0}^{T-1}(2i + 1) = T^2$, then divide by $T$.
+    commonWrong:
+      - value: 1
+        feedback: >-
+          $1$ is the *minimum* lag ($x_0 \to y_0$); the *average* across all $20$ pairs stays strictly equal to $T = 20$.
+        misconception: MC-reverse-hurts-long-sentences
+      - value: 10
+        feedback: >-
+          Careful: $d_{\mathrm{rev}}(i)$ spans $1, 3, \dots, 39$, whose midpoint/average is $(1 + 39)/2 = 20$, not $10$.
+
+  - id: Q-9.1-rev-why-works
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-9.1-3]
+    prompt: >-
+      Why did reversing the source sentence in Sutskever, Vinyals, and Le (2014) jump WMT'14 single-model BLEU from $26.17$ to $30.59$ — including huge gains on long sentences?
+    choices:
+      - text: >-
+          Although the average aligned lag stays $T$, cutting the lag for early words ($x_0 \to y_0, x_1 \to y_1, \dots$) down to $1, 3, 5$ introduces many short-term dependencies that give SGD crisp early gradients and accurate opening prefixes.
+        correct: true
+        feedback: >-
+          Correct. Short minimal lags jump-start optimisation, and accurate early predictions reduce autoregressive error compounding across long sentences.
+      - text: >-
+          Because reversing cuts the average distance between all words in half, from $T$ to $T / 2$.
+        feedback: >-
+          The average distance is mathematically unchanged ($\frac{1}{T}\sum_{i=0}^{T-1}(2i+1) = T$); it is the *minimal* lag that drops from $T$ to $1$.
+        misconception: MC-reverse-hurts-long-sentences
+      - text: >-
+          Because French word order is the exact reverse of English word order.
+        feedback: >-
+          English and French share largely monotonic SVO word order; reversal worked because of optimisation geometry, not reverse grammar!
+      - text: >-
+          Because reversing doubles the dimension of the thought vector $v$.
+        feedback: >-
+          Reversing permutes the input order only; model dimensions are completely unchanged.
+        misconception: MC-thought-vector-grows-with-length
+
+  - id: Q-9.1-exposure-bias
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-9.1-4]
+    prompt: >-
+      What is **exposure bias** in Seq2Seq models?
+    choices:
+      - text: >-
+          During training (teacher forcing) the decoder always conditions on ground-truth previous tokens $y_{t-1}^*$, whereas at test time it must condition on its own predictions $\hat{y}_{t-1}$, so an early error pushes it off its training distribution.
+        correct: true
+        feedback: >-
+          Correct. The decoder is never exposed to its own mistakes during teacher-forced training.
+      - text: >-
+          The bias term $b_o$ in the decoder's output softmax layer grows too large over long sentences.
+        feedback: >-
+          Exposure bias refers to the train–test conditioning mismatch under teacher forcing, not the linear layer bias $b_o$.
+      - text: >-
+          Teacher forcing is left turned on at test time, leaking ground-truth answers during evaluation.
+        feedback: >-
+          Ground truth is unavailable at test time; switching *off* teacher forcing at test time is what creates exposure bias.
+        misconception: MC-teacher-forcing-at-test
+      - text: >-
+          Reversing the source sentence exposes the decoder to the last word first.
+        feedback: >-
+          In fact reversing exposes the *first* source word $x_1$ right before $y_1$, and exposure bias is a separate training-vs-decoding mismatch.
+
+  - id: Q-9.1-tf-at-test
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-9.1-4]
+    prompt: >-
+      When deploying a trained Seq2Seq translator on a brand-new unseen English sentence, what token is fed into the decoder at step $t = 3$?
+    choices:
+      - text: >-
+          The decoder's own previously predicted French token $\hat{y}_2$ (from step $2$).
+        correct: true
+        feedback: >-
+          Correct: at inference, decoding is purely autoregressive because no ground-truth target $y^*$ exists.
+      - text: >-
+          The ground-truth French token $y_2^*$ via teacher forcing, matching training conditions.
+        feedback: >-
+          There is no ground-truth translation for an unseen sentence at test time!
+        misconception: MC-teacher-forcing-at-test
+      - text: >-
+          The third English source word $x_3$ directly.
+        feedback: >-
+          In plain Seq2Seq, the decoder reads only target tokens $\hat{y}_{t-1}$ and its recurrent state initialised from $v$.
+      - text: >-
+          The `<eos>` token so the decoder knows when to stop.
+        feedback: >-
+          `<eos>` is emitted by the decoder itself when the translation finishes, not fed at step $3$.
+
+  - id: Q-9.1-exposure-compound-num
+    type: numeric
+    level: mid
+    objectives: [OBJ-9.1-4]
+    prompt: >-
+      If an autoregressive decoder has an independent per-step mistake probability $\varepsilon = 0.10$, what is the percentage ($\%$) probability of generating a completely error-free sentence of length $T^\prime = 3$?
+    answer: 72.9
+    unit: '%'
+    tolerance: 0.1
+    correctFeedback: >-
+      Exact: $(1 - 0.10)^3 = 0.9^3 = 0.729 = 72.9\%$.
+    wrongFeedback: >-
+      Compute $(1 - \varepsilon)^{T^\prime}$ and express as a percentage.
+    commonWrong:
+      - value: 90
+        feedback: >-
+          $90\%$ is the single-step accuracy ($T^\prime = 1$); across $3$ steps it compounds to $0.9^3 = 72.9\%$.
+      - value: 70
+        feedback: >-
+          Independent probabilities multiply ($0.9^3 = 0.729$), rather than subtracting $3 \times 10\% = 30\%$.
+
+  - id: Q-9.1-beam-trap
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-9.1-5]
+    prompt: >-
+      Why can beam search with width $B = 2$ find a higher-probability translation than greedy decoding ($B = 1$)?
+    choices:
+      - text: >-
+          Greedy decoding commits irrevocably to the highest-probability token at step $t$, which can lead to low-probability continuations, whereas beam search retains $B$ competing prefixes to discover a higher joint product $\prod P(y_t \mid v, y_{<t})$.
+        correct: true
+        feedback: >-
+          Correct. For example, $0.6 \times 0.4 = 0.24 < 0.4 \times 0.9 = 0.36$: greedy takes $0.6$ and loses.
+      - text: >-
+          Beam search always finds the exact global optimum for any $B \ge 2$.
+        feedback: >-
+          Beam search is a heuristic: it can still prune the global optimum if its prefix falls outside the top $B$ at an intermediate step.
+      - text: >-
+          Greedy decoding and beam search always output the exact same sequence because maximising each factor maximises the product.
+        feedback: >-
+          The conditional factors $P(y_{t+1} \mid v, y_{\le t})$ *depend* on the previous choice $y_t$, so greedy maximisation does NOT guarantee maximising the joint product!
+        misconception: MC-greedy-equals-beam
+      - text: >-
+          Beam search uses teacher forcing at test time to peek at ground-truth tokens.
+        feedback: >-
+          Beam search uses only the model's own conditional probabilities at test time.
+        misconception: MC-teacher-forcing-at-test
+
+  - id: Q-9.1-beam-score-num
+    type: numeric
+    level: mid
+    objectives: [OBJ-9.1-5]
+    prompt: >-
+      A finished hypothesis of length $L = 4$ has cumulative log-probability $\sum_{t=1}^{4} \log P(y_t \mid v, y_{<t}) = -3.2$. Using length normalisation with $\alpha = 0.5$ ($\mathrm{score} = \frac{1}{L^{\alpha}} \sum \log P$), what is its normalised score?
+    answer: -1.6
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Exact: $4^{0.5} = \sqrt{4} = 2$, so $\mathrm{score} = -3.2 / 2 = -1.6$.
+    wrongFeedback: >-
+      Compute $\frac{\sum \log P}{L^{\alpha}}$ with $L = 4$ and $\alpha = 0.5$.
+    commonWrong:
+      - value: -0.8
+        feedback: >-
+          $-0.8 = -3.2 / 4$ uses $\alpha = 1.0$; here $\alpha = 0.5$ so divide by $4^{0.5} = 2$.
+      - value: -3.2
+        feedback: >-
+          $-3.2$ is the unnormalised score ($\alpha = 0$).
+
+  - id: Q-9.1-beam-cost-num
+    type: numeric
+    level: bagrut
+    objectives: [OBJ-9.1-5]
+    prompt: >-
+      At a single decoding step $t$ (after step $1$), a Seq2Seq decoder with vocabulary size $V = 5000$ runs beam search with width $B = 4$. How many candidate token extensions are scored before pruning back down to the top $B = 4$?
+    answer: 20000
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Exact: each of the $B = 4$ active hypotheses can be extended by any of the $V = 5000$ tokens, yielding $B \times V = 4 \times 5000 = 20\,000$ candidates per step.
+    wrongFeedback: >-
+      Multiply the number of active beams $B$ by the vocabulary size $V$.
+    commonWrong:
+      - value: 5000
+        feedback: >-
+          $5000$ is the cost of *greedy* decoding ($B = 1$); with $B = 4$ beams you expand $B V = 20\,000$ candidates per step.
+        misconception: MC-greedy-equals-beam

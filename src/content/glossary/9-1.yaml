@@ -1,0 +1,94 @@
+# Module 09 (Seq2Seq) glossary — English and Hebrew side by side.
+- id: seq2seq
+  term:
+    en: Sequence-to-Sequence (Seq2Seq)
+    he: רצף-לרצף (Seq2Seq)
+  symbol: '$P(y_{1:T^\prime} \mid x_{1:T})$'
+  definition:
+    en: >-
+      A neural architecture introduced by Sutskever, Vinyals, and Le (2014) and Cho et al. (2014) that maps a variable-length input sequence $(x_1, \dots, x_T)$ to a variable-length output sequence $(y_1, \dots, y_{T^\prime})$ by coupling an encoder RNN to an autoregressive decoder RNN.
+    he: >-
+      ארכיטקטורה נוירונית שהציגו סוטסקבר, ויניאלס ולי (2014) וצ'ו ועמיתיו (2014), הממפה רצף קלט באורך משתנה $(x_1, \dots, x_T)$ לרצף פלט באורך משתנה $(y_1, \dots, y_{T^\prime})$ באמצעות חיבור בין RNN מקודד ל-RNN מפענח אוטורגרסיבי.
+  lesson: '9.1'
+
+- id: encoder-decoder
+  term:
+    en: Encoder–decoder architecture
+    he: ארכיטקטורת מקודד-מפענח
+  definition:
+    en: >-
+      A two-stage sequence model where the encoder reads the entire source sequence into an internal representation and the decoder generates the target sequence one token at a time until emitting an end-of-sequence marker $\langle\mathrm{eos}\rangle$.
+    he: >-
+      מודל רצפים דו-שלבי שבו המקודד קורא את כל רצף המקור לייצוג פנימי והמפענח מפיק את רצף היעד אסימון אחר אסימון עד לפליטת סימן סוף-רצף $\langle\mathrm{eos}\rangle$.
+  lesson: '9.1'
+
+- id: thought-vector
+  term:
+    en: Thought vector (context summary)
+    he: וקטור מחשבה (תקציר הקשר)
+  symbol: '$v = h_T^{\mathrm{enc}} \in \mathbb{R}^H$'
+  definition:
+    en: >-
+      The fixed-dimensional final hidden (and cell) state produced by the Seq2Seq encoder after reading the last source token $x_T$, used to initialise the decoder so it can generate the entire target sequence.
+    he: >-
+      המצב הנסתר (ומצב התא) הסופי מממד קבוע שמפיק מקודד ה-Seq2Seq לאחר קריאת אסימון המקור האחרון $x_T$, והמשמש לאתחול המפענח כדי שיפיק את כל רצף היעד.
+  lesson: '9.1'
+
+- id: information-bottleneck
+  term:
+    en: Information bottleneck (fixed-vector)
+    he: צוואר בקבוק מידעי (וקטור קבוע)
+  symbol: '$H / T$'
+  definition:
+    en: >-
+      The fundamental capacity limit of plain Seq2Seq: regardless of whether a source sentence has $5$ words or $80$ words, every bit of its meaning must squeeze through the same fixed-width vector $v \in \mathbb{R}^H$, causing translation quality to drop on long sentences.
+    he: >-
+      מגבלת הקיבולת היסודית של Seq2Seq בסיסי: בין אם במשפט המקור יש $5$ מילים ובין אם $80$ מילים, כל פיסת משמעות חייבת להידחס דרך אותו וקטור ברוחב קבוע $v \in \mathbb{R}^H$, מה שגורם לאיכות התרגום לרדת במשפטים ארוכים.
+  lesson: '9.1'
+
+- id: source-reversal
+  term:
+    en: Source sentence reversal
+    he: היפוך משפט המקור
+  symbol: '$(x_T, \dots, x_1) \mapsto (y_1, \dots, y_{T^\prime})$'
+  definition:
+    en: >-
+      Sutskever, Vinyals, and Le's (2014) trick of feeding source tokens to the encoder in reverse order while keeping the target order unchanged. It preserves the average source–target distance $T$ but slashes the minimal lag between $x_1$ and $y_1$ from $T$ down to $1$, dramatically improving SGD optimisation and BLEU.
+    he: >-
+      התעלול של סוטסקבר, ויניאלס ולי (2014) שבו מזינים למקודד את אסימוני המקור בסדר הפוך תוך שמירה על סדר היעד. הוא משמר את המרחק הממוצע $T$ בין מקור ליעד אך מקצץ את ההשהיה המינימלית בין $x_1$ ל-$y_1$ מ-$T$ ל-$1$, ומשפר דרמטית את אופטימיזציית SGD ואת ה-BLEU.
+  lesson: '9.1'
+
+- id: teacher-forcing
+  term:
+    en: Teacher forcing
+    he: כפיית מורה (Teacher forcing)
+  symbol: '$y_{t-1}^* \to \hat{y}_t$'
+  definition:
+    en: >-
+      Training an autoregressive decoder by feeding the ground-truth previous target token $y_{t-1}^*$ at every step $t$ instead of the model's own sampled prediction $\hat{y}_{t-1}$, which stabilises early training and accelerates convergence.
+    he: >-
+      אימון מפענח אוטורגרסיבי באמצעות הזנת אסימון האמת הקודם $y_{t-1}^*$ בכל צעד $t$ במקום התחזית העצמית של המודל $\hat{y}_{t-1}$, מה שמייצב את תחילת האימון ומאיץ התכנסות.
+  lesson: '9.1'
+
+- id: exposure-bias
+  term:
+    en: Exposure bias
+    he: הטיית חשיפה (Exposure bias)
+  definition:
+    en: >-
+      The train–test distribution mismatch caused by teacher forcing: during training the decoder always sees ground-truth prefixes $y_{<t}^*$, whereas at inference it must condition on its own imperfect prefixes $\hat{y}_{<t}$, so a single early mistake can compound across the rest of the sequence.
+    he: >-
+      פער ההתפלגות בין אימון לבדיקה שנוצר מכפיית מורה: באימון המפענח רואה תמיד תחיליות אמת $y_{<t}^*$, ואילו בהסקה עליו להסתמך על תחיליות משל עצמו $\hat{y}_{<t}$, כך שטעות מוקדמת אחת עלולה להצטבר לאורך שאר הרצף.
+  lesson: '9.1'
+
+- id: beam-search
+  term:
+    en: Beam search
+    he: חיפוש אלומה (Beam search)
+  symbol: '$O(B T^\prime V)$'
+  definition:
+    en: >-
+      A heuristic breadth-first decoding algorithm that keeps the top $B$ highest-scoring partial target sequences (the beam) at every decoding step $t$, escaping local greedy traps ($B = 1$) at $B\times$ the decoding cost.
+    he: >-
+      אלגוריתם פענוח היוריסטי לרוחב השומר בכל צעד פענוח $t$ את $B$ הרצפים החלקיים בעלי הציון הגבוה ביותר (האלומה), וכך נחלץ ממלכודות חמדניות מקומיות ($B = 1$) בעלות פענוח גדולה פי $B$.
+  lesson: '9.1'

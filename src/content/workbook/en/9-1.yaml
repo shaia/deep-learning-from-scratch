@@ -1,0 +1,262 @@
+# Lesson 9.1 workbook — English (10 practice problems + 2 sourced challenge problems).
+# Structure and solution step kinds match src/content/workbook/he/9-1.yaml.
+lang: en
+lesson: '9.1'
+practice:
+  - id: W-9.1-01
+    level: basic
+    qualitative: true
+    objectives: [OBJ-9.1-1]
+    prompt: >-
+      Explain how the Seq2Seq encoder–decoder architecture handles source and target sentences of completely different lengths ($T \ne T^\prime$), and state the exact role of the `<bos>` and `<eos>` tokens.
+    answer: >-
+      The encoder loops over all $T$ source tokens until source `<eos>` to produce a fixed thought vector $v$; the decoder starts from $v$ and `<bos>`, generating target tokens autoregressively until it predicts target `<eos>` at some arbitrary step $T^\prime$.
+    solution:
+      - kind: law
+        text: >-
+          Seq2Seq separates reading the source (length $T$) from generating the target (length $T^\prime$) across the thought vector $v = h_T^{\mathrm{enc}}$.
+      - kind: reasoning
+        text: >-
+          `<bos>` prompts the decoder to emit the first target token $y_1$ from $v$, while predicting `<eos>` signals the decoder loop to halt dynamically.
+      - kind: result
+        text: >-
+          Decoupling the encoder and decoder loops via $v$, `<bos>`, and `<eos>` lets $T$ and $T^\prime$ vary freely and independently.
+
+  - id: W-9.1-02
+    level: basic
+    objectives: [OBJ-9.1-1]
+    prompt: >-
+      A Seq2Seq decoder outputs probabilities $P(y_1^* \mid v) = 0.25$, $P(y_2^* \mid v, y_1^*) = 0.5$, and $P(\langle\mathrm{eos}\rangle \mid v, y_{1:2}^*) = 0.5$. Compute the joint probability, the total NLL in bits ($-\log_2 P$), and the per-token perplexity.
+    answer: >-
+      $P = 0.0625 = 2^{-4}$, total NLL $= 4\text{ bits}$, and $\mathrm{PPL} = 2^{4/3} \approx 2.520$.
+    solution:
+      - kind: formula
+        text: >-
+          $P(y_{1:3}^* \mid x) = \prod_{t=1}^{3} P(y_t^* \mid v, y_{<t}^*)$ and $\mathrm{PPL} = 2^{-\frac{1}{T^\prime}\log_2 P}$.
+      - kind: substitution
+        text: >-
+          $P = 0.25 \times 0.5 \times 0.5 = \frac{1}{16} = 0.0625 = 2^{-4}$, so $-\log_2 P = 4\text{ bits}$.
+      - kind: substitution
+        text: >-
+          Mean cross-entropy is $4 / 3\text{ bits/token}$, giving $\mathrm{PPL} = 2^{4/3} \approx 2.520$.
+      - kind: result
+        text: >-
+          $P = 0.0625$, NLL $= 4\text{ bits}$, $\mathrm{PPL} \approx 2.520$.
+
+  - id: W-9.1-03
+    level: basic
+    objectives: [OBJ-9.1-3]
+    prompt: >-
+      For a $T = 10$ word sentence translated monotonically $1$-to-$1$, list the minimal, maximal, and average aligned source–target lags under (a) forward source order and (b) reversed source order.
+    answer: >-
+      Forward: $\min = 10, \max = 10, \text{avg} = 10$. Reversed: $\min = 1, \max = 19, \text{avg} = 10$.
+    solution:
+      - kind: formula
+        text: >-
+          $d_{\mathrm{fwd}}(i) = T$ and $d_{\mathrm{rev}}(i) = 2i + 1$ for $i = 0, \dots, T - 1$.
+      - kind: substitution
+        text: >-
+          Forward: all $10$ lags equal $10$. Reversed: lags are $1, 3, 5, \dots, 19$, with $\min = 1$, $\max = 19$, and $\text{avg} = 10^2 / 10 = 10$.
+      - kind: result
+        text: >-
+          Forward $(10, 10, 10)$; Reversed $(1, 19, 10)$ — average lag is strictly preserved at $10$.
+
+  - id: W-9.1-04
+    level: basic
+    qualitative: true
+    objectives: [OBJ-9.1-2]
+    prompt: >-
+      A colleague claims: "If we feed a $100$-word paragraph into a $H = 512$ Seq2Seq encoder, the thought vector automatically expands to hold all $100$ words without losing detail." Explain why this is false and what happens to translation quality as $T$ grows.
+    answer: >-
+      The thought vector $v = h_T^{\mathrm{enc}} \in \mathbb{R}^{512}$ always has strictly fixed dimension $512$ regardless of $T$. As $T$ grows to $100$, per-word capacity shrinks to $H/T = 5.12$ floats/word, creating a severe information bottleneck that drops BLEU on long inputs.
+    solution:
+      - kind: reasoning
+        text: >-
+          An RNN encoder overwrites or updates the exact same $H$-dimensional state vector at each step; its final output $v = h_T^{\mathrm{enc}}$ is always in $\mathbb{R}^{512}$.
+      - kind: reasoning
+        text: >-
+          Compressing $100$ words into $512$ floats leaves only $5.12$ coordinates/word on average, forcing lossy compression of early clauses and degrading long-sentence BLEU (as shown in Cho et al. 2014).
+      - kind: result
+        text: >-
+          $v$ never expands with $T$; its fixed dimension is the exact bottleneck that Attention (Module 10) removes.
+
+  - id: W-9.1-05
+    level: mid
+    objectives: [OBJ-9.1-5]
+    prompt: >-
+      A Seq2Seq decoder has vocabulary $\{\text{A}, \text{B}, \text{C}, \langle\mathrm{eos}\rangle\}$ with $P(\text{A}) = 0.55$, $P(\text{B}) = 0.45$; after `A`: $P(\text{B}\mid\text{A}) = 0.5, P(\text{C}\mid\text{A}) = 0.4$; after `B`: $P(\text{C}\mid\text{B}) = 0.8, P(\text{A}\mid\text{B}) = 0.2$; and $\langle\mathrm{eos}\rangle$ has probability $1$ after any $2$ tokens. Find the output and joint probability of (a) greedy decoding ($B = 1$) and (b) beam search ($B = 2$).
+    answer: >-
+      Greedy ($B = 1$) outputs `A B <eos>` ($P = 0.275$); Beam ($B = 2$) outputs `B C <eos>` ($P = 0.360$).
+    solution:
+      - kind: substitution
+        text: >-
+          Greedy: step 1 picks `A` ($0.55 > 0.45$); step 2 picks `B` ($0.5 > 0.4$), giving `A B <eos>` with $P = 0.55 \times 0.5 = 0.275$.
+      - kind: substitution
+        text: >-
+          Beam $B = 2$: step 1 keeps `A` ($0.55$) and `B` ($0.45$). Step 2 candidates: `B C` ($0.45 \times 0.8 = 0.360$), `A B` ($0.275$), `A C` ($0.220$), `B A` ($0.090$). Top sequence is `B C <eos>` ($0.360$).
+      - kind: result
+        text: >-
+          Greedy returns `A B <eos>` ($0.275$); beam $B = 2$ escapes the trap and returns `B C <eos>` ($0.360$).
+
+  - id: W-9.1-06
+    level: mid
+    objectives: [OBJ-9.1-5]
+    prompt: >-
+      Two finished beam hypotheses have lengths $L_1 = 4$ (sum of log-probs $= -4.0$) and $L_2 = 9$ (sum of log-probs $= -6.3$). Compare their length-normalised scores $\frac{1}{L^\alpha}\sum \log P$ at (a) $\alpha = 0$, (b) $\alpha = 0.5$, and (c) $\alpha = 1.0$, and state which hypothesis wins in each case.
+    answer: >-
+      (a) $\alpha = 0$: $-4.0$ vs $-6.3$ (Hyp 1 wins); (b) $\alpha = 0.5$: $-2.0$ vs $-2.1$ (Hyp 1 still wins); (c) $\alpha = 1.0$: $-1.0$ vs $-0.7$ (Hyp 2 wins).
+    solution:
+      - kind: formula
+        text: >-
+          $\mathrm{score}(L) = \frac{\sum \log P}{L^\alpha}$.
+      - kind: substitution
+        text: >-
+          (a) $\alpha = 0$: $-4.0 > -6.3 \implies$ Hyp 1. (b) $\alpha = 0.5$: $-4.0 / 2 = -2.0$ vs $-6.3 / 3 = -2.1 \implies$ Hyp 1. (c) $\alpha = 1.0$: $-4.0 / 4 = -1.0$ vs $-6.3 / 9 = -0.7 \implies$ Hyp 2.
+      - kind: result
+        text: >-
+          Hyp 1 wins at $\alpha = 0$ and $0.5$; Hyp 2 wins at $\alpha = 1.0$.
+
+  - id: W-9.1-07
+    level: mid
+    qualitative: true
+    objectives: [OBJ-9.1-4]
+    prompt: >-
+      Explain why teacher forcing is used during Seq2Seq training despite causing exposure bias at inference, and describe one conceptual strategy (e.g. scheduled sampling) that bridges the train–test gap.
+    answer: >-
+      Without teacher forcing, early decoding errors produce garbage prefixes that derail training and gradients; scheduled sampling gradually anneals the probability of feeding ground-truth $y_{t-1}^*$ vs the model's own prediction $\hat{y}_{t-1}$ during training so the decoder learns to recover from its own mistakes.
+    solution:
+      - kind: reasoning
+        text: >-
+          Early in training the decoder emits near-random tokens; conditioning step $t$ on a wrong $\hat{y}_{t-1}$ gives misleading gradients and makes learning painfully slow. Teacher forcing provides clean prefixes $y_{<t}^*$ for fast, stable optimisation.
+      - kind: reasoning
+        text: >-
+          To mitigate exposure bias, scheduled sampling (Bengio et al. 2015) starts with $100\%$ teacher forcing and slowly increases the fraction of steps that feed the model's own $\hat{y}_{t-1}$, exposing the decoder to self-generated errors during training.
+      - kind: result
+        text: >-
+          Teacher forcing stabilises early training; scheduled sampling gradually exposes the decoder to its own predictions to reduce exposure bias.
+
+  - id: W-9.1-08
+    level: mid
+    objectives: [OBJ-9.1-4]
+    prompt: >-
+      Under autoregressive decoding, suppose each generated token has an independent error rate $\varepsilon = 0.04$. What is the maximum target sentence length $T^\prime$ for which the probability of a completely error-free sentence $(1 - \varepsilon)^{T^\prime}$ remains at least $50\%$?
+    answer: >-
+      $T^\prime \le 16$ tokens (since $0.96^{16} \approx 0.520 > 0.50$ while $0.96^{17} \approx 0.4996 < 0.50$).
+    solution:
+      - kind: law
+        text: >-
+          Require $0.96^{T^\prime} \ge 0.50$.
+      - kind: manipulation
+        text: >-
+          Take natural logs: $T^\prime \le \frac{\ln 0.5}{\ln 0.96} = \frac{-0.69315}{-0.04082} \approx 16.98$.
+      - kind: result
+        text: >-
+          $T^\prime_{\max} = 16$ tokens.
+
+  - id: W-9.1-09
+    level: bagrut
+    objectives: [OBJ-9.1-3]
+    prompt: >-
+      Suppose a $T$-word sentence is translated monotonically, and instead of reversing the entire source, someone reverses only the **first half** $(x_{T/2-1}, \dots, x_0, x_{T/2}, \dots, x_{T-1})$ (for even $T$). Compute the lag $d(i)$ for $i < T/2$ and $i \ge T/2$, verify that the average lag across all $T$ words is *still* $T$, and find the minimum and maximum lags.
+    answer: >-
+      For $i < T/2$: $d(i) = \frac{T}{2} + 2i + 1$ (min $\frac{T}{2} + 1$, max $\frac{3T}{2} - 1$); for $i \ge T/2$: $d(i) = T$. Overall average is still $T$, while $\min = \frac{T}{2} + 1$ (far worse than full reversal's $\min = 1$).
+    solution:
+      - kind: law
+        text: >-
+          For any permutation $\pi$ of source positions $\{0, \dots, T-1\}$, word $x_i$ enters at step $\pi(i)$ and $y_i$ exits at step $T + i$, so $d_\pi(i) = T + i - \pi(i)$.
+      - kind: manipulation
+        text: >-
+          Summing over $i = 0 \dots T - 1$: $\sum_{i=0}^{T-1} d_\pi(i) = T^2 + \sum i - \sum \pi(i) = T^2$ for *every* permutation $\pi$! Hence $\bar{d}_\pi = T$ always!
+      - kind: substitution
+        text: >-
+          For half-reversal, $\pi(i) = \frac{T}{2} - 1 - i$ when $i < T/2$ (giving $d(i) = \frac{T}{2} + 2i + 1$, min $\frac{T}{2} + 1$ at $i = 0$) and $\pi(i) = i$ when $i \ge T/2$ (giving $d(i) = T$).
+      - kind: result
+        text: >-
+          Average lag is $T$ for *any* source permutation, while half-reversal only lowers min lag to $\frac{T}{2} + 1$ (versus $1$ for full reversal).
+
+  - id: W-9.1-10
+    level: bagrut
+    objectives: [OBJ-9.1-5]
+    prompt: >-
+      A Seq2Seq decoder with hidden size $H = 1000$ and output vocabulary $V = 80\,000$ decodes a $T^\prime = 25$ word sentence. Count the total number of multiply-add operations in the output projection matrix $W_o \in \mathbb{R}^{V \times H}$ alone under (a) greedy decoding ($B = 1$) and (b) beam search ($B = 12$), and explain why vocabulary size $V$ dominates decoding latency.
+    answer: >-
+      Greedy ($B = 1$): $2.0 \times 10^9$ MACs; Beam ($B = 12$): $2.4 \times 10^{10}$ MACs (actually $2.308 \times 10^{10}$ if step $1$ expands only $1$ beam `<bos>`). Because $V = 80\,000 \gg H = 1000$, the $V \times H$ softmax projection dwarfs the $4 H (2H)$ LSTM cell gates.
+    solution:
+      - kind: formula
+        text: >-
+          Each output projection costs $H \cdot V = 1000 \times 80\,000 = 8 \times 10^7$ MACs per beam per step.
+      - kind: substitution
+        text: >-
+          (a) Greedy ($B = 1$, $T^\prime = 25$): $25 \times 8 \times 10^7 = 2.0 \times 10^9$ MACs.
+      - kind: substitution
+        text: >-
+          (b) Beam $B = 12$: upper bound $12 \times 25 \times 8 \times 10^7 = 2.4 \times 10^{10}$ MACs (exact with $1$ beam on step $1$ and $12$ on steps $2 \dots 25$: $(1 + 24 \times 12) \times 8 \times 10^7 = 2.312 \times 10^{10}$ MACs).
+      - kind: result
+        text: >-
+          Greedy uses $2.0 \times 10^9$ MACs and $B = 12$ uses $\approx 2.31 \times 10^{10}$ MACs; the $V \times H$ projection ($80\text{M}$ MACs/step) is $10\times$ larger than an entire LSTM layer ($8\text{M}$ MACs/step).
+
+challenge:
+  - id: W-9.1-c1
+    stars: 2
+    objectives: [OBJ-9.1-3]
+    prompt: >-
+      **Permutation invariance of average source–target distance.** Let $\pi$ be *any* bijection (permutation) of $\{0, 1, \dots, T - 1\}$ specifying the order in which source words $x_0, \dots, x_{T-1}$ are fed to a Seq2Seq encoder before a decoder emits monotonically aligned targets $y_0, \dots, y_{T-1}$. (a) Prove that the mean aligned distance $\bar{d}_\pi = \frac{1}{T}\sum_{i=0}^{T-1}\big((T + i) - \pi(i)\big)$ equals $T$ for *every* permutation $\pi$. (b) Prove that among all permutations $\pi$, full reversal $\pi(i) = T - 1 - i$ uniquely minimises the prefix-sum of the first $k$ distances $\sum_{i=0}^{k-1} d_\pi(i)$ simultaneously for every $k = 1, \dots, T$.
+    answer: >-
+      (a) Since $\sum \pi(i) = \sum i$, $\bar{d}_\pi = T + \frac{1}{T}(\sum i - \sum \pi(i)) = T$ for every permutation. (b) Minimising $\sum_{i=0}^{k-1}(T + i - \pi(i))$ is equivalent to maximising $\sum_{i=0}^{k-1} \pi(i)$, which is uniquely achieved for all $k$ simultaneously by assigning the largest positions $T-1, T-2, \dots, T-k$ to $i = 0, 1, \dots, k-1$ — i.e. exact full reversal!
+    solution:
+      - kind: law
+        text: >-
+          Word $x_i$ enters the encoder at step $\pi(i) \in \{0, \dots, T-1\}$ and $y_i$ is emitted at global step $T + i$, so $d_\pi(i) = T + i - \pi(i)$.
+      - kind: manipulation
+        text: >-
+          (a) Because $\pi$ is a bijection on $\{0, \dots, T-1\}$, $\sum_{i=0}^{T-1}\pi(i) = \sum_{i=0}^{T-1} i$. Hence $\bar{d}_\pi = \frac{1}{T}\sum_{i=0}^{T-1}(T + i - \pi(i)) = T + 0 = T$ identically.
+      - kind: manipulation
+        text: >-
+          (b) For any prefix $k \in \{1, \dots, T\}$, $\sum_{i=0}^{k-1} d_\pi(i) = k T + \frac{k(k-1)}{2} - \sum_{i=0}^{k-1} \pi(i)$. Minimising this sum requires maximising $\sum_{i=0}^{k-1} \pi(i)$.
+      - kind: reasoning
+        text: >-
+          The sum of $k$ distinct integers from $\{0, \dots, T-1\}$ is bounded above by $(T-1) + (T-2) + \dots + (T-k)$, achieved simultaneously for every $k = 1, \dots, T$ if and only if $\pi(i) = T - 1 - i$ (full reversal).
+      - kind: limit
+        text: >-
+          Limit check: for $k = 1$, reversal uniquely achieves $\pi(0) = T - 1 \implies d(0) = 1$; for $k = T$, every permutation attains the exact same total $T^2$.
+      - kind: result
+        text: >-
+          Every permutation has mean distance $T$, and full reversal $\pi(i) = T - 1 - i$ is the unique permutation that minimises every early-prefix distance sum simultaneously.
+    source:
+      name: Sutskever, Vinyals & Le, Sequence to Sequence Learning with Neural Networks (NeurIPS)
+      year: 2014
+      problem: Section 3.3, Reversing the Source Sentences
+      url: https://arxiv.org/abs/1409.3215
+      verified: '2026-12-04'
+      adapted: true
+
+  - id: W-9.1-c2
+    stars: 2
+    objectives: [OBJ-9.1-2, OBJ-9.1-5]
+    prompt: >-
+      **Rate–distortion bound on the Seq2Seq thought vector.** Suppose source sentences of length $T$ come from a language with per-word entropy $h$ bits/word (e.g. $h \approx 6$ bits/word for English text), and a Seq2Seq encoder compresses the sentence into a thought vector $v \in \mathbb{R}^H$ whose coordinates each carry at most $b$ effective bits of precision after noise and nonlinearities. (a) Derive the maximum sentence length $T_{\max}$ that can be encoded without information loss as a function of $H, b, h$. (b) Explain why Cho et al. (2014) observed BLEU collapsing past a critical length $T^*$ and why keeping all $T$ encoder hidden states (Attention, Module 10) removes this ceiling.
+    answer: >-
+      (a) Total capacity is $H b$ bits while sentence entropy is $T h$ bits, so lossless encoding requires $T h \le H b \implies T_{\max} = \frac{H b}{h}$. (b) Once $T > T_{\max}$, information must be discarded irreversibly regardless of training time, causing BLEU to fall; Attention stores $O(T H)$ encoder representations so total capacity grows linearly with $T$ instead of hitting a fixed ceiling.
+    solution:
+      - kind: law
+        text: >-
+          By Shannon's source coding theorem, representing a random sentence of entropy $T h$ bits with vanishing distortion requires at least $T h$ bits of channel capacity.
+      - kind: manipulation
+        text: >-
+          A fixed vector $v \in \mathbb{R}^H$ with $b$ usable bits per coordinate carries at most $C = H b$ bits total. Requiring $T h \le H b$ yields $T_{\max} = \frac{H b}{h}$.
+      - kind: reasoning
+        text: >-
+          For $T > T_{\max}$, every encoder — no matter how well trained — suffers at least $(T h - H b)$ bits of irreversible distortion, matching Cho et al.'s (2014) empirical BLEU drop on long sentences. By contrast, passing all $T$ encoder states $\{h_1, \dots, h_T\}$ (Attention, Module 10) provides $T H b$ bits of capacity, which scales linearly with $T$ so $T h \le T H b$ whenever $H b \ge h$.
+      - kind: limit
+        text: >-
+          Limit check: as $H \to \infty$, $T_{\max} \to \infty$ (explaining why Sutskever et al.'s wider $H = 1000$ 4-layer LSTM delayed the drop compared to Cho et al.'s smaller GRU); as $h \to 0$ (redundant/predictable sentences), $T_{\max} \to \infty$.
+      - kind: result
+        text: >-
+          Lossless thought-vector encoding caps sentence length at $T_{\max} = \frac{H b}{h}$; storing all $T$ encoder states via Attention lifts capacity from $O(H)$ to $O(T H)$.
+    source:
+      name: Cho, van Merriënboer, Bahdanau & Bengio, On the Properties of Neural Machine Translation (SSST-8)
+      year: 2014
+      problem: Section 4, Sentence Length and the Fixed-Length Vector Bottleneck
+      url: https://arxiv.org/abs/1409.1259
+      verified: '2026-12-04'
+      adapted: true

@@ -496,7 +496,54 @@ export const chapters: Chapter[] = [
       },
     ],
   },
-  planned(9, 'sequences', 'Seq2Seq', 'רצף-לרצף (Seq2Seq)'),
+  {
+    n: 9,
+    part: 'sequences',
+    title: { en: 'Seq2Seq', he: 'רצף-לרצף (Seq2Seq)' },
+    lessons: [
+      {
+        id: '9.1',
+        title: { en: 'Seq2Seq: encoder–decoder, thought vectors, source reversal, and beam search', he: 'Seq2Seq: מקודד-מפענח, וקטור המחשבה, היפוך מקור וחיפוש אלומה' },
+        objectives: [
+          {
+            id: 'OBJ-9.1-1',
+            text: {
+              en: 'Write the encoder–decoder Seq2Seq factorisation P(y_1,…,y_{T′} | x_1,…,x_T) = ∏ P(y_t | v, y_{<t}) and explain how a fixed-length thought vector v maps variable-length source sequences to variable-length target sequences.',
+              he: `לכתוב את פירוק ההסתברות של מקודד-מפענח ${f('P(y_1,…,y_{T′} | x_1,…,x_T) = ∏ P(y_t | v, y_{<t})')} ולהסביר כיצד וקטור מחשבה באורך קבוע ${f('v')} ממפה רצפי מקור באורך משתנה לרצפי יעד באורך משתנה.`,
+            },
+          },
+          {
+            id: 'OBJ-9.1-2',
+            text: {
+              en: 'Explain the information bottleneck of compressing an entire sentence into a fixed-dimensional vector v ∈ ℝ^H and analyse why translation quality degrades on long sentences.',
+              he: `להסביר את צוואר הבקבוק המידעי שבדחיסת משפט שלם לוקטור מממד קבוע ${f('v ∈ ℝ^H')} ולנתח מדוע איכות התרגום יורדת במשפטים ארוכים.`,
+            },
+          },
+          {
+            id: 'OBJ-9.1-3',
+            text: {
+              en: 'Prove that reversing the source sentence in Sutskever, Vinyals & Le (2014) preserves the average source–target distance T while cutting the minimal lag for the first decoded tokens from T down to 1.',
+              he: `להוכיח שהיפוך משפט המקור אצל סוטסקבר, ויניאלס ולי (2014) משמר את המרחק הממוצע ${f('T')} בין מקור ליעד תוך קיצוץ ההשהיה המינימלית לאסימונים הראשונים מ-${f('T')} ל-${f('1')}.`,
+            },
+          },
+          {
+            id: 'OBJ-9.1-4',
+            text: {
+              en: 'Contrast teacher forcing during training (conditioning on ground-truth y*_{t−1}) against autoregressive decoding at test time (conditioning on predicted ŷ_{t−1}), and explain exposure bias.',
+              he: `להשוות בין ${f('teacher forcing')} באימון (התניה באסימון האמת ${f('y*_{t−1}')}) לבין פענוח אוטורגרסיבי בבדיקה (התניה בחיזוי ${f('ŷ_{t−1}')}), ולהסביר את הטיית החשיפה (${f('exposure bias')}).`,
+            },
+          },
+          {
+            id: 'OBJ-9.1-5',
+            text: {
+              en: 'Execute greedy decoding versus beam search of width B using cumulative log-probabilities and length normalisation, and compare their O(T′V) vs O(BT′V) decoding costs.',
+              he: `לבצע פענוח חמדני מול חיפוש אלומה ברוחב ${f('B')} באמצעות סכומי לוג-הסתברויות ונרמול אורך, ולהשוות את עלויות הפענוח ${f('O(T′V)')} מול ${f('O(BT′V)')}.`,
+            },
+          },
+        ],
+      },
+    ],
+  },
   planned(10, 'sequences', 'Attention', 'מנגנון הקשב (Attention)'),
   planned(11, 'sequences', 'Pointer Networks', 'רשתות מצביע (Pointer Networks)'),
   planned(12, 'sequences', 'Order Matters: Seq2Seq for Sets', 'סדר משנה: Seq2Seq לקבוצות'),

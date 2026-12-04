@@ -1,0 +1,310 @@
+---
+lang: en
+id: '9.1'
+chapter: 9
+order: 1
+title: 'Seq2Seq: encoder–decoder, thought vectors, source reversal, and beam search'
+subtitle: 'How two LSTMs wired end-to-end map any sequence to any other sequence, why reversing the source sentence shocked WMT’14, how teacher forcing creates exposure bias, and how beam search escapes greedy traps'
+minutes: 75
+objectives:
+  - id: OBJ-9.1-1
+    text: 'Write the encoder–decoder Seq2Seq factorisation P(y_1,…,y_{T′} | x_1,…,x_T) = ∏ P(y_t | v, y_{<t}) and explain how a fixed-length thought vector v maps variable-length source sequences to variable-length target sequences.'
+  - id: OBJ-9.1-2
+    text: 'Explain the information bottleneck of compressing an entire sentence into a fixed-dimensional vector v ∈ ℝ^H and analyse why translation quality degrades on long sentences.'
+  - id: OBJ-9.1-3
+    text: 'Prove that reversing the source sentence in Sutskever, Vinyals & Le (2014) preserves the average source–target distance T while cutting the minimal lag for the first decoded tokens from T down to 1.'
+  - id: OBJ-9.1-4
+    text: 'Contrast teacher forcing during training (conditioning on ground-truth y*_{t−1}) against autoregressive decoding at test time (conditioning on predicted ŷ_{t−1}), and explain exposure bias.'
+  - id: OBJ-9.1-5
+    text: 'Execute greedy decoding versus beam search of width B using cumulative log-probabilities and length normalisation, and compare their O(T′V) vs O(BT′V) decoding costs.'
+prerequisites: ['7.1', '8.1']
+figures: [fig-9-1a]
+---
+
+import Seq2SeqBottleneck from '~/sims/Seq2SeqBottleneck.astro';
+
+<Spread
+  fig="fig-9-1a"
+  n="9.1a"
+  caption="Seq2Seq encoder–decoder architecture and WMT’14 bottleneck curves. Top: an encoder reads source tokens (Forward $x_1 \dots x_T$ or Reversed $x_T \dots x_1$) into a single fixed-dimensional thought vector $v$, which initialises the decoder emitting $y_1 \dots y_{T^\prime}$. Notice the highlighted arc from $x_1$ to $y_1$: lag $T$ in forward order versus lag $1$ when reversed! Bottom: stylised BLEU versus sentence length $T$ (solid = current order, dashed = alternative order). Toggle Forward/Reversed and adjust $T$, beam width $B$, and hidden size $H$."
+  figure={Seq2SeqBottleneck}
+  figureProps={{ order: 'forward', srcLen: 12, beam: 1, hiddenDim: 512, tasks: ['reverse-source', 'long-bottleneck', 'beam-search'] }}
+>
+
+<Hook title="Can a single vector hold the meaning of an entire sentence?">
+
+Up to Module 08, every network we built knew its output dimensions in advance: a single class label for an image (Modules 03–05), or one next character per input character (Modules 06–08). Yet the most interesting problems in AI — machine translation, summarisation, speech transcription, dialogue, code generation — map an input sequence $(x_1, \dots, x_T)$ of arbitrary length $T$ to an output sequence $(y_1, \dots, y_{T^\prime})$ of a **different, unknown length $T^\prime$**, with words reordered across languages.
+
+In **2014**, two landmark papers — Kyunghyun Cho et al. (*Learning Phrase Representations using RNN Encoder–Decoder*, which also introduced the GRU) and Ilya Sutskever, Oriol Vinyals, and Quoc Le (*Sequence to Sequence Learning with Neural Networks*, NeurIPS 2014) — unlocked this entire class of problems with a breathtakingly simple blueprint: <Term id="seq2seq">Sequence-to-Sequence (Seq2Seq)</Term>, built as an <Term id="encoder-decoder">encoder–decoder architecture</Term>.
+
+1. An **Encoder** LSTM reads the source sentence $x_1, \dots, x_T$ one token at a time and stops at `<eos>`, summarizing everything it read in its final hidden state — a single fixed-size <Term id="thought-vector">thought vector</Term> $v \in \mathbb{R}^H$.
+2. A **Decoder** LSTM starts from $v$ and generates the translation $y_1, y_2, \dots, y_{T^\prime}$ autoregressively, stopping only when it chooses to emit `<eos>`.
+
+With a $4$-layer, $H = 1000$ LSTM, Sutskever et al. achieved **$34.81$ BLEU** on WMT'14 English-to-French — beating a mature phrase-based statistical translation system ($33.30$ BLEU) built over decades of linguistic engineering. Along the way they discovered three phenomena that still shape every modern language model: the magic of <Term id="source-reversal">source sentence reversal</Term>, the <Term id="information-bottleneck">information bottleneck</Term> on long sentences, and the interplay of <Term id="teacher-forcing">teacher forcing</Term>, <Term id="exposure-bias">exposure bias</Term>, and <Term id="beam-search">beam search</Term>.
+
+| Year | Paper | Key contribution | WMT'14 En→Fr BLEU |
+|---|---|---|---|
+| 2014 | Cho et al. | RNN Encoder–Decoder + GRU; documented long-sentence bottleneck | — (phrase scoring) |
+| 2014 | Sutskever, Vinyals & Le (Forward LSTM) | Deep $4$-layer $H=1000$ Seq2Seq, beam search | $26.17$ |
+| 2014 | Sutskever, Vinyals & Le (Reversed LSTM) | Reversing source tokens jumps $+4.4$ BLEU single model | $30.59$ (ens. $34.81$) |
+| 2014 | Bahdanau, Cho & Bengio (Module 10) | Attention breaks the fixed-vector bottleneck completely | $36.15$ (later) |
+
+</Hook>
+
+<Predict
+  id="pred-9-1"
+  prompt="Suppose you translate a 30-word English sentence into a 30-word French sentence with a plain Seq2Seq LSTM. You reverse the English input tokens (x_30, x_29, ..., x_1) before feeding them to the encoder while keeping the French target order (y_1, ..., y_30) unchanged. What happens to (1) the average aligned distance between x_i and y_i, and (2) the minimal distance between x_1 and y_1?"
+  choices={[
+    'Both the average distance and the minimal distance drop from 30 down to 1.',
+    'The average distance stays exactly 30, while the minimal distance between x_1 and y_1 drops from 30 down to 1.',
+    'Both distances double to 60 because reversing scrambles the sentence.',
+    'Nothing changes at all: both stay equal to 30 because the thought vector v mixes all words equally.',
+  ]}
+  answer={1}
+>
+
+Test your prediction right now in figure 9.1a: toggle between **Forward source** and **Reversed source**, watch the $x_1 \to y_1$ arc snap across the bottleneck, and check both the Min lag and Avg lag readouts.
+
+</Predict>
+
+<Explore title="Explore the thought-vector bottleneck, source reversal, and beam search">
+
+<Step fig="fig-9-1a" set={{ order: 'forward', srcLen: 12, beam: 1, hiddenDim: 512 }} id="explore-forward">
+
+Start with **Forward source** ($x_1 \dots x_T$), sentence length $T = 12$, and greedy decoding ($B = 1$). Trace the dashed red arc from $x_1$ to $y_1$: before the decoder can output the very first translated word $y_1$, the encoder must still read $x_2, \dots, x_{12}$, so **$x_1$ and $y_1$ are separated by lag $T = 12$ steps** (and the average lag is also $12.0$).
+
+</Step>
+
+<Step fig="fig-9-1a" set={{ order: 'reversed', srcLen: 12, beam: 1, hiddenDim: 512 }} id="explore-reversed">
+
+Now flip to **Reversed source** ($x_T \dots x_1$) at the exact same $T = 12$. Look at the readouts: **Min lag $(x_1 \to y_1)$ collapses from $12$ to $1$** because $x_1$ is now read *last* by the encoder, right before $y_1$ is emitted! Yet **Avg lag stays identically $12.0$** — and the entire BLEU curve shifts upward.
+
+</Step>
+
+<Step fig="fig-9-1a" set={{ order: 'forward', srcLen: 50, beam: 1, hiddenDim: 512 }} id="explore-bottleneck">
+
+Switch back to **Forward source** and drag **Sentence length $T$** out to $50$ words. Watch the dot slide down the right side of the red BLEU curve: cramming $50$ words through the exact same fixed-size circle $v \in \mathbb{R}^{512}$ hits the **information bottleneck**, causing BLEU to plummet steeply on long sentences.
+
+</Step>
+
+<Step fig="fig-9-1a" set={{ order: 'reversed', srcLen: 30, beam: 8, hiddenDim: 1024 }} id="explore-beam-scale">
+
+Finally, combine all three ingredients from Sutskever et al. (2014): **Reversed source**, wider thought vector **$H = 1024$**, and **Beam width $B = 8$**. Notice how the BLEU curve lifts substantially across every sentence length — though even at $H = 1024$ the right tail still eventually bends down, setting the stage for **Attention** in Module 10.
+
+</Step>
+
+</Explore>
+
+<Explain title="The mathematics of Seq2Seq: factorisation, reversal, exposure bias, and beam search">
+
+<h3 id="factorization">1. Encoder–decoder factorisation for variable-length sequences</h3>
+
+Our goal is to estimate the conditional probability $P(y_1, \dots, y_{T^\prime} \mid x_1, \dots, x_T)$ where source length $T$ and target length $T^\prime$ can differ arbitrarily. A Seq2Seq model splits this into two coupled recurrent steps:
+
+1. **Encoding:** Starting from $h_0^{\mathrm{enc}} = 0$, the encoder reads $x_1, \dots, x_T$ to produce the <Term id="thought-vector">thought vector</Term> $v = h_T^{\mathrm{enc}}$ (for an LSTM, both $(h_T^{\mathrm{enc}}, c_T^{\mathrm{enc}})$ across every layer).
+2. **Decoding:** Initialised with $h_0^{\mathrm{dec}} = v$, the decoder acts as a conditional language model, factorising the joint target probability left-to-right by the chain rule of probability:
+
+<Formula tex="P(y_1, \dots, y_{T^\prime} \mid x_1, \dots, x_T) = \prod_{t=1}^{T^\prime} P\!\big(y_t \mid v,\, y_1, \dots, y_{t-1}\big)" label="Seq2Seq autoregressive conditional factorisation" />
+
+At each step $t = 1, \dots, T^\prime$, the decoder takes the embedding of the previous target token $y_{t-1}$ (starting with a special `<bos>` token $y_0$) and updates $h_t^{\mathrm{dec}} = \mathrm{LSTM}_{\mathrm{dec}}(h_{t-1}^{\mathrm{dec}}, y_{t-1})$, projecting to vocabulary logits via $\mathrm{softmax}(W_o h_t^{\mathrm{dec}} + b_o)$. The sequence ends whenever the decoder predicts the special `<eos>` token, allowing $T^\prime$ to be shorter than, equal to, or much longer than $T$.
+
+Training minimises the average negative log-likelihood (cross-entropy) over parallel sentence pairs $(x, y^*)$:
+
+<Formula tex="\mathcal{L}(\theta) = -\sum_{t=1}^{T^\prime} \log P_\theta\!\big(y_t^* \mid v,\, y_1^*, \dots, y_{t-1}^*\big)" label="Seq2Seq sequence cross-entropy objective" />
+
+Crucially, gradients from every target token $y_1^*, \dots, y_{T^\prime}^*$ flow backward through the decoder, into the single thought vector $v$, and then all the way backward through the encoder via BPTT — training both networks end-to-end.
+
+<h3 id="bottleneck">2. The fixed-vector information bottleneck</h3>
+
+Look closely at the bridge between the two halves of the architecture: the thought vector $v \in \mathbb{R}^H$ has a **strictly fixed dimension $H$** regardless of source length $T$. Whether the encoder reads a $4$-word greeting or an $80$-word legal clause, every word, tense, negation, and proper noun must be compressed into the exact same $H$ floating-point numbers before the decoder even starts.
+
+Equivalently, the average representation budget per source token shrinks inversely with sentence length as $H / T$. As Cho et al. (2014) demonstrated empirically, once sentence length $T$ exceeds roughly $20$–$30$ words, a fixed-vector encoder cannot retain fine-grained details from early clauses, and BLEU drops steadily with $T$.
+
+<Step fig="fig-9-1a" set={{ order: 'forward', srcLen: 55, beam: 2, hiddenDim: 256 }} id="explain-small-h">
+
+Lower **Thought dim $H$** to $256$ at $T = 55$ and compare with $H = 1024$: a narrower thought vector hits the bottleneck much earlier and collapses faster on long sentences.
+
+</Step>
+
+<h3 id="source-reversal-math">3. Why reversing the source sentence works</h3>
+
+When Sutskever, Vinyals, and Le (2014) reversed the order of the source tokens $(x_1, x_2, \dots, x_T) \mapsto (x_T, \dots, x_2, x_1)$ while leaving the target sentence $(y_1, \dots, y_{T^\prime})$ untouched, single-model WMT'14 BLEU leaped from **$26.17$ to $30.59$** — and test perplexity dropped from $5.8$ to $4.7$. Why did a one-line data permutation deliver such a massive gain?
+
+Assume a roughly monotonic $1$-to-$1$ alignment of length $T$ where source word $x_i$ corresponds to target word $y_i$ (using $0$-based indices $i \in \{0, 1, \dots, T - 1\}$). The encoder runs for steps $0, \dots, T - 1$, and the decoder emits $y_i$ at global step $T + i$:
+
+- **Forward order:** $x_i$ enters at step $i$, so its temporal distance to $y_i$ is:
+  $$d_{\mathrm{fwd}}(i) = (T + i) - i = T \qquad (\forall\, i = 0, \dots, T - 1)$$
+  Every aligned pair sits at the exact same long lag $T$ — min lag $= T$, max lag $= T$, average lag $= T$.
+- **Reversed source:** $x_i$ enters at step $T - 1 - i$, so its distance to $y_i$ is:
+
+<Formula tex="d_{\mathrm{rev}}(i) = (T + i) - (T - 1 - i) = 2i + 1 \qquad (i = 0, 1, \dots, T - 1)" label="Aligned source–target lag under source reversal" />
+
+Now compute the average of the first $T$ odd integers:
+
+<Formula tex="\bar{d}_{\mathrm{rev}} = \frac{1}{T}\sum_{i=0}^{T-1} (2i + 1) = \frac{T^2}{T} = T = \bar{d}_{\mathrm{fwd}}, \qquad d_{\mathrm{rev}}^{\min} = 1 \ll T = d_{\mathrm{fwd}}^{\min}" label="Average lag invariance and minimal lag collapse under source reversal" />
+
+That is the entire miracle in one equation:
+
+- The **average** distance is completely unchanged ($\bar{d}_{\mathrm{rev}} = T$), and the **maximum** distance even grows to $2T - 1$.
+- Yet the **minimal** lag collapses from $T$ down to **$1$** ($x_0 \to y_0$ has lag $1$, $x_1 \to y_1$ has lag $3$, $x_2 \to y_2$ has lag $5$).
+- Those ultra-short initial dependencies give SGD strong, clean gradients right from epoch $1$, establishing fast word-level communication between encoder and decoder — and once the decoder predicts the first few words accurately, autoregressive conditioning helps carry the rest of the sentence smoothly, yielding *better* performance even on long sentences!
+
+<Step fig="fig-9-1a" set={{ order: 'reversed', srcLen: 40, beam: 4, hiddenDim: 1024 }} id="explain-rev-40">
+
+At $T = 40$ in Reversed mode, check the readouts: **Avg lag $= 40.0$** (unchanged), **Min lag $= 1$**, and BLEU stays far above the dashed Forward curve.
+
+</Step>
+
+<h3 id="teacher-forcing-exposure">4. Teacher forcing versus autoregressive decoding and exposure bias</h3>
+
+During training, we compute $\mathcal{L}(\theta) = -\sum_{t=1}^{T^\prime} \log P_\theta(y_t^* \mid v, y_{<t}^*)$ using <Term id="teacher-forcing">teacher forcing</Term>: at every step $t$, we feed the **ground-truth** previous token $y_{t-1}^*$ into the decoder, regardless of what the decoder actually predicted at step $t - 1$. Without teacher forcing, an untrained decoder at step $1$ would emit gibberish $\hat{y}_1$, feed gibberish into step $2$, and waste thousands of updates learning from corrupted prefixes.
+
+At **test time**, however, the ground-truth translation $y^*$ does not exist — generating it is the whole problem! The decoder must run **autoregressively**, feeding its own previous prediction $\hat{y}_{t-1}$ back as the input to step $t$:
+
+<Formula tex="h_t^{\mathrm{dec,train}} = \mathrm{LSTM}_{\mathrm{dec}}\!\big(h_{t-1}^{\mathrm{dec}},\, y_{t-1}^*\big), \qquad h_t^{\mathrm{dec,test}} = \mathrm{LSTM}_{\mathrm{dec}}\!\big(h_{t-1}^{\mathrm{dec}},\, \hat{y}_{t-1}\big)" label="Teacher forcing (training) vs autoregressive decoding (test)" />
+
+This train–test mismatch is called <Term id="exposure-bias">exposure bias</Term>. During training the decoder is never exposed to its own errors; at inference, if each step has even a small independent mistake probability $\varepsilon$, the probability of an error-free $T^\prime$-token sequence decays exponentially as $(1 - \varepsilon)^{T^\prime}$, and once a wrong token enters the prefix, the decoder moves off its training manifold and errors can snowball.
+
+<h3 id="beam-decoding">5. Greedy decoding, beam search, and length normalisation</h3>
+
+At test time, we want the target sequence $\hat{y}$ maximising the joint log-probability:
+
+$$\hat{y} = \arg\max_{y_1, \dots, y_{T^\prime}} \sum_{t=1}^{T^\prime} \log P(y_t \mid v, y_{<t})$$
+
+Exhaustive search over a vocabulary of size $V$ requires evaluating $V^{T^\prime}$ sequences — utterly intractable ($V = 80\,000, T^\prime = 20 \implies 80\,000^{20}$). Two practical approximations dominate:
+
+- **Greedy decoding ($B = 1$):** pick $\hat{y}_t = \arg\max_{w \in V} \log P(w \mid v, \hat{y}_{<t})$ at each step. Fast ($O(T^\prime V)$ softmax evaluations), but myopic: a locally popular first word can trap the decoder in a dead-end continuation.
+- **<Term id="beam-search">Beam search</Term> (width $B$):** at every step $t$, expand all $B$ active prefixes across all $V$ vocabulary words ($B V$ candidates), score each by its cumulative log-probability, and keep only the top $B$ hypotheses. Total cost is $O(B T^\prime V)$.
+
+Because every token adds a *negative* log-probability ($\log P \le 0$), raw cumulative log-probability inherently prefers **shorter** sentences! Standard implementations therefore rank finished hypotheses using **length normalisation** with exponent $\alpha \in [0, 1]$ (typically $\alpha \approx 0.6$–$0.7$):
+
+<Formula tex="\mathrm{score}(y_{1:L}) = \frac{1}{L^{\alpha}} \sum_{t=1}^{L} \log P\!\big(y_t \mid v,\, y_{<t}\big)" label="Length-normalised beam search score" />
+
+<Step fig="fig-9-1a" set={{ order: 'reversed', srcLen: 25, beam: 1, hiddenDim: 1024 }} id="explain-beam-gain">
+
+Compare $B = 1$ (greedy) against $B = 2$ and $B = 12$ in figure 9.1a: Sutskever et al. observed that even a tiny beam of **$B = 2$** captured almost all of the gain of $B = 12$ ($30.59$ vs $30.00$ BLEU) at one-sixth the decoding cost!
+
+</Step>
+
+</Explain>
+
+<Example title="Example 1 — Computing aligned lags for forward vs reversed source">
+
+A $6$-word English sentence $(x_0, x_1, x_2, x_3, x_4, x_5)$ translates monotonically into a $6$-word French sentence $(y_0, y_1, y_2, y_3, y_4, y_5)$. List all six aligned distances $d(i)$ and compute the minimum, maximum, and average distance under (a) forward source order and (b) reversed source order.
+
+(a) **Forward order:** $d_{\mathrm{fwd}}(i) = T = 6$ for every $i = 0, \dots, 5$:
+- Distances: $[6, 6, 6, 6, 6, 6]$.
+- Min $= 6$, Max $= 6$, Average $= \frac{36}{6} = 6$.
+
+(b) **Reversed source:** $d_{\mathrm{rev}}(i) = 2i + 1$ for $i = 0, \dots, 5$:
+- Distances: $[1, 3, 5, 7, 9, 11]$.
+- Min $= 1$ (for $x_0 \to y_0$), Max $= 11 = 2(6) - 1$ (for $x_5 \to y_5$), Average $= \frac{1 + 3 + 5 + 7 + 9 + 11}{6} = \frac{36}{6} = 6$.
+
+**Limit check:** At $T = 1$ (a single-word sentence), forward gives $[1]$ and reversed gives $[2(0) + 1] = [1]$ — identical, since reversing a $1$-token sequence leaves it unchanged.
+
+</Example>
+
+<Example title="Example 2 — Catching a greedy decoding trap with beam width B = 2">
+
+A miniature Seq2Seq decoder has vocabulary $\{\text{A}, \text{B}, \text{C}, \langle\mathrm{eos}\rangle\}$ and conditional probabilities:
+- Step 1: $P(\text{A}) = 0.6$, $P(\text{B}) = 0.4$.
+- Step 2 after `A`: $P(\text{B} \mid \text{A}) = 0.4$, $P(\text{C} \mid \text{A}) = 0.36$.
+- Step 2 after `B`: $P(\text{C} \mid \text{B}) = 0.9$, $P(\text{A} \mid \text{B}) = 0.1$.
+- Step 3: $P(\langle\mathrm{eos}\rangle \mid \text{any 2-token prefix}) = 1.0$.
+
+Compare the winning sequence and joint probability returned by (a) greedy decoding ($B = 1$) and (b) beam search with $B = 2$.
+
+(a) **Greedy ($B = 1$):** Step 1 picks `A` ($0.6 > 0.4$). Step 2 picks `B` ($0.4 > 0.36$). Step 3 emits `<eos>`. Result: **`A B <eos>`** with joint probability $0.6 \times 0.4 = 0.24$ ($\log P = \ln 0.24 \approx -1.427$).
+
+(b) **Beam ($B = 2$):** Step 1 keeps both `A` ($0.6$) and `B` ($0.4$). Step 2 expands all candidates:
+- `B C`: $0.4 \times 0.9 = 0.36$ ($\ln 0.36 \approx -1.022$) — **rank 1!**
+- `A B`: $0.6 \times 0.4 = 0.24$ ($\ln 0.24 \approx -1.427$) — rank 2.
+- `A C`: $0.6 \times 0.36 = 0.216$ — pruned.
+- `B A`: $0.4 \times 0.1 = 0.04$ — pruned.
+
+Step 3 emits `<eos>`, returning **`B C <eos>`** with probability $0.36$ — $50\%$ more probable than greedy's output!
+
+**Limit check:** Setting $B = 1$ recovers greedy decoding identically; setting $B \ge V^{T^\prime}$ keeps every possible path and recovers exact global $\arg\max$.
+
+</Example>
+
+<Example title="Example 3 — Length normalisation rescuing a complete translation">
+
+Beam search compares two finished hypotheses:
+- Hypothesis 1 (truncated, length $L_1 = 3$): cumulative $\sum \log P = -2.4$.
+- Hypothesis 2 (complete, length $L_2 = 6$): cumulative $\sum \log P = -3.6$.
+
+Compare their rankings under (a) raw log-probability ($\alpha = 0$) and (b) length-normalised score with $\alpha = 1$ (per-token average log-probability) and $\alpha = 0.7$.
+
+(a) **Raw ($\alpha = 0$):** $-2.4 > -3.6$, so Hypothesis 1 wins even though its *per-token* log-probability ($-0.80$/token) is worse than Hypothesis 2's ($-0.60$/token)!
+
+(b) **Normalised:**
+- At $\alpha = 1$: $\mathrm{score}_1 = -2.4 / 3 = -0.80$, $\mathrm{score}_2 = -3.6 / 6 = -0.60 \implies$ **Hypothesis 2 wins** ($-0.60 > -0.80$).
+- At $\alpha = 0.7$: $3^{0.7} \approx 2.158 \implies \mathrm{score}_1 \approx -1.112$; $6^{0.7} \approx 3.505 \implies \mathrm{score}_2 \approx -1.027 \implies$ **Hypothesis 2 still wins**.
+
+**Limit check:** At $\alpha = 0$, $L^0 = 1$ recovers raw cumulative log-probability (favouring short sequences); at $\alpha = 1$, we compare geometric-mean token probabilities $P(y_{1:L})^{1/L}$.
+
+</Example>
+
+<Example title="Example 4 — Sequence cross-entropy loss and teacher forcing">
+
+A target translation has $T^\prime = 4$ tokens $(y_1^*, y_2^*, y_3^*, y_4^* = \langle\mathrm{eos}\rangle)$. Under teacher forcing, the decoder assigns probabilities $[0.50, 0.25, 0.80, 0.50]$ to the four ground-truth tokens. Compute (a) the total negative log-likelihood $\mathcal{L}$, (b) the mean loss per token, and (c) the sentence perplexity.
+
+(a) Summing negative natural logs:
+$$\mathcal{L} = -\big(\ln 0.50 + \ln 0.25 + \ln 0.80 + \ln 0.50\big) = 0.6931 + 1.3863 + 0.2231 + 0.6931 = 2.9957\text{ nats}$$
+Notice the clean check: $0.5 \times 0.25 \times 0.8 \times 0.5 = 0.05 = \frac{1}{20}$, and $\ln 20 \approx 2.9957$!
+
+(b) Mean cross-entropy per token: $\bar{\mathcal{L}} = 2.9957 / 4 \approx 0.7489\text{ nats/token}$.
+
+(c) Perplexity: $\mathrm{PPL} = e^{\bar{\mathcal{L}}} = 20^{1/4} \approx 2.115$.
+
+**Limit check:** If every ground-truth token receives probability $1$, then $\mathcal{L} = 0$ and $\mathrm{PPL} = e^0 = 1$; if any ground-truth token gets probability $\to 0^+$, $\mathcal{L} \to +\infty$.
+
+</Example>
+
+<Example title="Example 5 — Quantifying exposure bias over long target sequences">
+
+Suppose a decoder achieves $95\%$ per-token accuracy ($\varepsilon = 0.05$) under teacher forcing. Assuming errors occur independently at test time, what is the probability of generating a completely error-free sentence of length (a) $T^\prime = 5$, (b) $T^\prime = 20$, and (c) $T^\prime = 50$?
+
+Using $P(\text{zero errors}) = (1 - \varepsilon)^{T^\prime} = 0.95^{T^\prime}$:
+
+(a) $T^\prime = 5$: $0.95^5 \approx 0.7738$ ($77.4\%$).
+
+(b) $T^\prime = 20$: $0.95^{20} \approx 0.3585$ ($35.9\%$).
+
+(c) $T^\prime = 50$: $0.95^{50} \approx 0.0769$ ($7.7\%$ — over $92\%$ of long translations suffer at least one mistake, after which exposure bias pushes subsequent steps off the training distribution!).
+
+**Limit check:** At $\varepsilon = 0$, $1^{T^\prime} = 1$ for every length (zero exposure bias); at $T^\prime = 1$, $P = 1 - \varepsilon = 0.95$ (no autoregressive prefix conditioning yet, so teacher forcing and test-time decoding are identical).
+
+</Example>
+
+<Example title="Example 6 — Decoding compute cost and the thought-vector budget">
+
+A Seq2Seq translator uses a vocabulary of $V = 40\,000$ words, thought vector dimension $H = 1000$, and translates a $T = 40$ word sentence into a $T^\prime = 45$ word output. Compute (a) the average thought-vector coordinates available per source word ($H / T$) versus a $10$-word sentence, and (b) the ratio of decoder output-projection FLOPs for beam search with $B = 12$ versus greedy decoding ($B = 1$) and $B = 2$.
+
+(a) Thought-vector budget per source word:
+- At $T = 10$: $H / T = 1000 / 10 = 100$ coordinates/word.
+- At $T = 40$: $H / T = 1000 / 40 = 25$ coordinates/word — a $4\times$ tighter squeeze through the exact same fixed-size vector $v$.
+
+(b) Output-projection cost scales as $O(B T^\prime H V)$:
+- $B = 12$ costs **$12\times$** greedy ($B = 1$) and **$6\times$** $B = 2$ — while Sutskever et al. (2014) found $B = 2$ already recovers most of the BLEU gain of $B = 12$.
+
+**Limit check:** Setting $B = 1$ gives $1 \cdot T^\prime H V = O(T^\prime H V)$ (greedy cost); letting $T \to \infty$ at fixed $H$ drives $H / T \to 0$, proving that a fixed-width vector cannot losslessly encode unbounded sequences.
+
+</Example>
+
+<Check ids={['Q-9.1-var-length', 'Q-9.1-bottleneck-dim', 'Q-9.1-rev-lag-num', 'Q-9.1-exposure-bias', 'Q-9.1-beam-trap']} />
+
+<Summary title="What you now know about Sequence-to-Sequence learning">
+
+- **Encoder–decoder maps arbitrary $T$ to arbitrary $T^\prime$:** an encoder compresses $(x_1, \dots, x_T)$ into a thought vector $v = h_T^{\mathrm{enc}}$ and a decoder factorises $\prod_{t=1}^{T^\prime} P(y_t \mid v, y_{<t})$ until emitting `<eos>`.
+- **Fixed $v \in \mathbb{R}^H$ creates an information bottleneck:** per-word capacity shrinks as $H / T$, degrading translation quality on long sentences and motivating Attention (Module 10).
+- **Source reversal keeps average lag $T$ but slashes min lag from $T$ to $1$:** $d_{\mathrm{rev}}(i) = 2i + 1$ gives SGD short-range early gradients that lift BLEU across all lengths.
+- **Teacher forcing speeds up training but causes exposure bias:** at test time the decoder conditions on its own $\hat{y}_{<t}$, not ground truth $y_{<t}^*$.
+- **Beam search ($B > 1$) with length normalisation escapes greedy traps:** keeping $B$ hypotheses costs $O(B T^\prime V)$ and prevents early myopic errors and short-sequence bias.
+
+<Revisit id="pred-9-1" />
+
+</Summary>
+
+</Spread>

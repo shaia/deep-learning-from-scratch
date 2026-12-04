@@ -1,0 +1,6 @@
+---
+import type { Seq2SeqBottleneckProps } from './Seq2SeqBottleneck';
+import Seq2SeqBottleneck from './Seq2SeqBottleneck';
+const props = Astro.props as Seq2SeqBottleneckProps;
+---
+<Seq2SeqBottleneck client:visible {...props} />
