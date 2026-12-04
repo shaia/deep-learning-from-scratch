@@ -31,7 +31,8 @@ The curriculum follows **Ilya Sutskever's reading list** with the 1943–2006 pr
 | 09 Seq2Seq | 9.1 | planned | **done** |
 | 10 Attention | 10.1 | planned | **done** |
 | 11 Pointer Networks | 11.1 | planned | **done** |
-| 12–16 Order Matters → VAE/VLAE | 12.1–16.1 | planned | planned |
+| 12 Order Matters: Seq2Seq for Sets | 12.1 | planned | **done** |
+| 13–16 Transformer → VAE/VLAE | 13.1–16.1 | planned | planned |
 
 ## Repository layout
 
