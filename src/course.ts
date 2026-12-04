@@ -48,14 +48,6 @@ const LRI = '⁦';
 const PDI = '⁩';
 const f = (formula: string) => `${LRI}${formula}${PDI}`;
 
-/** A module not yet ported to this platform: one planned lesson, titled like the module. */
-const planned = (n: number, part: Part, en: string, he: string): Chapter => ({
-  n,
-  part,
-  title: { en, he },
-  lessons: [{ id: `${n}.1`, title: { en, he }, objectives: [] }],
-});
-
 export const chapters: Chapter[] = [
   {
     n: 0,
@@ -841,7 +833,57 @@ export const chapters: Chapter[] = [
       },
     ],
   },
-  planned(16, 'generative', 'VAE → Variational Lossy Autoencoder', 'מקודד אוטומטי וריאציוני (VAE → VLAE)'),
+  {
+    n: 16,
+    part: 'generative',
+    title: { en: 'VAE → Variational Lossy Autoencoder', he: 'מקודד אוטומטי וריאציוני (VAE → VLAE)' },
+    lessons: [
+      {
+        id: '16.1',
+        title: {
+          en: 'VAE → Variational Lossy Autoencoder: ELBO, the reparameterization trick, posterior collapse, and bits-back coding',
+          he: 'VAE ← מקודד אוטומטי וריאציוני מאבד-מידע: ELBO, טריק הפרמטריזציה מחדש, קריסת פוסטריור וקידוד bits-back',
+        },
+        objectives: [
+          {
+            id: 'OBJ-16.1-1',
+            text: {
+              en: 'Explain why a deterministic autoencoder cannot sample novel data cleanly (holes in latent space) and why computing the exact marginal likelihood p_θ(x) = ∫ p_θ(x|z) p(z) dz in a latent-variable model is intractable.',
+              he: `להסביר מדוע מקודד אוטומטי דטרמיניסטי אינו יכול לדגום נתונים חדשים בצורה חלקה (חורים במרחב החבוי) ומדוע חישוב הנראות השולית המדויקת ${f('p_θ(x) = ∫ p_θ(x|z) p(z) dz')} במודל משתנים חבויים אינו ישים.`,
+            },
+          },
+          {
+            id: 'OBJ-16.1-2',
+            text: {
+              en: 'Derive the Evidence Lower Bound (ELBO) log p_θ(x) = L_ELBO(x) + D_KL(q_φ(z|x) ‖ p_θ(z|x)) ≥ E_q[log p_θ(x|z)] − D_KL(q_φ(z|x) ‖ p(z)), and compute the closed-form Gaussian KL divergence −(1/2) ∑_j (1 + log σ_j² − μ_j² − σ_j²).',
+              he: `לגזור את החסם התחתון לראיה (ELBO) ${f('log p_θ(x) = L_ELBO(x) + D_KL(q_φ(z|x) ‖ p_θ(z|x)) ≥ E_q[log p_θ(x|z)] − D_KL(q_φ(z|x) ‖ p(z))')}, ולחשב את סטיית KL הגאוסית הסגורה ${f('−(1/2) ∑_j (1 + log σ_j² − μ_j² − σ_j²)')}.`,
+            },
+          },
+          {
+            id: 'OBJ-16.1-3',
+            text: {
+              en: 'Explain why direct sampling z ~ N(μ_φ(x), σ_φ²(x)) blocks backpropagation into φ, and derive Kingma & Welling’s (2013) reparameterization trick z = μ + σ ⊙ ε (ε ~ N(0, I)) enabling low-variance gradients ∂z/∂μ = 1 and ∂z/∂σ = ε.',
+              he: `להסביר מדוע דגימה ישירה ${f('z ~ N(μ_φ(x), σ_φ²(x))')} חוסמת פעפוע לאחור אל ${f('φ')}, ולגזור את טריק הפרמטריזציה מחדש של קינגמה וולינג (2013) ${f('z = μ + σ ⊙ ε')} (${f('ε ~ N(0, I)')}) המאפשר גרדיאנטים ${f('∂z/∂μ = 1')} ו-${f('∂z/∂σ = ε')}.`,
+            },
+          },
+          {
+            id: 'OBJ-16.1-4',
+            text: {
+              en: 'Diagnose posterior collapse (q_φ(z|x) ≈ p(z), D_KL → 0) when pairing a VAE with a powerful autoregressive decoder (PixelCNN / Transformer) that can model p(x) without using z.',
+              he: `לאבחן קריסת פוסטריור (${f('q_φ(z|x) ≈ p(z)')}, ${f('D_KL → 0')}) כאשר מצמידים ${f('VAE')} למפענח אוטורגרסיבי חזק (${f('PixelCNN / Transformer')}) המסוגל למדל את ${f('p(x)')} בלי להשתמש ב-${f('z')}.`,
+            },
+          },
+          {
+            id: 'OBJ-16.1-5',
+            text: {
+              en: 'Explain Chen et al.’s (2016) Variational Lossy Autoencoder (VLAE) bits-back perspective: intentionally restricting the autoregressive decoder’s receptive field forces local texture into the decoder while preserving global structure in the lossy latent code z.',
+              he: `להסביר את נקודת המבט של ${f('Variational Lossy Autoencoder (VLAE)')} (צ׳ן ועמיתיו, 2016) וקידוד ${f('bits-back')}: הגבלה מכוונת של שדה הקליטה של המפענח האוטורגרסיבי מכריחה מרקם מקומי להישאר במפענח ומבנה גלובלי להישמר בקוד החבוי המאבד-מידע ${f('z')}.`,
+            },
+          },
+        ],
+      },
+    ],
+  },
 ];
 
 /** "0.1" → "0-1", the lesson's path segment. */

@@ -1,0 +1,42 @@
+---
+lang: en
+chapter: 16
+title: 'Module 16 in one page: VAE → Variational Lossy Autoencoder'
+---
+
+## The big idea
+
+A deterministic autoencoder leaves unregularized holes in latent space and cannot sample realistic new data. **Variational Autoencoders** (Kingma & Welling, 2013) regularize an encoder $q_\phi(z\mid x)$ toward a prior $p(z) = \mathcal{N}(0, I)$ by maximizing the **Evidence Lower Bound (ELBO)** via the **reparameterization trick** $z = \mu + \sigma \odot \varepsilon$. When paired with powerful autoregressive decoders, VAEs suffer **posterior collapse** ($D_{\mathrm{KL}} \to 0$) — which **Variational Lossy Autoencoders (VLAE)** (Chen et al., 2016) solve by restricting the decoder’s receptive field so local texture lives in the decoder while global structure lives in $z$.
+
+## What to remember
+
+<Formula tex="\log p_\theta(x) = \mathcal{L}_{\mathrm{ELBO}}(x) + D_{\mathrm{KL}}\!\big(q_\phi(z \mid x) \,\|\, p_\theta(z \mid x)\big) \;\ge\; \mathbb{E}_{q_\phi(z\mid x)}\!\big[\log p_\theta(x \mid z)\big] - D_{\mathrm{KL}}\!\big(q_\phi(z \mid x) \,\|\, p(z)\big)" label="Exact marginal log-likelihood identity and VAE ELBO" />
+
+<Formula tex="D_{\mathrm{KL}}\!\big(\mathcal{N}(\mu, \mathrm{diag}(\sigma^2)) \,\|\, \mathcal{N}(0, I)\big) = -\frac{1}{2}\sum_{j=1}^{d}\!\big(1 + \log \sigma_j^2 - \mu_j^2 - \sigma_j^2\big)" label="Closed-form diagonal Gaussian KL divergence" />
+
+<Formula tex="z = \mu_\phi(x) + \sigma_\phi(x) \odot \varepsilon, \qquad \varepsilon \sim \mathcal{N}(0, I), \qquad \frac{\partial z}{\partial \mu} = 1, \qquad \frac{\partial z}{\partial \sigma} = \varepsilon" label="Reparameterization trick enabling low-variance pathwise gradients" />
+
+- **Deterministic AE vs VAE:** Dropping the KL term ($\beta = 0$) scatters codes with giant holes; keeping $D_{\mathrm{KL}}(q\,\|\,p)$ packs posteriors smoothly under $\mathcal{N}(0, I)$. See <LessonLink id="16.1" anchor="ae-holes-and-intractability">AE holes and intractability</LessonLink>.
+- **Posterior collapse diagnostic:** $D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p(z)) \to 0$ bounds mutual information $I(X; Z) \to 0$ — meaning the powerful autoregressive decoder ignores $z$. See <LessonLink id="16.1" anchor="posterior-collapse-vlae">posterior collapse and VLAE</LessonLink>.
+- **VLAE bits-back design:** $-\mathcal{L}_{\mathrm{ELBO}} = \text{Distortion } D + \text{Rate } R$; restricting the autoregressive decoder’s receptive field absorbs local pixel detail while forcing global semantics into the lossy code $z$. See <LessonLink id="16.1" anchor="posterior-collapse-vlae">VLAE receptive field</LessonLink>.
+
+## Common mistakes
+
+- **"Backpropagation flows directly through random sampling $z \sim \mathcal{N}(\mu, \sigma^2)$."** False: you must isolate noise externally via $z = \mu + \sigma \odot \varepsilon$ ($\varepsilon \sim \mathcal{N}(0, I)$) to get pathwise gradients into $\phi$. See <LessonLink id="16.1" anchor="reparameterization-trick-math">reparameterization trick</LessonLink>.
+- **"$D_{\mathrm{KL}} = 0$ is the ideal goal of VAE training."** False: $D_{\mathrm{KL}} = 0 \iff q_\phi(z\mid x) = p(z)$ everywhere, meaning $z$ carries zero information about $x$ (posterior collapse!). See <LessonLink id="16.1" anchor="posterior-collapse-vlae">posterior collapse</LessonLink>.
+- **"The ELBO equals the exact marginal log-likelihood $\log p_\theta(x)$."** False: $\mathcal{L}_{\mathrm{ELBO}} \le \log p_\theta(x)$, with exact gap $D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p_\theta(z\mid x)) \ge 0$. See <LessonLink id="16.1" anchor="elbo-and-kl-derivation">ELBO derivation</LessonLink>.
+- **"A stronger unrestricted autoregressive decoder makes $z$ more informative."** False: it triggers posterior collapse; only a *receptive-field-restricted* local AR decoder (VLAE) forces global structure into $z$. See <LessonLink id="16.1" anchor="posterior-collapse-vlae">VLAE</LessonLink>.
+
+## How to solve
+
+1. **Gaussian KL problems:** Plug $\mu_j$ and $\sigma_j^2$ directly into $-\frac{1}{2}\sum_j(1 + \log\sigma_j^2 - \mu_j^2 - \sigma_j^2)$; verify $D_{\mathrm{KL}} \ge 0$ and $= 0$ iff $\mu = 0, \sigma = 1$.
+2. **Reparameterization gradients:** Write $z = \mu + e^{\frac{1}{2}\log\sigma^2}\varepsilon$, compute $\frac{\partial \mathcal{L}}{\partial z}$, then apply $\frac{\partial z}{\partial \mu} = 1$, $\frac{\partial z}{\partial \sigma} = \varepsilon$, and $\frac{\partial z}{\partial (\log \sigma^2)} = \frac{1}{2}\sigma\varepsilon$.
+3. **ELBO & bits-per-dim:** Use $\mathcal{L}_{\mathrm{ELBO}} = \mathbb{E}_q[\log p(x\mid z)] - D_{\mathrm{KL}}$, gap $= \log p_\theta(x) - \mathcal{L}_{\mathrm{ELBO}}$, and $\mathrm{bpd} = \frac{-\mathcal{L}_{\mathrm{ELBO}}}{D_{\mathrm{pix}}\ln 2}$.
+
+## Checklist before an exam
+
+- Can you derive $\log p_\theta(x) = \mathcal{L}_{\mathrm{ELBO}}(x) + D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p_\theta(z\mid x))$ in three lines?
+- Can you evaluate the closed-form Gaussian KL divergence and verify its minimum at $\mu = 0, \sigma = 1$?
+- Can you explain why direct sampling blocks backpropagation and compute gradients through $z = \mu + \sigma \odot \varepsilon$?
+- Can you diagnose posterior collapse from $(D, R)$ logs and explain why $I(X; Z) \le \mathbb{E}[D_{\mathrm{KL}}]$?
+- Can you explain Chen et al.’s VLAE bits-back insight and why a small-window local AR decoder separates global structure ($z$) from local texture (decoder)?

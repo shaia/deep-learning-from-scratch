@@ -1,0 +1,92 @@
+# Module 16 (VAE → Variational Lossy Autoencoder) glossary — English and Hebrew side by side.
+- id: autoencoder
+  term:
+    en: Autoencoder
+    he: מקודד אוטומטי (Autoencoder)
+  definition:
+    en: >-
+      A deterministic encoder–decoder pair mapping input $x$ to a bottleneck code $z = f(x)$ and reconstructing $\hat{x} = g(z)$; it compresses data well but leaves unregularized holes in latent space, preventing clean random generation.
+    he: >-
+      זוג מקודד-מפענח דטרמיניסטי המעתיק קלט $x$ לקוד צוואר-בקבוק $z = f(x)$ ומשחזר $\hat{x} = g(z)$; הוא דוחס היטב אך משאיר חורים לא-מרוגלרים במרחב החבוי שמונעים יצירה אקראית נקייה.
+  lesson: '16.1'
+
+- id: variational-autoencoder
+  term:
+    en: Variational Autoencoder (VAE)
+    he: מקודד אוטומטי וריאציוני (VAE)
+  definition:
+    en: >-
+      Kingma and Welling's (2013) deep probabilistic latent-variable model pairing an amortized inference network $q_\phi(z \mid x)$ with a generative decoder $p_\theta(x \mid z)$ trained by maximizing the ELBO via the reparameterization trick.
+    he: >-
+      מודל המשתנים החבויים ההסתברותי של קינגמה וולינג (2013) המצמיד רשת הסקה $q_\phi(z \mid x)$ למפענח גנרטיבי $p_\theta(x \mid z)$ המאומנים על ידי מקסום ה-ELBO בעזרת טריק הפרמטריזציה מחדש.
+  lesson: '16.1'
+
+- id: latent-space
+  term:
+    en: Latent space ($z$)
+    he: מרחב חבוי (Latent space)
+  definition:
+    en: >-
+      The lower-dimensional unobserved coordinate space of variables $z \sim p(z)$ (typically standard normal $\mathcal{N}(0, I)$) from which a generative decoder $p_\theta(x \mid z)$ synthesizes structured data $x$.
+    he: >-
+      מרחב הקואורדינטות הלא-נצפות בממד נמוך של משתנים $z \sim p(z)$ (בדרך כלל נורמלי תקני $\mathcal{N}(0, I)$) שממנו מפענח גנרטיבי $p_\theta(x \mid z)$ מסנתז נתונים מבניים $x$.
+  lesson: '16.1'
+
+- id: elbo
+  term:
+    en: Evidence Lower Bound (ELBO)
+    he: חסם תחתון לראיה (ELBO)
+  symbol: '$\mathcal{L}_{\mathrm{ELBO}}(x) = \mathbb{E}_{q_\phi(z\mid x)}[\log p_\theta(x\mid z)] - D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p(z))$'
+  definition:
+    en: >-
+      A tractable lower bound on the intractable marginal log-likelihood $\log p_\theta(x)$ with exact gap $D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p_\theta(z\mid x)) \ge 0$, balancing reconstruction likelihood against prior regularization.
+    he: >-
+      חסם תחתון ישים על לוג-הנראות השולית הבלתי-ישימה $\log p_\theta(x)$ עם פער מדויק $D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p_\theta(z\mid x)) \ge 0$, המאזן בין נראות השחזור לרגולריזציה לעבר הפריור.
+  lesson: '16.1'
+
+- id: kl-divergence
+  term:
+    en: Kullback–Leibler (KL) divergence
+    he: סטיית קולבק-לייבלר (KL divergence)
+  symbol: '$D_{\mathrm{KL}}(q \,\|\, p) = \mathbb{E}_q\!\left[\log \frac{q(z)}{p(z)}\right] \ge 0$'
+  definition:
+    en: >-
+      An asymmetric information-theoretic measure of the extra nats (or bits) required to encode samples from $q$ using a code optimized for $p$; strictly non-negative and zero if and only if $q = p$ almost everywhere.
+    he: >-
+      מדד א-סימטרי מתורת המידע לעודף ה-nats (או הביטים) הנדרש לקידוד דגימות מ-$q$ באמצעות קוד המותאם ל-$p$; אי-שלילי תמיד ומתאפס אם ורק אם $q = p$ כמעט בכל מקום.
+  lesson: '16.1'
+
+- id: reparameterization-trick
+  term:
+    en: Reparameterization trick
+    he: טריק הפרמטריזציה מחדש (Reparameterization trick)
+  symbol: '$z = \mu_\phi(x) + \sigma_\phi(x) \odot \varepsilon,\quad \varepsilon \sim \mathcal{N}(0, I)$'
+  definition:
+    en: >-
+      Expressing a stochastic latent sample $z \sim \mathcal{N}(\mu_\phi, \sigma_\phi^2)$ as a deterministic, differentiable function of parameters $(\mu_\phi, \sigma_\phi)$ and parameter-free noise $\varepsilon$, enabling low-variance backpropagation directly into encoder weights $\phi$.
+    he: >-
+      הצגת דגימה חבויה סטוכסטית $z \sim \mathcal{N}(\mu_\phi, \sigma_\phi^2)$ כפונקציה דטרמיניסטית וגזירה של הפרמטרים $(\mu_\phi, \sigma_\phi)$ ורעש חיצוני $\varepsilon$, המאפשרת פעפוע לאחור בעל שונות נמוכה ישירות אל משקולות המקודד $\phi$.
+  lesson: '16.1'
+
+- id: posterior-collapse
+  term:
+    en: Posterior collapse
+    he: קריסת פוסטריור (Posterior collapse)
+  symbol: '$q_\phi(z \mid x) \approx p(z),\quad D_{\mathrm{KL}} \to 0$'
+  definition:
+    en: >-
+      A failure mode in VAEs paired with powerful autoregressive decoders where the decoder models $p(x)$ on its own, allowing the encoder to collapse $q_\phi(z\mid x) \to p(z)$ to drive the KL penalty to zero and render $z$ completely uninformative.
+    he: >-
+      כשל ב-VAE המוצמד למפענח אוטורגרסיבי חזק שבו המפענח ממדל את $p(x)$ לבדו, ומאפשר למקודד לקרוס אל $q_\phi(z\mid x) \to p(z)$ כדי לאפס את עונש ה-KL ולהפוך את $z$ לחסר-מידע לחלוטין.
+  lesson: '16.1'
+
+- id: bits-back-vlae
+  term:
+    en: Variational Lossy Autoencoder (VLAE) & bits-back coding
+    he: מקודד אוטומטי וריאציוני מאבד-מידע (VLAE) וקידוד bits-back
+  definition:
+    en: >-
+      Chen et al.'s (2016) information-theoretic insight viewing $-\mathcal{L}_{\mathrm{ELBO}}$ as a bits-back code length and intentionally limiting the autoregressive decoder's receptive field so it absorbs local pixel texture while forcing global structure into the lossy latent code $z$.
+    he: >-
+      התובנה של צ׳ן ועמיתיו (2016) הרואה ב-$-\mathcal{L}_{\mathrm{ELBO}}$ אורך קידוד bits-back ומגבילה במכוון את שדה הקליטה של המפענח האוטורגרסיבי כך שיספוג מרקם מקומי ויכריח מבנה גלובלי להישמר בקוד החבוי המאבד-מידע $z$.
+  lesson: '16.1'

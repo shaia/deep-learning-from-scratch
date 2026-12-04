@@ -1,0 +1,95 @@
+# Module 16 misconception register — English and Hebrew side by side.
+- id: MC-vae-samples-directly-differentiable
+  title:
+    en: Thinking backpropagation can flow directly through a random sampling node z ~ N(μ, σ²) without reparameterization
+    he: המחשבה שפעפוע לאחור עובר ישירות דרך צומת דגימה אקראית z ~ N(μ, σ²) ללא פרמטריזציה מחדש
+  belief:
+    en: Standard autograd can directly compute ∂z/∂μ and ∂z/∂σ through a random draw z ~ N(μ, σ²) just like any deterministic layer.
+    he: גזירה אוטומטית רגילה יכולה לחשב ישירות ⁦∂z/∂μ⁩ ו-⁦∂z/∂σ⁩ דרך דגימה אקראית ⁦z ~ N(μ, σ²)⁩ בדיוק כמו כל שכבה דטרמיניסטית.
+  truth:
+    en: >-
+      Drawing a random number from a distribution parameterized by φ has no deterministic pathwise derivative inside the computation graph! Kingma & Welling's reparameterization trick moves randomness into an external parameter-free noise input ε ~ N(0, I) and computes z = μ + σ ⊙ ε, making ∂z/∂μ = 1 and ∂z/∂σ = ε smoothly differentiable.
+    he: >-
+      הגרלת מספר אקראי מהתפלגות התלויה ב-⁦φ⁩ אינה בעלת נגזרת מסלולית דטרמיניסטית בגרף החישוב! טריק הפרמטריזציה מחדש של קינגמה וולינג מעביר את האקראיות לקלט רעש חיצוני חסר-פרמטרים ⁦ε ~ N(0, I)⁩ ומחשב ⁦z = μ + σ ⊙ ε⁩, כך ש-⁦∂z/∂μ = 1⁩ ו-⁦∂z/∂σ = ε⁩ גזירים בצורה חלקה.
+  remedy:
+    lesson: '16.1'
+    anchor: reparameterization-trick-math
+    label:
+      en: The reparameterization trick z = μ + σ ⊙ ε
+      he: טריק הפרמטריזציה מחדש ⁦z = μ + σ ⊙ ε⁩
+
+- id: MC-kl-zero-is-ideal
+  title:
+    en: Thinking D_KL(q(z|x) ‖ p(z)) = 0 is the ideal outcome of VAE training
+    he: המחשבה ש-⁦D_KL(q(z|x) ‖ p(z)) = 0⁩ היא התוצאה האידאלית של אימון VAE
+  belief:
+    en: Since the VAE loss minimizes −E_q[log p(x|z)] + D_KL(q‖p), driving D_KL all the way down to 0 means you learned the cleanest possible latent representation.
+    he: מאחר שהפסד ה-VAE ממזער ⁦−E_q[log p(x|z)] + D_KL(q‖p)⁩, איפוס ⁦D_KL = 0⁩ פירושו שלמדנו את הייצוג החבוי הנקי ביותר האפשרי.
+  truth:
+    en: >-
+      D_KL(q(z|x) ‖ p(z)) = 0 happens if and only if q(z|x) = p(z) for every x — meaning the latent code z carries ZERO mutual information about x (complete posterior collapse!). A useful VAE balances positive KL rate (bits stored in z) against low distortion.
+    he: >-
+      ⁦D_KL(q(z|x) ‖ p(z)) = 0⁩ מתקיים אם ורק אם ⁦q(z|x) = p(z)⁩ לכל ⁦x⁩ — כלומר הקוד החבוי ⁦z⁩ נושא אפס מידע הדדי על ⁦x⁩ (קריסת פוסטריור מלאה!). VAE שימושי מאזן קצב KL חיובי (ביטים שמורים ב-⁦z⁩) מול עיוות נמוך.
+  remedy:
+    lesson: '16.1'
+    anchor: posterior-collapse-vlae
+    label:
+      en: Posterior collapse and Chen et al.’s Variational Lossy Autoencoder (VLAE)
+      he: קריסת פוסטריור והמקודד האוטומטי הווריאציוני מאבד-המידע (VLAE)
+
+- id: MC-ae-generates-smoothly
+  title:
+    en: Assuming a standard deterministic autoencoder can generate clean new samples by feeding random Gaussian z into its decoder
+    he: ההנחה שמקודד אוטומטי דטרמיניסטי רגיל יכול ליצור דוגמאות חדשות נקיות על ידי הזנת z גאוסי אקראי למפענח
+  belief:
+    en: After training a deterministic autoencoder to near-zero reconstruction error, sampling z ~ N(0, I) and running the decoder automatically generates realistic new images.
+    he: אחרי אימון מקודד אוטומטי דטרמיניסטי לשגיאת שחזור כמעט-אפסית, דגימת ⁦z ~ N(0, I)⁩ והרצת המפענח ייצרו אוטומטית תמונות חדשות מציאותיות.
+  truth:
+    en: >-
+      With no prior regularization (β = 0), a deterministic encoder scatters training codes across arbitrary distant points in ℝ^d, leaving giant unvisited holes where the decoder outputs garbage! The VAE's KL term packs posteriors smoothly under p(z) = N(0, I) so random prior draws decode cleanly.
+    he: >-
+      ללא רגולריזציה לעבר הפריור (⁦β = 0⁩), מקודד דטרמיניסטי מפזר את קודי האימון בנקודות מרוחקות שרירותיות ב-⁦ℝ^d⁩ ומשאיר חורים עצומים שהמפענח הופך לרעש! איבר ה-KL ב-VAE דוחס את הפוסטריורים בצורה חלקה תחת ⁦p(z) = N(0, I)⁩ כך שדגימות אקראיות מפוענחות נקי.
+  remedy:
+    lesson: '16.1'
+    anchor: ae-holes-and-intractability
+    label:
+      en: Why deterministic autoencoders fail at generation and why p(x) is intractable
+      he: מדוע מקודדים אוטומטיים דטרמיניסטיים נכשלים ביצירה ומדוע p(x) אינו ישים
+
+- id: MC-strong-decoder-uses-latent
+  title:
+    en: Believing that upgrading a VAE's decoder to an unrestricted PixelCNN or Transformer automatically improves the learned latent representation z
+    he: האמונה ששדרוג מפענח VAE ל-PixelCNN או טרנספורמר בלתי-מוגבל משפר אוטומטית את הייצוג החבוי z
+  belief:
+    en: A stronger autoregressive decoder always makes the latent code z richer and more informative.
+    he: מפענח אוטורגרסיבי חזק יותר תמיד הופך את הקוד החבוי ⁦z⁩ לעשיר ואינפורמטיבי יותר.
+  truth:
+    en: >-
+      The opposite happens! An unrestricted autoregressive decoder can already achieve high log p(x) without z, so the ELBO optimizer avoids paying any KL penalty by collapsing q(z|x) → p(z) (posterior collapse). Chen et al. (2016) solved this in VLAE by intentionally RESTRICTING the decoder's receptive field so it models only local pixel texture while global structure MUST pass through z!
+    he: >-
+      ההפך קורה! מפענח אוטורגרסיבי בלתי-מוגבל כבר משיג ⁦log p(x)⁩ גבוה ללא ⁦z⁩, ולכן אופטימייזר ה-ELBO נמנע מתשלום עונש KL ומקריס את ⁦q(z|x) → p(z)⁩ (קריסת פוסטריור). צ׳ן ועמיתיו (2016) פתרו זאת ב-VLAE על ידי הגבלה מכוונת של שדה הקליטה של המפענח כך שימדל מרקם מקומי בלבד ומבנה גלובלי ייאלץ לעבור דרך ⁦z⁩!
+  remedy:
+    lesson: '16.1'
+    anchor: posterior-collapse-vlae
+    label:
+      en: Posterior collapse and Chen et al.’s Variational Lossy Autoencoder (VLAE)
+      he: קריסת פוסטריור והמקודד האוטומטי הווריאציוני מאבד-המידע (VLAE)
+
+- id: MC-elbo-equals-exact-log-likelihood
+  title:
+    en: Mistaking the ELBO for the exact marginal log-likelihood log p_θ(x)
+    he: בלבול בין ה-ELBO לבין לוג-הנראות השולית המדויקת log p_θ(x)
+  belief:
+    en: L_ELBO(x) equals the exact marginal log-likelihood log p_θ(x) for any choice of variational encoder q_φ(z|x).
+    he: ⁦L_ELBO(x)⁩ שווה במדויק ללוג-הנראות השולית ⁦log p_θ(x)⁩ לכל בחירה של מקודד וריאציוני ⁦q_φ(z|x)⁩.
+  truth:
+    en: >-
+      The exact identity is log p_θ(x) = L_ELBO(x) + D_KL(q_φ(z|x) ‖ p_θ(z|x)). Because KL divergence is non-negative, L_ELBO(x) ≤ log p_θ(x) is a LOWER BOUND with equality if and only if the approximate posterior q_φ(z|x) matches the true intractable posterior p_θ(z|x) identically!
+    he: >-
+      הזהות המדויקת היא ⁦log p_θ(x) = L_ELBO(x) + D_KL(q_φ(z|x) ‖ p_θ(z|x))⁩. מאחר שסטיית KL אי-שלילית, ⁦L_ELBO(x) ≤ log p_θ(x)⁩ הוא חסם תחתון עם שוויון אם ורק אם הפוסטריור המקורב ⁦q_φ(z|x)⁩ זהה לפוסטריור האמיתי הבלתי-ישים ⁦p_θ(z|x)⁩!
+  remedy:
+    lesson: '16.1'
+    anchor: elbo-and-kl-derivation
+    label:
+      en: Deriving the ELBO and the closed-form Gaussian KL divergence
+      he: גזירת ה-ELBO וסטיית KL הגאוסית בצורה סגורה
