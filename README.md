@@ -30,7 +30,8 @@ The curriculum follows **Ilya Sutskever's reading list** with the 1943–2006 pr
 | 08 RNN Regularization | 8.1 | planned | **done** |
 | 09 Seq2Seq | 9.1 | planned | **done** |
 | 10 Attention | 10.1 | planned | **done** |
-| 11–16 Pointer Networks → VAE/VLAE | 11.1–16.1 | planned | planned |
+| 11 Pointer Networks | 11.1 | planned | **done** |
+| 12–16 Order Matters → VAE/VLAE | 12.1–16.1 | planned | planned |
 
 ## Repository layout
 
