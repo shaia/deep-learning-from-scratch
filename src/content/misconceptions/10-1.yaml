@@ -1,0 +1,95 @@
+# Module 10 misconception register — English and Hebrew side by side.
+- id: MC-attention-replaces-bottleneck-with-fixed-size
+  title:
+    en: Thinking attention still uses a single fixed vector for the entire sentence
+    he: המחשבה שמנגנון הקשב עדיין משתמש בוקטור קבוע יחיד לכל המשפט
+  belief:
+    en: Because each context vector c_i has fixed dimension d, attention still suffers from the exact same single-vector bottleneck as plain Seq2Seq.
+    he: מאחר שלכל וקטור הקשר ⁦c_i⁩ יש ממד קבוע ⁦d⁩, הקשב עדיין סובל בדיוק מאותו צוואר בקבוק של וקטור יחיד כמו Seq2Seq בסיסי.
+  truth:
+    en: >-
+      Attention keeps ALL T encoder annotations {h_1, …, h_T} (total memory O(Td) growing linearly with sentence length T) and synthesises a DIFFERENT context vector c_i = ∑_j α_{ij} h_j at every decoding step i, eliminating the single-vector bottleneck completely.
+    he: >-
+      מנגנון הקשב שומר את כל ⁦T⁩ ייצוגי המקודד ⁦{h_1, …, h_T}⁩ (זיכרון כולל ⁦O(Td)⁩ הגדל לינארית עם אורך המשפט ⁦T⁩) ומרכיב וקטור הקשר שונה ⁦c_i = ∑_j α_{ij} h_j⁩ בכל צעד פענוח ⁦i⁩, וכך מסיר לחלוטין את צוואר הבקבוק של הוקטור היחיד.
+  remedy:
+    lesson: '10.1'
+    anchor: breaking-bottleneck
+    label:
+      en: How dynamic context vectors break the fixed-vector bottleneck
+      he: כיצד וקטורי הקשר דינמיים שוברים את צוואר הבקבוק
+
+- id: MC-attention-weights-unnormalized
+  title:
+    en: Confusing raw alignment scores e_{ij} with normalised attention weights α_{ij}
+    he: בלבול בין ציוני היישור הגולמיים e_{ij} לבין משקלי הקשב המנורמלים α_{ij}
+  belief:
+    en: Alignment scores e_{ij} can be multiplied directly by h_j without softmax, or attention weights α_{ij} can be negative and sum to any real number.
+    he: אפשר להכפיל ישירות את ציוני היישור ⁦e_{ij}⁩ ב-⁦h_j⁩ בלי softmax, או שמשקלי הקשב ⁦α_{ij}⁩ יכולים להיות שליליים ולהסתכם לכל מספר ממשי.
+  truth:
+    en: >-
+      Raw scores e_{ij} ∈ (−∞, +∞) are unnormalised energies; softmax turns each decoder row into a valid probability distribution α_{ij} > 0 with ∑_{j=1}^T α_{ij} = 1, guaranteeing c_i is a scale-stable convex combination of {h_j}.
+    he: >-
+      ציונים גולמיים ⁦e_{ij} ∈ (−∞, +∞)⁩ הם אנרגיות לא-מנורמלות; ה-softmax הופך כל שורת מפענח להתפלגות הסתברות תקנית ⁦α_{ij} > 0⁩ עם ⁦∑_{j=1}^T α_{ij} = 1⁩, ומבטיח ש-⁦c_i⁩ יהיה צירוף קמור יציב-סקאלה של ⁦{h_j}⁩.
+  remedy:
+    lesson: '10.1'
+    anchor: three-step-attention
+    label:
+      en: The three-step soft-attention computation and backward pass
+      he: חישוב הקשב הרך בשלושה שלבים והמעבר לאחור
+
+- id: MC-hard-attention-differentiable
+  title:
+    en: Thinking hard attention (discrete argmax/sampling) is directly differentiable by standard backprop
+    he: המחשבה שקשב קשיח (בחירה בדידה או דגימה) גזיר ישירות באמצעות פיעפוע לאחור רגיל
+  belief:
+    en: Picking one discrete source index j* = argmax_j e_{ij} works with ordinary backpropagation just like soft attention, only faster.
+    he: בחירת אינדקס מקור בדיד אחד ⁦j* = argmax_j e_{ij}⁩ עובדת עם פיעפוע לאחור רגיל בדיוק כמו קשב רך, רק מהר יותר.
+  truth:
+    en: >-
+      Discrete argmax or categorical sampling has zero (or undefined) derivative almost everywhere with respect to the alignment scores e_{ij}. Training hard attention requires REINFORCE / policy-gradient estimators with high variance, whereas soft attention c_i = ∑_j α_{ij} h_j is smoothly differentiable end-to-end.
+    he: >-
+      לבחירת argmax בדידה או לדגימה קטגוריאלית יש נגזרת אפס (או לא מוגדרת) כמעט בכל מקום לפי ציוני היישור ⁦e_{ij}⁩. אימון קשב קשיח דורש אומדי ⁦REINFORCE⁩ עתירי שונות, ואילו קשב רך ⁦c_i = ∑_j α_{ij} h_j⁩ גזיר חלקה מקצה לקצה.
+  remedy:
+    lesson: '10.1'
+    anchor: soft-vs-hard
+    label:
+      en: Soft vs hard attention and what attention weights actually mean
+      he: קשב רך מול קשב קשיח ומה משקלי קשב באמת אומרים
+
+- id: MC-attention-requires-same-order
+  title:
+    en: Thinking attention only works when source and target words appear in monotonic left-to-right order
+    he: המחשבה שמנגנון הקשב עובד רק כשהמילים במקור וביעד מופיעות באותו סדר מונוטוני
+  belief:
+    en: Because the encoder and decoder are sequential RNNs, attention weights α_{ij} must lie along the main diagonal i ≈ j and fail on word-order reversals.
+    he: מאחר שהמקודד והמפענח הם רשתות RNN סדרתיות, משקלי הקשב ⁦α_{ij}⁩ חייבים לשבת על האלכסון הראשי ⁦i ≈ j⁩ ונכשלים בהיפוכי סדר מילים.
+  truth:
+    en: >-
+      At every step i, attention scores ALL source positions j = 1…T symmetrically in O(1) path length. Bahdanau et al.’s Figure 3 famously showed crisp anti-diagonal alignments for non-monotonic reversals like "European Economic Area" ↔ "zone économique européenne".
+    he: >-
+      בכל צעד ⁦i⁩, הקשב מנקד את כל מיקומי המקור ⁦j = 1…T⁩ באופן סימטרי באורך מסלול ⁦O(1)⁩. איור 3 המפורסם של בהדנאו ועמיתיו הראה יישורים אנטי-אלכסוניים חדים להיפוכים לא-מונוטוניים כמו "European Economic Area" ↔ "zone économique européenne".
+  remedy:
+    lesson: '10.1'
+    anchor: alignment-reordering
+    label:
+      en: Bidirectional annotations and non-monotonic alignment heatmaps
+      he: ייצוגים דו-כיווניים ומפות חום של יישור לא-מונוטוני
+
+- id: MC-attention-equals-explanation
+  title:
+    en: Treating high attention weight α_{ij} as a guaranteed causal explanation of the output
+    he: התייחסות למשקל קשב גבוה α_{ij} כאל הסבר סיבתי מובטח של הפלט
+  belief:
+    en: Whenever α_{ij} is the largest weight in row i, source word x_j is guaranteed to be the sole causal reason the decoder produced y_i.
+    he: בכל פעם ש-⁦α_{ij}⁩ הוא המשקל הגדול ביותר בשורה ⁦i⁩, מילת המקור ⁦x_j⁩ היא בוודאות הסיבה הסיבתית היחידה לכך שהמפענח הפיק את ⁦y_i⁩.
+  truth:
+    en: >-
+      Because h_j comes from a bidirectional RNN that mixes neighbouring words into every annotation, and because the decoder also combines c_i with its own state s_{i-1} and y_{i-1}, attention weights show correlation/routing rather than a strict causal proof (Jain & Wallace 2019; Wiegreffe & Pinter 2019).
+    he: >-
+      מאחר ש-⁦h_j⁩ מגיע מ-RNN דו-כיווני שמערבב מילים שכנות בכל ייצוג, ומאחר שהמפענח משלב את ⁦c_i⁩ גם עם המצב שלו ⁦s_{i-1}⁩ ועם ⁦y_{i-1}⁩, משקלי קשב מראים ניתוב/מתאם ולא הוכחה סיבתית מחייבת.
+  remedy:
+    lesson: '10.1'
+    anchor: soft-vs-hard
+    label:
+      en: Interpreting attention heatmaps carefully
+      he: פירוש זהיר של מפות קשב

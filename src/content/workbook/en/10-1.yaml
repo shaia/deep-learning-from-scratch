@@ -1,0 +1,262 @@
+# Lesson 10.1 workbook — English (10 practice problems + 2 sourced challenge problems).
+# Structure and solution step kinds match src/content/workbook/he/10-1.yaml.
+lang: en
+lesson: '10.1'
+practice:
+  - id: W-10.1-01
+    level: basic
+    qualitative: true
+    objectives: [OBJ-10.1-1]
+    prompt: >-
+      Contrast the encoder-to-decoder bridge in plain Seq2Seq (Module 09) against Bahdanau Attention (Module 10) for a $60$-word source sentence, and explain why BLEU stops collapsing on long sentences.
+    answer: >-
+      Plain Seq2Seq squeezes all $60$ words into one static vector $v = h_{60} \in \mathbb{R}^d$ ($O(d)$ memory), whereas Attention retains all $60$ annotations $\{h_1, \dots, h_{60}\}$ ($O(T d)$ memory) and computes a fresh dynamic context vector $c_i = \sum_j \alpha_{ij} h_j$ at every target step $i$.
+    solution:
+      - kind: law
+        text: >-
+          In plain Seq2Seq, bridge memory is fixed at $O(d)$ independent of $T$, so per-word capacity shrinks as $d/T$.
+      - kind: reasoning
+        text: >-
+          In Attention, keeping every encoder state lifts bridge capacity to $O(T d)$ and lets every target token read directly from its relevant source annotations in $1$ hop.
+      - kind: result
+        text: >-
+          Dynamic $c_i$ over all $T$ stored annotations removes the fixed-vector bottleneck and keeps BLEU stable past $50+$ words.
+
+  - id: W-10.1-02
+    level: basic
+    objectives: [OBJ-10.1-2]
+    prompt: >-
+      Given $T = 3$ annotations $h_1 = [1, 2]^{\top}$, $h_2 = [3, 0]^{\top}$, $h_3 = [-1, 4]^{\top}$ and raw alignment scores $e_i = [0, 0, \ln 2]$ at $\tau = 1$, compute (a) the exact attention weights $\alpha_i$ and (b) the context vector $c_i$.
+    answer: >-
+      $\alpha_i = [0.25, 0.25, 0.50]$ and $c_i = [0.5, 2.5]^{\top}$.
+    solution:
+      - kind: formula
+        text: >-
+          $\alpha_{ij} = \frac{e^{e_{ij}}}{\sum_k e^{e_{ik}}}$ and $c_i = \sum_{j=1}^3 \alpha_{ij} h_j$.
+      - kind: substitution
+        text: >-
+          Exponentials are $[e^0, e^0, e^{\ln 2}] = [1, 1, 2]$, summing to $4$, so $\alpha_i = [0.25, 0.25, 0.50]$.
+      - kind: substitution
+        text: >-
+          $c_i = 0.25[1, 2]^{\top} + 0.25[3, 0]^{\top} + 0.50[-1, 4]^{\top} = [0.25 + 0.75 - 0.50,\; 0.50 + 0 + 2.00]^{\top} = [0.5, 2.5]^{\top}$.
+      - kind: result
+        text: >-
+          $\alpha_i = [0.25, 0.25, 0.50]$ and $c_i = [0.5, 2.5]^{\top}$.
+
+  - id: W-10.1-03
+    level: basic
+    objectives: [OBJ-10.1-4]
+    prompt: >-
+      A Bahdanau bidirectional encoder has $H = 384$ hidden units in each direction. What is the dimension of (a) $\overrightarrow{h}_j$, (b) $h_j = [\overrightarrow{h}_j; \overleftarrow{h}_j]$, and (c) the dynamic context vector $c_i$?
+    answer: >-
+      (a) $384$, (b) $768$, (c) $768$.
+    solution:
+      - kind: formula
+        text: >-
+          Concatenating two $H$-dimensional vectors yields $h_j \in \mathbb{R}^{2H}$, and $c_i = \sum_j \alpha_{ij} h_j$ lies in the same space $\mathbb{R}^{2H}$.
+      - kind: substitution
+        text: >-
+          $\dim(\overrightarrow{h}_j) = 384$; $\dim(h_j) = 2 \times 384 = 768$; $\dim(c_i) = 768$.
+      - kind: result
+        text: >-
+          $384$, $768$, and $768$.
+
+  - id: W-10.1-04
+    level: basic
+    qualitative: true
+    objectives: [OBJ-10.1-5]
+    prompt: >-
+      Explain why soft attention trains smoothly with standard backpropagation whereas hard attention (sampling one index $j^* \sim \mathrm{Cat}(\alpha_i)$) cannot be differentiated directly through $j^*$.
+    answer: >-
+      In soft attention $c_i = \sum_j \alpha_{ij} h_j$ is a smooth function of every $e_{ij}$, yielding exact low-variance gradients; in hard attention, $j^*$ is a discrete integer whose derivative with respect to $e_{ij}$ is zero or undefined almost everywhere, requiring REINFORCE / policy-gradient estimators.
+    solution:
+      - kind: reasoning
+        text: >-
+          Soft attention uses a smooth convex combination $c_i = \sum_j \alpha_{ij} h_j$, so $\frac{\partial c_i}{\partial e_{ij}}$ exists everywhere via the softmax Jacobian.
+      - kind: reasoning
+        text: >-
+          Hard attention selects one discrete index $j^*$, introducing a step discontinuity with zero gradient almost everywhere; optimising it requires Monte Carlo score-function gradients (REINFORCE).
+      - kind: result
+        text: >-
+          Soft attention is end-to-end differentiable; hard attention requires REINFORCE.
+
+  - id: W-10.1-05
+    level: mid
+    objectives: [OBJ-10.1-3]
+    prompt: >-
+      Compute the Luong dot-product score $e_{ij}^{\mathrm{dot}} = s_i^{\top} h_j$ and the Luong bilinear score $e_{ij}^{\mathrm{gen}} = s_i^{\top} W_a h_j$ for $s_i = [1, -2]^{\top}$, $h_j = [3, 1]^{\top}$, and $W_a = \begin{pmatrix}0 & 1 \\ -1 & 2\end{pmatrix}$.
+    answer: >-
+      $e_{ij}^{\mathrm{dot}} = 1$ and $e_{ij}^{\mathrm{gen}} = 3$.
+    solution:
+      - kind: substitution
+        text: >-
+          Dot product: $s_i^{\top} h_j = 1(3) + (-2)(1) = 3 - 2 = 1$.
+      - kind: substitution
+        text: >-
+          Bilinear: first $W_a h_j = \begin{pmatrix}0(3) + 1(1) \\ -1(3) + 2(1)\end{pmatrix} = \begin{pmatrix}1 \\ -1\end{pmatrix}$, then $s_i^{\top}(W_a h_j) = 1(1) + (-2)(-1) = 1 + 2 = 3$.
+      - kind: result
+        text: >-
+          $e_{ij}^{\mathrm{dot}} = 1$ and $e_{ij}^{\mathrm{gen}} = 3$.
+
+  - id: W-10.1-06
+    level: mid
+    objectives: [OBJ-10.1-2]
+    prompt: >-
+      At step $i$, soft attention over $h_1 = [2, -1]^{\top}$, $h_2 = [0, 3]^{\top}$ has weights $\alpha_i = [0.7, 0.3]$ and upstream gradient $dc_i = [1.0, 2.0]^{\top}$. Compute (a) $dh_1, dh_2$, (b) $g_{\alpha,1}, g_{\alpha,2}$, and (c) the alignment-score gradients $de_{i1}, de_{i2}$, verifying $de_{i1} + de_{i2} = 0$.
+    answer: >-
+      $dh_1 = [0.7, 1.4]^{\top}$, $dh_2 = [0.3, 0.6]^{\top}$; $g_\alpha = [0, 6]$; $de_i = [-1.26, +1.26]$.
+    solution:
+      - kind: substitution
+        text: >-
+          $dh_1 = 0.7[1, 2]^{\top} = [0.7, 1.4]^{\top}$, $dh_2 = 0.3[1, 2]^{\top} = [0.3, 0.6]^{\top}$.
+      - kind: substitution
+        text: >-
+          $g_{\alpha,1} = 2(1) + (-1)(2) = 0$; $g_{\alpha,2} = 0(1) + 3(2) = 6$.
+      - kind: substitution
+        text: >-
+          Baseline $b = 0.7(0) + 0.3(6) = 1.8$. Thus $de_{i1} = 0.7(0 - 1.8) = -1.26$ and $de_{i2} = 0.3(6 - 1.8) = +1.26$ (sum $= 0$).
+      - kind: result
+        text: >-
+          $dh_1 = [0.7, 1.4]^{\top}$, $dh_2 = [0.3, 0.6]^{\top}$, $g_\alpha = [0, 6]$, $de_i = [-1.26, +1.26]$.
+
+  - id: W-10.1-07
+    level: mid
+    objectives: [OBJ-10.1-3]
+    prompt: >-
+      Prove the shift-invariance property of softmax attention: adding any constant $C \in \mathbb{R}$ to every alignment score ($e_{ij}^\prime = e_{ij} + C$ for all $j = 1 \dots T$) leaves every weight $\alpha_{ij}$ unchanged, and explain why subtracting $m_i = \max_k e_{ik}$ prevents floating-point overflow in code.
+    answer: >-
+      $\frac{\exp((e_{ij}+C)/\tau)}{\sum_k \exp((e_{ik}+C)/\tau)} = \frac{e^{C/\tau}\exp(e_{ij}/\tau)}{e^{C/\tau}\sum_k \exp(e_{ik}/\tau)} = \alpha_{ij}$; setting $C = -\max_k e_{ik}$ guarantees all exponents are $\le 0$, so every $\exp(\cdot) \in (0, 1]$ never overflows `float64`.
+    solution:
+      - kind: manipulation
+        text: >-
+          Factor $\exp(C / \tau)$ out of both numerator and denominator: it cancels identically for any real $C$.
+      - kind: reasoning
+        text: >-
+          Choosing $C = -m_i = -\max_k e_{ik}$ ensures $e_{ij} - m_i \le 0$ for all $j$ and equals $0$ for at least one index, so every exponential lies in $(0, 1]$ and the denominator is at least $1$ (no overflow or $0/0$ underflow).
+      - kind: result
+        text: >-
+          Softmax is strictly shift-invariant, and subtracting $\max_k e_{ik}$ guarantees numerical stability.
+
+  - id: W-10.1-08
+    level: mid
+    qualitative: true
+    objectives: [OBJ-10.1-5]
+    prompt: >-
+      A teammate examines an attention heatmap for a sentiment classifier and writes in a report: "Word $x_4$ received $\alpha_4 = 0.82$, proving that $x_4$ was the sole causal reason for the model's prediction." Give two concrete technical reasons why this conclusion may be invalid.
+    answer: >-
+      (1) If the encoder is a bidirectional RNN, annotation $h_4$ already blends contextual information from neighbouring words across the sentence; (2) downstream layers and the decoder state $s_{i-1}$ can rely on other words or even yield the same prediction under an adversarial permutation of attention weights (Jain & Wallace 2019).
+    solution:
+      - kind: reasoning
+        text: >-
+          First, contextual encoders mix neighbouring token representations into every $h_j$, so attending to $h_4$ can retrieve information that actually originated at $x_2$ or $x_7$.
+      - kind: reasoning
+        text: >-
+          Second, Jain & Wallace (2019) showed that very different attention distributions can sometimes leave predictions unchanged; causal claims require counterfactual interventions (e.g. ablating input words), not raw $\alpha_{ij}$ inspection alone.
+      - kind: result
+        text: >-
+          BiRNN contextual mixing and non-unique routing paths mean high $\alpha_{ij}$ is diagnostic routing evidence, not automatic causal proof.
+
+  - id: W-10.1-09
+    level: bagrut
+    objectives: [OBJ-10.1-3]
+    prompt: >-
+      Suppose alignment scores over $T = 3$ source words are $e_i = [1.0, 0.0, 0.0]$. Find the exact temperature $\tau^*$ required so that the peak attention weight equals $\alpha_{i1}(\tau^*) = 0.90$, and compute the Shannon entropy $H(\alpha_i)$ at that temperature.
+    answer: >-
+      $\tau^* = \frac{1}{\ln 18} \approx 0.346$ and $H(\alpha_i) \approx 0.394\text{ nats}$.
+    solution:
+      - kind: law
+        text: >-
+          Require $\alpha_{i1} = \frac{e^{1/\tau}}{e^{1/\tau} + 2} = 0.90$.
+      - kind: manipulation
+        text: >-
+          Solve for $e^{1/\tau}$: $e^{1/\tau} = 0.90(e^{1/\tau} + 2) \implies 0.10\,e^{1/\tau} = 1.80 \implies e^{1/\tau} = 18 \implies \tau^* = \frac{1}{\ln 18} \approx 0.3460$.
+      - kind: substitution
+        text: >-
+          Weights are $[0.90, 0.05, 0.05]$, so $H = -0.90\ln(0.90) - 2(0.05\ln 0.05) \approx 0.0948 + 0.2996 = 0.3944\text{ nats}$.
+      - kind: result
+        text: >-
+          $\tau^* = 1/\ln 18 \approx 0.346$ and $H \approx 0.394\text{ nats}$.
+
+  - id: W-10.1-10
+    level: bagrut
+    objectives: [OBJ-10.1-1, OBJ-10.1-3]
+    prompt: >-
+      Compare total attention FLOPs (multiply-adds for scoring + forming $c_i$) for Luong dot-product attention ($d = 512$) on sentences of length $T = T^\prime = 50$ versus $T = T^\prime = 500$. By what factor does total attention work grow when sentence length increases $10\times$, and what is the per-token attention work?
+    answer: >-
+      Total MACs grow by **$100\times$** (from $2.56 \times 10^6$ to $2.56 \times 10^8$, scaling as $2 T T^\prime d = 2 T^2 d$); per-token attention work grows by **$10\times$** (scaling as $O(T d)$).
+    solution:
+      - kind: formula
+        text: >-
+          Each $(i, j)$ pair takes $d$ MACs for $s_i^{\top} h_j$ and $d$ MACs for $\alpha_{ij} h_j$, totalling $2 T T^\prime d$ MACs.
+      - kind: substitution
+        text: >-
+          At $T = T^\prime = 50$: $2(50)(50)(512) = 2.56 \times 10^6$ MACs. At $T = T^\prime = 500$: $2(500)(500)(512) = 2.56 \times 10^8$ MACs ($100\times$ larger).
+      - kind: manipulation
+        text: >-
+          Dividing by $T^\prime$ gives $2 T d$ MACs per output token — growing linearly ($10\times$) with source length $T$.
+      - kind: result
+        text: >-
+          Total work grows $100\times$ ($O(T^2 d)$) and per-token work grows $10\times$ ($O(T d)$).
+
+challenge:
+  - id: W-10.1-c1
+    stars: 2
+    objectives: [OBJ-10.1-2, OBJ-10.1-3]
+    prompt: >-
+      **Soft attention as an exact expectation of hard attention — and the Jensen gap.** In Xu et al. (2015) and Bahdanau et al. (2014), let $Z_i \in \{1, \dots, T\}$ be a discrete random alignment index drawn from $P(Z_i = j) = \alpha_{ij}$, so hard attention passes the random vector $h_{Z_i}$ into a nonlinear decoder step $f(s_{i-1}, y_{i-1}, h_{Z_i})$. (a) Show that soft attention's context vector $c_i = \sum_{j=1}^T \alpha_{ij} h_j$ equals the exact expected annotation $\mathbb{E}_{Z_i \sim \alpha_i}[h_{Z_i}]$. (b) Explain why pushing the expectation *inside* the nonlinear decoder $f(\cdot, \mathbb{E}[h_{Z_i}]) \ne \mathbb{E}[f(\cdot, h_{Z_i})]$ is only an approximation — and identify the two regimes (temperature $\tau \to 0^+$ or linear $f$) where the two become *exact* equals.
+    answer: >-
+      (a) By definition of discrete expectation, $\mathbb{E}[h_{Z_i}] = \sum_{j=1}^T P(Z_i = j) h_j = \sum_{j=1}^T \alpha_{ij} h_j = c_i$. (b) When $f$ is nonlinear, $f(\mathbb{E}[h_{Z_i}])$ differs from $\mathbb{E}[f(h_{Z_i})]$ by a second-order curvature/Jensen gap proportional to $\mathrm{Cov}(h_{Z_i})$; the gap vanishes identically when $f$ is affine in $h$ or when $\alpha_i$ becomes one-hot ($\tau \to 0^+$, zero variance).
+    solution:
+      - kind: law
+        text: >-
+          For discrete $Z_i \sim \mathrm{Cat}(\alpha_{i1}, \dots, \alpha_{iT})$, $\mathbb{E}[h_{Z_i}] = \sum_{j=1}^T \alpha_{ij} h_j = c_i$.
+      - kind: manipulation
+        text: >-
+          By a second-order Taylor expansion around $c_i$, $\mathbb{E}[f(h_{Z_i})] \approx f(c_i) + \frac{1}{2}\mathrm{tr}\!\big(\nabla_h^2 f(c_i)\,\mathrm{Cov}(h_{Z_i})\big)$, so soft attention $f(c_i)$ omits the curvature-times-variance term.
+      - kind: reasoning
+        text: >-
+          Despite that gap, soft attention is deterministically differentiable with zero Monte Carlo gradient variance, making it vastly easier to train than REINFORCE on hard attention.
+      - kind: limit
+        text: >-
+          Limit check: if $f$ is affine ($\nabla_h^2 f \equiv 0$), $\mathbb{E}[f(h_{Z_i})] = f(\mathbb{E}[h_{Z_i}])$ identically; if $\tau \to 0^+$ (sharp one-hot $\alpha_i$), $\mathrm{Cov}(h_{Z_i}) = 0$ and both again coincide identically!
+      - kind: result
+        text: >-
+          Soft attention feeds $\mathbb{E}[h_{Z_i}]$ directly into $f$; it equals expected hard attention identically when $f$ is linear or when $\alpha_i$ is sharp ($\tau \to 0^+$).
+    source:
+      name: Bahdanau, Cho & Bengio, Neural Machine Translation by Jointly Learning to Align and Translate (ICLR)
+      year: 2015
+      problem: Section 3.1, Decoder and Expected Annotation Interpretation
+      url: https://arxiv.org/abs/1409.0473
+      verified: '2026-12-04'
+      adapted: true
+
+  - id: W-10.1-c2
+    stars: 2
+    objectives: [OBJ-10.1-2, OBJ-10.1-3]
+    prompt: >-
+      **Why unscaled dot-product attention saturates at large dimension $d$ (foreshadowing Module 13).** Suppose $s_i \in \mathbb{R}^d$ and $h_1, \dots, h_T \in \mathbb{R}^d$ have independent zero-mean unit-variance coordinates ($\mathbb{E}[u_k] = 0, \mathrm{Var}(u_k) = 1$). (a) Compute the mean and variance of Luong's unscaled dot-product score $e_{ij} = s_i^{\top} h_j$. (b) Explain what happens to the softmax weights $\alpha_i = \mathrm{softmax}(e_i)$ and the score gradients $\frac{\partial \mathcal{L}}{\partial e_{ij}} = \alpha_{ij}(g_{\alpha,j} - b)$ as $d$ grows from $16$ to $1024$, and show what constant temperature $\tau(d)$ restores unit variance!
+    answer: >-
+      (a) $\mathbb{E}[e_{ij}] = 0$ and $\mathrm{Var}(e_{ij}) = d$ (standard deviation $\sqrt{d}$). (b) At $d = 1024$, scores spread by $\pm 32$, pushing softmax into extreme one-hot saturation where $\alpha_{ij}(g_{\alpha,j} - b) \to 0$ (vanishing gradients); setting $\tau(d) = \sqrt{d}$ (i.e. dividing $s_i^{\top} h_j$ by $\sqrt{d}$) restores $\mathrm{Var}(e_{ij}/\sqrt{d}) = 1$!
+    solution:
+      - kind: law
+        text: >-
+          $e_{ij} = \sum_{k=1}^{d} s_{i,k} h_{j,k}$ is a sum of $d$ independent zero-mean products.
+      - kind: manipulation
+        text: >-
+          Each product has $\mathbb{E}[s_{i,k} h_{j,k}] = 0$ and $\mathrm{Var}(s_{i,k} h_{j,k}) = \mathbb{E}[s_{i,k}^2]\mathbb{E}[h_{j,k}^2] = 1 \cdot 1 = 1$. Summing $d$ independent terms gives $\mathbb{E}[e_{ij}] = 0$ and $\mathrm{Var}(e_{ij}) = d$ ($\mathrm{SD} = \sqrt{d}$).
+      - kind: reasoning
+        text: >-
+          When $d = 1024$, $\mathrm{SD} = 32$, so typical score gaps exceed $30$–$60$ and $\exp(e_{ij})$ saturates softmax to one-hot $[1, 0, \dots, 0]$, killing the softmax gradient $\alpha_{ij}(g_{\alpha,j} - b) \to 0$. Dividing by $\tau(d) = \sqrt{d}$ gives $\mathrm{Var}(s_i^{\top} h_j / \sqrt{d}) = d / d = 1$ for every $d$ — Vaswani et al.'s (2017) **scaled dot-product attention** (Module 13)!
+      - kind: limit
+        text: >-
+          Limit check: at $d = 1$, $\sqrt{d} = 1$ so scaled and unscaled dot products coincide; as $d \to \infty$, unscaled attention saturates completely while $1/\sqrt{d}$-scaled attention keeps $O(1)$ scores and healthy gradients.
+      - kind: result
+        text: >-
+          $\mathrm{Var}(s_i^{\top} h_j) = d$, so setting $\tau(d) = \sqrt{d}$ prevents high-dimensional softmax saturation and vanishing gradients.
+    source:
+      name: Luong, Pham & Manning, Effective Approaches to Attention-based Neural Machine Translation (EMNLP)
+      year: 2015
+      problem: Section 3.1, Global Attention Scoring Functions (and Vaswani et al. 2017 Section 3.2.1)
+      url: https://arxiv.org/abs/1508.04025
+      verified: '2026-12-04'
+      adapted: true

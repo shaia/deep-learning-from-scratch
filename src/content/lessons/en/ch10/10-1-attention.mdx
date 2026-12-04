@@ -1,0 +1,280 @@
+---
+lang: en
+id: '10.1'
+chapter: 10
+order: 1
+title: 'Attention: dynamic context vectors, soft alignments, and breaking the bottleneck'
+subtitle: 'How Bahdanau, Cho & Bengio let the decoder look back at every source word on demand, how additive and dot-product scorers work, why the encoder runs bidirectionally, and how soft attention opened the road to Transformers'
+minutes: 80
+objectives:
+  - id: OBJ-10.1-1
+    text: 'Explain how Bahdanau, Cho & Bengio’s (2014) attention breaks the fixed-vector bottleneck by retaining all T encoder annotations {h_1,…,h_T} and computing a fresh context vector c_i at every decoding step i.'
+  - id: OBJ-10.1-2
+    text: 'Write the three-step soft-attention computation — alignment scores e_{ij}, softmax weights α_{ij}, and context vector c_i = ∑_j α_{ij} h_j — and verify ∑_j α_{ij} = 1 and its backward gradients.'
+  - id: OBJ-10.1-3
+    text: 'Compare Bahdanau’s additive MLP score v_a^⊤ tanh(W_a s_{i−1} + U_a h_j) with Luong’s multiplicative dot-product and bilinear scores, including O(T T′) alignment cost and temperature sharpness.'
+  - id: OBJ-10.1-4
+    text: 'Explain why Bahdanau’s encoder uses a bidirectional RNN h_j = [h_j^→; h_j^←] so every annotation summarises both left and right context around source word x_j.'
+  - id: OBJ-10.1-5
+    text: 'Interpret soft alignment heatmaps (including non-monotonic word reordering), contrast differentiable soft attention with non-differentiable hard attention, and explain why attention weights are not automatically causal explanations.'
+prerequisites: ['9.1']
+figures: [fig-10-1a]
+---
+
+import AttentionMatrix from '~/sims/AttentionMatrix.astro';
+
+<Spread
+  fig="fig-10-1a"
+  n="10.1a"
+  caption="Soft alignment heatmap $\alpha_{ij}$ across English source tokens (columns $j$) and French target tokens (rows $i$), with explicit weights printed in every cell. The highlighted row shows the active decoder step $i$ computing $c_i = \sum_j \alpha_{ij} h_j$. Inspect the anti-diagonal reversal on “European Economic Area” $\leftrightarrow$ “zone économique européenne” (Bahdanau et al. 2014, Fig. 3), switch scorers, or sweep temperature $\tau$."
+  figure={AttentionMatrix}
+  figureProps={{ preset: 'reorder', scorer: 'additive', step: 4, temp: 1.0, tasks: ['inspect-reorder', 'sharp-temp', 'diffuse-temp'] }}
+>
+
+<Hook title="Why squeeze a 50-word sentence through one vector when you can look back?">
+
+Think about how a human translator actually translates a $50$-word paragraph from English into French. Nobody reads the entire paragraph once, slams the book shut, holds all $50$ words in working memory as one static summary, and recites the French translation from memory alone. Yet that is *literally* what Module 09's plain Seq2Seq model was forced to do through its single thought vector $v = h_T^{\mathrm{enc}}$.
+
+In **September 2014**, Dzmitry Bahdanau, Kyunghyun Cho, and Yoshua Bengio (*Neural Machine Translation by Jointly Learning to Align and Translate*, ICLR 2015) asked a simple question that reshaped modern AI: **what if the encoder does not throw away $h_1, \dots, h_{T-1}$?**
+
+Instead of forcing every word into $v = h_T^{\mathrm{enc}}$, their <Term id="attention">attention mechanism</Term> keeps **all $T$ encoder states** $\{h_1, \dots, h_T\}$ (produced by a <Term id="bidirectional-encoder">bidirectional RNN encoder</Term>) on the desk like an open book. At every target decoding step $i$, the decoder asks *"which source words are relevant to the word I am about to emit?"*, computes an <Term id="alignment-score">alignment score</Term> $e_{ij}$ for each source position $j$, turns those scores into <Term id="attention-weights">attention weights</Term> $\alpha_{ij}$ via softmax, and forms a fresh <Term id="context-vector">dynamic context vector</Term> $c_i = \sum_{j=1}^{T} \alpha_{ij} h_j$.
+
+The result was dramatic: on WMT'14 English-to-French, Bahdanau's `RNNsearch` completely eliminated the long-sentence BLEU collapse for sentences of $50+$ words — and produced crisp, interpretable <Term id="soft-alignment">soft alignment</Term> matrices learned purely end-to-end with zero explicit alignment labels. One year later, Minh-Thang Luong, Hieu Pham, and Christopher Manning (**2015**) streamlined the scoring function from <Term id="additive-attention">additive attention</Term> to faster <Term id="dot-product-attention">dot-product attention</Term>, laying the direct mathematical foundation for the **Transformer** (Module 13).
+
+| Year | Paper | Key mechanism | Long-sentence behaviour |
+|---|---|---|---|
+| 2014 | Cho et al. / Sutskever et al. | Static thought vector $v = h_T^{\mathrm{enc}}$ | BLEU drops past $T \approx 20$–$30$ |
+| 2014 | Bahdanau, Cho & Bengio | BiRNN encoder + additive soft attention $c_i$ | Flat, stable BLEU past $T = 50+$ |
+| 2015 | Luong, Pham & Manning | Multiplicative dot-product & bilinear scorers | Faster GPU matmul, higher WMT BLEU |
+| 2017 | Vaswani et al. (Module 13) | Drops RNNs entirely; scaled dot-product self-attention | $O(1)$ path between any two tokens |
+
+</Hook>
+
+<Predict
+  id="pred-10-1"
+  prompt="A soft-attention translator translates the English phrase 'European Economic Area' into French 'zone économique européenne'. When the decoder is about to emit the word 'zone' (target step 5), which source column should carry the peak attention weight α_{5,j}, and what happens to the sum ∑_j α_{5,j} if you sharpen softmax temperature τ from 1.0 down to 0.2?"
+  choices={[
+    'Peak sits on "European" (monotonic left-to-right), and sharpening τ increases ∑_j α_{5,j} above 1.',
+    'Peak jumps non-monotonically to "Area" (col 7), and ∑_j α_{5,j} remains identically 1.00 for every temperature τ > 0.',
+    'Attention distributes uniformly 1/7 across all words because RNNs cannot reorder adjectives and nouns.',
+    'Sharpening τ makes the context vector c_5 revert to the static final thought vector h_T.',
+  ]}
+  answer={1}
+>
+
+Test your prediction right now in figure 10.1a: inspect step $i = 5$ (`zone`), step $i = 6$ (`économique`), and step $i = 7$ (`européenne`), then sweep temperature $\tau$ from sharp ($0.2$) to diffuse ($4.5$).
+
+</Predict>
+
+<Explore title="Watch the alignment matrix light up and reorder phrases live">
+
+<Step fig="fig-10-1a" set={{ preset: 'reorder', scorer: 'additive', step: 4, temp: 1.0 }} id="explore-reorder">
+
+Start on Bahdanau et al.'s famous phrase *"The agreement on the European Economic Area"* $\to$ *"L'accord sur la zone économique européenne"* at decoder step $i = 5$ (`zone`). Look at the bottom-right $3 \times 3$ block of the heatmap: instead of following the main diagonal, the dark cells form an **anti-diagonal** — `zone` attends strongly to `Area`, `économique` to `Economic`, and `européenne` to `European`!
+
+</Step>
+
+<Step fig="fig-10-1a" set={{ preset: 'reorder', scorer: 'additive', step: 6, temp: 1.0 }} id="explore-step7">
+
+Advance to decoder step $i = 7$ (`européenne`). Watch the highlighted red row jump backward to column $5$ (`European`), while **$\sum \alpha_{ij}$ stays identically $1.00$**. Every target word builds its own bespoke context vector $c_i$ directly from the matching source annotation.
+
+</Step>
+
+<Step fig="fig-10-1a" set={{ preset: 'reorder', scorer: 'additive', step: 4, temp: 0.2 }} id="explore-sharp">
+
+Lower **Temperature $\tau$** to $0.2$ on step $i = 5$ (`zone`). Look at the numbers inside the active row: the peak on `Area` spikes toward **$1.00$** while every other column drops toward $0.00$, and Shannon entropy $H(\alpha_i)$ collapses toward **$0.00$**. In the limit $\tau \to 0^+$, soft attention becomes hard one-hot selection!
+
+</Step>
+
+<Step fig="fig-10-1a" set={{ preset: 'reorder', scorer: 'dot', step: 4, temp: 4.5 }} id="explore-diffuse">
+
+Now raise **Temperature $\tau$** to $4.5$ and switch to **Luong (dot)**. Every weight in the row flattens toward $1/7 \approx 0.14$, entropy climbs close to $\ln 7 \approx 1.95$, and $c_i$ degrades into a blind uniform average of all encoder states — losing the sharp focus that makes attention work.
+
+</Step>
+
+</Explore>
+
+<Explain title="The mathematics of soft attention, scorers, bidirectional annotations, and gradients">
+
+<h3 id="breaking-bottleneck">1. Breaking the fixed-vector bottleneck</h3>
+
+In plain Seq2Seq (Module 09), the encoder discards $h_1, \dots, h_{T-1}$ and passes only $v = h_T^{\mathrm{enc}} \in \mathbb{R}^H$ — a constant $O(H)$ memory bridge regardless of how long the source sentence is.
+
+Bahdanau, Cho, and Bengio's (2014) architecture retains **every** encoder annotation $\{h_1, \dots, h_T\}$ (total memory $O(T d)$, growing linearly with source length $T$). At each target decoding step $i = 1, \dots, T^\prime$, the decoder produces a **fresh** context vector $c_i$ tailored specifically to predicting $y_i$:
+
+$$s_i = f\!\big(s_{i-1},\, y_{i-1},\, c_i\big), \qquad P(y_i \mid y_{<i}, x) = g\!\big(y_{i-1},\, s_i,\, c_i\big)$$
+
+Crucially, even though each individual $c_i \in \mathbb{R}^d$ has fixed dimension $d$, the sequence of $T^\prime$ context vectors $(c_1, \dots, c_{T^\prime})$ reads dynamically from the entire $O(T d)$ table of encoder states — completely eliminating the single-vector bottleneck!
+
+<h3 id="three-step-attention">2. The three-step soft-attention computation and backward pass</h3>
+
+At decoder step $i$, soft attention executes three clean, differentiable operations over all source positions $j = 1, \dots, T$:
+
+<Formula tex="e_{ij} = a\!\big(s_{i-1},\, h_j\big), \qquad \alpha_{ij} = \frac{\exp(e_{ij} / \tau)}{\sum_{k=1}^{T} \exp(e_{ik} / \tau)}, \qquad c_i = \sum_{j=1}^{T} \alpha_{ij}\, h_j" label="Three-step soft attention: score, softmax weights, and context vector" />
+
+1. **Alignment scores (energies) $e_{ij} \in \mathbb{R}$:** measures compatibility between the decoder query state $s_{i-1}$ and source annotation $h_j$.
+2. **Normalised attention weights $\alpha_{ij} \in (0, 1)$:** softmax across $j = 1, \dots, T$ guarantees $\sum_{j=1}^{T} \alpha_{ij} = 1$, making $c_i$ a scale-invariant **convex combination** of $\{h_1, \dots, h_T\}$.
+3. **Context vector $c_i \in \mathbb{R}^d$:** the weighted sum $\sum_{j=1}^{T} \alpha_{ij} h_j$ (in matrix form, $c_i = H^{\top} \alpha_i$).
+
+Because every step is smooth, gradients flow straight back from the loss $\mathcal{L}$ through $c_i$ into **both** the encoder annotations $h_j$ and the alignment scores $e_{ij}$ (with $\tau = 1$):
+
+<Formula tex="\frac{\partial \mathcal{L}}{\partial h_j} = \alpha_{ij}\,\frac{\partial \mathcal{L}}{\partial c_i}, \qquad \frac{\partial \mathcal{L}}{\partial \alpha_{ij}} = h_j^{\top}\frac{\partial \mathcal{L}}{\partial c_i}, \qquad \frac{\partial \mathcal{L}}{\partial e_{ij}} = \alpha_{ij}\!\left(\frac{\partial \mathcal{L}}{\partial \alpha_{ij}} - \sum_{k=1}^{T} \alpha_{ik}\,\frac{\partial \mathcal{L}}{\partial \alpha_{ik}}\right)" label="Exact backward pass through soft attention" />
+
+Look at that third equation: $\frac{\partial \mathcal{L}}{\partial e_{ij}}$ is positive (raising score $e_{ij}$ and pulling more attention toward source word $j$) whenever source word $j$'s alignment derivative $\frac{\partial \mathcal{L}}{\partial \alpha_{ij}}$ beats the current attention-weighted average $\sum_k \alpha_{ik} \frac{\partial \mathcal{L}}{\partial \alpha_{ik}}$ — and negative otherwise! And notice that $\sum_{j=1}^{T} \frac{\partial \mathcal{L}}{\partial e_{ij}} = 0$ identically, because adding a constant to every $e_{ij}$ leaves softmax unchanged.
+
+<h3 id="scorers-and-cost">3. Bahdanau additive vs Luong multiplicative scorers and O(T T') cost</h3>
+
+How should the compatibility function $a(s, h)$ be parameterised? Two classics define the design space:
+
+<Formula tex="e_{ij}^{\mathrm{add}} = v_a^{\top}\tanh\!\big(W_a s_{i-1} + U_a h_j\big), \qquad e_{ij}^{\mathrm{dot}} = s_i^{\top} h_j, \qquad e_{ij}^{\mathrm{gen}} = s_i^{\top} W_a h_j" label="Bahdanau additive vs Luong dot-product and general bilinear scorers" />
+
+- **Bahdanau additive (MLP) attention:** projects $s_{i-1} \in \mathbb{R}^{d_s}$ and $h_j \in \mathbb{R}^{d_h}$ into a shared hidden alignment space of size $d_a$, sums them, applies $\tanh$, and takes a dot product with $v_a \in \mathbb{R}^{d_a}$. Notice $U_a h_j$ can be **precomputed once** for all $j = 1 \dots T$ before decoding starts, and $d_s$ does not need to equal $d_h$.
+- **Luong multiplicative (dot / bilinear) attention (2015):** replaces the MLP with a single inner product $s_i^{\top} h_j$ (requiring $d_s = d_h$) or bilinear product $s_i^{\top} W_a h_j$. On GPUs, scoring all $T$ keys at once is a single matrix–vector product $H s_i$, which is dramatically faster and simpler — and directly foreshadows the Transformer's scaled dot-product $\frac{q^{\top} k}{\sqrt{d_k}}$ in Module 13!
+
+For a sentence of source length $T$ and target length $T^\prime$, attention computes one score $e_{ij}$ for every pair $(i, j)$, giving **$O(T T^\prime)$ alignment scores** (and $O(T T^\prime d)$ FLOPs total). For $T = T^\prime = 50$, that is only $2500$ scores — tiny compared to the vocabulary softmax — while eliminating the bottleneck completely.
+
+<Step fig="fig-10-1a" set={{ preset: 'monotonic', scorer: 'dot', step: 5, temp: 1.0 }} id="explain-monotonic-swap">
+
+Switch to *"The cat sat on the warm mat"* $\to$ *"Le chat assis sur le tapis chaud"* with **Luong (dot)** at step $i = 6$ (`tapis`): notice a clean diagonal for the first $5$ words followed by a crisp $2 \times 2$ cross-swap for French noun–adjective order (`warm mat` $\leftrightarrow$ `tapis chaud`).
+
+</Step>
+
+<h3 id="alignment-reordering">4. Bidirectional annotations and non-monotonic reordering</h3>
+
+Why did Bahdanau et al. use a **bidirectional RNN** for the encoder instead of a standard left-to-right RNN? In a plain left-to-right encoder, annotation $h_j$ only knows about $x_1, \dots, x_j$ — it has zero knowledge of the words *after* $x_j$ (for instance, whether an English noun is followed by a modifier or a verb that disambiguates its French gender/tense).
+
+A <Term id="bidirectional-encoder">bidirectional RNN encoder</Term> runs two independent RNNs across the source sentence and concatenates their hidden states at every position $j$:
+
+<Formula tex="\overrightarrow{h}_j = \mathrm{RNN}_{\rightarrow}\!\big(\overrightarrow{h}_{j-1},\, x_j\big), \qquad \overleftarrow{h}_j = \mathrm{RNN}_{\leftarrow}\!\big(\overleftarrow{h}_{j+1},\, x_j\big), \qquad h_j = \begin{bmatrix}\overrightarrow{h}_j \\ \overleftarrow{h}_j\end{bmatrix} \in \mathbb{R}^{2H}" label="Bidirectional encoder annotation at source position j" />
+
+Because the encoder reads the full source sentence before decoding begins, running backward from $x_T$ to $x_1$ is completely legal and non-causal-safe (unlike the *decoder*, which must remain strictly left-to-right/causal during generation!). Each annotation $h_j$ therefore summarises both preceding and following words, focused sharply around $x_j$. And because attention scores *every* $j \in \{1, \dots, T\}$ in one direct hop, non-monotonic reorderings like *"European Economic Area"* $\leftrightarrow$ *"zone économique européenne"* require **zero** extra recurrent hops!
+
+<h3 id="soft-vs-hard">5. Soft vs hard attention — and reading attention maps carefully</h3>
+
+Why did Bahdanau choose **soft** attention ($c_i = \sum_j \alpha_{ij} h_j$) over **hard** attention (sampling or taking $\arg\max_j e_{ij}$ to pick a single source word $h_{j^*}$)?
+
+- **Soft attention** is $100\%$ differentiable with respect to every alignment weight and encoder annotation, so standard backpropagation trains the entire system cleanly with low-variance gradients. Its trade-off is touching all $T$ source positions at every decoding step ($O(T T^\prime)$).
+- **Hard attention** (used for example in Xu et al. 2015's *Show, Attend and Tell* image captioning) picks a single discrete location $j^*$, making $\frac{\partial j^*}{\partial e_{ij}} = 0$ almost everywhere; training requires Monte Carlo score-function estimators (**REINFORCE** / policy gradients) with high variance and careful baselines.
+
+Finally, a crucial scientific caution: while alignment heatmaps like figure 10.1a are wonderfully intuitive, **attention weights are not automatically causal explanations** (Jain & Wallace 2019; Wiegreffe & Pinter 2019). Because $h_j = [\overrightarrow{h}_j; \overleftarrow{h}_j]$ already blends information from neighbouring words, and because the decoder also relies on $s_{i-1}$ and $y_{i-1}$, two very different attention distributions can sometimes produce nearly identical predictions. Treat $\alpha_{ij}$ as a diagnostic window into *routing*, not an airtight causal proof.
+
+<Step fig="fig-10-1a" set={{ preset: 'reorder', scorer: 'additive', step: 5, temp: 0.3 }} id="explain-sharp-limit">
+
+At $\tau = 0.3$ on step $i = 6$ (`économique`), soft attention behaves almost like a hard pointer onto `Economic` — foreshadowing **Pointer Networks** (Module 11), where $\alpha_{ij}$ itself becomes the output distribution!
+
+</Step>
+
+</Explain>
+
+<Example title="Example 1 — Computing soft-attention weights and context vector by hand">
+
+A decoder step $i$ queries $T = 3$ source annotations $h_1 = [2, 0]^{\top}$, $h_2 = [0, 4]^{\top}$, and $h_3 = [2, 2]^{\top}$ using dot-product attention with decoder state $s_i = [1, 0.5]^{\top}$ (at $\tau = 1$). Compute (a) the alignment scores $e_{ij} = s_i^{\top} h_j$, (b) the softmax weights $\alpha_{ij}$, and (c) the dynamic context vector $c_i$.
+
+(a) Dot-product scores:
+- $e_{i1} = 1(2) + 0.5(0) = 2.0$
+- $e_{i2} = 1(0) + 0.5(4) = 2.0$
+- $e_{i3} = 1(2) + 0.5(2) = 3.0$
+
+(b) Softmax weights (subtracting $\max e = 3$ for stability: $[-1, -1, 0]$, $e^{-1} \approx 0.3679$, $e^0 = 1$):
+- Denominator $Z = 0.3679 + 0.3679 + 1.0 = 1.7358$.
+- $\alpha_{i1} = \alpha_{i2} = \frac{0.3679}{1.7358} \approx 0.2119$, $\alpha_{i3} = \frac{1.0}{1.7358} \approx 0.5761$.
+- Check sum: $0.2119 + 0.2119 + 0.5761 = 1.000$.
+
+(c) Context vector:
+$$c_i = 0.2119\begin{bmatrix}2 \\ 0\end{bmatrix} + 0.2119\begin{bmatrix}0 \\ 4\end{bmatrix} + 0.5761\begin{bmatrix}2 \\ 2\end{bmatrix} = \begin{bmatrix}1.576 \\ 2.000\end{bmatrix}$$
+
+**Limit check:** As $\tau \to 0^+$, $\alpha_{i3} \to 1$ and $c_i \to h_3 = [2, 2]^{\top}$; as $\tau \to \infty$, $\alpha_{ij} \to \frac{1}{3}$ and $c_i \to \frac{1}{3}(h_1 + h_2 + h_3) = [\frac{4}{3}, 2]^{\top}$ (uniform mean pooling).
+
+</Example>
+
+<Example title="Example 2 — Exact backward gradient through soft attention">
+
+At decoder step $i$, soft attention over $T = 2$ annotations $h_1 = [1, 0]^{\top}$, $h_2 = [0, 2]^{\top}$ produces weights $\alpha = [0.6, 0.4]$. Suppose the upstream loss gradient arriving at the context vector is $dc_i = \frac{\partial \mathcal{L}}{\partial c_i} = [2.0, -1.0]^{\top}$. Compute (a) $\frac{\partial \mathcal{L}}{\partial h_1}, \frac{\partial \mathcal{L}}{\partial h_2}$, (b) $\frac{\partial \mathcal{L}}{\partial \alpha_1}, \frac{\partial \mathcal{L}}{\partial \alpha_2}$, and (c) the alignment-score gradients $\frac{\partial \mathcal{L}}{\partial e_{i1}}, \frac{\partial \mathcal{L}}{\partial e_{i2}}$.
+
+(a) Annotation gradients $\frac{\partial \mathcal{L}}{\partial h_j} = \alpha_j\, dc_i$:
+- $\frac{\partial \mathcal{L}}{\partial h_1} = 0.6 [2.0, -1.0]^{\top} = [1.2, -0.6]^{\top}$.
+- $\frac{\partial \mathcal{L}}{\partial h_2} = 0.4 [2.0, -1.0]^{\top} = [0.8, -0.4]^{\top}$.
+
+(b) Weight gradients $\frac{\partial \mathcal{L}}{\partial \alpha_j} = h_j^{\top} dc_i$:
+- $g_{\alpha,1} = 1(2.0) + 0(-1.0) = 2.0$.
+- $g_{\alpha,2} = 0(2.0) + 2(-1.0) = -2.0$.
+
+(c) Score gradients via softmax Jacobian: weighted baseline $b = 0.6(2.0) + 0.4(-2.0) = 1.2 - 0.8 = 0.4$:
+- $\frac{\partial \mathcal{L}}{\partial e_{i1}} = 0.6(2.0 - 0.4) = +0.96$.
+- $\frac{\partial \mathcal{L}}{\partial e_{i2}} = 0.4(-2.0 - 0.4) = -0.96$.
+
+Notice that $+0.96 + (-0.96) = 0$ identically!
+
+**Limit check:** If $\alpha = [1, 0]$ (saturated hard attention), then $b = g_{\alpha,1}$ and *both* score gradients vanish: $\frac{\partial \mathcal{L}}{\partial e_{i1}} = 1(g_{\alpha,1} - g_{\alpha,1}) = 0$ and $\frac{\partial \mathcal{L}}{\partial e_{i2}} = 0$ — confirming why hard $\arg\max$ gives zero gradient!
+
+</Example>
+
+<Example title="Example 3 — Bahdanau additive score calculation and parameter count">
+
+An additive attention layer has decoder state dimension $d_s = 128$, bidirectional encoder annotation dimension $d_h = 256$ ($2 \times 128$), and alignment hidden dimension $d_a = 64$. (a) Count the trainable parameters in $(W_a, U_a, v_a)$ (no biases). (b) Compare with Luong's bilinear scorer $s_i^{\top} W_a h_j$.
+
+(a) Bahdanau additive matrices:
+- $W_a \in \mathbb{R}^{64 \times 128}$: $8\,192$ parameters.
+- $U_a \in \mathbb{R}^{64 \times 256}$: $16\,384$ parameters.
+- $v_a \in \mathbb{R}^{64}$: $64$ parameters.
+- Total: $8\,192 + 16\,384 + 64 = 24\,640$ parameters.
+
+(b) Luong general bilinear $W_a \in \mathbb{R}^{128 \times 256}$: $128 \times 256 = 32\,768$ parameters (and Luong pure dot-product $s_i^{\top} h_j$ has **$0$** extra parameters, requiring $d_s = d_h$).
+
+**Limit check:** Setting $d_a = 0$ leaves zero alignment capacity (scores identically $0 \implies$ uniform $1/T$ weights); choosing $d_a \ll \min(d_s, d_h)$ compresses the additive scorer to fewer parameters than the full bilinear matrix $d_s d_h$.
+
+</Example>
+
+<Example title="Example 4 — Entropy and effective window width of an attention row">
+
+A $T = 8$ word source sentence receives two different attention distributions at step $i$:
+- **Sharp row A:** $\alpha = [0.93, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01]$.
+- **Uniform row B:** $\alpha = [\frac{1}{8}, \frac{1}{8}, \dots, \frac{1}{8}]$.
+
+Compute the Shannon entropy $H(\alpha) = -\sum_{j=1}^8 \alpha_j \ln \alpha_j$ and the effective number of attended words $N_{\mathrm{eff}} = e^{H(\alpha)}$ for both rows.
+
+- **Row A:** $H(\alpha) = -0.93 \ln(0.93) - 7(0.01 \ln 0.01) \approx 0.0675 + 0.3224 = 0.3899\text{ nats}$, giving $N_{\mathrm{eff}} = e^{0.3899} \approx 1.48$ words.
+- **Row B:** $H(\alpha) = -8\left(\frac{1}{8} \ln \frac{1}{8}\right) = \ln 8 \approx 2.0794\text{ nats}$, giving $N_{\mathrm{eff}} = e^{\ln 8} = 8.0$ words (complete dilution across the sentence).
+
+**Limit check:** For a one-hot distribution ($1$ on a single word), $H = 0$ and $N_{\mathrm{eff}} = e^0 = 1$; for uniform $1/T$, $H = \ln T$ attains the global maximum and $N_{\mathrm{eff}} = T$.
+
+</Example>
+
+<Example title="Example 5 — Memory and compute scaling: plain Seq2Seq vs Attention">
+
+Compare the encoder-to-decoder memory footprint and alignment computation for translating a $T = 60$ word source sentence into a $T^\prime = 60$ word target sentence with encoder state dimension $d = 512$ (bidirectional $2 \times 256$).
+
+- **Plain Seq2Seq (Module 09):** passes $1$ vector $v \in \mathbb{R}^{512}$ ($512$ floats, $O(d)$ memory, $0$ alignment scores).
+- **Attention (Module 10):** retains all $T = 60$ annotations $H \in \mathbb{R}^{60 \times 512}$ ($30\,720$ floats — $60\times$ more bridge capacity, scaling as $O(T d)$). Scoring every target–source pair computes $T \times T^\prime = 60 \times 60 = 3\,600$ dot products ($3\,600 \times 512 \approx 1.84 \times 10^6$ MACs) plus another $1.84 \times 10^6$ MACs to form all $60$ context vectors $c_i = \sum_j \alpha_{ij} h_j$ — total $\approx 3.69 \times 10^6$ MACs, tiny compared to a single vocabulary softmax over $V = 50\,000$ ($50\,000 \times 512 \times 60 \approx 1.54 \times 10^9$ MACs).
+
+**Limit check:** At $T = 1$, attention holds $1$ annotation and $\alpha_{i1} = 1$ identically, collapsing back to plain Seq2Seq ($c_i = h_1$); as $T$ doubles, alignment cost quadruples ($O(T^2)$ when $T^\prime \approx T$).
+
+</Example>
+
+<Example title="Example 6 — Bidirectional encoder dimensions and why the decoder stays unidirectional">
+
+A Bahdanau translator uses an encoder with hidden width $H_{\mathrm{enc}} = 500$ per direction and a decoder with hidden width $H_{\mathrm{dec}} = 500$. (a) What is the dimension of each encoder annotation $h_j$ and each context vector $c_i$? (b) Why can the encoder be bidirectional while the decoder *must* remain unidirectional (left-to-right)?
+
+(a) Because $h_j = [\overrightarrow{h}_j;\, \overleftarrow{h}_j]$ concatenates the $500$-dim forward state and $500$-dim backward state, every annotation has dimension $2 H_{\mathrm{enc}} = 1000$, and therefore every context vector $c_i = \sum_{j=1}^T \alpha_{ij} h_j$ also lies in $\mathbb{R}^{1000}$.
+
+(b) At test time, the entire source sentence $x_{1:T}$ is given upfront, so reading it both left-to-right and right-to-left leaks nothing. By contrast, the decoder generates $y_1, y_2, \dots, y_{T^\prime}$ sequentially one token at a time: when emitting $y_i$, future target words $y_{i+1}, \dots, y_{T^\prime}$ do not exist yet, so a backward decoder pass is impossible at inference!
+
+**Limit check:** If we drop the backward encoder ($\overleftarrow{h}_j = \emptyset$), $h_j \in \mathbb{R}^{500}$ loses right-context disambiguation (e.g. seeing whether an adjective precedes a masculine or feminine noun), degrading alignment accuracy.
+
+</Example>
+
+<Check ids={['Q-10.1-break-bottleneck', 'Q-10.1-softmax-sum', 'Q-10.1-add-vs-dot', 'Q-10.1-birnn-why', 'Q-10.1-soft-vs-hard']} />
+
+<Summary title="What you now know about the Attention mechanism">
+
+- **Attention breaks the Seq2Seq bottleneck:** keeping all $T$ encoder annotations $\{h_1, \dots, h_T\}$ lifts bridge capacity from $O(d)$ to $O(T d)$ and gives every target step $i$ its own dynamic context vector $c_i$.
+- **Three differentiable steps:** score $e_{ij} = a(s_{i-1}, h_j)$, normalise via softmax $\alpha_{ij}$ ($\sum_j \alpha_{ij} = 1$), and mix $c_i = \sum_j \alpha_{ij} h_j$ — with exact gradients flowing to both $h_j$ and $e_{ij}$.
+- **Additive vs multiplicative scorers:** Bahdanau's $v_a^{\top}\tanh(W_a s_{i-1} + U_a h_j)$ handles arbitrary dimensions; Luong's $s_i^{\top} h_j$ and $s_i^{\top} W_a h_j$ run faster as matrix multiplies; both compute $O(T T^\prime)$ alignment pairs.
+- **Bidirectional encoder, causal decoder:** $h_j = [\overrightarrow{h}_j; \overleftarrow{h}_j]$ captures left + right context around $x_j$ while the decoder remains strictly autoregressive.
+- **Soft alignments handle arbitrary word reordering in $O(1)$ hops**, remain smoothly differentiable (unlike hard attention), and provide routing insight without guaranteeing strict causal explanation.
+
+<Revisit id="pred-10-1" />
+
+</Summary>
+
+</Spread>

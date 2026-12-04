@@ -1,0 +1,95 @@
+# Module 10 (Attention) glossary — English and Hebrew side by side.
+- id: attention
+  term:
+    en: Attention mechanism
+    he: מנגנון הקשב (Attention)
+  symbol: '$c_i = \sum_{j=1}^{T} \alpha_{ij} h_j$'
+  definition:
+    en: >-
+      The neural alignment mechanism introduced by Bahdanau, Cho, and Bengio (2014) that lets a decoder dynamically query *all* $T$ encoder annotations $\{h_1, \dots, h_T\}$ at every output step $i$, breaking the fixed-length thought-vector bottleneck of plain Seq2Seq.
+    he: >-
+      מנגנון היישור הנוירוני שהציגו בהדנאו, צ'ו ובנג'יו (2014), המאפשר למפענח לשאול באופן דינמי את *כל* $T$ ייצוגי המקודד $\{h_1, \dots, h_T\}$ בכל צעד פלט $i$, וכך לשבור את צוואר הבקבוק של וקטור המחשבה הקבוע ב-Seq2Seq בסיסי.
+  lesson: '10.1'
+
+- id: alignment-score
+  term:
+    en: Alignment score (energy)
+    he: ציון יישור (אנרגיית קשב)
+  symbol: '$e_{ij} = a(s_{i-1}, h_j)$'
+  definition:
+    en: >-
+      An unnormalised real-valued compatibility score measuring how well source annotation $h_j$ matches the decoder's current query state $s_{i-1}$ (or $s_i$ in Luong attention) before softmax normalisation.
+    he: >-
+      ציון התאמה ממשי לא-מנורמל המודד עד כמה ייצוג המקור $h_j$ מתאים למצב השאילתה הנוכחי של המפענח $s_{i-1}$ (או $s_i$ בקשב של לואונג) לפני נרמול ה-softmax.
+  lesson: '10.1'
+
+- id: attention-weights
+  term:
+    en: Attention weights
+    he: משקלי קשב
+  symbol: '$\alpha_{ij} = \dfrac{\exp(e_{ij})}{\sum_{k=1}^{T}\exp(e_{ik})}$'
+  definition:
+    en: >-
+      The probability distribution over source positions $j = 1, \dots, T$ obtained by applying softmax to the alignment scores $e_{i1}, \dots, e_{iT}$. Every row satisfies $\alpha_{ij} \ge 0$ and $\sum_{j=1}^{T} \alpha_{ij} = 1$.
+    he: >-
+      התפלגות ההסתברות על פני מיקומי המקור $j = 1, \dots, T$ המתקבלת מהחלת softmax על ציוני היישור $e_{i1}, \dots, e_{iT}$. כל שורה מקיימת $\alpha_{ij} \ge 0$ ו-$\sum_{j=1}^{T} \alpha_{ij} = 1$.
+  lesson: '10.1'
+
+- id: context-vector
+  term:
+    en: Dynamic context vector
+    he: וקטור הקשר דינמי
+  symbol: '$c_i = \sum_{j=1}^{T} \alpha_{ij} h_j$'
+  definition:
+    en: >-
+      The step-specific convex combination of encoder annotations weighted by $\alpha_{ij}$. Unlike Seq2Seq's static thought vector $v$, $c_i$ is recomputed fresh at every target step $i$ to focus on whichever source words matter right now.
+    he: >-
+      הצירוף הקמור הייחודי לכל צעד של ייצוגי המקודד המשוקלל לפי $\alpha_{ij}$. בניגוד לוקטור המחשבה הסטטי $v$ של Seq2Seq, $c_i$ מחושב מחדש בכל צעד יעד $i$ כדי להתמקד במילות המקור הרלוונטיות כרגע.
+  lesson: '10.1'
+
+- id: additive-attention
+  term:
+    en: Additive (Bahdanau) attention
+    he: קשב חיבורי (בהדנאו)
+  symbol: '$v_a^{\top}\tanh(W_a s_{i-1} + U_a h_j)$'
+  definition:
+    en: >-
+      Bahdanau, Cho, and Bengio's (2014) alignment model using a single-hidden-layer MLP to score $(s_{i-1}, h_j)$, allowing encoder and decoder hidden dimensions to differ freely.
+    he: >-
+      מודל היישור של בהדנאו, צ'ו ובנג'יו (2014) המשתמש ב-MLP בעל שכבה נסתרת אחת לניקוד $(s_{i-1}, h_j)$, מה שמאפשר לממדי המצב הנסתר של המקודד והמפענח להיות שונים.
+  lesson: '10.1'
+
+- id: dot-product-attention
+  term:
+    en: Multiplicative (dot-product / bilinear) attention
+    he: קשב כפלי (מכפלה פנימית / בילינארי)
+  symbol: '$s_i^{\top} h_j,\;\; s_i^{\top} W_a h_j$'
+  definition:
+    en: >-
+      Luong, Pham, and Manning's (2015) faster alignment scorers computing direct inner products $s_i^{\top} h_j$ or bilinear forms $s_i^{\top} W_a h_j$ via highly parallel matrix multiplication — the direct ancestor of Transformer scaled dot-product attention.
+    he: >-
+      פונקציות היישור המהירות יותר של לואונג, פאם ומנינג (2015) המחשבות מכפלה פנימית ישירה $s_i^{\top} h_j$ או תבנית בילינארית $s_i^{\top} W_a h_j$ דרך כפל מטריצות מקבילי — האב הישיר של הקשב בטרנספורמר.
+  lesson: '10.1'
+
+- id: bidirectional-encoder
+  term:
+    en: Bidirectional RNN encoder
+    he: מקודד RNN דו-כיווני
+  symbol: '$h_j = [\overrightarrow{h}_j;\, \overleftarrow{h}_j]$'
+  definition:
+    en: >-
+      An encoder that runs one RNN left-to-right ($\overrightarrow{h}_j$) and a second RNN right-to-left ($\overleftarrow{h}_j$), concatenating both states at every position $j$ so annotation $h_j$ captures full bidirectional context around $x_j$.
+    he: >-
+      מקודד המריץ RNN אחד משמאל לימין ($\overrightarrow{h}_j$) ו-RNN שני מימין לשמאל ($\overleftarrow{h}_j$), ומשרשר את שני המצבים בכל מיקום $j$ כך שהייצוג $h_j$ לוכד הקשר דו-כיווני מלא סביב $x_j$.
+  lesson: '10.1'
+
+- id: soft-alignment
+  term:
+    en: Soft alignment (vs hard attention)
+    he: יישור רך (מול קשב קשיח)
+  definition:
+    en: >-
+      Computing a smooth, differentiable probability distribution $\alpha_{ij} \in (0, 1)$ over all source tokens so gradients backpropagate directly through $c_i = \sum_j \alpha_{ij} h_j$ — unlike hard attention, which samples one discrete index and requires REINFORCE or policy gradients.
+    he: >-
+      חישוב התפלגות הסתברות חלקה וגזירה $\alpha_{ij} \in (0, 1)$ על כל אסימוני המקור כך שגרדיאנטים מפעפעים לאחור ישירות דרך $c_i = \sum_j \alpha_{ij} h_j$ — בניגוד לקשב קשיח הדוגם אינדקס בדיד יחיד ודורש REINFORCE או גרדיאנטי מדיניות.
+  lesson: '10.1'

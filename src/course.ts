@@ -544,7 +544,54 @@ export const chapters: Chapter[] = [
       },
     ],
   },
-  planned(10, 'sequences', 'Attention', 'מנגנון הקשב (Attention)'),
+  {
+    n: 10,
+    part: 'sequences',
+    title: { en: 'Attention', he: 'מנגנון הקשב (Attention)' },
+    lessons: [
+      {
+        id: '10.1',
+        title: { en: 'Attention: dynamic context vectors, soft alignments, and breaking the bottleneck', he: 'מנגנון הקשב: וקטורי הקשר דינמיים, יישור רך ושבירת צוואר הבקבוק' },
+        objectives: [
+          {
+            id: 'OBJ-10.1-1',
+            text: {
+              en: 'Explain how Bahdanau, Cho & Bengio’s (2014) attention breaks the fixed-vector bottleneck by retaining all T encoder annotations {h_1,…,h_T} and computing a fresh context vector c_i at every decoding step i.',
+              he: `להסביר כיצד מנגנון הקשב של בהדנאו, צ'ו ובנג'יו (2014) שובר את צוואר הבקבוק של הוקטור הקבוע באמצעות שמירת כל ${f('T')} מצבי המקודד ${f('{h_1,…,h_T}')} וחישוב וקטור הקשר רענן ${f('c_i')} בכל צעד פענוח ${f('i')}.`,
+            },
+          },
+          {
+            id: 'OBJ-10.1-2',
+            text: {
+              en: 'Write the three-step soft-attention computation — alignment scores e_{ij}, softmax weights α_{ij}, and context vector c_i = ∑_j α_{ij} h_j — and verify ∑_j α_{ij} = 1 and its backward gradients.',
+              he: `לכתוב את חישוב הקשב הרך בשלושה שלבים — ציוני יישור ${f('e_{ij}')}, משקלי ${f('softmax')} ${f('α_{ij}')} ווקטור ההקשר ${f('c_i = ∑_j α_{ij} h_j')} — ולאמת ש-${f('∑_j α_{ij} = 1')} ואת הגרדיאנטים במעבר לאחור.`,
+            },
+          },
+          {
+            id: 'OBJ-10.1-3',
+            text: {
+              en: 'Compare Bahdanau’s additive MLP score v_a^⊤ tanh(W_a s_{i−1} + U_a h_j) with Luong’s multiplicative dot-product and bilinear scores, including O(T T′) alignment cost and temperature sharpness.',
+              he: `להשוות בין ניקוד הקשב החיבורי של בהדנאו ${f('v_a^⊤ tanh(W_a s_{i−1} + U_a h_j)')} לבין ניקוד מכפלה פנימית ובילינארי של לואונג, כולל עלות יישור ${f('O(T T′)')} וחדות טמפרטורה.`,
+            },
+          },
+          {
+            id: 'OBJ-10.1-4',
+            text: {
+              en: 'Explain why Bahdanau’s encoder uses a bidirectional RNN h_j = [h_j^→; h_j^←] so every annotation summarises both left and right context around source word x_j.',
+              he: `להסביר מדוע מקודד בהדנאו משתמש ב-${f('RNN')} דו-כיווני ${f('h_j = [h_j^→; h_j^←]')} כך שכל ייצוג מקודד מסכם גם הקשר משמאל וגם הקשר מימין סביב מילת המקור ${f('x_j')}.`,
+            },
+          },
+          {
+            id: 'OBJ-10.1-5',
+            text: {
+              en: 'Interpret soft alignment heatmaps (including non-monotonic word reordering), contrast differentiable soft attention with non-differentiable hard attention, and explain why attention weights are not automatically causal explanations.',
+              he: `לפרש מפות חום של יישור רך (כולל שינוי סדר מילים לא-מונוטוני), להשוות בין קשב רך גזיר לקשב קשיח לא-גזיר, ולהסביר מדוע משקלי קשב אינם בהכרח הסבר סיבתי.`,
+            },
+          },
+        ],
+      },
+    ],
+  },
   planned(11, 'sequences', 'Pointer Networks', 'רשתות מצביע (Pointer Networks)'),
   planned(12, 'sequences', 'Order Matters: Seq2Seq for Sets', 'סדר משנה: Seq2Seq לקבוצות'),
   planned(13, 'transformers', 'The Transformer', 'הטרנספורמר'),

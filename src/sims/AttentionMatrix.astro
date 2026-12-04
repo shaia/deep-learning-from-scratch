@@ -1,0 +1,6 @@
+---
+import type { AttentionMatrixProps } from './AttentionMatrix';
+import AttentionMatrix from './AttentionMatrix';
+const props = Astro.props as AttentionMatrixProps;
+---
+<AttentionMatrix client:visible {...props} />

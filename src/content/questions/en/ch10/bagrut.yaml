@@ -1,0 +1,308 @@
+# Module 10 review problems (25 points each, ≥ 13 open points, last part open with limit check).
+# Ids and structure match src/content/questions/he/ch10/bagrut.yaml.
+lang: en
+chapter: 10
+questions:
+  - id: Q-10-bagrut-1
+    type: bagrut
+    title: >-
+      Three-step soft attention: forward pass and exact backward gradients
+    prompt: >-
+      At decoder step $i$, dot-product soft attention ($\tau = 1$) queries $T = 2$ encoder annotations $h_1 = [2, 0]^{\top}$ and $h_2 = [0, 2]^{\top}$ using decoder state $s_i = [0, 0]^{\top}$ (giving equal scores $e_{i1} = e_{i2} = 0$). The upstream loss gradient arriving at the context vector is $dc_i = \frac{\partial \mathcal{L}}{\partial c_i} = [3.0, -1.0]^{\top}$.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-10.1-2]
+        prompt: >-
+          Compute the first coordinate $(c_i)_1$ of the resulting context vector $c_i = \alpha_{i1} h_1 + \alpha_{i2} h_2$.
+        answer: 1.0
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $e_{i1} = e_{i2} = 0 \implies \alpha_i = [0.5, 0.5] \implies c_i = 0.5[2, 0]^{\top} + 0.5[0, 2]^{\top} = [1.0, 1.0]^{\top}$.
+        wrongFeedback: >-
+          Compute $\alpha_i = \mathrm{softmax}([0, 0]) = [0.5, 0.5]$, then $c_i = 0.5 h_1 + 0.5 h_2$.
+        commonWrong:
+          - value: 0
+            feedback: >-
+              Do not multiply $h_1$ by the raw score $e_{i1} = 0$! Apply softmax first: $\alpha_{i1} = e^0 / (e^0 + e^0) = 0.5$.
+            misconception: MC-attention-weights-unnormalized
+      - label: b
+        type: numeric
+        points: 5
+        objectives: [OBJ-10.1-2]
+        prompt: >-
+          Compute the alignment-score gradient $\frac{\partial \mathcal{L}}{\partial e_{i1}}$.
+        answer: 2.0
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $g_{\alpha,1} = h_1^{\top} dc_i = 6.0$, $g_{\alpha,2} = h_2^{\top} dc_i = -2.0$, baseline $b = 0.5(6.0) + 0.5(-2.0) = 2.0$, so $\frac{\partial \mathcal{L}}{\partial e_{i1}} = 0.5(6.0 - 2.0) = 2.0$.
+        wrongFeedback: >-
+          Use $g_{\alpha,j} = h_j^{\top} dc_i$, $b = \sum_k \alpha_{ik} g_{\alpha,k}$, and $\frac{\partial \mathcal{L}}{\partial e_{ij}} = \alpha_{ij}(g_{\alpha,j} - b)$.
+        commonWrong:
+          - value: 6
+            feedback: >-
+              $6.0 = h_1^{\top} dc_i$ is $\frac{\partial \mathcal{L}}{\partial \alpha_{i1}}$; push it through the softmax Jacobian $\alpha_{i1}(g_{\alpha,1} - b) = 0.5(6 - 2) = 2.0$.
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-10.1-2]
+        prompt: >-
+          Derive the full backward equations for $\frac{\partial \mathcal{L}}{\partial h_j}$, $\frac{\partial \mathcal{L}}{\partial \alpha_{ij}}$, and $\frac{\partial \mathcal{L}}{\partial e_{ij}}$ from $c_i = \sum_{j=1}^T \alpha_{ij} h_j$ and $\alpha_i = \mathrm{softmax}(e_i)$. Evaluate all three quantities for the numerical values above, prove that $\sum_{j=1}^T \frac{\partial \mathcal{L}}{\partial e_{ij}} = 0$ identically, and perform limit checks as $\alpha_i \to [1, 0]$ (hard attention limit) and as $h_1 = h_2$.
+        solution:
+          - kind: law
+            text: >-
+              From $c_i = \sum_{j=1}^{T} \alpha_{ij} h_j$, linearity immediately gives $\frac{\partial \mathcal{L}}{\partial h_j} = \alpha_{ij}\, dc_i$ and $g_{\alpha,j} = \frac{\partial \mathcal{L}}{\partial \alpha_{ij}} = h_j^{\top} dc_i$.
+          - kind: manipulation
+            text: >-
+              Using the softmax Jacobian $\frac{\partial \alpha_{ik}}{\partial e_{ij}} = \alpha_{ik}(\delta_{kj} - \alpha_{ij})$, the chain rule gives $\frac{\partial \mathcal{L}}{\partial e_{ij}} = \sum_{k=1}^{T} g_{\alpha,k} \alpha_{ik}(\delta_{kj} - \alpha_{ij}) = \alpha_{ij}\big(g_{\alpha,j} - \sum_{k=1}^{T} \alpha_{ik} g_{\alpha,k}\big)$.
+          - kind: substitution
+            text: >-
+              Numerically: $dh_1 = dh_2 = [1.5, -0.5]^{\top}$; $g_{\alpha} = [6.0, -2.0]$; baseline $b = 2.0$; $de_i = [0.5(6-2), 0.5(-2-2)] = [+2.0, -2.0]$. Summing over $j$ gives $\sum_j \alpha_{ij}(g_{\alpha,j} - b) = b - b\sum_j \alpha_{ij} = b - b = 0$ identically.
+          - kind: limit
+            text: >-
+              Limit check: as $\alpha_i \to [1, 0]$ (hard attention limit), $b \to g_{\alpha,1}$ and $de_{i1} = 1(g_{\alpha,1} - g_{\alpha,1}) = 0$, $de_{i2} = 0(g_{\alpha,2} - g_{\alpha,1}) = 0$ — confirming zero gradient for discrete hard selection! If $h_1 = h_2$, then $g_{\alpha,1} = g_{\alpha,2} = b$ and $de_i = [0, 0]$ because shifting weight between identical vectors cannot change $c_i$.
+          - kind: result
+            text: >-
+              $c_i = [1, 1]^{\top}$, $dh_1 = dh_2 = [1.5, -0.5]^{\top}$, $g_\alpha = [6, -2]$, $de_i = [+2, -2]$, with $\sum_j de_{ij} = 0$ identically.
+        rubric:
+          - text: >-
+              Derives exact $dh_j$, $g_{\alpha,j}$, and $de_{ij}$ using the softmax Jacobian and evaluates them numerically.
+            weight: 2
+          - text: >-
+              Proves $\sum_{j=1}^T de_{ij} = 0$ from $\sum_j \alpha_{ij} = 1$.
+            weight: 2
+          - text: >-
+              Completes limit checks for $\alpha_i \to [1, 0]$ and $h_1 = h_2$.
+
+  - id: Q-10-bagrut-2
+    type: bagrut
+    title: >-
+      Breaking the bottleneck and comparing Bahdanau vs Luong scorers
+    prompt: >-
+      An attention NMT system uses a bidirectional encoder with $H = 512$ units per direction (so $d_h = 1024$) and a decoder with hidden width $d_s = 512$, translating a $T = 40$ word source sentence into a $T^\prime = 40$ word target sentence.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-10.1-3]
+        prompt: >-
+          How many trainable parameters are in a **Luong general bilinear** scorer $e_{ij} = s_i^{\top} W_a h_j$ with $W_a \in \mathbb{R}^{d_s \times d_h}$?
+        answer: 524288
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $d_s \times d_h = 512 \times 1024 = 524\,288$ parameters.
+        wrongFeedback: >-
+          Compute $d_s \times d_h$ for $d_s = 512$ and $d_h = 2H = 1024$.
+        commonWrong:
+          - value: 262144
+            feedback: >-
+              $512 \times 512 = 262\,144$ forgot that the bidirectional encoder concatenates forward and backward states, so $d_h = 2H = 1024$.
+      - label: b
+        type: numeric
+        points: 5
+        objectives: [OBJ-10.1-3]
+        prompt: >-
+          How many trainable parameters are in a **Bahdanau additive** scorer $v_a^{\top}\tanh(W_a s_{i-1} + U_a h_j)$ with alignment hidden dimension $d_a = 256$ (no biases)?
+        answer: 393472
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $d_a(d_s + d_h + 1) = 256(512 + 1024 + 1) = 256 \times 1537 = 393\,472$ parameters.
+        wrongFeedback: >-
+          Sum the sizes of $W_a \in \mathbb{R}^{d_a \times d_s}$, $U_a \in \mathbb{R}^{d_a \times d_h}$, and $v_a \in \mathbb{R}^{d_a}$.
+        commonWrong:
+          - value: 393216
+            feedback: >-
+              Close! Include the $256$ entries of $v_a \in \mathbb{R}^{256}$: $393\,216 + 256 = 393\,472$.
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-10.1-1, OBJ-10.1-3]
+        prompt: >-
+          Compare plain Seq2Seq, Bahdanau additive attention, Luong bilinear attention, and Luong pure dot-product attention on (1) encoder-to-decoder bridge memory ($O(d)$ vs $O(T d)$), (2) whether $d_s = d_h$ is required, (3) total alignment scores for length $(T, T^\prime)$, and (4) why $U_a h_j$ can be precomputed before decoding starts. Include limit checks at $T = 1$ and $T \to \infty$.
+        solution:
+          - kind: law
+            text: >-
+              Plain Seq2Seq passes $O(d)$ bridge memory ($v = h_T$) and computes $0$ alignment scores. All three attention variants retain $O(T d)$ bridge memory ($\{h_1, \dots, h_T\}$) and compute $T T^\prime$ alignment scores ($1600$ here).
+          - kind: manipulation
+            text: >-
+              Luong pure dot-product $s_i^{\top} h_j$ adds $0$ parameters but requires $d_s = d_h$ (cannot directly couple $d_s = 512$ with $d_h = 1024$ without a projection). Luong bilinear $s_i^{\top} W_a h_j$ and Bahdanau additive $v_a^{\top}\tanh(W_a s_{i-1} + U_a h_j)$ both support $d_s \ne d_h$.
+          - kind: manipulation
+            text: >-
+              In Bahdanau's scorer, $U_a h_j$ depends only on source position $j$ and never on decoder step $i$; precomputing $U_a H$ once cuts per-step encoder projection work by a factor of $T^\prime$.
+          - kind: limit
+            text: >-
+              Limit check: at $T = 1$, softmax forces $\alpha_{i1} = 1$ so $c_i = h_1$ for all $i$, collapsing attention identically back to plain Seq2Seq; as $T \to \infty$ (with $T^\prime \propto T$), alignment cost grows quadratically as $O(T^2)$, motivating efficient attention variants in very long contexts.
+          - kind: result
+            text: >-
+              Attention lifts bridge memory from $O(d)$ to $O(T d)$ at $O(T T^\prime)$ alignment cost; Bahdanau ($393\,472$ params) and Luong bilinear ($524\,288$ params) handle $d_s \ne d_h$, while Luong dot-product uses $0$ params when $d_s = d_h$.
+        rubric:
+          - text: >-
+              Compares bridge memory ($O(d)$ vs $O(T d)$), dimension requirements ($d_s = d_h$), and $O(T T^\prime)$ cost across all four models.
+            weight: 2
+          - text: >-
+              Explains precomputing $U_a h_j$ once across all $T^\prime$ decoding steps.
+            weight: 2
+          - text: >-
+              Completes valid limit checks at $T = 1$ and $T \to \infty$.
+
+  - id: Q-10-bagrut-3
+    type: bagrut
+    title: >-
+      Temperature sharpness, attention entropy, and effective context width
+    prompt: >-
+      At step $i$, an attention decoder computes alignment scores $e_i = [2.0, 0.0, 0.0, 0.0]$ over $T = 4$ source words and forms $\alpha_{ij}(\tau) = \frac{\exp(e_{ij}/\tau)}{\sum_{k=1}^4 \exp(e_{ik}/\tau)}$.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-10.1-3]
+        prompt: >-
+          At temperature $\tau = 1.0$, compute the peak attention weight $\alpha_{i1}(1.0)$ (to three decimal places; use $e^2 \approx 7.3891$).
+        answer: 0.711
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $\alpha_{i1} = \frac{e^2}{e^2 + 3} = \frac{7.3891}{10.3891} \approx 0.7112$.
+        wrongFeedback: >-
+          Evaluate $\frac{e^{2}}{e^{2} + 1 + 1 + 1}$.
+        commonWrong:
+          - value: 1
+            feedback: >-
+              At $\tau = 1.0$, the other three words still carry $\frac{3}{10.389} \approx 28.9\%$ of the mass; $1.0$ is only the $\tau \to 0^+$ limit.
+      - label: b
+        type: numeric
+        points: 5
+        objectives: [OBJ-10.1-5]
+        prompt: >-
+          What is the maximum possible Shannon entropy $H_{\max} = \ln T$ (in nats, to three decimal places) for any attention row over $T = 4$ source words?
+        answer: 1.386
+        unit: 'nats'
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $H_{\max} = \ln 4 = 2 \ln 2 \approx 1.3863$ nats, achieved at uniform $\alpha = [0.25, 0.25, 0.25, 0.25]$.
+        wrongFeedback: >-
+          Evaluate $\ln(4)$ in natural logarithms (nats).
+        commonWrong:
+          - value: 2
+            feedback: >-
+              $2 = \log_2 4$ is in *bits*; in *nats* it is $\ln 4 \approx 1.386$.
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-10.1-3, OBJ-10.1-5]
+        prompt: >-
+          Compute $\alpha_i(\tau)$, Shannon entropy $H(\alpha_i) = -\sum_j \alpha_{ij}\ln\alpha_{ij}$, and effective attended words $N_{\mathrm{eff}} = e^{H(\alpha_i)}$ at $\tau = 1.0$. Explain the geometric effect of lowering vs raising $\tau$ on the context vector $c_i$, connect $\tau \to 0^+$ to the vanishing-gradient pathology of hard attention, and perform limit checks for $\tau \to 0^+$ and $\tau \to \infty$.
+        solution:
+          - kind: substitution
+            text: >-
+              At $\tau = 1.0$: $\alpha_{i1} = \frac{e^2}{e^2 + 3} \approx 0.7112$, and $\alpha_{i2} = \alpha_{i3} = \alpha_{i4} = \frac{1}{e^2 + 3} \approx 0.0963$.
+          - kind: substitution
+            text: >-
+              $H(\alpha_i) = -0.7112\ln(0.7112) - 3(0.0963\ln 0.0963) \approx 0.2423 + 0.6761 = 0.9184\text{ nats}$, giving $N_{\mathrm{eff}} = e^{0.9184} \approx 2.505$ effective source words.
+          - kind: manipulation
+            text: >-
+              Lowering $\tau$ amplifies score differences $e_{ij}/\tau$, pulling $c_i$ sharply toward the single best-matching annotation $h_1$; raising $\tau$ flattens differences, pulling $c_i$ toward the unweighted mean $\bar{h} = \frac{1}{T}\sum_j h_j$. When $\tau \to 0^+$, $\alpha_i \to [1, 0, 0, 0]$ so the softmax Jacobian $\alpha_{ij}(g_{\alpha,j} - b) \to 0$, reproducing the zero-gradient barrier of hard attention (which is also why Module 13 divides dot products by $\sqrt{d_k}$!).
+          - kind: limit
+            text: >-
+              Limit check: as $\tau \to 0^+$, $\alpha_i \to [1, 0, 0, 0]$, $H \to 0$, $N_{\mathrm{eff}} \to 1$, and $c_i \to h_1$; as $\tau \to \infty$, $\alpha_i \to [\frac{1}{4}, \frac{1}{4}, \frac{1}{4}, \frac{1}{4}]$, $H \to \ln 4 \approx 1.386$, $N_{\mathrm{eff}} \to 4$, and $c_i \to \frac{1}{4}\sum_{j=1}^4 h_j$.
+          - kind: result
+            text: >-
+              At $\tau = 1.0$, $\alpha_i \approx [0.711, 0.096, 0.096, 0.096]$, $H \approx 0.918\text{ nats}$, $N_{\mathrm{eff}} \approx 2.51$; $\tau$ interpolates smoothly between hard argmax ($\tau \to 0^+$) and uniform mean pooling ($\tau \to \infty$).
+        rubric:
+          - text: >-
+              Computes $\alpha_i(1.0)$, $H(\alpha_i) \approx 0.918\text{ nats}$, and $N_{\mathrm{eff}} \approx 2.51$ accurately.
+            weight: 2
+          - text: >-
+              Connects $\tau \to 0^+$ saturation to vanishing softmax gradients and hard attention.
+            weight: 2
+          - text: >-
+              Provides valid limit checks for $\tau \to 0^+$ and $\tau \to \infty$.
+
+  - id: Q-10-bagrut-4
+    type: bagrut
+    title: >-
+      Bidirectional annotations, non-monotonic reordering, and attention interpretability
+    prompt: >-
+      A Bahdanau NMT model uses a bidirectional encoder ($H = 500$ per direction) and a unidirectional decoder ($H = 500$) to translate the English phrase *"The European Economic Area"* into French *"La zone économique européenne"*.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-10.1-4]
+        prompt: >-
+          What is the dimension of each bidirectional encoder annotation $h_j = [\overrightarrow{h}_j; \overleftarrow{h}_j]$?
+        answer: 1000
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $2 \times 500 = 1000$ dimensions.
+        wrongFeedback: >-
+          Concatenating the $500$-dim forward state and $500$-dim backward state yields $2 H$.
+        commonWrong:
+          - value: 500
+            feedback: >-
+              $500$ is one direction only; $h_j = [\overrightarrow{h}_j; \overleftarrow{h}_j]$ has dimension $2 \times 500 = 1000$.
+      - label: b
+        type: mc
+        points: 5
+        objectives: [OBJ-10.1-5]
+        prompt: >-
+          When the decoder emits *"zone"* (target position $2$), which source annotation should hold the highest attention weight $\alpha_{2,j}$, and why can soft attention reach it immediately?
+        choices:
+          - text: >-
+              Source position $4$ (*"Area"*), because soft attention scores all $T = 4$ source annotations in a single direct hop regardless of linear word order.
+            correct: true
+            feedback: >-
+              Correct: direct $O(1)$ attention hops handle French noun–adjective reversals effortlessly.
+          - text: >-
+              Source position $2$ (*"European"*), because RNN attention is constrained to move strictly monotonically left to right.
+            feedback: >-
+              Soft attention imposes no monotonicity constraint and learns exact anti-diagonal alignments for reversed phrases.
+            misconception: MC-attention-requires-same-order
+          - text: >-
+              Source position $1$ (*"The"*) only, because the decoder has not read *"Area"* yet.
+            feedback: >-
+              The bidirectional encoder has already read the entire source sentence before decoding begins!
+          - text: >-
+              No single position, because soft attention cannot exceed $1/4 = 0.25$ on any non-monotonic word.
+            feedback: >-
+              Softmax weights can peak near $1.0$ on any source index $j \in \{1, \dots, T\}$.
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-10.1-4, OBJ-10.1-5]
+        prompt: >-
+          Write the bidirectional encoder equations for $\overrightarrow{h}_j, \overleftarrow{h}_j, h_j$, explain why the encoder is bidirectional while the decoder must remain causal, contrast soft vs hard attention for training, and explain why observing $\alpha_{2,4} = 0.90$ on *"Area"* is useful routing evidence yet **not** a guaranteed sole causal explanation (including limit checks for a context-free word embedding encoder vs a deep BiRNN encoder).
+        solution:
+          - kind: law
+            text: >-
+              $\overrightarrow{h}_j = \mathrm{RNN}_{\rightarrow}(\overrightarrow{h}_{j-1}, x_j)$, $\overleftarrow{h}_j = \mathrm{RNN}_{\leftarrow}(\overleftarrow{h}_{j+1}, x_j)$, and $h_j = [\overrightarrow{h}_j; \overleftarrow{h}_j] \in \mathbb{R}^{1000}$.
+          - kind: manipulation
+            text: >-
+              The source sentence $x_{1:T}$ is fully observed before translation starts, so bidirectional encoding legally equips every $h_j$ with both left and right context; the decoder generates $y_1 \dots y_{T^\prime}$ sequentially at test time and cannot condition on ungenerated future tokens $y_{>i}$.
+          - kind: manipulation
+            text: >-
+              Soft attention ($c_i = \sum_j \alpha_{ij} h_j$) is smoothly differentiable and trains via low-variance backprop; hard attention ($j^* \sim \mathrm{Cat}(\alpha_i)$) is discrete and requires high-variance REINFORCE estimators.
+          - kind: manipulation
+            text: >-
+              Observing $\alpha_{2,4} = 0.90$ is not a guaranteed sole causal proof because (1) $h_4$ from a BiRNN already encodes information about neighbouring words (*"European Economic"*), and (2) the decoder also uses $s_{i-1}$ and $y_{i-1}$ (*"La"* carries feminine gender context).
+          - kind: limit
+            text: >-
+              Limit check: in the context-free limit where $h_j = E(x_j)$ is a pure static word embedding (no BiRNN mixing) and the decoder uses only $c_i$, $\alpha_{ij}$ *does* measure direct token influence; as encoder depth and bidirectional mixing grow, information smears across all $h_j$, weakening any 1-to-1 causal interpretation of $\alpha_{ij}$.
+          - kind: result
+            text: >-
+              Bidirectional encoding ($h_j \in \mathbb{R}^{2H}$) enriches every annotation for $O(1)$ non-monotonic soft attention while keeping the decoder causal; soft attention enables exact backprop, and $\alpha_{ij}$ should be read as routing rather than guaranteed sole causation.
+        rubric:
+          - text: >-
+              Writes exact BiRNN equations and explains encoder bidirectionality vs decoder causality.
+            weight: 2
+          - text: >-
+              Contrasts soft vs hard attention differentiability and explains why BiRNN mixing + decoder state weaken causal claims about $\alpha_{ij}$.
+            weight: 2
+          - text: >-
+              Provides the limit check comparing static embeddings against deep BiRNN mixing.
