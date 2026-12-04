@@ -1,0 +1,6 @@
+---
+import type { PointerHullProps } from './PointerHull';
+import PointerHull from './PointerHull';
+const props = Astro.props as PointerHullProps;
+---
+<PointerHull client:visible {...props} />

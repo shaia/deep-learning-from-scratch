@@ -1,0 +1,357 @@
+# Module 11 (Lesson 11.1) question bank — English.
+# Ids and answer keys are shared verbatim with src/content/questions/he/ch11/11-1.yaml.
+lang: en
+chapter: 11
+questions:
+  - id: Q-11.1-fixed-vocab-fail
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-11.1-1]
+    prompt: >-
+      Why can a standard Seq2Seq decoder with a fixed $V$-way output softmax layer $W_o \in \mathbb{R}^{V \times H}$ NOT solve the planar convex hull problem for arbitrary point-cloud sizes $n$?
+    choices:
+      - text: >-
+          Because the output symbols are indices $\{1, \dots, n\}$ into the input point cloud itself, so the output vocabulary size changes with every example and cannot represent indices $j > V$.
+        correct: true
+        feedback: >-
+          Correct. Whenever the output dictionary is the input sequence itself, a static $V$-row softmax matrix breaks on unseen lengths $n$.
+      - text: >-
+          Because an LSTM encoder cannot read 2D coordinates $(x_j, y_j)$.
+        feedback: >-
+          An LSTM reads 2D coordinate vectors $(x_j, y_j) \in \mathbb{R}^2$ easily; the bottleneck is the fixed output vocabulary size $V$.
+      - text: >-
+          Because standard Seq2Seq always requires output length $m = n$.
+        feedback: >-
+          Seq2Seq already handles variable output length $m \ne n$ via `<eos>`; what breaks is variable *output vocabulary* $\{1, \dots, n\}$.
+      - text: >-
+          Because Pointer Networks use a larger fixed matrix $W_o \in \mathbb{R}^{1000 \times H}$ instead.
+        feedback: >-
+          Pointer Networks eliminate $W_o$ altogether and score directly against the $n$ encoder states $e_1 \dots e_n$.
+        misconception: MC-pointer-uses-fixed-vocab
+
+  - id: Q-11.1-vocab-vs-len
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-11.1-1]
+    prompt: >-
+      Contrast what varies across examples in **machine translation** (Modules 09–10) versus **2D convex hull / TSP** (Module 11).
+    choices:
+      - text: >-
+          In translation the sequence lengths $(T, T^\prime)$ vary while the target dictionary size $V$ stays fixed; in convex hull and TSP, the target *vocabulary* itself is $\{1, \dots, n\}$ and changes size with every input.
+        correct: true
+        feedback: >-
+          Correct. That variable output vocabulary is the exact problem Pointer Networks were invented to solve.
+      - text: >-
+          In both problems the output dictionary is fixed at $V = 30\,000$ symbols.
+        feedback: >-
+          In convex hull and TSP, output symbols are pointers into $\{1, \dots, n\}$, which depends on each instance's length $n$.
+        misconception: MC-pointer-uses-fixed-vocab
+      - text: >-
+          In convex hull the output is continuous 2D $(x, y)$ regression rather than discrete symbols.
+        feedback: >-
+          Pointer Networks output discrete index pointers $C_i \in \{1, \dots, n\}$ trained with cross-entropy, not continuous coordinate regression.
+        misconception: MC-pointer-copies-values-not-indices
+      - text: >-
+          In translation $T = T^\prime$ always, whereas in TSP $m \ne n$.
+        feedback: >-
+          Exactly the reverse: translation has $T \ne T^\prime$ freely, whereas an $n$-city TSP permutation always has $m = n$ indices drawn from $\{1, \dots, n\}$.
+
+  - id: Q-11.1-unused-rows-num
+    type: numeric
+    level: mid
+    objectives: [OBJ-11.1-1]
+    prompt: >-
+      Suppose someone naively tries to build a fixed-vocabulary Seq2Seq solver with $V = 100$ output classes and hidden width $H = 64$, trained only on point clouds of size $n \le 20$. How many rows of $W_o \in \mathbb{R}^{100 \times 64}$ never correspond to any valid point index during training?
+    answer: 80
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Exact: indices $21 \dots 100$ — all $80$ rows — never appear as positive targets during training, illustrating why fixed $W_o$ fails to generalise to larger $n$.
+    wrongFeedback: >-
+      Subtract the $20$ seen index classes from the $V = 100$ fixed output rows.
+    commonWrong:
+      - value: 20
+        feedback: >-
+          $20$ rows are seen; $100 - 20 = 80$ rows never appear as targets during training.
+
+  - id: Q-11.1-ptr-vs-bahdanau
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-11.1-2]
+    prompt: >-
+      How does a **Pointer Network** (Vinyals et al. 2015) differ from **Bahdanau attention** (Module 10) after computing the alignment weights $\mathrm{softmax}(u^i)_j$?
+    choices:
+      - text: >-
+          Instead of using $\mathrm{softmax}(u^i)$ to form a blended context vector $c_i = \sum_j a_j^i e_j$ for a fixed output classifier, a Pointer Network outputs $\mathrm{softmax}(u^i)_j$ directly as the probability $P(C_i = j \mid C_{<i}, \mathcal{P})$ of selecting input index $j$.
+        correct: true
+        feedback: >-
+          Correct. Attention becomes the output pointer itself — simpler than Bahdanau attention and dynamically sized to $n$.
+      - text: >-
+          A Pointer Network still computes $c_i = \sum_j a_j^i e_j$ and sends it to a fixed $V$-way softmax layer.
+        feedback: >-
+          That is Bahdanau attention, not a Pointer Network! Pointer Networks drop $c_i$ and $W_o$ and point directly via $\mathrm{softmax}(u^i)$.
+        misconception: MC-pointer-computes-weighted-sum
+      - text: >-
+          A Pointer Network computes $c_i = \sum_j a_j^i P_j$ and trains with MSE against 2D coordinates $(x, y)$.
+        feedback: >-
+          Pointer Networks output a discrete categorical distribution over indices $\{1, \dots, n\}$ trained with cross-entropy, not MSE coordinate regression.
+        misconception: MC-pointer-copies-values-not-indices
+      - text: >-
+          A Pointer Network never uses softmax, outputting raw unbounded logits $u_j^i$ as probabilities.
+        feedback: >-
+          Pointer Networks apply $\mathrm{softmax}(u^i)$ across $j = 1 \dots n$ to obtain a valid probability distribution summing to $1$.
+
+  - id: Q-11.1-ptr-prob-num
+    type: numeric
+    level: basic
+    objectives: [OBJ-11.1-2]
+    prompt: >-
+      At step $i$, a Pointer Network produces unmasked logits $u^i = [0, \ln 3, 0, \ln 5]$ over $n = 4$ input points. What is the probability $P(C_i = 4 \mid C_{<i}, \mathcal{P})$ of pointing to point $P_4$?
+    answer: 0.5
+    unit: ''
+    tolerance: 0.005
+    correctFeedback: >-
+      Exact: exponentials are $[e^0, e^{\ln 3}, e^0, e^{\ln 5}] = [1, 3, 1, 5]$, summing to $10$, so $P(C_i = 4) = 5 / 10 = 0.5$.
+    wrongFeedback: >-
+      Evaluate $\frac{e^{u_4}}{\sum_{k=1}^4 e^{u_k}}$ using $e^0 = 1, e^{\ln 3} = 3, e^{\ln 5} = 5$.
+    commonWrong:
+      - value: 0.25
+        feedback: >-
+          $0.25$ would be uniform; here $u_4 = \ln 5$ gives $e^{u_4} = 5$ out of total $1 + 3 + 1 + 5 = 10$, i.e. $0.5$.
+
+  - id: Q-11.1-ptr-loss-qual
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-11.1-2]
+    prompt: >-
+      Why is training a Pointer Network with **cross-entropy over discrete indices** superior to training a Seq2Seq network to **regress 2D coordinates $(\hat{x}_i, \hat{y}_i)$ with MSE** on Convex Hull?
+    choices:
+      - text: >-
+          Predicting indices $j \in \{1, \dots, n\}$ guarantees every emitted vertex is an exact point $P_j$ from the input set rather than an inaccurate interpolated coordinate, and avoids multimodal averaging between competing vertices.
+        correct: true
+        feedback: >-
+          Correct. Discrete index pointers respect exact combinatorial membership $C_i \in \{1, \dots, n\}$.
+      - text: >-
+          Because cross-entropy automatically guarantees an exact optimal TSP solution for any $n$.
+        feedback: >-
+          Cross-entropy trains an approximate heuristic; it does not magically solve NP-hard problems exactly.
+        misconception: MC-pointer-solves-np-exact
+      - text: >-
+          Because MSE cannot be differentiated by backpropagation.
+        feedback: >-
+          MSE is trivially differentiable; its flaw here is producing blurry interpolated points instead of exact discrete input vertices.
+        misconception: MC-pointer-copies-values-not-indices
+      - text: >-
+          Because cross-entropy requires a fixed $V$-way projection $W_o$ while MSE does not.
+        feedback: >-
+          Pointer Networks use cross-entropy over the *dynamic* $n$-way pointer distribution $\mathrm{softmax}(u^i)$, with no fixed $W_o$.
+        misconception: MC-pointer-uses-fixed-vocab
+
+  - id: Q-11.1-zeroshot-params
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-11.1-3]
+    prompt: >-
+      A Pointer Network ($H = 128, d_a = 128$) is trained exclusively on $n = 10$-point convex hulls. What happens when you evaluate it zero-shot on a $n = 100$-point cloud?
+    choices:
+      - text: >-
+          It runs immediately with **zero new parameters** because $(W_1, W_2, v)$ depend only on $(H, d_a)$, dynamically producing a $100$-element softmax distribution over $\{1, \dots, 100\}$.
+        correct: true
+        feedback: >-
+          Correct. Parameter count $d_a(2H + 1)$ is completely independent of input size $n$.
+      - text: >-
+          It crashes until you append $90$ new output rows to $W_o$ and retrain on $n = 100$.
+        feedback: >-
+          There is no fixed $W_o$ matrix in a Pointer Network; the exact same weights run zero-shot on any $n$.
+        misconception: MC-pointer-needs-retraining-for-n
+      - text: >-
+          It can only ever point to the first $10$ points and ignores points $11 \dots 100$.
+        feedback: >-
+          The pointer head scores *all* $n = 100$ encoder states $e_1 \dots e_{100}$ identically.
+        misconception: MC-pointer-needs-retraining-for-n
+      - text: >-
+          It guarantees $100\%$ exact accuracy on $n = 100$ with zero degradation.
+        feedback: >-
+          Zero-shot architectural compatibility does not guarantee zero accuracy drop when extrapolating $10\times$ beyond training size.
+
+  - id: Q-11.1-masked-softmax-num
+    type: numeric
+    level: mid
+    objectives: [OBJ-11.1-3]
+    prompt: >-
+      At step $3$ of a $4$-city TSP tour, cities $P_1$ and $P_2$ have already been visited ($\mathcal{V}_3 = \{1, 2\}$). Raw pointer logits are $u^3 = [10.0, 9.0, 0.0, \ln 3]$. After applying $-\infty$ masking to visited cities, what is the probability $P(C_3 = 4 \mid C_{1:2}, \mathcal{P})$ of visiting city $P_4$ next?
+    answer: 0.75
+    unit: ''
+    tolerance: 0.005
+    correctFeedback: >-
+      Exact: masking $P_1, P_2$ leaves only $u_3 = 0$ ($e^0 = 1$) and $u_4 = \ln 3$ ($e^{\ln 3} = 3$), so $P(C_3 = 4) = 3 / (1 + 3) = 0.75$.
+    wrongFeedback: >-
+      Set $P(C_3 = 1) = P(C_3 = 2) = 0$ via $-\infty$ masking, then take softmax over $\{u_3, u_4\} = \{0, \ln 3\}$ only.
+    commonWrong:
+      - value: 0
+        feedback: >-
+          Without masking, huge logits $10.0$ and $9.0$ on visited cities would crush $P_4$ near $0$ — that is *why* $-\infty$ masking is essential!
+
+  - id: Q-11.1-ptr-params-num
+    type: numeric
+    level: mid
+    objectives: [OBJ-11.1-3]
+    prompt: >-
+      A Pointer Network head computes $u_j^i = v^{\top}\tanh(W_1 e_j + W_2 d_i)$ with $e_j, d_i \in \mathbb{R}^{64}$ and alignment width $d_a = 32$ (no biases). How many trainable parameters are in $(W_1, W_2, v)$ when running on $n = 200$ points?
+    answer: 4128
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Exact: $d_a(2H + 1) = 32(128 + 1) = 32 \times 129 = 4\,128$ parameters — completely independent of $n = 200$!
+    wrongFeedback: >-
+      Sum $W_1 \in \mathbb{R}^{32 \times 64}$, $W_2 \in \mathbb{R}^{32 \times 64}$, and $v \in \mathbb{R}^{32}$ (note $n = 200$ does not enter the parameter count!).
+    commonWrong:
+      - value: 4096
+        feedback: >-
+          Remember to include the $d_a = 32$ parameters of vector $v$: $2048 + 2048 + 32 = 4\,128$.
+
+  - id: Q-11.1-hull-seq-num
+    type: numeric
+    level: basic
+    objectives: [OBJ-11.1-4]
+    prompt: >-
+      A planar point cloud contains $n = 8$ points: $3$ points form a large outer triangle, and the remaining $5$ points lie strictly inside that triangle. Including the final $\langle\mathrm{eos}\rangle$ pointer, how many output tokens $m$ are in the canonical convex-hull pointer sequence?
+    answer: 4
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Exact: $3$ outer boundary vertices plus $1$ $\langle\mathrm{eos}\rangle$ stop token $= 4$ output steps.
+    wrongFeedback: >-
+      Only boundary vertices appear in the convex hull; interior points are skipped, and the sequence ends with $\langle\mathrm{eos}\rangle$.
+    commonWrong:
+      - value: 9
+        feedback: >-
+          Interior points are *not* hull vertices! Only the $3$ outer triangle vertices + $\langle\mathrm{eos}\rangle$ ($4$ tokens) are emitted.
+      - value: 3
+        feedback: >-
+          Include the $\langle\mathrm{eos}\rangle$ stop token that tells the decoder when the hull cycle is complete: $3 + 1 = 4$.
+
+  - id: Q-11.1-canonical-order
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-11.1-4]
+    prompt: >-
+      Why do Vinyals et al. (2015) fix a canonical starting vertex (lowest $y$-coordinate) and counter-clockwise traversal direction when creating ground-truth convex-hull training labels?
+    choices:
+      - text: >-
+          Because a polygon cycle has $2m$ equivalent traversals (any start vertex, CW or CCW); fixing a canonical convention gives supervised cross-entropy one unambiguous target sequence per point cloud.
+        correct: true
+        feedback: >-
+          Correct. Without a canonical tie-breaker, identical point clouds could carry conflicting training labels for step $1$.
+      - text: >-
+          Because Pointer Networks can only point to indices in strictly increasing numerical order $1 < 2 < 3$.
+        feedback: >-
+          Pointer Networks can emit any arbitrary permutation or subset of $\{1, \dots, n\}$; canonical ordering removes label ambiguity for supervised training.
+      - text: >-
+          Because counter-clockwise traversal cuts the number of hull vertices in half.
+        feedback: >-
+          Clockwise and counter-clockwise traversals visit the exact same $m$ hull vertices.
+      - text: >-
+          Because Pointer Networks cannot output $\langle\mathrm{eos}\rangle$ without clockwise sorting.
+        feedback: >-
+          `<eos>` works with any canonical convention; the goal is removing the $2m$-way symmetry ambiguity during supervised training.
+
+  - id: Q-11.1-tsp-length-num
+    type: numeric
+    level: mid
+    objectives: [OBJ-11.1-4]
+    prompt: >-
+      Three cities sit at $P_1 = (0, 0)$, $P_2 = (3, 0)$, and $P_3 = (0, 4)$. What is the exact closed Euclidean TSP tour length of the pointer sequence $(1, 2, 3)$ (returning from $P_3$ back to $P_1$)?
+    answer: 12
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Exact: $\|P_1 - P_2\| + \|P_2 - P_3\| + \|P_3 - P_1\| = 3 + 5 + 4 = 12$.
+    wrongFeedback: >-
+      Sum the three edge lengths of the $3$–$4$–$5$ right triangle, including the return edge $P_3 \to P_1$.
+    commonWrong:
+      - value: 8
+        feedback: >-
+          Remember a TSP tour is a *closed cycle*: include the return edge $\|P_3 - P_1\| = 4$ ($3 + 5 + 4 = 12$).
+
+  - id: Q-11.1-np-heuristic
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-11.1-5]
+    prompt: >-
+      Which statement accurately describes a Pointer Network trained on Euclidean TSP?
+    choices:
+      - text: >-
+          It is a fast, polynomial-time ($O(n H^2 + n^2 d_a)$) learned approximate heuristic that yields near-optimal tours near its training sizes, but offers no exact optimality guarantee on NP-hard instances.
+        correct: true
+        feedback: >-
+          Correct. Neural combinatorial solvers trade exact exponential search for fast learned approximation.
+      - text: >-
+          It proves $\mathrm{P} = \mathrm{NP}$ by solving every $n$-city TSP instance to guaranteed global optimality in $O(n^2)$ time.
+        feedback: >-
+          Pointer Networks are approximate heuristics whose optimality gap grows on large $n$; they do not solve NP-hard problems exactly!
+        misconception: MC-pointer-solves-np-exact
+      - text: >-
+          It requires $O(n!)$ time at inference because it evaluates every permutation.
+        feedback: >-
+          Autoregressive decoding (greedy or beam width $B$) runs in polynomial $O(B n^2 d_a)$ time, never $O(n!)$.
+      - text: >-
+          It outputs identical tours regardless of how the input cities are ordered into its RNN encoder.
+        feedback: >-
+          An RNN encoder is sensitive to input presentation order — which is the exact limitation Module 12 (*Order Matters*) addresses!
+
+  - id: Q-11.1-copy-gate-num
+    type: numeric
+    level: mid
+    objectives: [OBJ-11.1-5]
+    prompt: >-
+      In a pointer-generator network $P(w) = p_{\mathrm{gen}} P_{\mathrm{vocab}}(w) + (1 - p_{\mathrm{gen}})\sum_{j: x_j = w} a_j^i$, an out-of-vocabulary word `Sutskever` ($P_{\mathrm{vocab}} = 0$) appears once at source index $j = 4$ with pointer weight $a_4^i = 0.60$. If $p_{\mathrm{gen}} = 0.20$, what is $P(\text{Sutskever})$?
+    answer: 0.48
+    unit: ''
+    tolerance: 0.005
+    correctFeedback: >-
+      Exact: $0.20(0) + (1 - 0.20)(0.60) = 0.80 \times 0.60 = 0.48$.
+    wrongFeedback: >-
+      Evaluate $p_{\mathrm{gen}}(0) + (1 - p_{\mathrm{gen}}) a_4^i$.
+    commonWrong:
+      - value: 0.12
+        feedback: >-
+          Careful: the pointer copy weight is $(1 - p_{\mathrm{gen}}) = 0.80$, not $p_{\mathrm{gen}} = 0.20$!
+      - value: 0.6
+        feedback: >-
+          Multiply the pointer weight $0.60$ by $(1 - p_{\mathrm{gen}}) = 0.80$ to get $0.48$.
+
+  - id: Q-11.1-enc-order-limit
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-11.1-5]
+    prompt: >-
+      What architectural weakness remains in Vinyals et al.'s (2015) original LSTM Pointer Network when applied to an *unordered* 2D point set $\mathcal{P} = \{P_1, \dots, P_n\}$?
+    choices:
+      - text: >-
+          The LSTM encoder processes points sequentially in an arbitrary list order, so shuffling the exact same input set $\mathcal{P}$ changes the encoder states $(e_1, \dots, e_n)$ and can change the predicted hull or tour.
+        correct: true
+        feedback: >-
+          Correct! That exact observation led Vinyals, Bengio, and Kudlur to write *Order Matters: Sequence to Sequence for Sets* — our very next chapter (Module 12).
+      - text: >-
+          It cannot run on a point set with $n$ larger than the training set size without adding new weights.
+        feedback: >-
+          Pointer Networks already generalise zero-shot to larger $n$ with zero new weights.
+        misconception: MC-pointer-needs-retraining-for-n
+      - text: >-
+          It computes a weighted average of encoder states $c_i = \sum_j a_j^i e_j$ instead of pointing to indices.
+        feedback: >-
+          Pointer Networks output index probabilities directly; the remaining weakness on point *sets* is the RNN encoder's sensitivity to input ordering.
+        misconception: MC-pointer-computes-weighted-sum
+      - text: >-
+          It cannot prevent visiting the same city twice during TSP decoding.
+        feedback: >-
+          Logit masking ($-\infty$ on $\mathcal{V}_i$) cleanly prevents revisiting any city.

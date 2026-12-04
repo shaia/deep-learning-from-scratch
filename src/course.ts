@@ -592,7 +592,54 @@ export const chapters: Chapter[] = [
       },
     ],
   },
-  planned(11, 'sequences', 'Pointer Networks', 'רשתות מצביע (Pointer Networks)'),
+  {
+    n: 11,
+    part: 'sequences',
+    title: { en: 'Pointer Networks', he: 'רשתות מצביע (Pointer Networks)' },
+    lessons: [
+      {
+        id: '11.1',
+        title: { en: 'Pointer Networks: attention as an output pointer over variable-sized inputs', he: 'רשתות מצביע: קשב כמצביע פלט על אוצר מילים באורך משתנה' },
+        objectives: [
+          {
+            id: 'OBJ-11.1-1',
+            text: {
+              en: 'Explain why a standard Seq2Seq softmax over a fixed dictionary of size V cannot handle problems whose output vocabulary is the set of input indices {1,…,n} varying with every example.',
+              he: `להסביר מדוע ${f('softmax')} תקני ב-${f('Seq2Seq')} על מילון קבוע בגודל ${f('V')} אינו יכול לפתור בעיות שאוצר המילים של הפלט שלהן הוא אינדקסי הקלט ${f('{1,…,n}')} המשתנים מדוגמה לדוגמה.`,
+            },
+          },
+          {
+            id: 'OBJ-11.1-2',
+            text: {
+              en: 'Write Vinyals, Fortunato & Jaitly’s (2015) Pointer Network equations u_j^i = v^⊤ tanh(W_1 e_j + W_2 d_i) and P(C_i = j | C_{<i}, P) = softmax(u^i)_j, contrasting pointer probabilities with Bahdanau’s weighted context sum.',
+              he: `לכתוב את משוואות רשת המצביע של ויניאלס, פורטונאטו וג'ייטלי (2015) ${f('u_j^i = v^⊤ tanh(W_1 e_j + W_2 d_i)')} ו-${f('P(C_i = j | C_{<i}, P) = softmax(u^i)_j')}, ולהשוות בין הסתברות מצביע לבין וקטור ההקשר המשוקלל של בהדנאו.`,
+            },
+          },
+          {
+            id: 'OBJ-11.1-3',
+            text: {
+              en: 'Explain why a trained Pointer Network generalises zero-shot to input sizes n_test ≠ n_train with zero architectural change, and apply logit masking (−∞) to enforce valid permutations.',
+              he: `להסביר מדוע רשת מצביע מאומנת מכלילה ללא שינוי ארכיטקטוני לגדלי קלט חדשים ${f('n_test ≠ n_train')}, וליישם מיסוך לוגיטים (${f('−∞')}) לאכיפת תמורות חוקיות.`,
+            },
+          },
+          {
+            id: 'OBJ-11.1-4',
+            text: {
+              en: 'Formulate geometric combinatorial problems (2D convex hull, Delaunay triangulation, and the Travelling Salesperson Problem) as pointer sequences over an input point set P = {P_1,…,P_n}.',
+              he: `לנסח בעיות קומבינטוריות גאומטריות (קמור דו-ממדי, טריאנגולציית דלוניי ובעיית הסוכן הנוסע) כרצפי מצביעים על קבוצת נקודות קלט ${f('P = {P_1,…,P_n}')}.`,
+            },
+          },
+          {
+            id: 'OBJ-11.1-5',
+            text: {
+              en: 'Evaluate Pointer Network strengths and limits on combinatorial optimisation, distinguishing approximate neural heuristics from exact NP-hard solvers.',
+              he: `להעריך את החוזקות והמגבלות של רשתות מצביע באופטימיזציה קומבינטורית, ולהבחין בין היוריסטיקות נוירוניות מקורבות לבין פותרים מדויקים של בעיות ${f('NP')}-קשות.`,
+            },
+          },
+        ],
+      },
+    ],
+  },
   planned(12, 'sequences', 'Order Matters: Seq2Seq for Sets', 'סדר משנה: Seq2Seq לקבוצות'),
   planned(13, 'transformers', 'The Transformer', 'הטרנספורמר'),
   planned(14, 'transformers', 'Scaling Laws', 'חוקי קנה מידה'),

@@ -1,0 +1,262 @@
+# Lesson 11.1 workbook — English (10 practice problems + 2 sourced challenge problems).
+# Structure and solution step kinds match src/content/workbook/he/11-1.yaml.
+lang: en
+lesson: '11.1'
+practice:
+  - id: W-11.1-01
+    level: basic
+    qualitative: true
+    objectives: [OBJ-11.1-1]
+    prompt: >-
+      Explain in plain terms why a standard Seq2Seq model with Bahdanau attention still fails on 2D Convex Hull when tested on point clouds larger than the maximum training size $n_{\max}$, and how a Pointer Network removes that barrier.
+    answer: >-
+      Standard Seq2Seq + attention ends in a fixed $V$-way softmax matrix $W_o \in \mathbb{R}^{V \times H}$, which cannot emit indices $j > V$; a Pointer Network eliminates $W_o$ and outputs $\mathrm{softmax}(u^i)$ directly over all $n$ encoder states $e_1 \dots e_n$, dynamically adapting to any $n$.
+    solution:
+      - kind: law
+        text: >-
+          A fixed dictionary layer $W_o \in \mathbb{R}^{V \times H}$ hardcodes $V$ discrete output classes regardless of the input size $n$.
+      - kind: reasoning
+        text: >-
+          Pointer Networks score decoder state $d_i$ against every encoder state $e_1 \dots e_n$ via $u_j^i = v^{\top}\tanh(W_1 e_j + W_2 d_i)$ and apply softmax across $j = 1 \dots n$ directly as the output probability distribution.
+      - kind: result
+        text: >-
+          Removing $W_o$ makes the output vocabulary equal $\{1, \dots, n\}$ automatically with zero new parameters.
+
+  - id: W-11.1-02
+    level: basic
+    objectives: [OBJ-11.1-2]
+    prompt: >-
+      At step $i = 1$, a Pointer Network produces logits $u^1 = [\ln 2, 0, \ln 4, 0]$ over $n = 4$ input points. Compute the exact pointer distribution $P(C_1 = j \mid \mathcal{P})$ for $j = 1, 2, 3, 4$.
+    answer: >-
+      $P(C_1) = [0.25, 0.125, 0.50, 0.125]$.
+    solution:
+      - kind: formula
+        text: >-
+          $P(C_1 = j \mid \mathcal{P}) = \frac{e^{u_j^1}}{\sum_{k=1}^4 e^{u_k^1}}$.
+      - kind: substitution
+        text: >-
+          Exponentials are $[2, 1, 4, 1]$, summing to $8$.
+      - kind: substitution
+        text: >-
+          Dividing by $8$ yields $[\frac{2}{8}, \frac{1}{8}, \frac{4}{8}, \frac{1}{8}] = [0.25, 0.125, 0.50, 0.125]$.
+      - kind: result
+        text: >-
+          $P(C_1) = [0.25, 0.125, 0.50, 0.125]$.
+
+  - id: W-11.1-03
+    level: basic
+    objectives: [OBJ-11.1-3]
+    prompt: >-
+      Count the trainable parameters in the pointer head $(W_1, W_2, v)$ (no biases) for hidden width $H = 256$ and alignment width $d_a = 128$, and state how that count changes when moving from $n = 10$ to $n = 500$ input points.
+    answer: >-
+      $P_{\mathrm{ptr}} = 65\,664$ parameters; the count does **not change at all** ($0$ new parameters) between $n = 10$ and $n = 500$.
+    solution:
+      - kind: formula
+        text: >-
+          $P_{\mathrm{ptr}} = d_a H + d_a H + d_a = d_a(2H + 1)$.
+      - kind: substitution
+        text: >-
+          $P_{\mathrm{ptr}} = 128(512 + 1) = 128 \times 513 = 65\,664$.
+      - kind: result
+        text: >-
+          $65\,664$ parameters for every $n \ge 1$.
+
+  - id: W-11.1-04
+    level: basic
+    qualitative: true
+    objectives: [OBJ-11.1-2]
+    prompt: >-
+      A student says: "Pointer Networks are just Bahdanau attention where we output the weighted sum $c_i = \sum_j a_j^i P_j$ of the 2D point coordinates." Identify both mistakes in this statement.
+    answer: >-
+      First, Pointer Networks do NOT compute a weighted sum $c_i$ at all — they output the discrete probability vector $a^i = \mathrm{softmax}(u^i)$ over indices $\{1, \dots, n\}$. Second, outputting a weighted average $\sum_j a_j^i P_j$ of coordinates would produce an interior interpolated point instead of an exact discrete input vertex $P_j$.
+    solution:
+      - kind: reasoning
+        text: >-
+          A Pointer Network drops the weighted-sum step $c_i = \sum_j a_j^i e_j$ completely and treats $a_j^i$ itself as $P(C_i = j \mid C_{<i}, \mathcal{P})$.
+      - kind: reasoning
+        text: >-
+          Averaging coordinates $P_j$ produces points inside the convex hull rather than exact vertices on the boundary, violating discrete combinatorial membership.
+      - kind: result
+        text: >-
+          Pointer Networks emit discrete index distributions over $\{1, \dots, n\}$, never blended coordinate averages.
+
+  - id: W-11.1-05
+    level: mid
+    objectives: [OBJ-11.1-3]
+    prompt: >-
+      At step $3$ of a $5$-city TSP tour, cities $\{2, 5\}$ are already visited ($\mathcal{V}_3 = \{2, 5\}$). Raw pointer logits are $u^3 = [0, 8.0, \ln 2, \ln 5, 7.0]$. Compute the exact masked pointer distribution over all $5$ cities after setting visited logits to $-\infty$.
+    answer: >-
+      $P(C_3) = [0.125, 0, 0.25, 0.625, 0]$.
+    solution:
+      - kind: substitution
+        text: >-
+          Masking $j \in \{2, 5\}$ to $-\infty$ gives $\exp(-\infty) = 0$ on cities $2$ and $5$.
+      - kind: substitution
+        text: >-
+          Unvisited exponentials on $\{1, 3, 4\}$ are $[e^0, e^{\ln 2}, e^{\ln 5}] = [1, 2, 5]$, summing to $8$.
+      - kind: substitution
+        text: >-
+          Normalising gives $P(C_3 = 1) = \frac{1}{8} = 0.125$, $P(C_3 = 3) = \frac{2}{8} = 0.25$, $P(C_3 = 4) = \frac{5}{8} = 0.625$.
+      - kind: result
+        text: >-
+          $P(C_3) = [0.125, 0, 0.25, 0.625, 0]$.
+
+  - id: W-11.1-06
+    level: mid
+    objectives: [OBJ-11.1-4]
+    prompt: >-
+      Consider $n = 5$ planar points $P_1 = (0, 0)$, $P_2 = (4, 0)$, $P_3 = (2, 3)$, $P_4 = (2, 1)$, and $P_5 = (1, 1)$. Determine (a) the canonical counter-clockwise convex-hull pointer sequence starting from $P_1$ (including `<eos>`), and (b) the exact closed perimeter of the hull.
+    answer: >-
+      (a) $(1, 2, 3, \langle\mathrm{eos}\rangle)$; (b) $4 + 2\sqrt{13} \approx 11.211$.
+    solution:
+      - kind: reasoning
+        text: >-
+          Points $P_1(0,0), P_2(4,0), P_3(2,3)$ form an isosceles triangle containing both $P_4(2,1)$ and $P_5(1,1)$ strictly in its interior.
+      - kind: substitution
+        text: >-
+          The side lengths are $\|P_1 - P_2\| = 4$, $\|P_2 - P_3\| = \sqrt{2^2 + 3^2} = \sqrt{13} \approx 3.6056$, and $\|P_3 - P_1\| = \sqrt{13} \approx 3.6056$.
+      - kind: result
+        text: >-
+          Canonical hull sequence $(1, 2, 3, \langle\mathrm{eos}\rangle)$ with perimeter $4 + 2\sqrt{13} \approx 11.211$.
+
+  - id: W-11.1-07
+    level: mid
+    objectives: [OBJ-11.1-4]
+    prompt: >-
+      A sorting Pointer Network receives $n = 4$ real numbers $[7.2, -1.5, 3.0, 3.0]$ at indices $(1, 2, 3, 4)$ and outputs pointers in ascending order (breaking ties by smaller index). Write the ground-truth pointer sequence $(C_1^*, C_2^*, C_3^*, C_4^*)$, and explain why pointer sorting generalises to arbitrary real numbers without needing a numeric output vocabulary.
+    answer: >-
+      $(2, 3, 4, 1)$; because the network points to input indices $\{1, \dots, n\}$ rather than predicting real numbers from a fixed dictionary, any real-valued input sequence can be sorted cleanly.
+    solution:
+      - kind: substitution
+        text: >-
+          Sorted values are $-1.5$ (index $2$), $3.0$ (index $3$), $3.0$ (index $4$, tie-break by smaller index), $7.2$ (index $1$), giving $(2, 3, 4, 1)$.
+      - kind: reasoning
+        text: >-
+          A fixed softmax cannot represent arbitrary continuous floats, whereas a Pointer Network merely outputs indices into whatever numbers appear in the input.
+      - kind: result
+        text: >-
+          Target pointer sequence $(2, 3, 4, 1)$; pointing sidesteps continuous output dictionaries entirely.
+
+  - id: W-11.1-08
+    level: mid
+    qualitative: true
+    objectives: [OBJ-11.1-5]
+    prompt: >-
+      Explain why a Pointer Network trained on $n \le 20$ TSP tours runs in polynomial $O(n H^2 + n^2 d_a)$ time at inference, yet does NOT contradict the NP-hardness of TSP.
+    answer: >-
+      NP-hardness governs finding a guaranteed *exact* globally optimal tour for every instance; a Pointer Network is a fast learned *approximate* heuristic with no optimality guarantee whose optimality gap grows on large or out-of-distribution instances.
+    solution:
+      - kind: reasoning
+        text: >-
+          Exact TSP solvers require worst-case super-polynomial time (assuming $\mathrm{P} \ne \mathrm{NP}$), whereas heuristic or approximate algorithms (like nearest neighbour, Christofides, or a Pointer Network) routinely run in polynomial time $O(n^2)$ or $O(n^3)$.
+      - kind: reasoning
+        text: >-
+          Vinyals et al. (2015) showed Ptr-Net achieves strong approximate tours near training sizes ($n \le 20$–$40$), not exact global optima across all $n$.
+      - kind: result
+        text: >-
+          Pointer Networks are polynomial-time learned heuristics, fully consistent with TSP's NP-hardness.
+
+  - id: W-11.1-09
+    level: bagrut
+    objectives: [OBJ-11.1-4, OBJ-11.1-5]
+    prompt: >-
+      Four cities sit at $P_1 = (0, 0)$, $P_2 = (1, 0)$, $P_3 = (1, 1)$, and $P_4 = (0, 1)$. Compute the closed tour lengths of (a) the optimal non-crossing tour $(1, 2, 3, 4)$ and (b) the self-crossing tour $(1, 3, 2, 4)$, and compute the percentage optimality gap of the crossing tour.
+    answer: >-
+      $L_{\mathrm{opt}} = 4.0$, $L_{\mathrm{cross}} = 2 + 2\sqrt{2} \approx 4.828$, optimality gap $= \frac{\sqrt{2} - 1}{2} \approx +20.7\%$.
+    solution:
+      - kind: substitution
+        text: >-
+          Perimeter tour $(1 \to 2 \to 3 \to 4 \to 1)$: $1 + 1 + 1 + 1 = 4.0$.
+      - kind: substitution
+        text: >-
+          Crossing tour $(1 \to 3 \to 2 \to 4 \to 1)$: $\sqrt{2} + 1 + \sqrt{2} + 1 = 2 + 2\sqrt{2} \approx 4.8284$.
+      - kind: manipulation
+        text: >-
+          Relative gap: $\frac{4.8284 - 4.0}{4.0} = \frac{2\sqrt{2} - 2}{4} = \frac{\sqrt{2} - 1}{2} \approx 0.2071$ ($+20.7\%$).
+      - kind: result
+        text: >-
+          $L_{\mathrm{opt}} = 4.0$, $L_{\mathrm{cross}} \approx 4.828$, gap $+20.7\%$.
+
+  - id: W-11.1-10
+    level: bagrut
+    objectives: [OBJ-11.1-2, OBJ-11.1-3]
+    prompt: >-
+      In a Pointer Network decoding an $n$-city TSP tour with beam width $B$, alignment width $d_a$, and hidden width $H$, suppose $W_1 e_j$ is precomputed once for all $j = 1 \dots n$ before decoding. Count the total multiply-add operations for (a) precomputing $W_1 e_j$, (b) computing $W_2 d_i$ across $n$ steps and $B$ beams, and (c) scoring $v^{\top}\tanh(W_1 e_j + W_2 d_i)$ across all $n$ steps, $B$ beams, and $n$ cities. Which term dominates when $n \gg H$?
+    answer: >-
+      (a) $n d_a H$, (b) $B n d_a H$, (c) $B n^2 d_a$ (for dot with $v$). When $n \gg H$, the quadratic pointer-scoring term $B n^2 d_a$ dominates both $O(n)$ projection terms.
+    solution:
+      - kind: formula
+        text: >-
+          Each matrix-vector product $W_1 e_j$ costs $d_a H$ MACs; each $W_2 d_i$ costs $d_a H$ MACs; each $v^{\top} \tanh(\cdot)$ costs $d_a$ MACs.
+      - kind: substitution
+        text: >-
+          (a) $n \cdot d_a H$; (b) $B \cdot n \cdot d_a H$; (c) $B \cdot n \cdot n \cdot d_a = B n^2 d_a$.
+      - kind: manipulation
+        text: >-
+          Ratio of (c) to (b) is $\frac{B n^2 d_a}{B n d_a H} = \frac{n}{H}$, which exceeds $1$ whenever $n > H$.
+      - kind: result
+        text: >-
+          Precomputation $n d_a H$, decoder projection $B n d_a H$, scoring $B n^2 d_a$ — quadratic scoring dominates for $n \gg H$.
+
+challenge:
+  - id: W-11.1-c1
+    stars: 2
+    objectives: [OBJ-11.1-2, OBJ-11.1-3]
+    prompt: >-
+      **Training Pointer Networks with Reinforcement Learning (Neural Combinatorial Optimization, Bello et al. 2016).** Vinyals et al. (2015) trained Pointer Networks on TSP by *supervised* cross-entropy using optimal tours computed by an expensive exact solver — which becomes impossible for $n = 100$ cities. Show how Bello et al. (2016) replaced supervised labels with policy-gradient RL directly minimising expected tour length $J(\theta) = \mathbb{E}_{\pi \sim P_\theta(\cdot \mid \mathcal{P})}[L(\pi \mid \mathcal{P})]$: (a) write the exact REINFORCE gradient $\nabla_\theta J(\theta)$ with a baseline $b(\mathcal{P})$ using the Pointer Network's autoregressive factorisation $P_\theta(\pi \mid \mathcal{P}) = \prod_{i=1}^n P_\theta(C_i \mid C_{<i}, \mathcal{P})$; (b) verify that subtracting any $\pi$-independent baseline $b(\mathcal{P})$ leaves the gradient unbiased while reducing variance.
+    answer: >-
+      (a) $\nabla_\theta J(\theta) = \mathbb{E}_{\pi \sim P_\theta}\!\left[\big(L(\pi \mid \mathcal{P}) - b(\mathcal{P})\big)\sum_{i=1}^n \nabla_\theta \log P_\theta(C_i \mid C_{<i}, \mathcal{P})\right]$. (b) Because $\sum_\pi \nabla_\theta P_\theta(\pi \mid \mathcal{P}) = \nabla_\theta(1) = 0$, the extra term $-b(\mathcal{P})\mathbb{E}[\nabla_\theta \log P_\theta(\pi)] = 0$ identically!
+    solution:
+      - kind: law
+        text: >-
+          Using the log-derivative trick $\nabla_\theta P_\theta(\pi) = P_\theta(\pi)\nabla_\theta \log P_\theta(\pi)$, $\nabla_\theta J(\theta) = \mathbb{E}_{\pi \sim P_\theta}\!\big[L(\pi \mid \mathcal{P})\,\nabla_\theta \log P_\theta(\pi \mid \mathcal{P})\big]$.
+      - kind: manipulation
+        text: >-
+          Since $\log P_\theta(\pi \mid \mathcal{P}) = \sum_{i=1}^n \log P_\theta(C_i \mid C_{<i}, \mathcal{P})$, subtracting $b(\mathcal{P})$ gives $\nabla_\theta J(\theta) = \mathbb{E}_{\pi}\!\left[\big(L(\pi \mid \mathcal{P}) - b(\mathcal{P})\big)\sum_{i=1}^n \nabla_\theta \log P_\theta(C_i \mid C_{<i}, \mathcal{P})\right]$.
+      - kind: manipulation
+        text: >-
+          Check zero bias: $\mathbb{E}_\pi[b(\mathcal{P})\nabla_\theta \log P_\theta(\pi)] = b(\mathcal{P})\sum_\pi P_\theta(\pi)\frac{\nabla_\theta P_\theta(\pi)}{P_\theta(\pi)} = b(\mathcal{P})\nabla_\theta\big(\sum_\pi P_\theta(\pi)\big) = b(\mathcal{P})\nabla_\theta(1) = 0$.
+      - kind: limit
+        text: >-
+          Limit check: if the baseline critic predicts the exact expected tour length $b(\mathcal{P}) = \mathbb{E}[L(\pi \mid \mathcal{P})]$, tours shorter than average receive negative weight (pushing $\log P_\theta$ *up* under gradient descent) while longer tours get pushed *down*, needing zero optimal TSP ground-truth labels!
+      - kind: result
+        text: >-
+          REINFORCE with a learned baseline trains Pointer Networks directly on tour length $L(\pi)$ without needing exact NP-hard supervision.
+    source:
+      name: Vinyals, Fortunato & Jaitly, Pointer Networks (NeurIPS 2015) & Bello et al. (ICLR 2017)
+      year: 2015
+      problem: Section 3.3, Travelling Salesman Problem & Unsupervised RL Extension
+      url: https://arxiv.org/abs/1506.03134
+      verified: '2026-12-04'
+      adapted: true
+
+  - id: W-11.1-c2
+    stars: 2
+    objectives: [OBJ-11.1-4, OBJ-11.1-5]
+    prompt: >-
+      **Expected convex-hull size and why Pointer Networks extrapolate well on Convex Hull.** For $n$ points sampled uniformly at random inside a unit square $[0, 1]^2$, a classic theorem of Rényi and Sulanke (1963) proves that the expected number of convex-hull vertices grows only logarithmically as $\mathbb{E}[m(n)] \sim \frac{8}{3}\ln n$. (a) Estimate $\mathbb{E}[m(n)]$ for $n = 50$ and $n = 500$. (b) Use this result to explain why Vinyals et al.'s (2015) Pointer Network trained on $n \le 50$ generalised to **$n = 500$** on Convex Hull ($99.9\%$ area) far more easily than it extrapolated $10\times$ in size on Euclidean TSP!
+    answer: >-
+      (a) $\frac{8}{3}\ln 50 \approx 10.4$ vertices at $n = 50$, rising to only $\frac{8}{3}\ln 500 \approx 16.6$ vertices at $n = 500$. (b) The decoder sequence length $m$ barely increases ($10 \to 17$ steps!) on $10\times$ larger convex hulls, whereas on TSP the decoder length grows linearly ($50 \to 500$ steps!), compounding autoregressive errors exponentially!
+    solution:
+      - kind: substitution
+        text: >-
+          At $n = 50$: $\frac{8}{3}\ln(50) \approx 2.667 \times 3.912 \approx 10.4$ hull vertices. At $n = 500$: $\frac{8}{3}\ln(500) \approx 2.667 \times 6.215 \approx 16.6$ hull vertices.
+      - kind: reasoning
+        text: >-
+          Even when $n$ grows $10\times$, the Pointer Network decoder on Convex Hull runs only $\sim 1.6\times$ as many steps ($\sim 17$ vs $\sim 10$), keeping exposure bias and recurrent-state drift tiny.
+      - kind: reasoning
+        text: >-
+          By contrast, on $n$-city TSP the decoder must emit $m = n$ pointers ($500$ steps vs $50$ steps — a $10\times$ jump in autoregressive horizon!), causing rapid exposure-bias compounding and much larger optimality gaps at $n = 500$.
+      - kind: limit
+        text: >-
+          Limit check: if instead all $n$ points are sampled *on the perimeter of a circle*, then $m(n) = n$ linearly just like TSP, removing the logarithmic advantage on Convex Hull!
+      - kind: result
+        text: >-
+          Logarithmic hull growth $O(\ln n)$ keeps decoder horizon short ($10 \to 17$), explaining why Ptr-Net extrapolates $10\times$ in $n$ cleanly on Convex Hull but struggles to extrapolate $10\times$ on $O(n)$-horizon TSP.
+    source:
+      name: Vinyals, Fortunato & Jaitly, Pointer Networks (NeurIPS)
+      year: 2015
+      problem: Section 3.1, Planar Convex Hull Generalisation to n = 500
+      url: https://arxiv.org/abs/1506.03134
+      verified: '2026-12-04'
+      adapted: true
