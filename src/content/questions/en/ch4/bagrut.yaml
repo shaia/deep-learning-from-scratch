@@ -1,0 +1,296 @@
+# Module 04 review problems (25 points each, ≥ 13 open points, last part open with limit check).
+# Ids and structure match src/content/questions/he/ch4/bagrut.yaml.
+lang: en
+chapter: 4
+questions:
+  - id: Q-4-bagrut-1
+    type: bagrut
+    title: >-
+      AlexNet spatial geometry and overlapping max-pooling
+    prompt: >-
+      AlexNet's first stage takes a $227\times 227\times 3$ crop, applies `conv1` ($K = 11$, stride $S = 4$, padding $P = 0$), followed by ReLU and `pool1` (overlapping $3\times 3$ max-pooling with stride $S = 2$, $P = 0$).
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-4.1-1]
+        prompt: >-
+          Compute the spatial height $H_1$ of the feature map leaving `conv1`.
+        answer: 55
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Right: $H_1 = \lfloor (227 + 0 - 11)/4 \rfloor + 1 = 216/4 + 1 = 55$.
+        wrongFeedback: >-
+          Use $H_{\mathrm{out}} = \lfloor (H + 2P - K)/S \rfloor + 1$ with $H = 227, P = 0, K = 11, S = 4$.
+      - label: b
+        type: numeric
+        points: 5
+        objectives: [OBJ-4.1-1]
+        prompt: >-
+          Using your $55\times 55$ output from `conv1`, compute the spatial height $H_2$ after overlapping $3\times 3$ stride-$2$ max-pooling (`pool1`).
+        answer: 27
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Correct: $H_2 = \lfloor (55 - 3)/2 \rfloor + 1 = 26 + 1 = 27$.
+        wrongFeedback: >-
+          Apply $\lfloor (55 - 3)/2 \rfloor + 1$ for $3\times 3$ pooling with stride $2$.
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-4.1-1]
+        prompt: >-
+          Derive the backward pass equation for overlapping max-pooling when a single input cell $(h, w)$ wins multiple windows. Then apply it to a $5\times 5$ input whose unique maximum sits at $(2, 2)$ under $3\times 3$ stride-$2$ pooling with upstream gradients $dY = \begin{pmatrix} 2 & -1 \\ 4 & 3 \end{pmatrix}$, explain the NumPy indexing bug this exposes, and perform a limit check.
+        solution:
+          - kind: law
+            text: >-
+              For each pooled output $Y[u, v] = X[h^*(u,v), w^*(u,v)]$, the local derivative with respect to its winning input cell is $1$ and $0$ for all non-winning cells.
+          - kind: manipulation
+            text: >-
+              By the multivariable chain rule, whenever one input cell $(h, w)$ feeds multiple output windows $\mathcal{W}(h, w)$, its total gradient is the sum of every winning window's upstream gradient: $\frac{\partial L}{\partial X[h, w]} = \sum_{(u,v)\in \mathcal{W}(h,w)} \frac{\partial L}{\partial Y[u, v]}$.
+          - kind: substitution
+            text: >-
+              In a $5\times 5$ grid with $K = 3, S = 2$, cell $(2, 2)$ lies in all four $3\times 3$ windows, so it wins all four outputs. Summing the entries of $dY$ gives $\frac{\partial L}{\partial X[2, 2]} = 2 + (-1) + 4 + 3 = 8$, with all other entries $0$. Naive `dX[idx] += dY` in NumPy overwrites repeated indices instead of accumulating; `np.add.at` is required.
+          - kind: limit
+            text: >-
+              Limit check: when $S = K$ (non-overlapping disjoint tiles as in LeNet-5), every input cell belongs to at most one window ($|\mathcal{W}(h,w)| \le 1$), so the scatter-add collapses to a single assignment and the overwrite bug disappears.
+          - kind: result
+            text: >-
+              $\frac{\partial L}{\partial X[h, w]} = \sum_{(u,v)\in \mathcal{W}(h,w)} dY[u,v]$, giving $\frac{\partial L}{\partial X[2,2]} = 8$.
+        rubric:
+          - text: >-
+              States the multivariable chain rule for shared winners and writes the scatter-add sum over $\mathcal{W}(h, w)$.
+            weight: 2
+          - text: >-
+              Computes $\frac{\partial L}{\partial X[2,2]} = 8$ and identifies why repeated indices break naive array overwrite.
+          - text: >-
+              Includes a valid limit check (non-overlapping $S = K$ case).
+
+  - id: Q-4-bagrut-2
+    type: bagrut
+    title: >-
+      Inverted dropout: expectation, variance, and gradients
+    prompt: >-
+      A hidden layer outputs activations $h \in \R^n$ and applies inverted dropout with drop probability $p \in [0, 1)$, drawing independent $u_j \sim \mathcal{U}[0, 1)$ during training and setting $m_j = \frac{\mathbf{1}[u_j < 1 - p]}{1 - p}$, $\tilde{h} = h \odot m$.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-4.1-2]
+        prompt: >-
+          When $p = 0.2$, what multiplicative scale factor $\frac{1}{1 - p}$ does inverted dropout apply to each surviving unit during training?
+        answer: 1.25
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Correct: $\frac{1}{1 - 0.2} = \frac{1}{0.8} = 1.25$.
+        wrongFeedback: >-
+          Evaluate $\frac{1}{1 - p}$ for $p = 0.2$.
+      - label: b
+        type: mc
+        points: 5
+        objectives: [OBJ-4.1-2]
+        prompt: >-
+          How does inverted dropout differ from the 2012 paper's "classic" dropout at evaluation time?
+        choices:
+          - text: >-
+              Inverted dropout leaves evaluation activations untouched ($\tilde{h} = h$), whereas classic dropout multiplies evaluation activations by $1 - p$.
+            correct: true
+            feedback: >-
+              Exactly: both preserve $\mathbb{E}[\tilde{h}]$, but inverted dropout moves all $p$-dependence into training so inference is pure identity.
+          - text: >-
+              Inverted dropout randomly drops units at evaluation time, whereas classic dropout keeps all units active.
+            feedback: >-
+              Both variants turn off random dropping at evaluation time.
+          - text: >-
+              Inverted dropout multiplies evaluation activations by $\frac{1}{1-p}$ a second time.
+            feedback: >-
+              Scaling at evaluation time would distort the mean; inverted dropout does no scaling at test time.
+          - text: >-
+              Inverted dropout deletes weights permanently so the test network is smaller.
+            feedback: >-
+              No weights are deleted; all units participate at test time.
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-4.1-2]
+        prompt: >-
+          Prove that during training $\mathbb{E}[\tilde{h}_j] = h_j$ and $\mathrm{Var}(\tilde{h}_j) = \frac{p}{1 - p} h_j^2$, derive the backward gradient $\frac{\partial L}{\partial h_j}$ for a fixed mask, and analyze both limits $p \to 0^+$ and $p \to 1^-$.
+        solution:
+          - kind: law
+            text: >-
+              For fixed $h_j$, $\tilde{h}_j$ takes value $\frac{h_j}{1 - p}$ with probability $1 - p$ and $0$ with probability $p$.
+          - kind: manipulation
+            text: >-
+              Mean: $\mathbb{E}[\tilde{h}_j] = (1 - p)\frac{h_j}{1 - p} + p\cdot 0 = h_j$. Second moment: $\mathbb{E}[\tilde{h}_j^2] = (1 - p)\frac{h_j^2}{(1 - p)^2} = \frac{h_j^2}{1 - p}$. Thus $\mathrm{Var}(\tilde{h}_j) = \mathbb{E}[\tilde{h}_j^2] - (\mathbb{E}[\tilde{h}_j])^2 = h_j^2\left(\frac{1}{1 - p} - 1\right) = \frac{p}{1 - p} h_j^2$.
+          - kind: manipulation
+            text: >-
+              Backward pass: for a sampled mask $m_j$, $\tilde{h}_j = m_j h_j$ is linear in $h_j$, so $\frac{\partial \tilde{h}_j}{\partial h_j} = m_j$ and by the chain rule $\frac{\partial L}{\partial h_j} = \frac{\partial L}{\partial \tilde{h}_j} m_j$ (zero if dropped, scaled by $\frac{1}{1-p}$ if kept).
+          - kind: limit
+            text: >-
+              Limit check: as $p \to 0^+$, $\frac{1}{1 - p} \to 1$ and $\mathrm{Var}(\tilde{h}_j) \to 0$ (deterministic identity); as $p \to 1^-$, $\mathrm{Var}(\tilde{h}_j) = \frac{p}{1-p} h_j^2 \to +\infty$ because rare surviving units receive huge multipliers, destabilizing training.
+          - kind: result
+            text: >-
+              $\mathbb{E}[\tilde{h}_j] = h_j$, $\mathrm{Var}(\tilde{h}_j) = \frac{p}{1 - p} h_j^2$, and $\frac{\partial L}{\partial h} = \frac{\partial L}{\partial \tilde{h}} \odot m$.
+        rubric:
+          - text: >-
+              Proves $\mathbb{E}[\tilde{h}_j] = h_j$ and derives $\mathrm{Var}(\tilde{h}_j) = \frac{p}{1-p} h_j^2$ algebraically.
+            weight: 2
+          - text: >-
+              Derives the backward equation $\frac{\partial L}{\partial h} = \frac{\partial L}{\partial \tilde{h}} \odot m$ cleanly from $\tilde{h}_j = m_j h_j$.
+          - text: >-
+              Checks both limits $p \to 0^+$ (identity, zero variance) and $p \to 1^-$ (diverging variance).
+
+  - id: Q-4-bagrut-3
+    type: bagrut
+    title: >-
+      ReLU gradient flow at depth and Local Response Normalization
+    prompt: >-
+      Consider an $L$-layer convolutional backbone comparing saturating $\tanh(z)$ against $\mathrm{ReLU}(z) = \max(0, z)$, followed by AlexNet's Local Response Normalization $b_c = a_c \left(k + \alpha \sum_{j} a_j^2\right)^{-\beta}$ with $k = 2$, $\alpha = 10^{-4}$, $\beta = 0.75$.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-4.1-3]
+        prompt: >-
+          If a $5$-layer $\tanh$ chain sits at pre-activations where $\tanh'(z^{(\ell)}) = 0.2$ in every layer, compute the product $\prod_{\ell=1}^{5} \tanh'(z^{(\ell)})$.
+        answer: 0.00032
+        unit: ''
+        tolerance: 0.02
+        correctFeedback: >-
+          Correct: $0.2^5 = 0.00032$ ($3.2 \times 10^{-4}$), a $3{,}125\times$ attenuation from activations alone.
+        wrongFeedback: >-
+          Compute $0.2^5 = (1/5)^5 = 1/3125 = 0.00032$.
+      - label: b
+        type: mc
+        points: 5
+        objectives: [OBJ-4.1-3]
+        prompt: >-
+          Why did AlexNet initialize biases to $+1$ in `conv2`, `conv4`, `conv5`, and the dense hidden layers?
+        choices:
+          - text: >-
+              To push early pre-activations into the positive region $z > 0$ so ReLU units start active with derivative $1$ rather than stuck at $0$.
+            correct: true
+            feedback: >-
+              Right. If a ReLU unit starts with $z \le 0$ across the dataset, its gradient is $0$ and it cannot recover ("dying ReLU"); positive initial bias keeps early units firing.
+          - text: >-
+              Because ReLU is undefined at $z < 0$ and crashes with `NaN`.
+            feedback: >-
+              $\mathrm{ReLU}(z) = 0$ is well-defined for $z < 0$; the issue is its zero gradient, not `NaN`.
+          - text: >-
+              To make ReLU behave identically to $\tanh$ near the origin.
+            feedback: >-
+              ReLU is piecewise linear with slope $1$ on $z > 0$; positive bias keeps units on the linear active branch, not saturating like $\tanh$.
+          - text: >-
+              Because GPU hardware in 2012 could not store zero biases in memory.
+            feedback: >-
+              AlexNet initialized `conv1` and `conv3` biases to $0$; setting others to $+1$ was specifically a ReLU optimization trick.
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-4.1-3, OBJ-4.1-1]
+        prompt: >-
+          Derive why the ratio of backpropagated activation factors between an $L$-layer active ReLU chain and a $\tanh$ chain at constant pre-activation $z > 0$ grows exponentially with depth $L$. Then compute the LRN output $b_c$ for a single active channel $a_c = 10$ (neighbours zero) with $k = 2, \alpha = 10^{-4}, \beta = 0.75$, and verify the limits $\alpha \to 0^+$ and $L \to \infty$.
+        solution:
+          - kind: law
+            text: >-
+              By the chain rule, activation derivatives multiply across layers: $G_{\mathrm{ReLU}} = \prod_{\ell=1}^L \mathbf{1}[z^{(\ell)} > 0] = 1$ (for active units) and $G_{\tanh} = \prod_{\ell=1}^L (1 - \tanh^2(z^{(\ell)}))$.
+          - kind: manipulation
+            text: >-
+              At constant $z > 0$, let $r = 1 - \tanh^2(z) \in (0, 1)$. Then $G_{\tanh} = r^L$, so the ratio $G_{\mathrm{ReLU}} / G_{\tanh} = r^{-L} = e^{L \ln(1/r)}$ grows exponentially in depth $L$.
+          - kind: substitution
+            text: >-
+              For LRN with $a_c = 10$ and zero neighbours: $k + \alpha a_c^2 = 2 + 10^{-4}(100) = 2.01$, so $b_c = 10 / 2.01^{0.75} \approx 10 / 1.688 \approx 5.924$.
+          - kind: limit
+            text: >-
+              Limit check: as $\alpha \to 0^+$, lateral inhibition vanishes and LRN collapses to constant rescaling $b_c = a_c / k^\beta$ (independent of neighbours); as $L \to \infty$ for any fixed $z \ne 0$, $r^L \to 0$ exponentially while active ReLU remains $1$.
+          - kind: result
+            text: >-
+              $G_{\mathrm{ReLU}} / G_{\tanh} = (1 - \tanh^2 z)^{-L}$ grows exponentially with $L$, and $b_c = 10 / 2.01^{0.75} \approx 5.924$.
+        rubric:
+          - text: >-
+              Derives the exponential ratio $(1 - \tanh^2 z)^{-L}$ from the product of per-layer derivatives.
+            weight: 2
+          - text: >-
+              Substitutes $k=2, \alpha=10^{-4}, \beta=0.75, a_c=10$ correctly to obtain $b_c \approx 5.92$.
+          - text: >-
+              Checks both limits ($\alpha \to 0^+$ for LRN and $L \to \infty$ for gradient attenuation).
+
+  - id: Q-4-bagrut-4
+    type: bagrut
+    title: >-
+      Capacity, memorization, and choosing dropout vs. augmentation
+    prompt: >-
+      AlexNet's final pooled feature map has shape $256 \times 6 \times 6$ feeding dense layers `fc6` ($4{,}096$), `fc7` ($4{,}096$), and `fc8` ($1{,}000$). In our CIFAR-10 and mirror-glyphs experiments, we ablated dropout and random crop + horizontal flip augmentation separately.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-4.1-1]
+        prompt: >-
+          What is the length of the flattened feature vector entering AlexNet's `fc6` layer from the $256 \times 6 \times 6$ pooled tensor?
+        answer: 9216
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Correct: $256 \times 6 \times 6 = 256 \times 36 = 9{,}216$ inputs (which times $4{,}096$ units gives $\approx 37.75\text{M}$ weights in `fc6` alone!).
+        wrongFeedback: >-
+          Multiply channels by spatial height and width: $256 \times 6 \times 6$.
+      - label: b
+        type: mc
+        points: 5
+        objectives: [OBJ-4.1-5]
+        prompt: >-
+          A wide network trained for 120 epochs shows training loss $0.08$ and validation loss $1.04$. What does this pair of numbers diagnose?
+        choices:
+          - text: >-
+              Severe overfitting (memorization): near-zero training loss with high validation loss and a large generalization gap ($0.96$).
+            correct: true
+            feedback: >-
+              Right: low training loss proves ample capacity, while high validation loss proves the network memorized training noise rather than generalizing.
+          - text: >-
+              Underfitting, because validation loss is above $1.0$.
+            feedback: >-
+              Underfitting shows *high* training loss alongside high validation loss. Near-zero training loss ($0.08$) means the model fit the training set almost perfectly.
+          - text: >-
+              Vanishing gradients preventing the weights from moving.
+            feedback: >-
+              If gradients vanished, training loss would stay stuck high instead of falling to $0.08$.
+          - text: >-
+              Optimal generalization, because training loss is close to zero.
+            feedback: >-
+              Generalization is measured on unseen validation data, not training loss alone.
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-4.1-4, OBJ-4.1-5]
+        prompt: >-
+          Explain mathematically and empirically why data augmentation and dropout solve fundamentally different problems, citing the mirror-glyphs ablation ($68\%$ dropout-only vs. $96\%$ crops + flips). Then compute the exact number of distinct $24\times 24$ cropped-and-horizontally-flipped views extractable from a single $32\times 32$ CIFAR-10 image, and check two boundary limits (crop size $C \to 32$ and label-breaking flips).
+        solution:
+          - kind: law
+            text: >-
+              Augmentation injects domain symmetries ($y(T(x)) = y(x)$) by expanding the support of seen training views, whereas dropout restricts hypothesis capacity and co-adaptation within the existing training support.
+          - kind: manipulation
+            text: >-
+              In mirror-glyphs, every training shape faces left and every test shape faces right. Dropout ($68\%$) cannot create unseen right-facing examples from left-facing ones, whereas horizontal flip augmentation explicitly teaches left–right invariance and lifts test accuracy to $96\%$. Conversely, when dense layers hugely outnumber constraints (like AlexNet's $58.6\text{M}$ dense weights), dropout prevents memorizing individual training noise.
+          - kind: formula
+            text: >-
+              For an $H\times H$ image and $C\times C$ crop with optional horizontal mirror, the number of distinct views is $N_{\mathrm{views}} = 2(H - C + 1)^2$.
+          - kind: substitution
+            text: >-
+              With $H = 32$ and $C = 24$: $H - C + 1 = 32 - 24 + 1 = 9$ offsets per axis, giving $N_{\mathrm{views}} = 2 \times 9^2 = 162$ distinct views per CIFAR-10 photo.
+          - kind: limit
+            text: >-
+              Limit check: as $C \to H = 32$, $(32 - 32 + 1)^2 = 1$ so only $2$ views remain (original and mirror, zero shift invariance); and if a transformation breaks the label ($y(T(x)) \ne y(x)$, e.g. flipping digits $6$/$9$ vertically), augmentation feeds contradictory labels and degrades both train and validation accuracy.
+          - kind: result
+            text: >-
+              Augmentation supplies missing domain symmetries while dropout restrains dense co-adaptation; $32\times 32 \to 24\times 24$ crops + flips yield $162$ views per image.
+        rubric:
+          - text: >-
+              Clearly distinguishes augmentation (domain symmetry information) from dropout (capacity restraint) using the mirror-glyphs result.
+            weight: 2
+          - text: >-
+              Derives $2(H - C + 1)^2$ and computes $2 \times 9^2 = 162$ views for $32\times 32 \to 24\times 24$.
+          - text: >-
+              Checks both limits ($C \to H$ reducing to $2$ views, and label-breaking transformations hurting performance).

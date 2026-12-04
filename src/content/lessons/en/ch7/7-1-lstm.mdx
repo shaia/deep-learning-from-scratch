@@ -1,0 +1,496 @@
+---
+lang: en
+id: '7.1'
+chapter: 7
+order: 1
+title: 'LSTM: gated memory cells and the constant error carousel'
+subtitle: 'An additive memory ledger guarded by learned sigmoid gates, a backward highway that never multiplies by W_hh, the gate biases that make it live, and a character model that counts along every line of Shakespeare'
+minutes: 85
+objectives:
+  - id: OBJ-7.1-1
+    text: 'Write all four LSTM gate equations (i_t, f_t, o_t, g_t) and the additive cell update c_t = f_t ⊙ c_{t−1} + i_t ⊙ g_t, h_t = o_t ⊙ tanh(c_t), contrasting additive memory with an RNN’s overwrite.'
+  - id: OBJ-7.1-2
+    text: 'Derive the backward pass through the LSTM cell and show how ∂c_t / ∂c_{t−1} = f_t creates the Constant Error Carousel that preserves gradients across hundreds of steps without multiplying by W_hh.'
+  - id: OBJ-7.1-3
+    text: 'Distinguish the full LSTM BPTT gradient from Hochreiter & Schmidhuber’s 1997 cell-only gradient, explaining why the cell-only path satisfies |∏ f_k| ≤ 1 and can fade but never explode.'
+  - id: OBJ-7.1-4
+    text: 'Explain the role of gate-bias initialisation (positive forget bias b_f > 0, negative input bias b_i < 0) and relate memory half-life to the characteristic timescale 1 + e^(b_f).'
+  - id: OBJ-7.1-5
+    text: 'Compare RNN and LSTM parameter budgets (4× weights per hidden size), long-lag latch performance, and character-level language modelling results at matched parameter counts.'
+prerequisites: ['6.1']
+figures: [fig-7-1a]
+---
+
+import LstmLatch from '~/sims/LstmLatch.astro';
+
+<Spread
+  fig="fig-7-1a"
+  n="7.1a"
+  caption="The Latch task and Constant Error Carousel in real time. Top panel: mean gate activations ($f_t$ solid, $i_t$ dashed, $o_t$ dotted) and scaled cell magnitude $|c_t|$ across a sequence of length $T$. Bottom panel: log-scale gradient magnitude reaching each step back from $t = T - 1$, comparing Full BPTT (solid), 1997 Cell-only (dashed, strictly $\le 1$), and a matched-seed Elman RNN (dotted). Slide lag $T$ and forget bias $b_f$, switch modes, or click Play / +10 updates."
+  figure={LstmLatch}
+  figureProps={{ lag: 50, bf: 3.0, mode: 'full', tasks: ['forget-bias', 'cell-only', 'long-lag'] }}
+>
+
+<Hook title="How can a network remember a whisper across 320 steps of noise?">
+
+Module 06 ended on a mathematical wall. In **1994**, Yoshua Bengio, Patrice Simard, and Paolo Frasconi proved that any plain recurrent network capable of holding information *robustly* against small disturbances is forced to have vanishing gradients from the distant past. Learning long-range dependencies by gradient descent was not failing from bad tuning — it was fighting repeated powers of the recurrent matrix $W_{hh}$.
+
+Sepp Hochreiter had already uncovered the vanishing-gradient problem in his **1991** diploma thesis under Jürgen Schmidhuber at TU Munich. In **1997**, Hochreiter and Schmidhuber published the architectural escape in a 46-page paper in *Neural Computation*: <Term id="lstm">Long Short-Term Memory (LSTM)</Term>. Their reasoning starts from pure arithmetic. If error flowing back through a recurrent unit is multiplied at every step by its self-weight times its activation slope, then for that error to survive step after step, the unit must be *linear* and its self-weight must be $1.0$. They named this self-loop the <Term id="constant-error-carousel">Constant Error Carousel (CEC)</Term>.
+
+A unit that never forgets is also vulnerable to being flooded by every passing input. So they wrapped the linear <Term id="cell-state">cell state</Term> in learned multiplicative **gates**: an <Term id="input-gate">input gate</Term> deciding when to write, an <Term id="output-gate">output gate</Term> deciding when to read, and — added three years later by Felix Gers, Schmidhuber, and Fred Cummins (**2000**) so continual streams could reset themselves — a <Term id="forget-gate">forget gate</Term>.
+
+Think of the contrast as a **ledger versus a rewrite**. An Elman RNN keeps memory by rewriting its entire summary through $W_{hh}$ and $\tanh$ after every single token. An LSTM keeps an additive ledger $c_t$ attended by three clerks: one decides how much of yesterday's ledger to keep ($f_t$), one decides how much of a new entry to add ($i_t$), and one decides how much to read out ($o_t$). Leave $f_t \approx 1$ and $i_t \approx 0$, and an entry made $300$ steps ago sits untouched — and blame travels straight back to it without ever multiplying by $W_{hh}$.
+
+| Year | Milestone | What it added |
+|---|---|---|
+| 1991 | Hochreiter | First analysis of vanishing and exploding gradients through time |
+| 1994 | Bengio, Simard & Frasconi | Proof that robust RNN latching forces vanishing gradients |
+| 1997 | Hochreiter & Schmidhuber | Constant Error Carousel; input & output gates; cell-only gradient |
+| 2000 | Gers, Schmidhuber & Cummins | The forget gate for continual streams; peephole connections |
+| 2005 | Graves & Schmidhuber | Full BPTT through all LSTM gates; bidirectional LSTMs |
+| 2014 | Sutskever, Vinyals & Le | Deep 4-layer LSTM Seq2Seq translation (Module 09) |
+| 2015 | Jozefowicz et al.; Greff et al.; Karpathy et al. | Forget bias $+1$; gate ablations; interpretable line-counting cells |
+| 2018 | Tallec & Ollivier | Gates as time warping; chrono initialisation $b_f = \log U, b_i = -b_f$ |
+
+</Hook>
+
+<Predict
+  id="pred-7-1"
+  prompt="You initialise a 16-cell LSTM with the customary default gate biases (forget bias b_f = 1, input bias b_i = 0) and train it with Adam on the Latch task at lag T = 80 (remember one of four symbols A, B, C, D across 79 distractors). What happens?"
+  choices={[
+    'It reaches 100% accuracy quickly, because every LSTM has a Constant Error Carousel that eliminates vanishing gradients automatically.',
+    'It stalls near chance (25%) just like an Elman RNN: at b_f = 1 the forget gate starts near 0.73, leaking over a quarter of the gradient every step.',
+    'It diverges immediately from exploding gradients, because multiplying 80 forget gates grows exponentially.',
+    'It fails only because 16 LSTM cells lack the forward capacity to store a 2-bit symbol across 80 steps.',
+  ]}
+  answer={1}
+>
+
+Test your prediction right now in figure 7.1a: compare an open forget bias ($b_f = +3$ or $+4$) against the textbook default ($b_f = 1$) and against the Elman RNN, then watch how far back the gradient actually reaches.
+
+</Predict>
+
+<Explore title="Watch the carousel carry error across 100+ steps — and watch it fail when closed">
+
+<Step fig="fig-7-1a" set={{ lag: 50, bf: 3.0, mode: 'full' }} id="latch-open">
+
+Start with the **Latch task** at lag $T = 50$ and forget bias $b_f = +3.0$ (characteristic timescale $\tau = 1 + e^{3} \approx 21.1$ steps). One of four signals (`A, B, C, D`) arrives at $t = 0$, followed by $49$ random distractors (`w, x, y, z`); only at $t = 49$ does the network face a loss. Look at the bottom log-scale panel: the solid LSTM gradient curve glides cleanly back to $t = 0$, while the dotted RNN curve plummets by orders of magnitude. Press **+10 updates** or **Play** to watch Latch accuracy climb.
+
+</Step>
+
+<Step fig="fig-7-1a" set={{ lag: 50, bf: 3.0, mode: 'compare-rnn' }} id="latch-rnn">
+
+Switch to **Compare RNN** at the exact same lag $T = 50$. Notice the dotted RNN gradient curve at $t = 0$: it drops orders of magnitude below the LSTM's carousel. Even though the RNN's forward pass has plenty of weights to represent a 2-bit symbol, no usable gradient reaches $t = 0$ to teach it what to latch.
+
+</Step>
+
+<Step fig="fig-7-1a" set={{ lag: 80, bf: 1.0, mode: 'full' }} id="latch-forget1">
+
+Now push the lag to $T = 80$ and lower the forget bias to the textbook default $b_f = +1.0$. Look at the readout: $\tau = 1 + e^1 \approx 3.7$ steps, and the forget-gate trace in the top panel sits near $\sigma(1) \approx 0.73$. Because $0.73^{79} \approx 2 \times 10^{-11}$, the LSTM's gradient curve now collapses almost as fast as the RNN's! An LSTM does **not** automatically defeat vanishing gradients if its forget gate starts leaking.
+
+</Step>
+
+<Step fig="fig-7-1a" set={{ lag: 80, bf: 4.0, mode: 'cell-only' }} id="latch-cell-only">
+
+Raise $b_f$ to $+4.0$ ($\tau \approx 55.6$ steps) and switch to **Cell-only (1997)** mode. The dashed blue curve shows Hochreiter and Schmidhuber's truncated gradient, which flows *only* along the cell carousel and cuts the recurrent $W_h^{\top}$ path completely. Notice it stays high all the way back to $t = 0$ — and never crosses the dashed horizontal line at $1$!
+
+</Step>
+
+<Lab topic="07-lstm" cFile="lstm.c" pyFile="lstm.py" />
+
+</Explore>
+
+<Explain title="Four gates, the Constant Error Carousel, and the two backward paths" id="lstm-equations">
+
+<Step fig="fig-7-1a" set={{ lag: 50, bf: 3.0, mode: 'full' }}>
+
+### The cell and its four gates
+
+Using row-vector notation (rows = batch samples, superscript $\langle t \rangle$ for time step $t$), an LSTM computes all four pre-activations in a single combined matrix product, packed side by side in the order $[i \mid f \mid g \mid o]$:
+
+<Formula tex="z^{\langle t\rangle} = x^{\langle t\rangle} W_x + h^{\langle t-1\rangle} W_h + b, \qquad i_t = \sigma(z_i),\;\; f_t = \sigma(z_f),\;\; g_t = \tanh(z_g),\;\; o_t = \sigma(z_o)" label="LSTM gate pre-activations and activations" />
+
+Here $W_x \in \R^{D \times 4H}$, $W_h \in \R^{H \times 4H}$, and $b \in \R^{4H}$. The three gates $i_t, f_t, o_t$ pass through the logistic sigmoid $\sigma(z) = (1 + e^{-z})^{-1} \in (0, 1)$, while the **candidate write** $g_t = \tanh(z_g) \in (-1, 1)$ proposes new content to add. The <Term id="cell-state">cell state</Term> $c_t \in \R^H$ is updated *additively*, and the hidden state $h_t \in \R^H$ is the output-gated, $\tanh$-squashed readout:
+
+<Formula tex="c_t = f_t \odot c_{t-1} + i_t \odot g_t, \qquad h_t = o_t \odot \tanh(c_t)" label="Additive cell update and gated hidden readout" />
+
+Compare the two state vectors carefully. **$c_t$ is the long-term memory ledger**: it is never multiplied by $W_h$ and never passed through $\tanh$ inside its own recurrence. Set $f_t = 1$ and $i_t = 0$, and $c_t = c_{t-1}$ identically, whatever noise arrives in $x_t$. **$h_t$ is the exposed readout**: it applies $\tanh(c_t)$ and masks it with $o_t$ before handing it to the next step's gates and the output classifier.
+
+</Step>
+
+<Step fig="fig-7-1a" set={{ lag: 80, bf: 4.0, mode: 'full' }} id="carousel">
+
+### Backpropagation through the cell: the Constant Error Carousel
+
+Walking backwards from $t = T - 1$ down to $0$, each step receives **two** gradients from the future — one through $h_t$ (read by step $t+1$'s gates) and one directly along the cell $c_t$:
+
+$$
+\frac{\partial L}{\partial h_t} = dH_t + \frac{\partial L}{\partial z^{\langle t+1\rangle}} W_h^{\top}
+$$
+
+<Formula tex="\frac{\partial L}{\partial c_t} = \frac{\partial L}{\partial c_{t+1}} \odot f_{t+1} + \frac{\partial L}{\partial h_t} \odot o_t \odot \big(1 - \tanh^2(c_t)\big), \qquad \frac{\partial c_t}{\partial c_{t-1}} = f_t" label="LSTM cell backward equation and Constant Error Carousel" />
+
+Applying the product and chain rules at step $t$ gives the four pre-activation gradients (writing $dc_t = \partial L / \partial c_t$ and $dh_t = \partial L / \partial h_t$):
+
+$$
+dz_i = dc_t \odot g_t \odot i_t(1 - i_t), \qquad dz_f = dc_t \odot c_{t-1} \odot f_t(1 - f_t)
+$$
+
+$$
+dz_g = dc_t \odot i_t \odot (1 - g_t^2), \qquad dz_o = dh_t \odot \tanh(c_t) \odot o_t(1 - o_t)
+$$
+
+The shared parameter gradients simply sum across all time steps: $dW_x = \sum_t (x^{\langle t\rangle})^{\top} dz^{\langle t\rangle}$, $dW_h = \sum_t (h^{\langle t-1\rangle})^{\top} dz^{\langle t\rangle}$, and $db = \sum_t dz^{\langle t\rangle}$.
+
+Now look at the direct cell term $\partial c_t / \partial c_{t-1} = f_t$. Unrolling $k$ steps back along the cell ledger gives the <Term id="constant-error-carousel">Constant Error Carousel</Term> contribution:
+
+$$
+\frac{\partial L}{\partial c_{t-k}} \supset \frac{\partial L}{\partial c_t} \odot \prod_{j=0}^{k-1} f_{t-j}
+$$
+
+In Module 06's Elman RNN, walking $k$ steps back multiplied the error by a $k$-th power of $W_{hh}^{\top}$ and $\operatorname{diag}(1 - h_t^2)$, forcing exponential decay or explosion governed by $\rho(W_{hh})$. Along the LSTM cell, there is **no weight matrix power and no $\tanh$ derivative** — only an elementwise product of learned forget gates $f_{t-j} \in (0, 1)$.
+
+<Note kind="warn">
+
+The carousel does *not* make vanishing gradients strictly impossible. If $f_k \approx 0.5$ ($b_f = 0$) or $f_k \approx 0.73$ ($b_f = 1$), the product $\prod f_k$ still decays exponentially ($0.73^{79} \approx 2 \times 10^{-11}$). Likewise, truncating BPTT at window length $K$ cuts off gradients beyond $K$ steps completely — regardless of how open $f_t$ is.
+
+</Note>
+
+</Step>
+
+<Step fig="fig-7-1a" set={{ lag: 80, bf: 4.0, mode: 'cell-only' }} id="cell-only-1997">
+
+### Hochreiter & Schmidhuber's 1997 cell-only gradient
+
+Modern frameworks (following Graves & Schmidhuber, 2005) compute the **full** BPTT gradient above, including the recurrent gate term $dz^{\langle t+1\rangle} W_h^{\top}$. Hochreiter and Schmidhuber's original 1997 algorithm did something bolder: it **truncated** error wherever it tried to leave a cell through the gates, setting $dh_{\mathrm{next}} = 0$ at every step (`cell_only=True`). Error travelled back through time *exclusively* along the cell carousel!
+
+Why does this matter? Because every forget gate is a sigmoid $f_k \in (0, 1)$, the <Term id="cell-only-gradient">cell-only gradient</Term> factor across any lag $k$ satisfies
+
+$$
+0 < \prod_{j=0}^{k-1} f_{t-j} \le 1
+$$
+
+**Along the cell-only path, the gradient can fade, but it can never explode.** Every gradient spike in full LSTM BPTT enters through the indirect hidden-state path $dz^{\langle t+1\rangle} W_h^{\top}$ — the exact same matrix-product cliff from Module 06! Moreover, `cell_only=True` is not a vague heuristic: it is the *exact* analytic gradient of a forward graph in which the gates read a **frozen (detached) copy** of $h^{\langle t-1\rangle}$, allowing central finite differences to verify it to $10^{-8}$.
+
+Across $8$ random seeds on the $T = 80$ Latch task ($300$ Adam updates, global clip $= 1.0$):
+
+| Backward mode | Solved | Mean update | Accuracy at $4T$ | Clipped updates (per seed) | Largest $\lVert g \rVert$ |
+|---|---:|---:|---:|---|---:|
+| Full BPTT | 8 / 8 | 119 | 0.97 | 27, 12, 11, 16, 12, 13, 11, 11 | 46.3 |
+| Cell-only (1997) | 8 / 8 | 119 | **1.00** | 7, 0, 0, 2, 0, 0, 0, 0 | **1.5** |
+
+Both learn equally fast, yet cutting $dz^{\langle t+1\rangle} W_h^{\top}$ drops the peak gradient norm from $46.3$ down to $1.5$ and eliminates almost every gradient clip.
+
+</Step>
+
+<Step fig="fig-7-1a" set={{ lag: 120, bf: 4.0, mode: 'full' }} id="gate-biases">
+
+### Gate-bias initialisation and the memory timescale
+
+At initialisation, Xavier weights have zero mean, so each gate sits near the sigmoid of its bias: $f_t \approx \sigma(b_f)$ and $i_t \approx \sigma(b_i)$. Remember that $f_t$ is a **retention multiplier** ($f_t = 1$ keeps $100\%$, $f_t = 0$ erases $100\%$). Setting $b_f = 0$ does *not* mean "zero forgetting" — it sets $f_t \approx \sigma(0) = 0.5$, discarding half the cell every step!
+
+How many steps does an initial cell memory survive before decaying by $1/e$? Each step discards fraction $1 - \sigma(b_f) = \frac{1}{1 + e^{b_f}}$, defining the characteristic <Term id="gate-bias">gate-bias</Term> memory timescale:
+
+<Formula tex="\tau(b_f) = \frac{1}{1 - \sigma(b_f)} = 1 + e^{b_f}" label="Characteristic initial memory timescale" />
+
+Check the numbers: $\tau(0) = 2$ steps, $\tau(1) \approx 3.7$ steps (the customary Keras/Jozefowicz default), $\tau(3) \approx 21.1$ steps, and $\tau(5) \approx 149.4$ steps. On the Latch task, a network solves lags up to a few times $\tau(b_f)$, and fails beyond it.
+
+Yet opening $b_f > 0$ alone is **not enough** at long lags like $T = 320$. If the input bias stays at $b_i = 0$ ($i_t \approx 0.5$), hundreds of random distractors add into the open cell — what Hochreiter and Schmidhuber (§4.8) called **internal state drift**. At $b_f = 5, b_i = 0$, mean $|c_t|$ balloons from $0.15$ at step $1$ to $5.8$ at step $80$ and $14.8$ at step $320$, saturating $\tanh(c_t)$ until its slope $1 - \tanh^2(c_t)$ collapses to $0.11$ and buries the readout gradient. Biasing the input gate negative ($b_i = -5$, $\sigma(-5) \approx 0.0067$) holds mean $|c_t| \approx 0.10$ and $1 - \tanh^2(c_t) \approx 0.98$, solving $T = 320$ on every seed.
+
+| $b_f = b,\; b_i = -b$ | $\tau(b_f) = 1 + e^{b_f}$ | $T = 20$ | $T = 80$ | $T = 320$ |
+|---|---:|---:|---:|---:|
+| $b = 0$ | 2.0 | 0.21, 0.27 | 0.30, 0.27 | 0.24, 0.24 |
+| $b = 1$ | 3.7 | **1.00, 1.00** | 0.29, 0.27 | 0.28, 0.24 |
+| $b = 2$ | 8.4 | **1.00, 1.00** | 0.25, 0.25 | 0.27, 0.24 |
+| $b = 3$ | 21.1 | **1.00, 1.00** | **1.00, 1.00** | 0.24, 0.24 |
+| $b = 5$ | 149.4 | **1.00, 1.00** | **1.00, 1.00** | **1.00, 1.00** |
+
+</Step>
+
+<h3 id="parameter-budget">Parameter budgets: why an LSTM costs 4× per hidden unit</h3>
+
+Because an LSTM packs **four** affine blocks ($i, f, g, o$) instead of an Elman RNN's one, a single recurrent layer with input dimension $D$ and hidden width $H$ contains:
+
+<Formula tex="P_{\mathrm{LSTM}} = 4H(D + H + 1) = 4\,P_{\mathrm{RNN}}" label="LSTM vs Elman RNN recurrent parameter count" />
+
+Swapping a $256$-unit RNN for a $256$-cell LSTM is **not** a fair comparison — it quadruples the recurrent weights (on Tiny Shakespeare with vocabulary $V = 65$, a $256$-unit RNN + linear head has $99\,137$ parameters, whereas a $256$-cell LSTM has $346\,433$). Matching the $99\,\text{k}$ budget requires shrinking the LSTM to **$H = 122$ cells** ($99\,739$ parameters).
+
+### From scratch in C and Python — bit-for-bit verified
+
+The C11 implementation (`lib/c/nanograd/lstm.c`) and the NumPy layer (`nanograd.LSTM`) share the exact same two-gradient loop, and `cell_only` flips a single branch:
+
+```c
+/* lib/c/nanograd/lstm.c */
+for (int i = 0; i < m; i++)
+    for (int j = 0; j < n_h; j++) {
+        double dh = dh_out[i * n_h + j];
+        if (flows && !cell_only)
+            for (int o = 0; o < n4; o++)
+                dh += dz_next[i * n4 + o] * Wh[j * n4 + o];   /* indirect h-path */
+        const double tc = tanh(c[i * n_h + j]);
+        double d = dh * go * (1.0 - tc * tc);                 /* via h<t> */
+        if (flows)
+            d += dc_next[i * n_h + j] * g_next[i * n4 + n_h + j]; /* carousel */
+        dc[i * n_h + j] = d;
+        dz[i * n4 + j]           = d * gg * (gi * (1.0 - gi));
+        dz[i * n4 + n_h + j]     = d * cpv * (gf * (1.0 - gf));
+        dz[i * n4 + 2 * n_h + j] = d * gi * (1.0 - gg * gg);
+        dz[i * n4 + 3 * n_h + j] = dh * tc * (go * (1.0 - go));
+    }
+```
+
+```python
+# nanograd.LSTM backward loop
+for t in range(T - 1, -1, -1):
+    dh = dH[t] + dh_next
+    dc = dc_next + dh * o * (1.0 - TC[t] ** 2)
+    dZ[t] = [dc * g * i * (1 - i), dc * c_prev * f * (1 - f),
+             dc * i * (1 - g * g), dh * TC[t] * o * (1 - o)]
+    dc_next = dc * f
+    dh_next = 0 if cell_only else dZ[t] @ Wh.T
+```
+
+Across all four twins on the Latch benchmark at $T = 80$ ($H = 16$, $300$ Adam updates), C and Python agree **to every printed digit** (and match `torch.nn.LSTM` to $3 \times 10^{-14}$):
+
+| Twin | Architecture | Gate biases ($b_i, b_f$) | Gradient | Acc ($T = 80$) | Acc ($T = 320$) | Clips |
+|---|---|---|---|---:|---:|---:|
+| `rnn` | Elman RNN | — | full | 0.25 | 0.25 | 4 |
+| `forget1` | LSTM | $0, +1$ (default) | full | 0.27 | 0.20 | 0 |
+| `lstm` | LSTM (same weights) | $-5, +5$ | full | **1.00** | 0.77 | 45 |
+| `carousel` | LSTM (same weights) | $-5, +5$ | **cell only** | **1.00** | **1.00** | 2 |
+
+### Toy → real: Tiny Shakespeare at matched parameter budget
+
+At the matched ~99k parameter budget ($H = 256$ RNN vs $H = 122$ LSTM, $64$-character truncated BPTT windows, each tuned across five learning rates), the LSTM reaches **1.620 nats/char** ($2.34$ bits) versus the RNN's **1.644 nats/char**. More tellingly, evaluating next-character validation loss after reading $L$ characters of cold context exposes *where* that gain lives:
+
+| Context length $L$ | 4 | 8 | 16 | 32 | 64 | 128 | 512 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| RNN ($H = 256$) | 2.235 | 1.720 | **1.631** | 1.631 | 1.631 | 1.631 | 1.631 |
+| LSTM ($H = 122$) | 2.697 | 1.825 | 1.656 | 1.618 | **1.603** | 1.604 | 1.604 |
+
+The RNN stops using context past $L = 16$ characters. The LSTM keeps improving all the way to **$L = 64$** — the exact length of its truncated BPTT training window — and then flattens out because no training gradient ever travelled past $64$ steps. Inside the trained LSTM, individual cells even specialise into interpretable counters (as Karpathy, Johnson & Fei-Fei observed in 2015): cell #11 tracks character position within a line of verse with single-unit correlation $+0.79$ (all $122$ cells give $R^2 = 0.81$ vs $0.36$ for the RNN), holding $f_t \approx 0.93$ inside a line and dipping to $0.75$ at newlines to reset its sawtooth.
+
+<Video src="media/07-lstm.mp4" caption="Manim animation of Module 07: the RNN gradient fading to millionths, the LSTM cell assembled gate by gate, four memories held flat for 200 steps, forget-bias curves, full vs cell-only gradient norms, and Shakespeare's line-counting cell." />
+
+</Explain>
+
+</Spread>
+
+<Page>
+
+<Example id="ex-7-1-1" title="Tracing one forward step of a scalar LSTM cell">
+
+A single-unit ($H = 1$) LSTM currently holds $c_{t-1} = 1.5$. At step $t$, its combined pre-activations are $z_i = 0$, $z_f = 2$, $z_g = -1$, and $z_o = 1$.
+
+(a) Compute the four gate/candidate activations $(i_t, f_t, g_t, o_t)$ to three decimal places.
+
+(b) Compute the updated cell state $c_t$ and hidden state $h_t$, and explain what happens to $c_t$ if $z_f \to +\infty$ and $z_i \to -\infty$.
+
+<Solution>
+
+(a) Apply $\sigma(z) = (1 + e^{-z})^{-1}$ to $i, f, o$ and $\tanh$ to $g$:
+
+$$
+i_t = \sigma(0) = 0.500, \qquad f_t = \sigma(2) \approx 0.881, \qquad g_t = \tanh(-1) \approx -0.762, \qquad o_t = \sigma(1) \approx 0.731
+$$
+
+(b) Update the cell ledger additively, then apply the output-gated $\tanh$ readout:
+
+$$
+c_t = f_t c_{t-1} + i_t g_t = 0.881(1.5) + 0.500(-0.762) \approx 1.321 - 0.381 = 0.940
+$$
+
+$$
+h_t = o_t \tanh(c_t) \approx 0.731 \times \tanh(0.940) \approx 0.731 \times 0.735 \approx 0.537
+$$
+
+Notice that $c_t$ stays near $1$ while $h_t$ is squashed and scaled down to $0.537$.
+
+**Limit check:** As $z_f \to +\infty$ ($f_t \to 1$) and $z_i \to -\infty$ ($i_t \to 0$), we get $c_t = 1 \cdot c_{t-1} + 0 \cdot g_t = c_{t-1} = 1.5$ identically — pure memory retention with zero rewrite. Conversely, as $z_f \to -\infty$ ($f_t \to 0$), the old memory $c_{t-1}$ is erased completely.
+
+</Solution>
+
+</Example>
+
+<Example id="ex-7-1-2" title="Backpropagating one step through an LSTM cell by hand">
+
+At step $t$ of a scalar ($H = 1$) LSTM, the cached values are $c_{t-1} = 2.0$, $i_t = 0.5$, $f_t = 0.8$, $g_t = 0.6$, $o_t = 0.5$, and $\tanh(c_t) = 0.95$. The upstream gradients arriving from step $t$ and step $t+1$ are $dh_t = 1.0$ and $dc_{\mathrm{next}} = 2.0$ (where $dc_{\mathrm{next}}$ already includes multiplication by $f_{t+1}$). Compute $dc_t$, the four pre-activation gradients $(dz_i, dz_f, dz_g, dz_o)$, and the cell gradient passed to step $t-1$.
+
+<Solution>
+
+First combine the incoming carousel gradient with the gradient entering from $h_t = o_t \tanh(c_t)$:
+
+$$
+dc_t = dc_{\mathrm{next}} + dh_t \cdot o_t \cdot (1 - \tanh^2 c_t) = 2.0 + 1.0(0.5)(1 - 0.95^2) = 2.0 + 0.5(0.0975) = 2.04875
+$$
+
+Now apply the four gate derivative formulas:
+
+$$
+dz_i = dc_t \cdot g_t \cdot i_t(1 - i_t) = 2.04875(0.6)(0.25) \approx 0.3073
+$$
+
+$$
+dz_f = dc_t \cdot c_{t-1} \cdot f_t(1 - f_t) = 2.04875(2.0)(0.16) \approx 0.6556
+$$
+
+$$
+dz_g = dc_t \cdot i_t \cdot (1 - g_t^2) = 2.04875(0.5)(0.64) \approx 0.6556
+$$
+
+$$
+dz_o = dh_t \cdot \tanh(c_t) \cdot o_t(1 - o_t) = 1.0(0.95)(0.25) = 0.2375
+$$
+
+Finally, propagate the cell gradient one step back along the carousel:
+
+$$
+\frac{\partial L}{\partial c_{t-1}} \supset dc_t \cdot f_t = 2.04875 \times 0.8 = 1.639
+$$
+
+**Limit check:** When $c_t$ saturates ($|c_t| \to \infty$, so $\tanh^2 c_t \to 1$), the readout term $dh_t \cdot o_t (1 - \tanh^2 c_t) \to 0$, cutting off new error from $h_t$, yet $dc_{\mathrm{next}}$ still passes through $dc_t$ and back to $c_{t-1}$ scaled by $f_t$.
+
+</Solution>
+
+</Example>
+
+<Example id="ex-7-1-3" title="How forget-gate bias governs gradient reach across 80 steps">
+
+Consider an LSTM cell at initialisation where the weights have zero mean, so $f_t \approx \sigma(b_f)$ at every step across a sequence of length $T = 80$ ($79$ transitions from $t = 0$ to $t = 79$).
+
+(a) Compute the characteristic timescale $\tau(b_f) = 1 + e^{b_f}$ and the carousel gradient survival factor $\sigma(b_f)^{79}$ for $b_f = 0$, $b_f = 1$, and $b_f = 5$.
+
+(b) What minimum forget bias $b_f$ keeps at least $50\%$ of the cell gradient alive across $79$ steps?
+
+<Solution>
+
+(a) Evaluate $\sigma(b_f) = (1 + e^{-b_f})^{-1}$, $\tau = 1 + e^{b_f}$, and $\sigma(b_f)^{79}$:
+
+- $b_f = 0$: $\sigma(0) = 0.5$, $\tau = 1 + 1 = 2.0$ steps, and $0.5^{79} \approx 1.65 \times 10^{-24}$.
+- $b_f = 1$: $\sigma(1) \approx 0.7311$, $\tau = 1 + e \approx 3.72$ steps, and $0.7311^{79} \approx 1.9 \times 10^{-11}$.
+- $b_f = 5$: $\sigma(5) \approx 0.99331$, $\tau = 1 + e^5 \approx 149.4$ steps, and $0.99331^{79} \approx 0.588$.
+
+This matches the Latch experiment cleanly: at $b_f = 1$ the gradient reaching $t = 0$ is eleven orders of magnitude down, whereas at $b_f = 5$ nearly $59\%$ survives intact.
+
+(b) Require $\sigma(b_f)^{79} \ge 0.5$, so $\sigma(b_f) \ge 0.5^{1/79} = e^{-(\ln 2)/79} \approx 0.99126$. Inverting the sigmoid:
+
+$$
+b_f \ge \ln\!\left(\frac{\sigma}{1 - \sigma}\right) \approx \ln\!\left(\frac{0.99126}{0.00874}\right) \approx \ln(113.4) \approx 4.73
+$$
+
+**Limit check:** As $b_f \to +\infty$, $\sigma(b_f) \to 1$, $\tau(b_f) \to +\infty$, and $\sigma(b_f)^{79} \to 1$ (recovering the 1997 forget-free cell); as $b_f \to -\infty$, $\tau \to 1$ step and $\sigma(b_f)^{79} \to 0$ immediately.
+
+</Solution>
+
+</Example>
+
+<Example id="ex-7-1-4" title="Bounding the 1997 cell-only gradient against explosion">
+
+Prove that in Hochreiter and Schmidhuber's 1997 cell-only backward pass (`cell_only=True`), for any sequence length $T$ and any finite weights $(W_x, W_h, b)$, the cell-to-cell Jacobian from step $T - 1$ to step $0$ satisfies $\lVert \partial c_{T-1} / \partial c_0 \rVert_{\infty} \le 1$, and explain why removing the truncation can re-introduce gradient spikes.
+
+<Solution>
+
+In cell-only mode, setting $dh_{\mathrm{next}} = 0$ blocks gradients from flowing out of the gates at step $t + 1$ back into $h_t$. Consequently, the only dependency of $c_t$ on $c_{t-1}$ that carries backward error is the direct elementwise term $f_t \odot c_{t-1}$, whose Jacobian is diagonal:
+
+$$
+\left.\frac{\partial c_t}{\partial c_{t-1}}\right|_{\mathrm{cell\text{-}only}} = \operatorname{diag}(f_t)
+$$
+
+By the chain rule over all $T - 1$ transitions, the product of diagonal matrices is diagonal:
+
+$$
+\left.\frac{\partial c_{T-1}}{\partial c_0}\right|_{\mathrm{cell\text{-}only}} = \operatorname{diag}\!\left(\prod_{t=1}^{T-1} f_t\right)
+$$
+
+Because every forget gate is a logistic sigmoid, $0 < f_{t,j} < 1$ for every unit $j$ and step $t$. Multiplying numbers strictly in $(0, 1)$ stays strictly in $(0, 1)$, so every diagonal entry satisfies
+
+$$
+0 < \prod_{t=1}^{T-1} f_{t,j} < 1 \quad\Longrightarrow\quad \left\lVert \frac{\partial c_{T-1}}{\partial c_0} \right\rVert_{\infty} < 1
+$$
+
+In full BPTT, however, $dh_t$ also receives $dz^{\langle t+1\rangle} W_h^{\top}$, coupling all hidden units across time via repeated multiplication by $W_h^{\top}$. Whenever the effective recurrent Jacobian along the $h$-path has spectral radius $> 1$, full BPTT can amplify error exponentially into spikes (up to $\lVert g \rVert = 46.3$ in our Latch runs).
+
+**Limit check:** For $T = 1$ (zero transitions), the empty product equals $1$ identically; as $T \to \infty$ with $f_{t,j} \le 1 - \epsilon$, the bound shrinks exponentially to $0$, proving the cell-only gradient can vanish but can never exceed $1$.
+
+</Solution>
+
+</Example>
+
+<Example id="ex-7-1-5" title="Matching an RNN and LSTM on Tiny Shakespeare's parameter budget">
+
+On Tiny Shakespeare (character vocabulary $V = 65$, one-hot input dimension $D = 65$), a single-layer Elman RNN with $H_{\mathrm{RNN}} = 256$ plus a linear output head ($H \times V + V$) is compared against a single-layer LSTM with the same linear output head.
+
+(a) Verify the RNN's total parameter count.
+
+(b) Solve for the integer hidden size $H_{\mathrm{LSTM}}$ whose total parameter count comes closest to the RNN's budget, and compute the exact count.
+
+<Solution>
+
+(a) Sum the recurrent layer $H(D + H + 1)$ and the linear readout head $H V + V$ with $D = V = 65$ and $H = 256$:
+
+$$
+P_{\mathrm{RNN,total}} = 256(65 + 256 + 1) + 256(65) + 65 = 256(322) + 16\,640 + 65 = 82\,432 + 16\,705 = 99\,137
+$$
+
+(b) For an LSTM of width $H$ with the same readout head:
+
+$$
+P_{\mathrm{LSTM,total}}(H) = 4H(65 + H + 1) + 65H + 65 = 4H^2 + 329H + 65
+$$
+
+Set $4H^2 + 329H + 65 = 99\,137 \Rightarrow 4H^2 + 329H - 99\,072 = 0$. Using the quadratic formula:
+
+$$
+H = \frac{-329 + \sqrt{329^2 + 16(99\,072)}}{8} = \frac{-329 + \sqrt{1\,693\,393}}{8} \approx \frac{-329 + 1301.30}{8} \approx 121.54
+$$
+
+Checking the two neighbouring integers: $H = 121$ gives $98\,436$, while $H = 122$ gives $4(122^2) + 329(122) + 65 = 59\,536 + 40\,138 + 65 = 99\,739$ (matching the chapter's $H = 122$ character LSTM).
+
+**Limit check:** When $H \gg D, V$, the quadratic term dominates ($4H_{\mathrm{LSTM}}^2 \approx H_{\mathrm{RNN}}^2$), so matching budgets halves the hidden width: $H_{\mathrm{LSTM}} \approx H_{\mathrm{RNN}} / 2 = 128$. Including the linear $D, V$ terms pulls $H_{\mathrm{LSTM}}$ slightly lower to $122$.
+
+</Solution>
+
+</Example>
+
+<Example id="ex-7-1-6" title="Quantifying internal state drift at T = 320">
+
+An open-carousel LSTM ($b_f = 5$, so $f \approx \sigma(5) \approx 0.9933$) receives $T = 320$ independent zero-mean distractor candidates $g_t$ with variance $\operatorname{Var}(g_t) \approx 0.25$. Compare the root-mean-square cell magnitude $\sqrt{\operatorname{Var}(c_{320})}$ when the input gate bias is left at $b_i = 0$ ($i \approx 0.5$) versus biased shut at $b_i = -5$ ($i \approx 0.0067$).
+
+<Solution>
+
+With constant gates $f$ and $i$ and independent zero-mean writes $g_t$, $c_T = \sum_{k=0}^{T-1} f^k (i g_{T-1-k})$, so the variance sums geometrically:
+
+$$
+\operatorname{Var}(c_T) = i^2 \operatorname{Var}(g) \sum_{k=0}^{T-1} f^{2k} = i^2 \operatorname{Var}(g)\,\frac{1 - f^{2T}}{1 - f^2}
+$$
+
+Evaluate the geometric factor at $f = 0.9933$ and $T = 320$: $f^2 \approx 0.98665$, $f^{640} \approx 0.0136$, so
+
+$$
+\frac{1 - f^{640}}{1 - f^2} \approx \frac{0.9864}{0.01335} \approx 73.9
+$$
+
+Now compare the two input biases (with $\operatorname{Var}(g) = 0.25$):
+
+- At $b_i = 0$ ($i = 0.5$): $\operatorname{Var}(c_{320}) \approx 0.25 \times 0.25 \times 73.9 \approx 4.62$, giving $\operatorname{RMS}(c_{320}) \approx 2.15$ — already pushing $\tanh(c)$ well into saturation ($\operatorname{sech}^2(2.15) \approx 0.05$), and even larger if distractor writes have non-zero mean drift!
+- At $b_i = -5$ ($i \approx 0.0067$): $\operatorname{Var}(c_{320}) \approx (0.0067)^2 (0.25)(73.9) \approx 8.3 \times 10^{-4}$, giving $\operatorname{RMS}(c_{320}) \approx 0.029$, keeping $\tanh(c_{320})$ squarely in its linear regime ($1 - \tanh^2 c \approx 0.999$).
+
+**Limit check:** As $b_i \to -\infty$, $i \to 0$ and $\operatorname{RMS}(c_T) \to 0$ (zero drift, though the signal at $t = 0$ must then be amplified carefully); as $f \to 1^-$ with $i > 0$, the geometric factor grows linearly as $T$, so random-walk drift grows as $i\sqrt{T}$ without bound — which is also why Gers, Schmidhuber, and Cummins added the forget gate for infinite streams.
+
+</Solution>
+
+</Example>
+
+<Check ids={['Q-7.1-cell-vs-h', 'Q-7.1-cell-update-num', 'Q-7.1-cec-factor', 'Q-7.1-cell-only-bound', 'Q-7.1-timescale-num', 'Q-7.1-param-ratio']} />
+
+<Summary title="What we built — and what comes next">
+
+<Revisit id="pred-7-1" />
+
+An Elman RNN's memory is a state it must rebuild from scratch at every step; an LSTM's is an additive ledger $c_t = f_t \odot c_{t-1} + i_t \odot g_t$ that it is allowed to leave alone. Along the Constant Error Carousel, $\partial c_t / \partial c_{t-1} = f_t$ replaces matrix powers of $W_{hh}^{\top}$ with an elementwise product of forget gates — letting gradients survive hundreds of steps when initialised open ($b_f > 0$, $\tau = 1 + e^{b_f}$) and protected from internal state drift ($b_i < 0$), and keeping the 1997 cell-only path strictly bounded in $(0, 1]$ so it can never explode.
+
+Yet the LSTM did not erase overfitting or sequential cost: on Tiny Shakespeare, both the RNN and the 122-cell LSTM fit their training text far tighter than validation text, and truncated BPTT still caps how far back the network can learn. In **Module 08 (RNN Regularization)** we learn how to apply dropout to recurrent networks *without* erasing the memory cell we just fought to preserve.
+
+</Summary>
+
+</Page>

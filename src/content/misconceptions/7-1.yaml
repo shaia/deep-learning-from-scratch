@@ -1,0 +1,93 @@
+# Module 07 misconception register — English and Hebrew side by side.
+- id: MC-lstm-never-vanishes
+  title:
+    en: Thinking an LSTM makes vanishing gradients strictly impossible
+    he: המחשבה ש-LSTM מונע לחלוטין גרדיאנטים נעלמים בכל מצב
+  belief:
+    en: Because an LSTM has a Constant Error Carousel, its gradients always stay near 1 across arbitrarily long sequences regardless of gate values or training truncation.
+    he: מאחר של-LSTM יש קרוסלת שגיאה קבועה, הגרדיאנטים שלו תמיד נשארים קרובים ל-1 לאורך רצפים ארוכים כרצוננו בלי תלות בערכי השערים או בקיטום האימון.
+  truth:
+    en: Along the cell, the gradient multiplies by the product of forget gates ∏ f_k. If f_k ≈ 0.5 (e.g. b_f = 0) or f_k ≈ 0.73 (b_f = 1), the product still decays exponentially (0.73^80 ≈ 10^-11), and truncating BPTT at horizon K stops gradients beyond K steps completely.
+    he: לאורך התא הגרדיאנט מוכפל במכפלת שערי השכחה ⁦∏ f_k⁩. אם ⁦f_k ≈ 0.5⁩ (למשל ⁦b_f = 0⁩) או ⁦f_k ≈ 0.73⁩ (⁦b_f = 1⁩), המכפלה עדיין דועכת מעריכית (⁦0.73^80 ≈ 10^-11⁩), וקיטום ⁦BPTT⁩ באופק ⁦K⁩ עוצר גרדיאנטים מעבר ל-⁦K⁩ צעדים לחלוטין.
+  remedy:
+    lesson: '7.1'
+    anchor: carousel
+    label:
+      en: The Constant Error Carousel and its forget-gate product
+      he: קרוסלת השגיאה הקבועה ומכפלת שערי השכחה
+
+- id: MC-lstm-same-params-as-rnn
+  title:
+    en: Thinking an LSTM has the same parameter count as an RNN of the same hidden size H
+    he: המחשבה של-LSTM יש אותו מספר פרמטרים כמו ל-RNN באותו גודל מצב נסתר H
+  belief:
+    en: Replacing a 256-unit RNN with a 256-cell LSTM is a parameter-matched swap because both layers have hidden size H = 256.
+    he: החלפת RNN בן 256 יחידות ב-LSTM בן 256 תאים היא השוואה בתקציב פרמטרים זהה כי לשתי השכבות יש ⁦H = 256⁩.
+  truth:
+    en: An LSTM has four separate gate blocks (i, f, g, o), so it uses 4H(D + H + 1) parameters — exactly 4× an RNN’s H(D + H + 1) at the same hidden size H. Matching a 256-unit Shakespeare RNN (~99k params) requires only H = 122 LSTM cells.
+    he: ל-LSTM יש ארבעה בלוקי שערים נפרדים (⁦i, f, g, o⁩), ולכן הוא דורש ⁦4H(D + H + 1)⁩ פרמטרים — בדיוק פי 4 מ-⁦H(D + H + 1)⁩ של ⁦RNN⁩ באותו ⁦H⁩. להשוואה בתקציב זהה ל-⁦RNN⁩ בן 256 יחידות (~99 אלף פרמטרים) נדרשים רק ⁦H = 122⁩ תאי ⁦LSTM⁩.
+  remedy:
+    lesson: '7.1'
+    anchor: parameter-budget
+    label:
+      en: >-
+        Parameter budgets: why an LSTM costs 4× per hidden unit
+      he: >-
+        תקציב פרמטרים: מדוע LSTM עולה פי 4 לכל יחידה נסתרת
+
+- id: MC-forget-zero-remembers
+  title:
+    en: Thinking forget gate f_t = 0 or bias b_f = 0 means "forget nothing"
+    he: המחשבה ששער שכחה f_t = 0 או הטיה b_f = 0 פירושם "לא לשכוח דבר"
+  belief:
+    en: Setting the forget gate f_t = 0 (or zero bias b_f = 0) turns forgetting off so the cell keeps its entire memory.
+    he: קביעת שער השכחה ל-⁦f_t = 0⁩ (או הטיה ⁦b_f = 0⁩) מכבה את השכחה כך שהתא שומר את כל הזיכרון שלו.
+  truth:
+    en: >-
+      In c_t = f_t ⊙ c_{t-1} + i_t ⊙ g_t, the forget gate is a retention multiplier: f_t = 0 erases the cell completely, f_t = 1 keeps everything, and b_f = 0 gives σ(0) = 0.5 (half the memory lost every step, timescale 1 + e^0 = 2 steps). Remembering requires positive b_f > 0 so f_t → 1.
+    he: >-
+      בנוסחה ⁦c_t = f_t ⊙ c_{t-1} + i_t ⊙ g_t⁩, שער השכחה הוא מקדם שמירה: ⁦f_t = 0⁩ מוחק את התא לגמרי, ⁦f_t = 1⁩ שומר הכול, ו-⁦b_f = 0⁩ נותן ⁦σ(0) = 0.5⁩ (מחצית הזיכרון אובדת בכל צעד, סקאלת זמן של ⁦1 + e^0 = 2⁩ צעדים). כדי לזכור נדרש ⁦b_f > 0⁩ כך ש-⁦f_t → 1⁩.
+  remedy:
+    lesson: '7.1'
+    anchor: gate-biases
+    label:
+      en: Gate-bias initialisation and the timescale 1 + e^(b_f)
+      he: אתחול הטיות השערים וסקאלת הזמן ⁦1 + e^(b_f)⁩
+
+- id: MC-cell-only-explodes
+  title:
+    en: Thinking the 1997 cell-only gradient can still explode like a plain RNN
+    he: המחשבה שגרדיאנט התא-בלבד (1997) עדיין יכול להתפוצץ כמו RNN רגיל
+  belief:
+    en: Multiplying gradients through hundreds of steps along the cell-only path can blow up exponentially just like full BPTT or a plain RNN.
+    he: הכפלת גרדיאנטים לאורך מאות צעדים בנתיב התא-בלבד עלולה להתפוצץ מעריכית בדיוק כמו ⁦BPTT⁩ מלא או ⁦RNN⁩ רגיל.
+  truth:
+    en: >-
+      Along the cell-only path, dh_next = 0 cuts the W_h^T matrix products completely, leaving only the scalar product ∏ f_k. Because every forget gate is a sigmoid in (0, 1), 0 < ∏ f_k ≤ 1 always: the cell-only gradient can fade, but it can never explode.
+    he: >-
+      בנתיב התא-בלבד, קביעת ⁦dh_next = 0⁩ חותכת לחלוטין את כפלי המטריצה ⁦W_h^T⁩ ומשאירה רק את המכפלה הסקלרית ⁦∏ f_k⁩. מאחר שכל שער שכחה הוא סיגמואיד ב-⁦(0, 1)⁩, תמיד מתקיים ⁦0 < ∏ f_k ≤ 1⁩: גרדיאנט התא-בלבד יכול לדעוך, אך לעולם אינו יכול להתפוצץ.
+  remedy:
+    lesson: '7.1'
+    anchor: cell-only-1997
+    label:
+      en: Hochreiter & Schmidhuber’s 1997 cell-only gradient
+      he: גרדיאנט התא-בלבד (1997) של הוכרייטר ושמידהובר
+
+- id: MC-lstm-h-is-memory
+  title:
+    en: Confusing the hidden state h_t with the long-term memory cell c_t
+    he: בלבול בין המצב הנסתר h_t לבין תא הזיכרון ארוך-הטווח c_t
+  belief:
+    en: In an LSTM, h_t is the additive long-term memory highway and c_t is just a temporary activation passed to the readout layer.
+    he: ב-LSTM, המצב הנסתר ⁦h_t⁩ הוא אוטוסטרדת הזיכרון החיבורית ארוכת-הטווח ואילו ⁦c_t⁩ הוא רק אקטיבציה זמנית שמועברת לשכבת הפלט.
+  truth:
+    en: >-
+      It is the exact opposite: c_t = f_t ⊙ c_{t-1} + i_t ⊙ g_t is the unprotected additive memory ledger carrying the Constant Error Carousel, while h_t = o_t ⊙ tanh(c_t) is the squashed, output-gated readout exposed to the next step’s gates and the output classifier.
+    he: >-
+      בדיוק להפך: ⁦c_t = f_t ⊙ c_{t-1} + i_t ⊙ g_t⁩ הוא פנקס הזיכרון החיבורי הנושא את קרוסלת השגיאה הקבועה, בעוד ⁦h_t = o_t ⊙ tanh(c_t)⁩ הוא הקריאה הדחוסה והמסוננת בשער הפלט שנחשפת לשערי הצעד הבא ולשכבת הפלט.
+  remedy:
+    lesson: '7.1'
+    anchor: lstm-equations
+    label:
+      en: The four gates, the cell ledger c_t, and the readout h_t
+      he: ארבעת השערים, פנקס התא ⁦c_t⁩ והפלט ⁦h_t⁩

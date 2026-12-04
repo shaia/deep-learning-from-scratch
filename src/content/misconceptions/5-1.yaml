@@ -1,0 +1,85 @@
+# Module 05 misconception register — English and Hebrew side by side.
+- id: MC-degradation-is-overfitting
+  title:
+    en: Confusing the degradation problem with overfitting
+    he: בלבול בין בעיית הדגרדציה לבין התאמת יתר
+  belief:
+    en: Deeper plain networks achieve higher error because they have too many parameters and memorize noise in the training set.
+    he: רשתות עמוקות רגילות משיגות שגיאה גבוהה יותר משום שיש להן יותר מדי פרמטרים והן משננות רעש בערכת האימון.
+  truth:
+    en: Overfitting produces low training error and high test error. In the degradation problem, the deeper plain network has higher error on the training set itself — an optimization failure, not memorization.
+    he: בהתאמת יתר שגיאת האימון נמוכה ושגיאת המבחן גבוהה. בבעיית הדגרדציה, לרשת הרגילה העמוקה יותר יש שגיאה גבוהה יותר כבר על ערכת האימון עצמה — זהו כשל אופטימיזציה ולא שינון.
+  remedy:
+    lesson: '5.1'
+    anchor: degradation
+    label:
+      en: Why deeper plain networks fail on their own training data
+      he: מדוע רשתות עמוקות רגילות נכשלות כבר על נתוני האימון שלהן
+
+- id: MC-skip-adds-params
+  title:
+    en: Thinking an identity skip connection adds extra trainable parameters
+    he: המחשבה שחיבור קיצור זהות מוסיף פרמטרים נלמדים
+  belief:
+    en: Residual networks outperform plain networks of the same depth because skip connections add extra weights and capacity to every block.
+    he: רשתות שארית עולות על רשתות רגילות באותו עומק משום שחיבורי הקיצור מוסיפים משקולות וקיבולת לכל בלוק.
+  truth:
+    en: An identity shortcut y = x + F(x) (and CIFAR's Option-A zero-padding shortcut) adds zero trainable parameters. A ResNet and its plain twin have the exact same parameter count and expressive set; the shortcut improves optimization, not capacity.
+    he: קיצור זהות ⁦y = x + F(x)⁩ (וגם קיצור ריפוד האפסים באפשרות A של CIFAR) מוסיף אפס פרמטרים נלמדים. ל-⁦ResNet⁩ ולתאומה הרגילה שלה יש בדיוק אותו מספר פרמטרים; הקיצור משפר את האופטימיזציה, לא את הקיבולת.
+  remedy:
+    lesson: '5.1'
+    anchor: residual-block-math
+    label:
+      en: The residual block and its parameter-free +1 highway
+      he: בלוק השארית והנתיב המהיר +1 ללא פרמטרים
+
+- id: MC-bn-same-at-test
+  title:
+    en: Thinking Batch Normalization computes mini-batch statistics at test time
+    he: המחשבה שנרמול אצווה מחשב סטטיסטיקות של האצווה גם בזמן המבחן
+  belief:
+    en: During inference, Batch Normalization still computes the mean and variance of whatever test batch arrives.
+    he: בזמן הסקה, נרמול אצווה ממשיך לחשב ממוצע ושונות מתוך אצוות המבחן שמגיעה.
+  truth:
+    en: At test time there may be only a single image (where batch variance is zero!), and one image's prediction must not depend on other images in the batch. Eval mode freezes the running mean and running variance accumulated during training, turning BN into a fixed affine map.
+    he: בזמן מבחן עשויה להגיע תמונה אחת בלבד (ואז שונות האצווה היא אפס!), והחיזוי של תמונה אחת אסור שיהיה תלוי בתמונות אחרות באצווה. מצב הערכה מקפיא את הממוצע והשונות הרצים שנאספו באימון והופך את ⁦BN⁩ להעתקה אפינית קבועה.
+  remedy:
+    lesson: '5.1'
+    anchor: batchnorm-math
+    label:
+      en: Batch Normalization in training vs evaluation mode
+      he: נרמול אצווה במצב אימון מול מצב הערכה
+
+- id: MC-bn-backward-independent
+  title:
+    en: Treating BatchNorm's training backward pass as an independent per-sample scaling
+    he: התייחסות למעבר לאחור של נרמול אצווה באימון כסקאלה נפרדת לכל דוגמה
+  belief:
+    en: Because y_i = γ(x_i − μ)/√(σ² + ε) + β, the training gradient ∂L/∂x_i is simply (γ / √(σ² + ε)) · ∂L/∂y_i.
+    he: מאחר ש-⁦y_i = γ(x_i − μ)/√(σ² + ε) + β⁩, הגרדיאנט באימון ⁦∂L/∂x_i⁩ הוא פשוט ⁦(γ / √(σ² + ε)) · ∂L/∂y_i⁩.
+  truth:
+    en: That simple formula holds only in eval mode where μ̄ and σ̄² are constants. During training, μ and σ² depend on every sample in the mini-batch, so the chain rule adds two coupled correction terms (−∂L/∂β and −x̂_j ∂L/∂γ) that force each channel's input gradients to sum to zero.
+    he: הנוסחה הפשוטה הזו נכונה רק במצב הערכה שבו הממוצע והשונות קבועים. באימון, ⁦μ⁩ ו-⁦σ²⁩ תלויים בכל דוגמה באצווה, ולכן כלל השרשרת מוסיף שני איברי תיקון מקושרים (⁦−∂L/∂β⁩ ו-⁦−x̂_j ∂L/∂γ⁩) שגורמים לסכום גרדיאנטי הקלט בכל ערוץ להתאפס.
+  remedy:
+    lesson: '5.1'
+    anchor: batchnorm-math
+    label:
+      en: Why BatchNorm's training backward pass couples every sample
+      he: מדוע המעבר לאחור של נרמול אצווה באימון קושר בין כל הדוגמאות
+
+- id: MC-resnet-single-deep-path
+  title:
+    en: Viewing a ResNet as a single fragile chain where every block depends on every earlier block
+    he: תפיסת ResNet כשרשרת עמוקה ושבירה שבה כל בלוק תלוי בכל בלוק שלפניו
+  belief:
+    en: Deleting a single residual block from a trained 56-layer ResNet breaks the chain of representations and drops accuracy to random chance, just like in a plain network.
+    he: מחיקת בלוק שארית בודד מתוך ⁦ResNet-56⁩ מאומנת שוברת את שרשרת הייצוגים ומפילה את הדיוק לרמת ניחוש אקראי, בדיוק כמו ברשת רגילה.
+  truth:
+    en: Unrolling n residual blocks reveals 2ⁿ paths of varying length, and most training gradient flows through relatively short paths. Lesion studies (Veit et al., 2016) show that deleting a single non-downsampling block barely reduces a ResNet's accuracy, whereas deleting one layer collapses a plain network to chance.
+    he: פרישת ⁦n⁩ בלוקי שארית חושפת ⁦2ⁿ⁩ נתיבים באורכים שונים, ורוב הגרדיאנט באימון זורם דרך נתיבים קצרים יחסית. ניסויי הסרת בלוקים (וייט ואח׳, 2016) מראים שמחיקת בלוק יחיד שאינו מקטין ממד כמעט אינה פוגעת בדיוק ה-⁦ResNet⁩, בעוד שמחיקת שכבה אחת ממוטטת רשת רגילה לרמת ניחוש.
+  remedy:
+    lesson: '5.1'
+    anchor: ensemble-paths
+    label:
+      en: Lesion studies and the ensemble-of-short-paths view
+      he: ניסויי הסרת בלוקים והתפיסה כאנסמבל של נתיבים קצרים

@@ -1,0 +1,269 @@
+# Lesson 2.1 workbook — English (10 practice problems + 2 sourced challenge problems).
+# Structure and solution step kinds match src/content/workbook/he/2-1.yaml.
+lang: en
+lesson: '2.1'
+practice:
+  - id: W-2.1-01
+    level: basic
+    qualitative: true
+    objectives: [OBJ-2.1-1]
+    prompt: >-
+      Compare $\sigma'(z)$, $\tanh'(z)$, and $\mathrm{ReLU}'(z)$ at $z = 0$ and at $z = +5$. Explain in two sentences why a $12$-layer sigmoid network stalls even if no neuron ever reaches $|z| > 1$.
+    answer: >-
+      At $z = 0$: $\sigma'(0) = 0.25$, $\tanh'(0) = 1$, $\mathrm{ReLU}'(0^+)=1$. At $z = 5$: $\sigma'(5) \approx 0.0066$, $\tanh'(5) \approx 0.00018$, $\mathrm{ReLU}'(5) = 1$. Even near $z = 0$, $12$ sigmoid layers shrink gradients by at least $(1/4)^{12} \approx 6 \times 10^{-8}$.
+    solution:
+      - kind: formula
+        text: >-
+          $\sigma'(z) = \sigma(z)(1 - \sigma(z))$, $\tanh'(z) = 1 - \tanh^2(z)$, and $\mathrm{ReLU}'(z) = \mathbf{1}[z > 0]$.
+      - kind: substitution
+        text: >-
+          At $z = 0$: $\sigma'(0) = 0.5 \times 0.5 = 0.25$, $\tanh'(0) = 1 - 0 = 1$. At $z = 5$: $\sigma(5) \approx 0.9933 \Rightarrow \sigma'(5) \approx 0.00665$; $\tanh(5) \approx 0.99991 \Rightarrow \tanh'(5) \approx 0.00018$; $\mathrm{ReLU}'(5) = 1$.
+      - kind: reasoning
+        text: >-
+          Even without tail saturation, multiplying $12$ sigmoid slopes $\le 1/4$ reduces the gradient by at least $4^{-12} = 2^{-24} \approx 5.96 \times 10^{-8}$.
+      - kind: result
+        text: >-
+          Sigmoid's global $1/4$ slope ceiling causes $4^{-L}$ vanishing gradients even near $z = 0$, whereas ReLU keeps slope $1$ for all $z > 0$.
+
+  - id: W-2.1-02
+    level: basic
+    objectives: [OBJ-2.1-1]
+    prompt: >-
+      How many sigmoid layers $L$ (with unit-norm weights and every neuron at its best-case peak $z = 0$) does it take for the gradient product $(1/4)^L$ to fall below $10^{-6}$?
+    answer: >-
+      $L = 10$ layers, since $(1/4)^9 \approx 3.81 \times 10^{-6}$ and $(1/4)^{10} \approx 9.54 \times 10^{-7} < 10^{-6}$.
+    solution:
+      - kind: given
+        text: >-
+          We need $(1/4)^L < 10^{-6}$, equivalently $4^L > 10^6$.
+      - kind: manipulation
+        text: >-
+          Taking base-$2$ logarithms: $2L > 6 \log_2(10) \approx 19.93$, so $L > 9.97$.
+      - kind: substitution
+        text: >-
+          Check $L = 9$: $4^9 = 262\,144 < 10^6$; check $L = 10$: $4^{10} = 1\,048\,576 > 10^6$.
+      - kind: result
+        text: >-
+          $L = 10$ layers.
+
+  - id: W-2.1-03
+    level: basic
+    objectives: [OBJ-2.1-2]
+    prompt: >-
+      A network has layer sizes $784 \to 128 \to 64 \to 10$ with ReLU activations. Compute the He initialization standard deviation $\sigma_W = \sqrt{2 / n_{\mathrm{in}}}$ for each of the three weight matrices $W_1, W_2, W_3$.
+    answer: >-
+      $\sigma_{W_1} = \sqrt{2/784} \approx 0.0505$, $\sigma_{W_2} = \sqrt{2/128} = 0.125$, $\sigma_{W_3} = \sqrt{2/64} \approx 0.1768$.
+    solution:
+      - kind: formula
+        text: >-
+          He initialization sets $\sigma_W = \sqrt{2 / n_{\mathrm{in}}}$ using each layer's fan-in $n_{\mathrm{in}}$.
+      - kind: substitution
+        text: >-
+          Layer 1 ($n_{\mathrm{in}} = 784$): $\sqrt{2/784} = \sqrt{1/392} \approx 0.0505$. Layer 2 ($n_{\mathrm{in}} = 128$): $\sqrt{2/128} = \sqrt{1/64} = 0.125$. Layer 3 ($n_{\mathrm{in}} = 64$): $\sqrt{2/64} = \sqrt{1/32} \approx 0.1768$.
+      - kind: result
+        text: >-
+          $\sigma_{W_1} \approx 0.0505$, $\sigma_{W_2} = 0.125$, $\sigma_{W_3} \approx 0.1768$.
+
+  - id: W-2.1-04
+    level: mid
+    objectives: [OBJ-2.1-2]
+    prompt: >-
+      A $5$-layer ReLU network of uniform width $n_{\mathrm{in}} = 128$ is initialized naively with weights drawn from $\mathrm{Uniform}[-1, 1)$ (variance $1/3$). Estimate the factor by which the activation second moment grows after passing through all $5$ layers.
+    answer: >-
+      Each layer amplifies the second moment by $\frac{1}{2} \cdot 128 \cdot \frac{1}{3} = \frac{64}{3} \approx 21.33$, so after $5$ layers it grows by $(64/3)^5 \approx 4.42 \times 10^6$.
+    solution:
+      - kind: formula
+        text: >-
+          For ReLU layers with independent zero-mean weights, $\mathrm{Var}(z^{(\ell)}) = \tfrac{1}{2}\,n_{\mathrm{in}}\,\mathrm{Var}(W)\,\mathrm{Var}(z^{(\ell-1)})$.
+      - kind: substitution
+        text: >-
+          For $\mathrm{Uniform}[-1, 1)$, $\mathrm{Var}(W) = \frac{(1 - (-1))^2}{12} = \frac{1}{3}$. Per-layer gain: $\tfrac{1}{2}(128)(\tfrac{1}{3}) = \frac{64}{3} \approx 21.33$.
+      - kind: manipulation
+        text: >-
+          Over $5$ layers: $(64/3)^5 = 1\,073\,741\,824 / 243 \approx 4.42 \times 10^6$.
+      - kind: result
+        text: >-
+          Naive uniform weights amplify the signal by $\approx 4.4 \times 10^6$ in just $5$ layers, demonstrating why fan-in scaling is indispensable.
+
+  - id: W-2.1-05
+    level: mid
+    qualitative: true
+    objectives: [OBJ-2.1-3]
+    prompt: >-
+      Explain why heavy-ball Momentum ($v_t = \mu v_{t-1} + g_t$, $\theta_t = \theta_{t-1} - \eta v_t$) both speeds up motion along the flat floor of a ravine AND damps oscillations across the steep walls.
+    answer: >-
+      Along the flat floor, gradients keep the same sign so $v_t$ accumulates up to $1/(1-\mu)$ times a single gradient; across the steep walls, gradients alternate signs ($+g, -g, +g, \dots$) so consecutive terms cancel inside $v_t$.
+    solution:
+      - kind: reasoning
+        text: >-
+          Unrolling $v_t = \sum_{k=0}^{t-1} \mu^k g_{t-k}$ shows that Momentum is an exponentially weighted sum of past gradients.
+      - kind: reasoning
+        text: >-
+          Along a consistent direction ($g_k \approx g$), the geometric series sums to $g / (1 - \mu)$ (for $\mu = 0.9$, a $10\times$ speed-up). Across steep ravine walls where $g_k$ flips sign every step, positive and negative terms partially cancel, damping oscillation and raising the stability ceiling from $2/\lambda_{\max}$ to $2(1+\mu)/\lambda_{\max}$.
+      - kind: result
+        text: >-
+          Momentum amplifies consistent directions by $1/(1-\mu)$ while canceling alternating-sign ravine bounces.
+
+  - id: W-2.1-06
+    level: mid
+    objectives: [OBJ-2.1-3]
+    prompt: >-
+      A scalar parameter receives a constant gradient $g_t = 3.0$ on steps $t = 1$ and $t = 2$ under bias-corrected Adam with $\beta_1 = 0.9$, $\beta_2 = 0.999$, $\eta = 0.01$, $\epsilon = 10^{-8}$, starting from $m_0 = v_0 = 0$. Compute $\hat{m}_2$, $\hat{v}_2$, and $\Delta\theta_2$ on step $2$.
+    answer: >-
+      $\hat{m}_2 = 3.0$, $\hat{v}_2 = 9.0$, and $\Delta\theta_2 \approx -0.01$.
+    solution:
+      - kind: substitution
+        text: >-
+          Step $1$: $m_1 = 0.1(3) = 0.3$, $v_1 = 0.001(9) = 0.009$. Step $2$: $m_2 = 0.9(0.3) + 0.1(3) = 0.57$; $v_2 = 0.999(0.009) + 0.001(9) = 0.017991$.
+      - kind: manipulation
+        text: >-
+          Bias-correction denominators at $t = 2$: $1 - 0.9^2 = 0.19$ and $1 - 0.999^2 = 0.001999$. Thus $\hat{m}_2 = 0.57 / 0.19 = 3.0$ and $\hat{v}_2 = 0.017991 / 0.001999 = 9.0$.
+      - kind: substitution
+        text: >-
+          Therefore $\Delta\theta_2 = -0.01 \cdot \frac{3.0}{\sqrt{9.0} + 10^{-8}} \approx -0.01$.
+      - kind: result
+        text: >-
+          $\hat{m}_2 = 3.0$, $\hat{v}_2 = 9.0$, $\Delta\theta_2 \approx -0.01$ — for any constant gradient, bias correction keeps $\hat{m}_t = g$ and $\hat{v}_t = g^2$ exact at every step $t \ge 1$.
+
+  - id: W-2.1-07
+    level: mid
+    objectives: [OBJ-2.1-4]
+    prompt: >-
+      A weight vector $w = (3.0, -4.0)$ has zero data gradient ($g = (0, 0)$) on a batch. With $\eta = 0.05$ and L2 weight decay $\lambda = 0.4$, compute the L2 penalty $\frac{\lambda}{2}\lVert w \rVert_2^2$, the updated vector $w'$, and the ratio $\lVert w' \rVert_2 / \lVert w \rVert_2$.
+    answer: >-
+      Penalty $= 5.0$, $w' = (2.94, -3.92)$, and $\lVert w' \rVert_2 / \lVert w \rVert_2 = 0.98$.
+    solution:
+      - kind: formula
+        text: >-
+          $\frac{\lambda}{2}\lVert w \rVert_2^2 = \frac{0.4}{2}(3^2 + (-4)^2) = 0.2 \times 25 = 5.0$.
+      - kind: substitution
+        text: >-
+          Decay multiplier: $1 - \eta\lambda = 1 - 0.05(0.4) = 0.98$. Thus $w' = 0.98(3.0, -4.0) = (2.94, -3.92)$.
+      - kind: manipulation
+        text: >-
+          Since every coordinate scales by $0.98$, $\lVert w' \rVert_2 = 0.98\lVert w \rVert_2 = 4.9$, so the norm ratio is $0.98$.
+      - kind: result
+        text: >-
+          Penalty $= 5.0$, $w' = (2.94, -3.92)$, norm ratio $= 0.98$.
+
+  - id: W-2.1-08
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-2.1-4]
+    prompt: >-
+      Why is L2 weight decay normally applied only to weight matrices $W$ and NOT to bias vectors $b$?
+    answer: >-
+      Biases merely shift activation thresholds without increasing feature-combination complexity or sensitivity to input perturbations; regularizing biases introduces unnecessary underfitting while saving almost zero capacity (biases are a tiny fraction of all parameters).
+    solution:
+      - kind: reasoning
+        text: >-
+          Overfitting comes from large weights that amplify small input fluctuations across many interacting features ($w \cdot x$). Biases add a single constant shift per unit and do not multiply input noise.
+      - kind: reasoning
+        text: >-
+          In a layer of shape $n_{\mathrm{in}} \times n_{\mathrm{out}}$, biases make up only $1 / (n_{\mathrm{in}} + 1)$ of the parameters; shrinking them toward zero can prevent neurons from matching the dataset's mean output without meaningfully reducing variance.
+      - kind: result
+        text: >-
+          Penalizing only $W$ curbs overfitting sensitivity while leaving biases free to centre neuron thresholds.
+
+  - id: W-2.1-09
+    level: bagrut
+    objectives: [OBJ-2.1-3]
+    prompt: >-
+      Consider the saddle surface $f(x, y) = \tfrac{1}{2}x^2 - \tfrac{1}{2}y^2 + 0.08 y^4$ from figure 2.1a, starting at $(-2.2, 0.005)$ with $\eta = 0.08$. Compare the magnitude of the very first $y$-step taken by plain SGD versus bias-corrected Adam, and explain why Adam escapes the saddle much faster.
+    answer: >-
+      Plain SGD moves by $|\Delta y_1^{\mathrm{SGD}}| \approx 0.0004$, whereas bias-corrected Adam moves by $|\Delta y_1^{\mathrm{Adam}}| \approx 0.08$ ($200\times$ larger), immediately escaping the flat saddle ridge.
+    solution:
+      - kind: substitution
+        text: >-
+          At $y_0 = 0.005$, $g_y = -y_0 + 0.32 y_0^3 \approx -0.005$.
+      - kind: substitution
+        text: >-
+          Plain SGD: $|\Delta y_1^{\mathrm{SGD}}| = \eta |g_y| = 0.08 \times 0.005 = 0.0004$.
+      - kind: manipulation
+        text: >-
+          Bias-corrected Adam on step $1$ satisfies $\hat{m}_{y,1} = g_y$ and $\hat{v}_{y,1} = g_y^2$, so $|\Delta y_1^{\mathrm{Adam}}| = \eta |g_y| / (|g_y| + 10^{-8}) \approx 0.08$, which is $200\times$ larger than SGD's step.
+      - kind: result
+        text: >-
+          Adam steps by $\approx 0.08$ versus SGD's $0.0004$, escaping the saddle ridge immediately.
+
+  - id: W-2.1-10
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-2.1-5]
+    prompt: >-
+      Suppose your from-scratch C implementation of Adam agrees with PyTorch's `torch.optim.Adam` to $10^{-16}$ on step $1$, but diverges to $10^{-2}$ relative error by step $5$ when `weight_decay = 0.01` is enabled. Name two likely bugs in how weight decay interacts with Adam.
+    answer: >-
+      (1) Mixing up coupled L2 (`g_i += wd * p_i` inside Adam, as in `torch.optim.Adam`) with decoupled weight decay (`p_i -= lr * wd * p_i` outside the moment buffers, as in `AdamW`); or (2) forgetting to apply weight decay before computing `v_i = b2 * v_i + (1 - b2) * g_i^2`, or applying it to biases when the reference does not.
+    solution:
+      - kind: reasoning
+        text: >-
+          In standard coupled L2 Adam (`torch.optim.Adam`), `wd * p` is added directly to `g` *before* updating both `m` and `v`. In `AdamW`, weight decay bypasses `m` and `v` and shrinks `p` directly by `lr * wd * p`.
+      - kind: reasoning
+        text: >-
+          If `wd = 0` passes to $10^{-16}$ while `wd > 0` drifts immediately, check (a) whether `wd * p` enters both `m` and `v` identically to the reference, and (b) whether biases are included or excluded consistently in both implementations.
+      - kind: result
+        text: >-
+          The discrepancy almost certainly stems from coupled-vs-decoupled weight decay placement or inconsistent bias exclusion.
+
+challenge:
+  - id: W-2.1-c1
+    stars: 1
+    objectives: [OBJ-2.1-2]
+    prompt: >-
+      **Glorot & Bengio’s symmetric initialization and uniform bounds.** For a linear layer mapping $n_{\mathrm{in}}$ inputs to $n_{\mathrm{out}}$ outputs, preserving forward activation variance demands $\mathrm{Var}(W) = 1/n_{\mathrm{in}}$, while preserving backward gradient variance demands $\mathrm{Var}(W) = 1/n_{\mathrm{out}}$. Show that taking the harmonic mean gives Glorot’s formula $\mathrm{Var}(W) = \frac{2}{n_{\mathrm{in}} + n_{\mathrm{out}}}$, and derive the exact uniform interval $[-a, +a]$ that achieves this variance.
+    answer: >-
+      Harmonic mean of $1/n_{\mathrm{in}}$ and $1/n_{\mathrm{out}}$ is $\frac{2}{n_{\mathrm{in}} + n_{\mathrm{out}}}$; since $\mathrm{Var}(\mathrm{Uniform}[-a, a]) = a^2 / 3$, we get $a = \sqrt{\frac{6}{n_{\mathrm{in}} + n_{\mathrm{out}}}}$.
+    solution:
+      - kind: law
+        text: >-
+          Forward pass sums over $n_{\mathrm{in}}$ inputs ($\mathrm{Var}(z) = n_{\mathrm{in}}\mathrm{Var}(W)\mathrm{Var}(a)$); backward pass sums over $n_{\mathrm{out}}$ downstream gradients ($\mathrm{Var}(\delta_{\mathrm{in}}) = n_{\mathrm{out}}\mathrm{Var}(W)\mathrm{Var}(\delta_{\mathrm{out}})$).
+      - kind: manipulation
+        text: >-
+          The harmonic mean of $v_1 = 1/n_{\mathrm{in}}$ and $v_2 = 1/n_{\mathrm{out}}$ is $\frac{2}{v_1^{-1} + v_2^{-1}} = \frac{2}{n_{\mathrm{in}} + n_{\mathrm{out}}}$.
+      - kind: manipulation
+        text: >-
+          A uniform distribution on $[-a, +a]$ has variance $\frac{(2a)^2}{12} = \frac{a^2}{3}$. Setting $\frac{a^2}{3} = \frac{2}{n_{\mathrm{in}} + n_{\mathrm{out}}}$ yields $a = \sqrt{\frac{6}{n_{\mathrm{in}} + n_{\mathrm{out}}}}$.
+      - kind: limit
+        text: >-
+          Limit check: when $n_{\mathrm{in}} = n_{\mathrm{out}} = n$, both forward and backward requirements match exactly: $\mathrm{Var}(W) = 1/n$ and $a = \sqrt{3/n}$.
+      - kind: result
+        text: >-
+          $\mathrm{Var}(W) = \frac{2}{n_{\mathrm{in}} + n_{\mathrm{out}}}$, achieved by $W \sim \mathrm{Uniform}\!\left[-\sqrt{\frac{6}{n_{\mathrm{in}} + n_{\mathrm{out}}}},\; +\sqrt{\frac{6}{n_{\mathrm{in}} + n_{\mathrm{out}}}}\right]$.
+    source:
+      name: Glorot & Bengio, Understanding the difficulty of training deep feedforward neural networks (AISTATS / PMLR 9)
+      year: 2010
+      problem: Section 4.2, Eq. (16) — Normalized initialization
+      url: https://proceedings.mlr.press/v9/glorot10a.html
+      verified: '2026-12-04'
+      adapted: true
+
+  - id: W-2.1-c2
+    stars: 2
+    objectives: [OBJ-2.1-2]
+    prompt: >-
+      **Generalizing He initialization to Leaky ReLU / PReLU.** Consider the activation $\phi_\alpha(z) = z$ for $z > 0$ and $\phi_\alpha(z) = \alpha z$ for $z \le 0$ (slope $\alpha \in \R$). Assuming zero-mean symmetric pre-activations $z$, derive the exact weight variance $\mathrm{Var}(W)$ that preserves the forward second moment across layers, and verify the two classical limits $\alpha = 0$ (ReLU) and $\alpha = 1$ (linear).
+    answer: >-
+      $\mathbb{E}[\phi_\alpha(z)^2] = \frac{1 + \alpha^2}{2}\mathrm{Var}(z)$, yielding $\mathrm{Var}(W) = \frac{2}{(1 + \alpha^2)\,n_{\mathrm{in}}}$.
+    solution:
+      - kind: law
+        text: >-
+          For a symmetric zero-mean distribution $p(z) = p(-z)$, half the probability mass lies on $z > 0$ and half on $z < 0$, each contributing $\tfrac{1}{2}\mathbb{E}[z^2] = \tfrac{1}{2}\mathrm{Var}(z)$ to $\mathbb{E}[z^2]$.
+      - kind: manipulation
+        text: >-
+          Split the integral for $\mathbb{E}[\phi_\alpha(z)^2]$ at $z = 0$: $\mathbb{E}[\phi_\alpha(z)^2] = \int_0^\infty z^2 p(z)\,dz + \int_{-\infty}^0 (\alpha z)^2 p(z)\,dz = \tfrac{1}{2}\mathrm{Var}(z) + \tfrac{\alpha^2}{2}\mathrm{Var}(z) = \frac{1 + \alpha^2}{2}\mathrm{Var}(z)$.
+      - kind: manipulation
+        text: >-
+          Plug into $\mathrm{Var}(z^{(\ell)}) = n_{\mathrm{in}}\,\mathrm{Var}(W)\,\mathbb{E}[\phi_\alpha(z^{(\ell-1)})^2]$ and demand $\mathrm{Var}(z^{(\ell)}) = \mathrm{Var}(z^{(\ell-1)})$: $n_{\mathrm{in}}\,\mathrm{Var}(W)\,\frac{1 + \alpha^2}{2} = 1 \Rightarrow \mathrm{Var}(W) = \frac{2}{(1 + \alpha^2)\,n_{\mathrm{in}}}$.
+      - kind: limit
+        text: >-
+          Limit check: setting $\alpha = 0$ (standard ReLU) yields $\mathrm{Var}(W) = 2/n_{\mathrm{in}}$ (He init); setting $\alpha = 1$ (linear identity) yields $\mathrm{Var}(W) = 1/n_{\mathrm{in}}$ (Xavier init).
+      - kind: result
+        text: >-
+          $\mathrm{Var}(W) = \frac{2}{(1 + \alpha^2)\,n_{\mathrm{in}}}$, smoothly interpolating between He ($\alpha = 0$) and Xavier ($\alpha = 1$).
+    source:
+      name: He, Zhang, Ren & Sun, Delving Deep into Rectifiers (ICCV 2015)
+      year: 2015
+      problem: Section 2.2, Eq. (14) — PReLU variance preservation
+      url: https://arxiv.org/abs/1502.01852
+      verified: '2026-12-04'
+      adapted: true

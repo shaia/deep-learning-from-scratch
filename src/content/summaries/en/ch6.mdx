@@ -1,0 +1,48 @@
+---
+lang: en
+chapter: 6
+title: 'Module 06 in one page: RNN, BPTT, and the spectral wall'
+---
+
+## The big idea
+
+An Elman Recurrent Neural Network reads sequences of any length $T$ by carrying a fixed-size hidden state $h_t$ forward with one shared set of weights ($W_{xh}, W_{hh}, b_h$). Unrolling that recurrence in time and applying the chain rule gives Backpropagation Through Time (BPTT), which sums parameter gradients across all steps. Because BPTT repeatedly multiplies by the same matrix $W_{hh}^\top\,\mathrm{diag}(1 - h_t^2)$, long-range gradients vanish or explode exponentially with the spectral radius $\rho(W_{hh})$. Truncated BPTT caps compute to horizon $K$ (blinding learning to delays $d \ge K$), and global gradient-norm clipping tames exploding cliffs while leaving vanishing gradients untouched — setting up Module 07's gated LSTM cell.
+
+## What to remember
+
+<Formula tex="z_t = W_{xh} x_t + W_{hh} h_{t-1} + b_h, \qquad h_t = \tanh(z_t)" label="The Elman RNN recurrence" />
+
+<Formula tex="\frac{\partial \mathcal{L}}{\partial h_t} = W_{hy}^\top \frac{\partial \mathcal{L}}{\partial y_t} + W_{hh}^\top \frac{\partial \mathcal{L}}{\partial z_{t+1}}, \qquad \frac{\partial \mathcal{L}}{\partial z_t} = \frac{\partial \mathcal{L}}{\partial h_t} \odot \left(1 - h_t^2\right)" label="BPTT state-gradient recursion" />
+
+<Formula tex="\frac{\partial \mathcal{L}}{\partial W_{hh}} = \sum_{t=0}^{T-1} \frac{\partial \mathcal{L}}{\partial z_t} h_{t-1}^\top, \qquad \frac{\partial \mathcal{L}_t}{\partial h_{t-k}} = \left(\prod_{j=0}^{k-1} W_{hh}^\top\,\mathrm{diag}\!\left(1 - h_{t-j}^2\right)\right)\frac{\partial \mathcal{L}_t}{\partial h_t}" label="Shared-weight sum and k-step Jacobian product" />
+
+<Formula tex="g \leftarrow \begin{cases} \dfrac{\tau}{\lVert g \rVert}\,g & \lVert g \rVert > \tau \\ g & \lVert g \rVert \le \tau \end{cases}, \qquad \mathrm{PPL} = \exp(\mathcal{L})" label="Global gradient-norm clipping and perplexity" />
+
+- **Temporal weight sharing:** parameter count ($n_h n_{\mathrm{in}} + n_h^2 + n_h + V n_h + V$) never depends on sequence length $T$. See <LessonLink id="6.1" anchor="recurrence">the Elman recurrence section</LessonLink>.
+- **BPTT reverse loop:** every state $h_t$ sums its local read-out gradient and future gradient, and every shared parameter sums contributions from $t = 0$ to $T - 1$. See <LessonLink id="6.1" anchor="bptt">the BPTT derivation</LessonLink>.
+- **The Echo staircase:** under chunk-truncated BPTT with horizon $K$, delays $d < K$ learn to $100\%$ while delays $d \ge K$ stay at chance. See <LessonLink id="6.1" anchor="truncation">truncated BPTT and the Echo staircase</LessonLink>.
+- **The spectral wall:** $\rho(W_{hh})$ and $1 - h_t^2 < 1$ force exponential decay or blow-up across time; robust memory (Bengio et al., 1994) requires contraction, which drives vanishing gradients. See <LessonLink id="6.1" anchor="spectral-wall">the spectral wall</LessonLink>.
+
+## Common mistakes
+
+- **"Unrolling an RNN for $T$ steps creates $T$ separate weight matrices."** False: every step reuses the exact same $(W_{xh}, W_{hh}, b_h, W_{hy}, b_y)$, and BPTT sums their gradients across all $T$ steps.
+- **"Carrying $h_t$ forward across chunks lets truncated BPTT learn delays $d \ge K$."** Carrying $h_t$ forward lets an already-learned rule run on long streams, but *learning* a delay $d$ requires the backward gradient to reach back $d$ steps.
+- **"Global gradient clipping fixes both exploding and vanishing gradients."** Clipping only fires when $\lVert g \rVert > \tau$; when gradients vanish ($\lVert g \rVert \ll \tau$), clipping is a strict no-op. See <LessonLink id="6.1" anchor="clipping">Pascanu's cliff and global clipping</LessonLink>.
+- **"Global norm clipping twists the gradient direction."** Scaling every coordinate by the same positive scalar $\tau / \lVert g \rVert$ preserves cosine similarity $= 1$ (unlike per-coordinate clipping).
+- **"Halving cross-entropy loss halves perplexity."** Because $\mathrm{PPL} = e^{\mathcal{L}}$, halving $\mathcal{L}$ takes the *square root* of perplexity ($\sqrt{\mathrm{PPL}}$). See <LessonLink id="6.1" anchor="shakespeare">Tiny Shakespeare and perplexity</LessonLink>.
+
+## How to solve
+
+1. **Count parameters once, never times $T$:** add $|W_{xh}| + |W_{hh}| + |b_h| + |W_{hy}| + |b_y|$ and ignore sequence length $T$.
+2. **Unroll backward from $t = T - 1$ to $0$:** compute $\partial \mathcal{L}/\partial h_t$ (local + future), multiply by $1 - h_t^2$ to get $\partial \mathcal{L}/\partial z_t$, and accumulate shared-weight gradients across every step.
+3. **Check the effective per-step gain:** combine $\rho(W_{hh})$ with the $\tanh$ slope $1 - h_t^2$ before raising to the $k$-th power to diagnose vanishing vs exploding gradients.
+4. **Compute the global Euclidean norm $\lVert g \rVert$ first** across all parameter gradients before rescaling uniformly by $\tau / \lVert g \rVert$ (only when $\lVert g \rVert > \tau$).
+5. **Convert language-model units cleanly:** divide nats/char by $\ln 2 \approx 0.69315$ for bits/char, and exponentiate nats/char ($\mathrm{PPL} = e^{\mathcal{L}}$) for perplexity.
+
+## Checklist before an exam
+
+- I can write the Elman RNN forward equations, compute parameter counts for any $(n_{\mathrm{in}}, n_h, V)$, and explain temporal weight sharing.
+- I can derive BPTT by hand for a $2$-step scalar RNN, summing shared parameter gradients across time and contrasting Full BPTT against $K = 1$.
+- I can derive the $k$-step Jacobian product, explain how $\rho(W_{hh})$ and $1 - h_t^2$ drive vanishing/exploding gradients, and state Bengio et al.'s (1994) dilemma.
+- I can predict the truncated-BPTT Echo staircase ($(K - d)/K$ unbroken positions), apply global norm clipping, and prove it preserves direction without curing vanishing gradients.
+- I can explain why $K = 1$ solves mod-$3$ counting but fails Echo ($d = 4$), and convert cleanly between nats/char, bits/char, and perplexity.

@@ -1,0 +1,93 @@
+# Module 03 (Convolutions & LeNet-5) glossary — English and Hebrew side by side.
+- id: convolution
+  term:
+    en: Convolution (2D cross-correlation)
+    he: קונבולוציה (קרוס-קורלציה דו-ממדית)
+  symbol: '$Y = K \star X + b$'
+  definition:
+    en: >-
+      The core spatial layer of a CNN: slide a small learned kernel across every valid position of an input tensor, multiplying elementwise across all input channels and summing with a filter bias. Deep learning frameworks compute cross-correlation (no kernel flip) and call it convolution; the flip appears naturally in the backward pass with respect to the input.
+    he: >-
+      השכבה המרחבית המרכזית ב-CNN: החלקת גרעין קטן ונלמד על פני כל מיקום תקין בקלט, כפל איבר-באיבר על פני כל ערוצי הקלט וסכימה עם הטיית המסנן. ספריות למידה עמוקה מחשבות קרוס-קורלציה (ללא היפוך גרעין) וקוראות לה קונבולוציה; ההיפוך מופיע מעצמו במעבר לאחור לפי הקלט.
+  lesson: '3.1'
+
+- id: kernel
+  term:
+    en: Kernel (filter)
+    he: גרעין (מסנן)
+  symbol: '$K$'
+  definition:
+    en: >-
+      A small learned weight volume of shape $(C, K_H, K_W)$ that spans every input channel over a local $K_H \times K_W$ window. Slid across the image, each kernel acts as a local pattern detector (for edges, strokes, or combinations of earlier features).
+    he: >-
+      נפח משקולות קטן ונלמד בממד $(C, K_H, K_W)$ החוצה את כל ערוצי הקלט על פני חלון מקומי בגודל $K_H \times K_W$. בהחלקתו על פני התמונה, כל גרעין מתפקד כגלאי תבנית מקומית (קצוות, משיכות קו או צירופים של מאפיינים קודמים).
+  lesson: '3.1'
+
+- id: feature-map
+  term:
+    en: Feature map
+    he: מפת מאפיינים
+  symbol: '$Y[i, f]$'
+  definition:
+    en: >-
+      The 2D grid of scalar responses produced by sliding one kernel $f$ over an input image. Each cell $(u, v)$ records signed evidence of how strongly the kernel's pattern appears at that spatial location.
+    he: >-
+      הסריג הדו-ממדי של תגובות סקלריות המתקבל מהחלקת גרעין אחד $f$ על פני תמונת הקלט. כל תא $(u, v)$ מתעד עדות מכוונת לעוצמה שבה תבנית הגרעין מופיעה באותו מיקום מרחבי.
+  lesson: '3.1'
+
+- id: weight-sharing
+  term:
+    en: Weight sharing
+    he: שיתוף משקולות
+  definition:
+    en: >-
+      Reusing the exact same kernel weights at every spatial position $(u, v)$ of an image instead of learning separate weights per pixel location. Weight sharing cuts parameter count independently of $H \times W$ and pools gradient updates across every spatial patch.
+    he: >-
+      שימוש חוזר בדיוק באותן משקולות גרעין בכל מיקום מרחבי $(u, v)$ בתמונה במקום ללמוד משקולות נפרדות לכל מיקום פיקסל. שיתוף משקולות חותך את מספר הפרמטרים ללא תלות ב-$H \times W$ וצובר גרדיאנטים מכל טלאי מרחבי.
+  lesson: '3.1'
+
+- id: receptive-field
+  term:
+    en: Receptive field
+    he: שדה קליטה
+  symbol: '$\mathrm{RF}$'
+  definition:
+    en: >-
+      The region of the original input image that can influence a single activation in a deeper layer. Stacking convolutions and pooling expands the receptive field according to $\mathrm{RF}_\ell = \mathrm{RF}_{\ell-1} + (K_\ell - 1)\,J_{\ell-1}$ with $J_\ell = J_{\ell-1}\,S_\ell$.
+    he: >-
+      האזור בתמונת הקלט המקורית שיכול להשפיע על אקטיבציה בודדת בשכבה עמוקה יותר. הערמת שכבות קונבולוציה ואיגום מרחיבה את שדה הקליטה לפי $\mathrm{RF}_\ell = \mathrm{RF}_{\ell-1} + (K_\ell - 1)\,J_{\ell-1}$ כאשר $J_\ell = J_{\ell-1}\,S_\ell$.
+  lesson: '3.1'
+
+- id: pooling
+  term:
+    en: Pooling (max / average)
+    he: איגום (מקסימום / ממוצע)
+  definition:
+    en: >-
+      A parameter-free spatial downsampling layer that summarizes each $P \times P$ window of a feature map by its maximum (max pooling) or mean (average pooling), shrinking resolution and building tolerance to small shifts.
+    he: >-
+      שכבת הקטנת רזולוציה חסרת פרמטרים המסכמת כל חלון $P \times P$ במפת מאפיינים לפי הערך המרבי (איגום מקסימום) או הממוצע (איגום ממוצע), וכך מקטינה ממדים ובונה עמידות להזזות קטנות.
+  lesson: '3.1'
+
+- id: im2col
+  term:
+    en: im2col
+    he: im2col
+  definition:
+    en: >-
+      The memory-layout transformation that copies every sliding $C \times K_H \times K_W$ input patch into a row of one matrix so the entire multi-channel convolution executes as a single matrix multiplication (GEMM), trading memory copies for massive speed.
+    he: >-
+      טרנספורמציית פריסת זיכרון המעתיקה כל טלאי קלט מחליק בגודל $C \times K_H \times K_W$ לשורה במטריצה אחת כך שכל הקונבולוציה הרב-ערוצית מתבצעת ככפל מטריצות יחיד (GEMM), וממירה העתקות זיכרון בהאצה אדירה.
+  lesson: '3.1'
+
+- id: translation-equivariance
+  term:
+    en: Translation equivariance
+    he: שוויון-הזזה
+  symbol: '$f(T_\delta X) = T_\delta f(X)$'
+  definition:
+    en: >-
+      The symmetry of a convolutional layer: shifting the input image by $(\Delta r, \Delta c)$ shifts the output feature map by the same displacement (ignoring border effects) rather than leaving the map unchanged (invariance).
+    he: >-
+      הסימטריה של שכבת קונבולוציה: הזזת תמונת הקלט ב-$(\Delta r, \Delta c)$ מזיזה את מפת המאפיינים באותה הזזה בדיוק (בהתעלם משוליים), להבדיל מאי-השתנות (אינוואריאנטיות) שבה הפלט אינו זז כלל.
+  lesson: '3.1'

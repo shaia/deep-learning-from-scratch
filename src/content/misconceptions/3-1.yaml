@@ -1,0 +1,87 @@
+# Module 03 misconception register — English and Hebrew side by side.
+- id: MC-conv-params-grow-with-hw
+  title:
+    en: Thinking a convolutional layer's parameter count grows with input image size H × W
+    he: המחשבה שמספר הפרמטרים בשכבת קונבולוציה גדל עם ממדי התמונה H × W
+  belief:
+    en: Doubling the height and width of the input image multiplies the number of weights in a convolutional layer by 4.
+    he: הכפלת הגובה והרוחב של תמונת הקלט מכפילה פי 4 את מספר המשקולות בשכבת הקונבולוציה.
+  truth:
+    en: Because the same kernels slide across every spatial position (weight sharing), a conv layer has F·(C·K_H·K_W + 1) parameters — completely independent of H and W. Larger images increase compute (FLOPs) and activation memory, never kernel parameter count.
+    he: בגלל שיתוף המשקולות, אותם גרעינים בדיוק מחליקים על כל מיקום מרחבי, ולכן בשכבת קונבולוציה יש ⁦F·(C·K_H·K_W + 1)⁩ פרמטרים — ללא כל תלות ב-⁦H⁩ וב-⁦W⁩. תמונה גדולה יותר מגדילה חישוב וזיכרון אקטיבציות, לעולם לא את מספר משקולות הגרעין.
+  remedy:
+    lesson: '3.1'
+    anchor: param-counts
+    label:
+      en: Parameter counts and weight sharing
+      he: ספירת פרמטרים ושיתוף משקולות
+
+- id: MC-conv-ignores-channels
+  title:
+    en: Thinking a conv filter is a 2D square that only reads one input channel
+    he: המחשבה שמסנן קונבולוציה הוא ריבוע דו-ממדי הקורא ערוץ קלט אחד בלבד
+  belief:
+    en: A 5×5 filter in conv2 has 25 weights and processes one input channel at a time, so 16 filters over 6 input channels have only 16 × 25 = 400 weights.
+    he: למסנן ⁦5×5⁩ בשכבת ⁦conv2⁩ יש 25 משקולות והוא קורא ערוץ קלט אחד בלבד, כך של-16 מסננים על 6 ערוצי קלט יש רק ⁦16 × 25 = 400⁩ משקולות.
+  truth:
+    en: Every standard convolutional filter is a 3D volume of shape (C, K_H, K_W) that sums across all C input channels simultaneously. With C = 6 and F = 16, conv2 has 16 × (6 × 25 + 1) = 2,416 parameters, allowing each filter to detect combinations of earlier feature maps.
+    he: כל מסנן קונבולוציה סטנדרטי הוא נפח תלת-ממדי בממד ⁦(C, K_H, K_W)⁩ הסוכם על פני כל ⁦C⁩ ערוצי הקלט בו-זמנית. עבור ⁦C = 6⁩ ו-⁦F = 16⁩ יש ב-⁦conv2⁩ בדיוק ⁦16 × (6 × 25 + 1) = 2,416⁩ פרמטרים, וכך כל מסנן מזהה צירופים של מפות מאפיינים קודמות.
+  remedy:
+    lesson: '3.1'
+    anchor: conv-math
+    label:
+      en: Multi-channel 2D cross-correlation
+      he: קרוס-קורלציה דו-ממדית רב-ערוצית
+
+- id: MC-pool-has-weights
+  title:
+    en: Thinking standard max pooling or average pooling adds learnable weights
+    he: המחשבה שאיגום מקסימום או איגום ממוצע סטנדרטי מוסיפים משקולות נלמדות
+  belief:
+    en: A 2×2 max-pooling or average-pooling layer over F channels adds 4F weights and F biases that are updated by gradient descent.
+    he: שכבת איגום מקסימום או ממוצע בגודל ⁦2×2⁩ על ⁦F⁩ ערוצים מוסיפה ⁦4F⁩ משקולות ו-⁦F⁩ הטיות המתעדכנות בירידה במורד הגרדיאנט.
+  truth:
+    en: Standard max pooling and average pooling have zero learnable parameters — they are fixed routing operations (winner-takes-all for max pool, uniform 1/P² split for avg pool). Only LeNet-5's historical 1998 subsampling layer attached a tiny scalar gain and bias per map.
+    he: לאיגום מקסימום ולאיגום ממוצע סטנדרטיים יש אפס פרמטרים נלמדים — אלו פעולות ניתוב קבועות (המנצח מקבל את כל הגרדיאנט במקסימום, וחלוקה אחידה ⁦1/P²⁩ בממוצע). רק שכבת הדגימה ההיסטורית של ⁦LeNet-5⁩ מ-1998 הצמידה מקדם והטיה בודדים לכל מפה.
+  remedy:
+    lesson: '3.1'
+    anchor: pooling-rf
+    label:
+      en: Pooling and receptive fields
+      he: איגום ושדות קליטה
+
+- id: MC-rf-equals-kernel
+  title:
+    en: Thinking a deeper layer's receptive field equals its own kernel size K
+    he: המחשבה ששדה הקליטה של שכבה עמוקה שווה לגודל הגרעין K שלה בלבד
+  belief:
+    en: Because conv2 uses 5×5 kernels, each conv2 output cell can only see a 5×5 patch of the original input image.
+    he: מאחר ש-⁦conv2⁩ משתמשת בגרעיני ⁦5×5⁩, כל תא פלט של ⁦conv2⁩ רואה רק טלאי בגודל ⁦5×5⁩ מתמונת הקלט המקורית.
+  truth:
+    en: Each cell in conv2 reads a 5×5 patch of pooled feature maps whose entries each summarize patches of earlier layers. Stacking conv1 (5×5, s=1), pool1 (2×2, s=2), and conv2 (5×5, s=1) expands the effective receptive field on the input image to 14×14 pixels, and 16×16 after pool2.
+    he: כל תא ב-⁦conv2⁩ קורא טלאי ⁦5×5⁩ של מפות מאוגמות שכל תא בהן מסכם טלאים מהשכבות הקודמות. הערמת ⁦conv1 (5×5, s=1)⁩, ⁦pool1 (2×2, s=2)⁩ ו-⁦conv2 (5×5, s=1)⁩ מרחיבה את שדה הקליטה האפקטיבי על תמונת הקלט ל-⁦14×14⁩ פיקסלים, ול-⁦16×16⁩ אחרי ⁦pool2⁩.
+  remedy:
+    lesson: '3.1'
+    anchor: pooling-rf
+    label:
+      en: How receptive fields grow across layers
+      he: כיצד שדות קליטה גדלים לאורך שכבות
+
+- id: MC-conv-is-translation-invariant
+  title:
+    en: Confusing translation equivariance of convolution with translation invariance
+    he: בלבול בין שוויון-הזזה (equivariance) של קונבולוציה לבין אי-השתנות להזזה (invariance)
+  belief:
+    en: Shifting the input image by 3 pixels to the right leaves the convolutional layer's output feature map completely unchanged.
+    he: הזזת תמונת הקלט ב-3 פיקסלים ימינה משאירה את מפת המאפיינים של שכבת הקונבולוציה ללא שינוי כלל.
+  truth:
+    en: >-
+      Convolution is translation equivariant, not invariant: shifting the input by 3 pixels shifts the feature-map activations by 3 pixels too. Approximate translation invariance emerges only after spatial summarization (pooling and deeper hierarchy), not from a single conv layer.
+    he: >-
+      קונבולוציה מקיימת שוויון-הזזה (⁦equivariance⁩), לא אי-השתנות (⁦invariance⁩): הזזת הקלט ב-3 פיקסלים מזיזה גם את הפעילות במפת המאפיינים ב-3 פיקסלים. עמידות מקורבת להזזות מתקבלת רק בזכות סיכום מרחבי (איגום והיררכיה עמוקה), לא משכבת קונבולוציה בודדת.
+  remedy:
+    lesson: '3.1'
+    anchor: locality-sharing
+    label:
+      en: Locality, weight sharing, and translation equivariance
+      he: מקומיות, שיתוף משקולות ושוויון-הזזה

@@ -1,0 +1,392 @@
+# Module 07 (Lesson 7.1) question bank — English.
+# Ids and answer keys are shared verbatim with src/content/questions/he/ch7/7-1.yaml.
+lang: en
+chapter: 7
+questions:
+  - id: Q-7.1-cell-vs-h
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-7.1-1]
+    prompt: >-
+      In an LSTM cell with $c_t = f_t \odot c_{t-1} + i_t \odot g_t$ and $h_t = o_t \odot \tanh(c_t)$, which vector serves as the additive long-term memory ledger, and which is the squashed readout exposed to the next step's gates?
+    choices:
+      - text: >-
+          $c_t$ is the additive long-term memory ledger; $h_t$ is the output-gated, $\tanh$-squashed readout.
+        correct: true
+        feedback: >-
+          Correct. $c_t$ is updated additively without multiplying by $W_h$ or applying $\tanh$ in place, whereas $h_t = o_t \odot \tanh(c_t)$ filters what the rest of the network reads.
+      - text: >-
+          $h_t$ is the additive long-term memory ledger; $c_t$ is a temporary pre-activation discarded after each step.
+        feedback: >-
+          That reverses the two states: $c_t$ is carried directly into $c_{t+1} = f_{t+1} \odot c_t + \dots$, while $h_t$ is the gated readout.
+        misconception: MC-lstm-h-is-memory
+      - text: >-
+          Both $c_t$ and $h_t$ are overwritten through $\tanh(W_h h_{t-1})$ at every step, just like an Elman RNN.
+        feedback: >-
+          Only the candidate $g_t$ and gate pre-activations use $W_h h_{t-1}$; the cell $c_t$ itself is updated additively from $c_{t-1}$.
+        misconception: MC-lstm-h-is-memory
+      - text: >-
+          $c_t$ is fixed at zero during inference and only exists to hold gradients during backpropagation.
+        feedback: >-
+          $c_t$ is a live forward-pass state at both training and inference — it is literally where the LSTM stores long-range information.
+
+  - id: Q-7.1-cell-update-num
+    type: numeric
+    level: basic
+    objectives: [OBJ-7.1-1]
+    prompt: >-
+      A single LSTM cell currently holds $c_{t-1} = 2.0$. At step $t$, its gates and candidate take the values $f_t = 0.8$, $i_t = 0.5$, and $g_t = -0.6$. What is the updated cell state $c_t$?
+    answer: 1.3
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Exact: $c_t = f_t c_{t-1} + i_t g_t = 0.8(2.0) + 0.5(-0.6) = 1.6 - 0.3 = 1.3$.
+    wrongFeedback: >-
+      Apply the additive cell update $c_t = f_t c_{t-1} + i_t g_t$.
+    commonWrong:
+      - value: 1.9
+        feedback: >-
+          Watch the sign of the candidate $g_t = -0.6$: $0.8(2.0) + 0.5(-0.6) = 1.6 - 0.3 = 1.3$, not $1.6 + 0.3$.
+      - value: 0.1
+        feedback: >-
+          You used $(1 - f_t)c_{t-1} = 0.4$ instead of $f_t c_{t-1} = 1.6$. Remember $f_t$ is the fraction *kept*, not the fraction erased!
+        misconception: MC-forget-zero-remembers
+
+  - id: Q-7.1-ledger-vs-rewrite
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-7.1-1]
+    prompt: >-
+      Suppose at step $t$ an LSTM cell sets $f_t = 1$ and $i_t = 0$, regardless of the current input $x_t$ and candidate $g_t$. What happens to the stored memory $c_t$?
+    choices:
+      - text: >-
+          $c_t = c_{t-1}$ identically: the cell leaves its previous entry completely untouched.
+        correct: true
+        feedback: >-
+          Right. With $f_t = 1$ and $i_t = 0$, $c_t = 1 \cdot c_{t-1} + 0 \cdot g_t = c_{t-1}$ — an exact identity pass through time.
+      - text: >-
+          $c_t$ is replaced by $\tanh(c_{t-1})$, shrinking large memories toward $\pm 1$.
+        feedback: >-
+          $\tanh$ is applied when reading out $h_t = o_t \odot \tanh(c_t)$, *not* inside the recurrence $c_t = f_t \odot c_{t-1} + i_t \odot g_t$.
+        misconception: MC-lstm-h-is-memory
+      - text: >-
+          $c_t$ is multiplied by $W_h$ and rotated into a new hidden basis.
+        feedback: >-
+          $W_h$ acts on $h_{t-1}$ to compute the gates, never directly on the cell state $c_{t-1}$.
+      - text: >-
+          $c_t$ is erased to $0$ because $f_t = 1$ means "100% forget".
+        feedback: >-
+          $f_t$ multiplies $c_{t-1}$ directly, so $f_t = 1$ means "keep 100%", while $f_t = 0$ means "erase 100%".
+        misconception: MC-forget-zero-remembers
+
+  - id: Q-7.1-cec-factor
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-7.1-2]
+    prompt: >-
+      What is the direct partial derivative $\frac{\partial c_t}{\partial c_{t-1}}$ along the LSTM's Constant Error Carousel, and why does it avoid the Elman RNN's spectral-radius wall?
+    choices:
+      - text: >-
+          It is the elementwise forget gate $f_t \in (0, 1)$, avoiding repeated multiplication by $W_h^{\top}$ and $\operatorname{diag}(1 - h_t^2)$.
+        correct: true
+        feedback: >-
+          Correct. Because $c_t = f_t \odot c_{t-1} + i_t \odot g_t$, the direct path back multiplies the cell gradient by $f_t$ per unit — a number near $1$ when the gate is open, with no matrix power.
+      - text: >-
+          It is strictly equal to $1$ for every LSTM regardless of the forget gate, so gradients can never decay.
+        feedback: >-
+          That was true only in the 1997 cell without a forget gate; with a forget gate, $\partial c_t/\partial c_{t-1} = f_t$, which still decays if $f_t < 1$.
+        misconception: MC-lstm-never-vanishes
+      - text: >-
+          It is $W_h^{\top} \operatorname{diag}(1 - \tanh^2 c_t)$, identical to an RNN except four times wider.
+        feedback: >-
+          The direct cell path never touches $W_h^{\top}$ or $1 - \tanh^2 c_t$; those enter only through the hidden-state readout path.
+      - text: >-
+          It is the output gate $o_t$, which scales gradients directly from $c_t$ to $c_{t-1}$.
+        feedback: >-
+          The output gate $o_t$ links $c_t$ to $h_t$, not $c_t$ to $c_{t-1}$.
+
+  - id: Q-7.1-cec-decay-num
+    type: numeric
+    level: mid
+    objectives: [OBJ-7.1-2]
+    prompt: >-
+      Suppose a single LSTM cell carries error back $3$ steps along the Constant Error Carousel with constant forget gate $f = 0.8$ at every step (and no indirect $h$-path contribution). What fraction of $\frac{\partial L}{\partial c_t}$ reaches $\frac{\partial L}{\partial c_{t-3}}$?
+    answer: 0.512
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Exact: $\prod_{j=0}^{2} f = 0.8^3 = 0.512$.
+    wrongFeedback: >-
+      Each step back along the cell multiplies the cell gradient by $f$, so $k = 3$ steps multiply by $f^3$.
+    commonWrong:
+      - value: 2.4
+        feedback: >-
+          The carousel multiplies by $f$ at each step ($0.8^3 = 0.512$), rather than adding $3 \times 0.8$.
+      - value: 0.008
+        feedback: >-
+          You raised $(1 - f) = 0.2$ to the third power; the direct derivative is $f = 0.8$, not $1 - f$.
+        misconception: MC-forget-zero-remembers
+
+  - id: Q-7.1-cec-still-vanishes
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-7.1-2]
+    prompt: >-
+      An LSTM is initialised with forget-gate bias $b_f = 1$ (so $f \approx \sigma(1) \approx 0.731$ at init) and trained on the Latch task at lag $T = 80$. Why does it fail at chance ($25\%$) just like an Elman RNN?
+    choices:
+      - text: >-
+          Because $0.731^{79} \approx 2 \times 10^{-11}$, the cell still leaks over a quarter of its gradient at every step, so almost no error signal reaches step $0$.
+        correct: true
+        feedback: >-
+          Exactly. The carousel only preserves gradients as far as the forget gates stay close to $1$; at $b_f = 1$, initial memory lasts only $1 + e^1 \approx 3.7$ steps.
+      - text: >-
+          Because an LSTM's gradient never vanishes, failure at $T = 80$ must be caused by exploding gradients clipping every update.
+        feedback: >-
+          In fact, the `forget1` twin triggers **zero** gradient clips — its gradient vanishes rather than explodes!
+        misconception: MC-lstm-never-vanishes
+      - text: >-
+          Because an LSTM with $16$ cells does not have enough forward capacity to hold a $2$-bit symbol across $80$ steps.
+        feedback: >-
+          The exact same weights with $b_f = +5, b_i = -5$ solve $T = 80$ and $T = 320$ at $100\%$ accuracy; the barrier is gradient reach at init, not capacity.
+      - text: >-
+          Because Adam cannot optimise sigmoid gates when $b_f > 0$.
+        feedback: >-
+          Adam trains the open-gate LSTM ($b_f = +5$) cleanly in ~120 updates.
+
+  - id: Q-7.1-cell-only-bound
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-7.1-3]
+    prompt: >-
+      In Hochreiter and Schmidhuber's 1997 cell-only backward pass (`cell_only=True`), why can the gradient factor $\prod_{k} f_k$ travelling along the cell never explode, even over $1\,000$ time steps?
+    choices:
+      - text: >-
+          Every forget gate is a sigmoid $f_k \in (0, 1)$, so any product of forget gates satisfies $0 < \prod f_k \le 1$ — it can fade, never grow above $1$.
+        correct: true
+        feedback: >-
+          Right. Cutting the $W_h^{\top}$ path leaves only a product of numbers strictly between $0$ and $1$, eliminating gradient explosion along the recurrence.
+      - text: >-
+          Because `cell_only=True` automatically applies global gradient-norm clipping at $1.0$ inside the cell.
+        feedback: >-
+          No clipping is needed to bound $\prod f_k \le 1$; it follows purely from $0 < \sigma(z) < 1$ at every step.
+      - text: >-
+          False: multiplying $1\,000$ forget gates can still explode exponentially whenever the spectral radius $\rho(W_h) > 1$.
+        feedback: >-
+          In cell-only mode, $dh_{\text{next}} = 0$ cuts $W_h^{\top}$ out of the backward recurrence completely, so $\rho(W_h)$ never enters the product across time.
+        misconception: MC-cell-only-explodes
+      - text: >-
+          Because `cell_only=True` fixes every forget gate to $f_k = 0.5$ during training.
+        feedback: >-
+          The forget gates are still learned normally; only the backward path through $h_{t-1}$ into the gates is truncated.
+
+  - id: Q-7.1-where-spikes-come
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-7.1-3]
+    prompt: >-
+      Across eight random seeds on the $T = 80$ Latch task, full BPTT hits the gradient-clipping ceiling dozens of times (largest $\lVert g \rVert = 46.3$), while the 1997 cell-only twin almost never clips (largest $\lVert g \rVert = 1.5$) yet learns just as fast. Where do the full-BPTT gradient spikes come from?
+    choices:
+      - text: >-
+          From the indirect hidden-state path $dz^{\langle t+1\rangle} W_h^{\top}$, which repeatedly multiplies by the recurrent weight matrix $W_h^{\top}$ just like an Elman RNN.
+        correct: true
+        feedback: >-
+          Exactly. The cell path multiplies only by $f_k \in (0, 1)$, so every exploding cliff in full LSTM BPTT enters through the $h$-path $dz^{\langle t+1\rangle} W_h^{\top}$.
+      - text: >-
+          From the cell-only product $\prod f_k$ growing exponentially larger than $1$ when $b_f = +5$.
+        feedback: >-
+          Even at $b_f = +5$, $\sigma(5) = 0.9933 < 1$, so $\prod f_k$ is always strictly below $1$ and can never cause a spike.
+        misconception: MC-cell-only-explodes
+      - text: >-
+          From the softmax cross-entropy loss at the last step having an unbounded derivative.
+        feedback: >-
+          Softmax cross-entropy gradients $p - y$ are always bounded in $[-1, 1]$ — and both twins share the exact same loss layer!
+      - text: >-
+          From the input-gate bias $b_i = -5$ making $\sigma(-5)$ overflow to infinity.
+        feedback: >-
+          $\sigma(-5) \approx 0.0067$, which is tiny and smooth, never overflowing.
+
+  - id: Q-7.1-frozen-h-check
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-7.1-3]
+    prompt: >-
+      How can you verify a `cell_only=True` LSTM backward implementation using central finite differences?
+    choices:
+      - text: >-
+          Compute finite differences of a modified forward pass in which the gates read a *frozen* (detached) copy of $h^{\langle t-1\rangle}$ so no gradient flows back through $h$.
+        correct: true
+        feedback: >-
+          Exact! Dropping $dz^{\langle t+1\rangle} W_h^{\top}$ is mathematically identical to treating $h^{\langle t-1\rangle}$ as a constant when differentiating the forward graph, matching finite differences to $10^{-8}$.
+      - text: >-
+          You cannot finite-difference-check `cell_only=True` because it is only a heuristic approximation with no corresponding forward graph.
+        feedback: >-
+          It *does* have an exact forward graph: detaching $h^{\langle t-1\rangle}$ (passing `frozenH`) makes `cell_only=True` the exact derivative of that graph.
+      - text: >-
+          Set $W_h = 0$ in the forward pass and take finite differences of the standard LSTM.
+        feedback: >-
+          Setting $W_h = 0$ changes the forward activations $h_t$ and $c_t$ completely; freezing $h^{\langle t-1\rangle}$ keeps the exact same forward activations while blocking only the backward $h$-path.
+      - text: >-
+          Set all forget gates $f_t = 0$ and compare with the full BPTT gradient.
+        feedback: >-
+          Setting $f_t = 0$ kills the carousel path instead of the $h$-path — the exact opposite of `cell_only=True`.
+
+  - id: Q-7.1-forget-zero-meaning
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-7.1-4]
+    prompt: >-
+      A student wants an LSTM cell to remember its initial memory for as long as possible at the start of training, so they set the forget-gate bias to $b_f = 0$ ("zero forgetting"). What actually happens at initialisation?
+    choices:
+      - text: >-
+          The forget gate starts at $\sigma(0) = 0.5$, discarding half of $c_{t-1}$ at every step — an initial memory timescale of only $2$ steps.
+        correct: true
+        feedback: >-
+          Right. Because $f_t = \sigma(z_f)$ multiplies $c_{t-1}$, $b_f = 0$ gives $f_t \approx 0.5$ and $\tau = 1 + e^0 = 2$ steps. Keeping memory requires positive $b_f > 0$.
+      - text: >-
+          The forget gate starts at $0$, which turns forgetting off and keeps $100\%$ of $c_{t-1}$ forever.
+        feedback: >-
+          Two errors at once: $\sigma(0) = 0.5$ (not $0$), and $f_t = 0$ would *erase* $c_{t-1}$ completely rather than keep it.
+        misconception: MC-forget-zero-remembers
+      - text: >-
+          The forget gate starts at $1$, giving an infinite memory timescale at initialisation.
+        feedback: >-
+          $\sigma(0) = 0.5$, not $1$; you only approach $f_t \to 1$ as $b_f \to +\infty$.
+        misconception: MC-forget-zero-remembers
+      - text: >-
+          The forget gate bias has no effect at initialisation because Xavier weights dominate $z_f$.
+        feedback: >-
+          Xavier weights have mean $0$, so the mean gate value at initialisation is governed directly by $\sigma(b_f)$.
+
+  - id: Q-7.1-timescale-num
+    type: numeric
+    level: mid
+    objectives: [OBJ-7.1-4]
+    prompt: >-
+      Using the characteristic memory timescale formula $\tau(b_f) = \frac{1}{1 - \sigma(b_f)} = 1 + e^{b_f}$, what is the initial memory timescale (in steps, rounded to one decimal place) of an LSTM cell initialised with forget-gate bias $b_f = 3$?
+    answer: 21.1
+    unit: ''
+    tolerance: 0.02
+    correctFeedback: >-
+      Exact: $\tau(3) = 1 + e^3 \approx 1 + 20.0855 \approx 21.1$ steps (consistent with solving lags up to $T = 80$, a few times $\tau$).
+    wrongFeedback: >-
+      Evaluate $\tau(b_f) = 1 + e^{b_f}$ at $b_f = 3$ (with $e^3 \approx 20.09$).
+    commonWrong:
+      - value: 0.95
+        feedback: >-
+          $0.953$ is the forget gate value $\sigma(3)$, not the timescale $\tau = 1 / (1 - \sigma(3)) = 1 + e^3 \approx 21.1$.
+      - value: 3
+        feedback: >-
+          The timescale grows *exponentially* with $b_f$: $\tau = 1 + e^3 \approx 21.1$ steps, not linearly as $b_f = 3$.
+
+  - id: Q-7.1-input-bias-drift
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-7.1-4]
+    prompt: >-
+      On the $T = 320$ Latch task, keeping $b_f = +5$ (timescale $149$ steps) while leaving the input-gate bias at $b_i = 0$ fails on most seeds, whereas setting $b_i = -5$ solves every seed at $100\%$. Why is $b_i < 0$ needed alongside $b_f > 0$?
+    choices:
+      - text: >-
+          With $b_i = 0$ ($i_t \approx 0.5$), hundreds of distractors add into the open cell, driving $|c_t|$ large (*internal state drift*) and saturating $\tanh(c_t)$ so $1 - \tanh^2(c_t) \to 0$.
+        correct: true
+        feedback: >-
+          Exactly. At $b_f = 5, b_i = 0$, mean $|c|$ grows to $14.8$ by step $320$ and $1 - \tanh^2 c$ collapses to $0.11$, burying the signal and killing the readout gradient.
+      - text: >-
+          Because $b_i = 0$ closes the input gate completely ($i_t = 0$) so the signal at step $0$ can never enter the cell.
+        feedback: >-
+          $\sigma(0) = 0.5$, not $0$! Setting $b_i = 0$ leaves the input gate *half open*, letting noise flood the cell.
+        misconception: MC-forget-zero-remembers
+      - text: >-
+          Because $b_i$ multiplies $c_{t-1}$ in the backward carousel product $\prod f_k$.
+        feedback: >-
+          Only $f_k$ multiplies $c_{t-1}$ along the carousel; $b_i$ controls how much new candidate noise $i_t \odot g_t$ enters at each step.
+      - text: >-
+          Because negative $b_i$ reduces the number of parameters in the LSTM by half.
+        feedback: >-
+          Changing a bias initialisation value does not change the parameter count at all.
+
+  - id: Q-7.1-param-ratio
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-7.1-5]
+    prompt: >-
+      Compare a single LSTM layer and a single Elman RNN layer with the exact same input dimension $D$ and hidden size $H$. How do their parameter counts compare?
+    choices:
+      - text: >-
+          The LSTM has exactly $4$ times as many parameters: $4H(D + H + 1)$ versus $H(D + H + 1)$.
+        correct: true
+        feedback: >-
+          Correct. Each of the four blocks ($i, f, g, o$) needs its own $D \times H$ input weights, $H \times H$ recurrent weights, and $H$ biases.
+      - text: >-
+          They have the same number of parameters because both map $\R^D \times \R^H \to \R^H$.
+        feedback: >-
+          An LSTM computes four separate affine transforms ($i, f, g, o$) per step, multiplying the parameter count by $4$.
+        misconception: MC-lstm-same-params-as-rnn
+      - text: >-
+          The LSTM has $2$ times as many parameters because it maintains two states ($c_t$ and $h_t$).
+        feedback: >-
+          Maintaining two states requires *four* affine blocks ($i, f, g, o$), giving a factor of $4$, not $2$.
+        misconception: MC-lstm-same-params-as-rnn
+      - text: >-
+          The LSTM has $3$ times as many parameters because it has three gates ($i, f, o$).
+        feedback: >-
+          Don't forget the fourth block: the candidate write $g_t = \tanh(z_g)$ has its own $W_{xg}, W_{hg}, b_g$ as well!
+
+  - id: Q-7.1-param-count-num
+    type: numeric
+    level: mid
+    objectives: [OBJ-7.1-5]
+    prompt: >-
+      How many trainable parameters are inside the recurrent LSTM layer alone (excluding any output linear head) for the Latch task with one-hot input dimension $D = 8$ and $H = 16$ cells?
+    answer: 1600
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Exact: $4H(D + H + 1) = 4 \times 16 \times (8 + 16 + 1) = 64 \times 25 = 1\,600$ parameters.
+    wrongFeedback: >-
+      Use $4H(D + H + 1)$: four blocks of $D \times H$ input weights, $H \times H$ recurrent weights, and $H$ biases.
+    commonWrong:
+      - value: 400
+        feedback: >-
+          $400 = H(D + H + 1)$ is the parameter count of an Elman *RNN* with $D = 8, H = 16$; an LSTM has $4$ blocks, so $4 \times 400 = 1\,600$.
+        misconception: MC-lstm-same-params-as-rnn
+      - value: 1536
+        feedback: >-
+          You computed $4H(D + H) = 1\,536$ and omitted the $4H = 64$ gate bias parameters.
+
+  - id: Q-7.1-shakespeare-context
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-7.1-5]
+    prompt: >-
+      On Tiny Shakespeare (matched budget ~99k parameters, trained with $64$-character truncated BPTT windows), the 256-unit RNN stops improving past context length $L = 16$, while the 122-cell LSTM keeps improving out to $L = 64$ — and then flattens out at $L = 128$ and $L = 512$. Why does the LSTM's curve flatten at $L = 64$?
+    choices:
+      - text: >-
+          Because training truncated BPTT at $64$ characters, so no gradient ever taught the LSTM to exploit dependencies longer than $64$ steps.
+        correct: true
+        feedback: >-
+          Exactly. The carousel lets gradients travel through the *whole* $64$-step training window (beating the RNN's $16$-step limit), but a model still cannot learn beyond the horizon its training gradient reaches.
+      - text: >-
+          Because an LSTM's Constant Error Carousel has a hard architectural ceiling of $64$ steps.
+        feedback: >-
+          In the Latch task the exact same LSTM architecture holds information across $320+$ steps; the $64$-step plateau comes from the truncated-BPTT window length.
+      - text: >-
+          Because an LSTM's gradient never vanishes, so flattening at $L = 64$ proves Shakespeare has zero statistical structure past $64$ characters.
+        feedback: >-
+          Shakespeare has speaker names, metre, and dialogue structure well beyond $64$ characters; truncation cut off the gradient at $64$ steps.
+        misconception: MC-lstm-never-vanishes
+      - text: >-
+          Because $122$ cells have fewer parameters than $256$ RNN units and ran out of capacity at $L = 64$.
+        feedback: >-
+          $122$ LSTM cells actually have slightly *more* parameters ($99\,739$) than $256$ RNN units ($99\,137$); the limit is the $64$-step training window.
+        misconception: MC-lstm-same-params-as-rnn

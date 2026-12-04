@@ -1,0 +1,280 @@
+# Lesson 3.1 workbook — English (10 practice problems + 2 sourced challenge problems).
+# Structure and solution step kinds match src/content/workbook/he/3-1.yaml.
+lang: en
+lesson: '3.1'
+practice:
+  - id: W-3.1-01
+    level: basic
+    qualitative: true
+    objectives: [OBJ-3.1-1]
+    prompt: >-
+      A student claims: "Because convolutional layers share weights across space, shifting an input digit $2$ pixels to the right leaves the first conv layer's feature map completely unchanged." Identify the exact flaw in this statement and name the true property that convolution satisfies.
+    answer: >-
+      Convolution is translation *equivariant*, not invariant: shifting the input $2$ pixels right shifts the feature map's activations $2$ pixels right ($f(T_\delta X) = T_\delta f(X)$).
+    solution:
+      - kind: law
+        text: >-
+          A function $f$ is translation *invariant* if $f(T_\delta X) = f(X)$, and translation *equivariant* if $f(T_\delta X) = T_\delta f(X)$.
+      - kind: reasoning
+        text: >-
+          When the same kernel slides over a shifted image, the patch that used to sit at $(u, v)$ now sits at $(u, v + 2)$, so the exact same dot product now appears at output cell $(u, v + 2)$ rather than staying at $(u, v)$.
+      - kind: reasoning
+        text: >-
+          Approximate translation invariance of the final class prediction emerges only after spatial summarization (pooling and deeper hierarchy).
+      - kind: result
+        text: >-
+          Convolution satisfies translation equivariance $f(T_\delta X) = T_\delta f(X)$, not invariance.
+
+  - id: W-3.1-02
+    level: basic
+    objectives: [OBJ-3.1-2]
+    prompt: >-
+      A single-channel $28 \times 28$ image enters a convolutional layer with $F = 8$ filters of size $3 \times 3$, zero-padding $P = 1$, stride $S = 1$, and one bias per filter. Find the output tensor shape and the total number of learnable parameters.
+    answer: >-
+      Output shape $(8, 28, 28)$ and $80$ learnable parameters.
+    solution:
+      - kind: formula
+        text: >-
+          $H_{\mathrm{out}} = \lfloor (H + 2P - K) / S \rfloor + 1$ and $N_{\mathrm{params}} = F(C \cdot K_H \cdot K_W + 1)$.
+      - kind: substitution
+        text: >-
+          $H_{\mathrm{out}} = W_{\mathrm{out}} = (28 + 2(1) - 3) / 1 + 1 = 28$, so the output shape is $(8, 28, 28)$.
+      - kind: substitution
+        text: >-
+          $N_{\mathrm{params}} = 8 \times (1 \times 3 \times 3 + 1) = 8 \times 10 = 80$.
+      - kind: result
+        text: >-
+          Output shape $(8, 28, 28)$ with $80$ parameters.
+
+  - id: W-3.1-03
+    level: basic
+    objectives: [OBJ-3.1-2]
+    prompt: >-
+      Convolve (valid cross-correlation, $S = 1, P = 0, b = 0$) the $3 \times 3$ horizontal-edge kernel $K$ with the $5 \times 3$ step image $X$ whose top two rows are $0$ and bottom three rows are $1$:
+      $$K = \begin{pmatrix} -1 & -1 & -1 \\ 0 & 0 & 0 \\ 1 & 1 & 1 \end{pmatrix}, \qquad X = \begin{pmatrix} 0 & 0 & 0 \\ 0 & 0 & 0 \\ 1 & 1 & 1 \\ 1 & 1 & 1 \\ 1 & 1 & 1 \end{pmatrix}$$
+    answer: >-
+      $Y = (3,\; 3,\; 0)^{\top}$ (shape $3 \times 1$): positive along the dark-to-bright horizontal boundary and zero inside the uniform bright region.
+    solution:
+      - kind: formula
+        text: >-
+          Output dimensions: $H_{\mathrm{out}} = 5 - 3 + 1 = 3$ and $W_{\mathrm{out}} = 3 - 3 + 1 = 1$.
+      - kind: substitution
+        text: >-
+          $u = 0$ (rows $0, 1, 2$): $(-1)(0) + 0(0) + (1)(3) = +3$; $u = 1$ (rows $1, 2, 3$): $(-1)(0) + 0(3) + (1)(3) = +3$; $u = 2$ (rows $2, 3, 4$): $(-1)(3) + 0(3) + (1)(3) = 0$.
+      - kind: result
+        text: >-
+          $Y = (3,\; 3,\; 0)^{\top}$, firing at the horizontal transition and falling silent inside the flat region.
+
+  - id: W-3.1-04
+    level: mid
+    objectives: [OBJ-3.1-2]
+    prompt: >-
+      As a preview of AlexNet (Module 04), its first convolutional layer reads a $227 \times 227$ RGB image ($C = 3$) with $F = 96$ filters of size $11 \times 11$, padding $P = 0$, and stride $S = 4$. Compute the output spatial size $H_{\mathrm{out}}$ and the layer's parameter count (including biases).
+    answer: >-
+      $H_{\mathrm{out}} = W_{\mathrm{out}} = 55$ (output shape $(96, 55, 55)$) and $34{,}944$ parameters.
+    solution:
+      - kind: formula
+        text: >-
+          $H_{\mathrm{out}} = \lfloor (H + 2P - K) / S \rfloor + 1$ and $N_{\mathrm{params}} = F(C \cdot K_H \cdot K_W + 1)$.
+      - kind: substitution
+        text: >-
+          $H_{\mathrm{out}} = (227 + 0 - 11) / 4 + 1 = 216 / 4 + 1 = 54 + 1 = 55$.
+      - kind: substitution
+        text: >-
+          $N_{\mathrm{params}} = 96 \times (3 \times 11 \times 11 + 1) = 96 \times (363 + 1) = 96 \times 364 = 34{,}944$.
+      - kind: result
+        text: >-
+          Output shape $(96, 55, 55)$ and $34{,}944$ parameters.
+
+  - id: W-3.1-05
+    level: mid
+    qualitative: true
+    objectives: [OBJ-3.1-3]
+    prompt: >-
+      In `topics/03-lenet/c/lenet.c`, the backward call for the first convolutional layer passes `NULL` for `dX`: `ng_conv2d_backward(X, K1, DZ, NULL, gK1, gb1, ...)`. Why is passing `NULL` valid here, and why would passing `NULL` for `conv2`'s `dX` break LeNet-5 training?
+    answer: >-
+      `conv1` reads fixed raw image pixels that are never updated by gradient descent, so nobody downstream needs `dX`; `conv2`'s `dX` is required to propagate error back into `pool1`, ReLU, and `conv1`.
+    solution:
+      - kind: reasoning
+        text: >-
+          The input to `conv1` is the training image $X$, which is fixed data rather than a trainable layer output. Skipping `dX` saves roughly half of `conv1`'s backward loop work without affecting `gK1` or `gb1`.
+      - kind: reasoning
+        text: >-
+          By contrast, `conv2`'s input is `pool1`'s activation tensor. Dropping `conv2`'s `dX` would cut the chain rule off before `conv1`, freezing all `conv1` filters at their random initial weights.
+      - kind: result
+        text: >-
+          `dX` is optional only at the very first layer touching raw data; every deeper layer must pass `dX` backward to train earlier layers.
+
+  - id: W-3.1-06
+    level: mid
+    objectives: [OBJ-3.1-3]
+    prompt: >-
+      For a valid stride-$1$ single-channel convolution with $3 \times 3$ input $X$ and $2 \times 2$ upstream gradient $dY$, compute the entire $2 \times 2$ kernel gradient matrix $dK$:
+      $$X = \begin{pmatrix} 1 & 0 & 2 \\ 0 & 1 & 1 \\ 2 & 1 & 0 \end{pmatrix}, \qquad dY = \begin{pmatrix} 2 & -1 \\ 0 & 3 \end{pmatrix}$$
+    answer: >-
+      $dK = \begin{pmatrix} 5 & 1 \\ 2 & 1 \end{pmatrix}$.
+    solution:
+      - kind: formula
+        text: >-
+          $dK[p, q] = \sum_{u=0}^{1} \sum_{v=0}^{1} dY[u, v]\, X[u + p, v + q]$.
+      - kind: substitution
+        text: >-
+          $dK[0, 0] = 2(1) + (-1)(0) + 0(0) + 3(1) = 5$; $dK[0, 1] = 2(0) + (-1)(2) + 0(1) + 3(1) = 1$.
+      - kind: substitution
+        text: >-
+          $dK[1, 0] = 2(0) + (-1)(1) + 0(2) + 3(1) = 2$; $dK[1, 1] = 2(1) + (-1)(1) + 0(1) + 3(0) = 1$.
+      - kind: result
+        text: >-
+          $dK = \begin{pmatrix} 5 & 1 \\ 2 & 1 \end{pmatrix}$.
+
+  - id: W-3.1-07
+    level: mid
+    objectives: [OBJ-3.1-4]
+    prompt: >-
+      A single $2 \times 2$ pooling window holds activations $\begin{pmatrix} 2 & 9 \\ 1 & 4 \end{pmatrix}$ and receives upstream gradient $dY = 12$. Write the forward output and the $2 \times 2$ backward gradient matrix $dX$ for both max pooling and average pooling.
+    answer: >-
+      Max pooling: $Y = 9$, $dX = \begin{pmatrix} 0 & 12 \\ 0 & 0 \end{pmatrix}$. Average pooling: $Y = 4$, $dX = \begin{pmatrix} 3 & 3 \\ 3 & 3 \end{pmatrix}$.
+    solution:
+      - kind: formula
+        text: >-
+          Max pooling selects $\max$ and routes $100\%$ of $dY$ to the winning position; average pooling outputs $\frac{1}{4}\sum X$ and sends $dY / 4$ to every position.
+      - kind: substitution
+        text: >-
+          Max pooling: $\max(2, 9, 1, 4) = 9$ at $(0, 1)$, so $dX_{\mathrm{max}} = \begin{pmatrix} 0 & 12 \\ 0 & 0 \end{pmatrix}$.
+      - kind: substitution
+        text: >-
+          Average pooling: $(2 + 9 + 1 + 4)/4 = 4$, and $12 / 4 = 3$ goes to each cell: $dX_{\mathrm{avg}} = \begin{pmatrix} 3 & 3 \\ 3 & 3 \end{pmatrix}$.
+      - kind: result
+        text: >-
+          Max: $Y = 9$, $dX = \begin{pmatrix} 0 & 12 \\ 0 & 0 \end{pmatrix}$; Avg: $Y = 4$, $dX = \begin{pmatrix} 3 & 3 \\ 3 & 3 \end{pmatrix}$.
+
+  - id: W-3.1-08
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-3.1-4, OBJ-3.1-3]
+    prompt: >-
+      In the `im2col` backward pass, after computing $dM_{\mathrm{col}} = dY_{\mathrm{mat}} K_{\mathrm{mat}}$, we map $dM_{\mathrm{col}}$ back to $dX$ via `col2im`. Prove why `col2im` must *add* (`+=`) overlapping entries into $dX$ rather than overwrite (`=`) them, by showing it is the exact linear adjoint of `im2col`.
+    answer: >-
+      Each input pixel $X[i, c, h, w]$ is copied into multiple rows of $M_{\mathrm{col}}$; by the multivariable chain rule (equivalently $\langle \mathrm{im2col}(X), G \rangle = \langle X, \mathrm{col2im}(G) \rangle$), its total gradient is the *sum* of gradients from every patch that read it.
+    solution:
+      - kind: law
+        text: >-
+          `im2col` is a linear operator $M_{\mathrm{col}} = A(X)$ that copies each pixel $X[i, c, h, w]$ to the set of entries $(r, k)$ where patch $r$ reads that pixel at offset $k$.
+      - kind: manipulation
+        text: >-
+          Taking the inner product with any gradient matrix $G = dM_{\mathrm{col}}$: $\langle A(X), G \rangle = \sum_{r, k} M_{\mathrm{col}}[r, k]\, G[r, k] = \sum_{i, c, h, w} X[i, c, h, w] \left(\sum_{(r, k) \mapsto (i, c, h, w)} G[r, k]\right)$.
+      - kind: reasoning
+        text: >-
+          The coefficient multiplying $X[i, c, h, w]$ is therefore the *sum* of $G[r, k]$ over every patch that copied that pixel. Overwriting (`=`) would throw away all but the last patch's gradient and fail finite-difference checks immediately.
+      - kind: result
+        text: >-
+          `col2im` must scatter-add (`+=`) so that $\mathrm{col2im} = \mathrm{im2col}^{\top}$ satisfies $\langle \mathrm{im2col}(X), G \rangle = \langle X, \mathrm{col2im}(G) \rangle$.
+
+  - id: W-3.1-09
+    level: bagrut
+    objectives: [OBJ-3.1-4, OBJ-3.1-2]
+    prompt: >-
+      Compare (i) a single $7 \times 7$ convolutional layer ($S = 1$) against (ii) a stack of three $3 \times 3$ convolutional layers ($S = 1$ each), assuming every layer has $C$ input and $C$ output channels (ignore biases). Compare their effective receptive fields and total weight counts.
+    answer: >-
+      Both have the exact same receptive field $\mathrm{RF} = 7$, while three $3 \times 3$ layers use only $27 C^2$ weights versus $49 C^2$ for one $7 \times 7$ layer (a $44.9\%$ reduction) and insert two extra nonlinearities.
+    solution:
+      - kind: formula
+        text: >-
+          With $S_\ell = 1$ everywhere, $J_\ell = 1$ and $\mathrm{RF}_\ell = 1 + \sum_{m=1}^{\ell} (K_m - 1)$.
+      - kind: substitution
+        text: >-
+          Single $7 \times 7$: $\mathrm{RF} = 1 + 6 = 7$, weights $= 7 \cdot 7 \cdot C^2 = 49 C^2$.
+      - kind: substitution
+        text: >-
+          Three $3 \times 3$: $\mathrm{RF} = 1 + 2 + 2 + 2 = 7$, weights $= 3 \cdot (3 \cdot 3 \cdot C^2) = 27 C^2$.
+      - kind: result
+        text: >-
+          Identical $7 \times 7$ receptive field with $27 C^2$ vs $49 C^2$ weights ($44.9\%$ fewer) plus two additional ReLU layers — the core insight behind VGG (Module 04).
+
+  - id: W-3.1-10
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-3.1-5, OBJ-3.1-2]
+    prompt: >-
+      Compute the He initialization standard deviation $\sigma = \sqrt{2 / n_{\mathrm{in}}}$ for LeNet-5's `conv1` ($C=1, K=5$) and `conv2` ($C=6, K=5$). If a bug initializes `conv2` using $n_{\mathrm{in}} = 25$ (forgetting the $6$ channels) instead of $150$, by what factor does `conv2`'s initial pre-activation variance change?
+    answer: >-
+      $\sigma_1 = \sqrt{2/25} \approx 0.283$ and $\sigma_2 = \sqrt{2/150} \approx 0.115$; using $n_{\mathrm{in}} = 25$ inflates `conv2`'s initial variance by a factor of $6\times$.
+    solution:
+      - kind: formula
+        text: >-
+          Each output unit sums $n_{\mathrm{in}} = C \cdot K_H \cdot K_W$ terms, so He initialization sets $\mathrm{Var}(K) = 2 / (C K_H K_W)$.
+      - kind: substitution
+        text: >-
+          For `conv1`: $n_{\mathrm{in}} = 1 \cdot 25 = 25 \Rightarrow \sigma_1 = \sqrt{2/25} \approx 0.2828$. For `conv2`: $n_{\mathrm{in}} = 6 \cdot 25 = 150 \Rightarrow \sigma_2 = \sqrt{2/150} \approx 0.1155$.
+      - kind: manipulation
+        text: >-
+          Replacing $\mathrm{Var}(K) = 2/150$ by $2/25$ multiplies every weight's variance by $150 / 25 = 6$, which scales the pre-activation variance $n_{\mathrm{in}} \mathrm{Var}(K) \mathrm{Var}(a)$ by the exact same factor of $6\times$ (destabilizing early training).
+      - kind: result
+        text: >-
+          $\sigma_1 \approx 0.283$, $\sigma_2 \approx 0.115$; forgetting the $6$ channels inflates `conv2` initial variance $6\times$.
+
+challenge:
+  - id: W-3.1-c1
+    stars: 1
+    objectives: [OBJ-3.1-5, OBJ-3.1-2]
+    prompt: >-
+      **LeNet-5's sparse C3 connection table.** In LeCun et al. (1998, Table 1), instead of connecting all $16$ filters of `C3` ($5 \times 5$) to all $6$ feature maps of `S2`, the paper wired `C3` sparsely: $6$ filters each read $3$ adjacent `S2` maps, $9$ filters each read $4$ `S2` maps, and $1$ filter reads all $6$ `S2` maps (each filter still has $1$ bias). Compute the exact parameter count of `C3` under this sparse table, compare it to full connectivity ($2{,}416$), and state the two reasons LeCun et al. gave for introducing the table.
+    answer: >-
+      $1{,}516$ parameters (a savings of $900$ weights, or $37.3\%$, vs $2{,}416$); chosen to cut 1998 compute/parameters and to break symmetry between feature maps.
+    solution:
+      - kind: given
+        text: >-
+          Filter input-channel counts in Table 1: $6$ filters with $3$ channels, $9$ filters with $4$ channels, and $1$ filter with $6$ channels; each $5 \times 5$ kernel slice has $25$ weights, plus $16$ filter biases.
+      - kind: manipulation
+        text: >-
+          Total incoming channel-slices across all $16$ filters: $6(3) + 9(4) + 1(6) = 18 + 36 + 6 = 60$ slices (compared to $16 \times 6 = 96$ for full connectivity).
+      - kind: substitution
+        text: >-
+          Total parameters: $60 \times 25 + 16 = 1{,}500 + 16 = 1{,}516$, saving $2{,}416 - 1{,}516 = 900$ weights ($37.3\%$).
+      - kind: reasoning
+        text: >-
+          LeCun et al. gave two reasons: (1) keeping the number of connections and multiplications within 1998 hardware limits, and (2) breaking symmetry so different `C3` maps see different subsets of `S2` features and specialize — an early ancestor of grouped convolutions.
+      - kind: result
+        text: >-
+          Sparse `C3` has $1{,}516$ parameters ($37.3\%$ fewer than full connectivity's $2{,}416$), cutting compute and breaking symmetry.
+    source:
+      name: LeCun, Bottou, Bengio & Haffner, Gradient-Based Learning Applied to Document Recognition (Proc. IEEE 86(11))
+      year: 1998
+      problem: Section II.B & Table 1 (LeNet-5 C3 sparse connection table)
+      url: https://doi.org/10.1109/5.726791
+      verified: '2026-12-04'
+      adapted: true
+
+  - id: W-3.1-c2
+    stars: 2
+    objectives: [OBJ-3.1-1, OBJ-3.1-4]
+    prompt: >-
+      **From the Neocognitron's S/C hierarchy to end-to-end CNNs.** Fukushima's Neocognitron (1980) alternated local weight-shared S-layers (feature extraction) and C-layers (spatial pooling over a neighborhood) so that deeper cells gained large receptive fields and shift tolerance. (a) Show that if a network alternates $L$ stages, each consisting of a $3 \times 3$ stride-$1$ S-layer followed by a $2 \times 2$ stride-$2$ C-layer, then the receptive field after stage $L$ grows exponentially as $\mathrm{RF}(L) = 3 \cdot 2^{L} - 2$. (b) Explain the single algorithmic limitation of the 1980 Neocognitron that LeCun et al. (1989, 1998) resolved.
+    answer: >-
+      (a) Solving $\mathrm{RF}_k = \mathrm{RF}_{k-1} + 3 \cdot 2^{k-1}$ from $\mathrm{RF}_0 = 1$ gives $\mathrm{RF}(L) = 1 + 3(2^L - 1) = 3 \cdot 2^L - 2$. (b) Fukushima trained layer-by-layer with unsupervised competitive learning rather than end-to-end backpropagation from a task loss.
+    solution:
+      - kind: law
+        text: >-
+          Track $(\mathrm{RF}, J)$ across one stage starting from $(\mathrm{RF}_{k-1}, J_{k-1})$ where $J_{k-1} = 2^{k-1}$.
+      - kind: manipulation
+        text: >-
+          The $3 \times 3$ stride-$1$ S-layer updates $\mathrm{RF} \leftarrow \mathrm{RF}_{k-1} + (3 - 1) J_{k-1} = \mathrm{RF}_{k-1} + 2 \cdot 2^{k-1}$ while keeping $J = 2^{k-1}$. The $2 \times 2$ stride-$2$ C-layer then adds $(2 - 1) J_{k-1} = 2^{k-1}$ and doubles $J_k = 2^k$.
+      - kind: manipulation
+        text: >-
+          Thus $\mathrm{RF}_k - \mathrm{RF}_{k-1} = 3 \cdot 2^{k-1}$. Summing the geometric series from $k = 1$ to $L$ with $\mathrm{RF}_0 = 1$: $\mathrm{RF}(L) = 1 + 3 \sum_{k=1}^{L} 2^{k-1} = 1 + 3(2^L - 1) = 3 \cdot 2^L - 2$.
+      - kind: limit
+        text: >-
+          Check small stages: $L = 0 \Rightarrow \mathrm{RF} = 1$; $L = 1 \Rightarrow 3 \cdot 2 - 2 = 4$ ($3 \times 3$ then $2 \times 2$ pool); $L = 2 \Rightarrow 3 \cdot 4 - 2 = 10$ ($4 + 2\cdot 2 + 1\cdot 2 = 10$).
+      - kind: reasoning
+        text: >-
+          The Neocognitron had the full CNN anatomy (replicated local detectors, pooling, exponential receptive-field hierarchy), but trained layer-by-layer via unsupervised competitive self-organization. LeCun (1989, 1998) replaced that with end-to-end backpropagation, letting task errors reshape the earliest S-layer filters directly.
+      - kind: result
+        text: >-
+          $\mathrm{RF}(L) = 3 \cdot 2^L - 2$; LeCun added end-to-end supervised backpropagation to Fukushima's S/C architecture.
+    source:
+      name: Fukushima, Neocognitron — A Self-organizing Neural Network Model for a Mechanism of Pattern Recognition Unaffected by Shift in Position (Biological Cybernetics 36(4))
+      year: 1980
+      problem: Hierarchical S-cell / C-cell receptive-field growth and learning mechanism
+      url: https://doi.org/10.1007/BF00344251
+      verified: '2026-12-04'
+      adapted: true

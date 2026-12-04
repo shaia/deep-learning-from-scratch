@@ -1,0 +1,48 @@
+---
+lang: en
+chapter: 2
+title: 'Module 02 in one page: making deep nets trainable'
+---
+
+## The big idea
+
+Backpropagation makes hidden layers learnable in principle, but depth exposes four practical failure modes: saturating activations choke gradients, unscaled initial weights explode or collapse signal variance, plain SGD zig-zags across ill-conditioned valleys, and high-capacity models memorize training noise. Four compact fixes — **ReLU**, **Xavier/He initialization**, **Momentum → RMSProp → Adam**, and **L2 weight decay + validation early stopping** — turn deep networks into fast, reliable models.
+
+## What to remember
+
+<Formula tex="\sigma'(z) \le \frac{1}{4}, \qquad \tanh'(z) = 1 - \tanh^2(z), \qquad \mathrm{ReLU}'(z) = \mathbf{1}[z > 0]" label="Activation derivatives" />
+
+<Formula tex="\mathrm{Var}_{\mathrm{Xavier}}(W) = \frac{1}{n_{\mathrm{in}}}, \qquad \mathrm{Var}_{\mathrm{He}}(W) = \frac{2}{n_{\mathrm{in}}}" label="Fan-in variance-preserving initialization" />
+
+<Formula tex="m_t = \beta_1 m_{t-1} + (1 - \beta_1)g_t, \quad v_t = \beta_2 v_{t-1} + (1 - \beta_2)g_t^{2}, \quad \theta_t = \theta_{t-1} - \frac{\eta\,\hat{m}_t}{\sqrt{\hat{v}_t} + \epsilon}" label="Adam with bias correction" />
+
+<Formula tex="\mathcal{L}_{\mathrm{reg}}(w) = \mathcal{L}_{\mathrm{data}}(w) + \frac{\lambda}{2}\,\lVert w \rVert_{2}^{2} \quad\Longrightarrow\quad w \leftarrow (1 - \eta\lambda)\,w - \eta\,\nabla_w \mathcal{L}_{\mathrm{data}}" label="L2 regularization and weight decay" />
+
+- **Activations:** Sigmoid shrinks gradients by at least $(1/4)^L$ across $L$ layers even at $z = 0$; ReLU preserves slope $1$ for all $z > 0$. See <LessonLink id="2.1" anchor="activations">activations & slopes</LessonLink>.
+- **Initialization:** ReLU zeroes half of symmetric pre-activations, so He init supplies the factor of $2$ that Xavier lacks. See <LessonLink id="2.1" anchor="initialization">variance preservation</LessonLink>.
+- **Optimizers:** Momentum damps ravine zig-zags and boosts consistent axes; RMSProp normalizes per-coordinate curvature; Adam combines both and divides by $1 - \beta_1^t, 1 - \beta_2^t$ to fix zero-start bias. See <LessonLink id="2.1" anchor="optimizers">the optimizer lineage</LessonLink>.
+- **Regularization:** L2 shrinks weights toward zero (trading slightly higher training loss for lower generalization error), and early stopping halts at the validation-loss minimum. See <LessonLink id="2.1" anchor="regularization">L2 & early stopping</LessonLink>.
+
+## Common mistakes
+
+- **"Sigmoid vanishes only when units saturate in the tails."** False: even at the ideal peak $z = 0$, $\sigma'(0) = 1/4$, shrinking a $10$-layer gradient by $4^{-10} < 10^{-6}$.
+- **"Xavier init works just as well as He init for ReLU."** False: Xavier lacks ReLU’s factor of $2$, causing forward variance to decay as $(1/2)^L$ across $L$ layers.
+- **"Adam chooses its own learning rate, so $\eta$ does not matter."** False: Adam’s normalized step has scale $\approx \pm \eta$, so an oversized $\eta$ makes Adam bounce wildly.
+- **"L2 weight decay helps minimize training loss."** False: L2 constrains weights toward zero and typically *raises* training data loss in exchange for lower validation/test error.
+- **"Monitor the test set to pick the early-stopping epoch."** False: stopping epoch and $\lambda$ are hyperparameters and must be chosen strictly on a validation split, never on the held-out test set.
+
+## How to solve
+
+1. **Check the activation derivative ceiling:** multiply slopes across $L$ layers ($(1/4)^L$ for sigmoid vs $1^L$ for active ReLU).
+2. **Match initialization to activation:** use $\mathrm{Var}(W) = 1/n_{\mathrm{in}}$ (or $2/(n_{\mathrm{in}}+n_{\mathrm{out}})$) for $\tanh$, and $\mathrm{Var}(W) = 2/n_{\mathrm{in}}$ (or $2/((1+\alpha^2)n_{\mathrm{in}})$) for ReLU/Leaky ReLU.
+3. **Check stability on quadratics:** plain SGD requires $\eta < 2/\lambda_{\max}$; heavy-ball Momentum raises the ceiling to $2(1+\mu)/\lambda_{\max}$.
+4. **Always include Adam’s bias correction on early steps:** divide $m_t$ by $1 - \beta_1^t$ and $v_t$ by $1 - \beta_2^t$ before updating $\theta$.
+5. **Isolate one variable per ablation:** fix the seed and architecture, tune each optimizer’s natural $\eta$ on validation, and evaluate the held-out test set exactly once.
+
+## Checklist before an exam
+
+- I can derive $\sigma'(z) \le 1/4$, $\tanh'(z) = 1 - \tanh^2(z)$, and $\mathrm{ReLU}'(z) = \mathbf{1}[z > 0]$, and compute $L$-layer attenuation bounds.
+- I can derive $\mathrm{Var}(z_j) = n_{\mathrm{in}}\mathrm{Var}(W)\mathbb{E}[a^2]$ and explain the exact factor of $2$ separating He from Xavier initialization.
+- I can compute SGD’s ravine stability limit $\eta < 2/\lambda_{\max}$ and trace Adam’s step 1 with and without bias correction.
+- I can compute an L2 weight-decay step and explain why L2 trades training loss for generalization.
+- I can design an uncontaminated train/validation/test ablation and explain how `nanograd.Adam` is verified against C and PyTorch.

@@ -1,0 +1,95 @@
+# Module 07 (Long Short-Term Memory) glossary — English and Hebrew side by side.
+- id: lstm
+  term:
+    en: Long Short-Term Memory (LSTM)
+    he: זיכרון ארוך-קצר טווח (LSTM)
+  definition:
+    en: >-
+      A gated recurrent neural network architecture introduced by Hochreiter and Schmidhuber (1997) that maintains a dedicated additive cell state $c_t$ alongside the hidden state $h_t$, using learned sigmoid gates to preserve gradients and memories across hundreds of time steps.
+    he: >-
+      ארכיטקטורת רשת נוירונים חוזרת מבוקרת-שערים שהציגו הוכרייטר ושמידהובר (1997), השומרת מצב תא חיבורי ייעודי $c_t$ לצד המצב הנסתר $h_t$ ומשתמשת בשערי סיגמואיד נלמדים כדי לשמר גרדיאנטים וזיכרון לאורך מאות צעדי זמן.
+  lesson: '7.1'
+
+- id: cell-state
+  term:
+    en: Cell state
+    he: מצב תא
+  symbol: '$c_t$'
+  definition:
+    en: >-
+      The LSTM's dedicated linear memory ledger updated additively by $c_t = f_t \odot c_{t-1} + i_t \odot g_t$. Because $c_t$ is never multiplied by a recurrent weight matrix or squashed inside the update itself, information and gradients can travel across long lags intact.
+    he: >-
+      פנקס הזיכרון הלינארי הייעודי של ה-LSTM המתעדכן בחיבור: $c_t = f_t \odot c_{t-1} + i_t \odot g_t$. מאחר ש-$c_t$ אינו מוכפל במטריצת משקולות חוזרת ואינו נדחס בתוך העדכון עצמו, מידע וגרדיאנטים יכולים לעבור ללא פגע לאורך השהיות ארוכות.
+  lesson: '7.1'
+
+- id: constant-error-carousel
+  term:
+    en: Constant Error Carousel (CEC)
+    he: קרוסלת השגיאה הקבועה (CEC)
+  symbol: '$\frac{\partial c_t}{\partial c_{t-1}} = f_t$'
+  definition:
+    en: >-
+      The additive self-connection along the cell state $c_t$ whose backward Jacobian is simply the elementwise forget gate $f_t \in (0, 1)$ (fixed at $1$ in the original 1997 cell). When $f_t \approx 1$, error flows backwards through time without multiplying by $W_h^{\top}$ or vanishing.
+    he: >-
+      החיבור העצמי החיבורי לאורך מצב התא $c_t$, שהיעקוביאן שלו במעבר לאחור הוא פשוט שער השכחה האיבר-איבר $f_t \in (0, 1)$ (קבוע על $1$ בתא המקורי מ-1997). כאשר $f_t \approx 1$, השגיאה זורמת לאחור בזמן מבלי להיכפל ב-$W_h^{\top}$ ומבלי להיעלם.
+  lesson: '7.1'
+
+- id: forget-gate
+  term:
+    en: Forget gate
+    he: שער שכחה
+  symbol: '$f_t$'
+  definition:
+    en: >-
+      The sigmoid gate $f_t = \sigma(x_t W_{xf} + h_{t-1} W_{hf} + b_f) \in (0, 1)$ introduced by Gers, Schmidhuber, and Cummins (2000). It chooses how much of the previous cell state $c_{t-1}$ to retain and directly multiplies the cell gradient one step back in time.
+    he: >-
+      שער הסיגמואיד $f_t = \sigma(x_t W_{xf} + h_{t-1} W_{hf} + b_f) \in (0, 1)$ שהוסיפו גרס, שמידהובר וקמינס (2000). הוא קובע כמה ממצב התא הקודם $c_{t-1}$ לשמור ומכפיל ישירות את גרדיאנט התא צעד אחד אחורה בזמן.
+  lesson: '7.1'
+
+- id: input-gate
+  term:
+    en: Input gate
+    he: שער קלט
+  symbol: '$i_t$'
+  definition:
+    en: >-
+      The sigmoid gate $i_t = \sigma(x_t W_{xi} + h_{t-1} W_{hi} + b_i) \in (0, 1)$ that scales the candidate write $g_t = \tanh(z_g)$ before adding it into $c_t$. Biasing $b_i < 0$ initially keeps passing distractors from flooding the cell (preventing internal state drift).
+    he: >-
+      שער הסיגמואיד $i_t = \sigma(x_t W_{xi} + h_{t-1} W_{hi} + b_i) \in (0, 1)$ המכפיל את המועמד לכתיבה $g_t = \tanh(z_g)$ לפני חיבורו אל $c_t$. אתחול עם $b_i < 0$ מונע ממסיחים חולפים להציף את התא (ומונע סחף מצב פנימי).
+  lesson: '7.1'
+
+- id: output-gate
+  term:
+    en: Output gate
+    he: שער פלט
+  symbol: '$o_t$'
+  definition:
+    en: >-
+      The sigmoid gate $o_t = \sigma(x_t W_{xo} + h_{t-1} W_{ho} + b_o) \in (0, 1)$ that controls how much of $\tanh(c_t)$ is exposed to the hidden state $h_t = o_t \odot \tanh(c_t)$ and the downstream readout layer.
+    he: >-
+      שער הסיגמואיד $o_t = \sigma(x_t W_{xo} + h_{t-1} W_{ho} + b_o) \in (0, 1)$ השולט בכמה מ-$\tanh(c_t)$ נחשף אל המצב הנסתר $h_t = o_t \odot \tanh(c_t)$ ואל שכבת הפלט.
+  lesson: '7.1'
+
+- id: gate-bias
+  term:
+    en: Gate-bias initialisation
+    he: אתחול הטיות שערים
+  symbol: '$\tau = 1 + e^{b_f}$'
+  definition:
+    en: >-
+      Setting the initial biases of the forget gate ($b_f > 0$) and input gate ($b_i < 0$) before training begins. Because initial gates sit near $\sigma(b)$, a positive $b_f$ gives the cell an initial memory timescale of $\tau = 1/(1 - \sigma(b_f)) = 1 + e^{b_f}$ steps.
+    he: >-
+      קביעת ההטיות ההתחלתיות של שער השכחה ($b_f > 0$) ושער הקלט ($b_i < 0$) לפני תחילת האימון. מאחר שבהתחלה השערים קרובים ל-$\sigma(b)$, ערך חיובי של $b_f$ מעניק לתא סקאלת זמן זיכרון התחלתית של $\tau = 1/(1 - \sigma(b_f)) = 1 + e^{b_f}$ צעדים.
+  lesson: '7.1'
+
+- id: cell-only-gradient
+  term:
+    en: Cell-only gradient (1997)
+    he: גרדיאנט תא-בלבד (1997)
+  symbol: '$\prod_{k} f_k \in (0, 1]$'
+  definition:
+    en: >-
+      Hochreiter and Schmidhuber's original truncated LSTM backward pass, which drops the indirect gate-recurrency term $dz^{\langle t+1\rangle} W_h^{\top}$ so error propagates back through time exclusively along the cell carousel, multiplying by $\prod f_k \le 1$ and never exploding.
+    he: >-
+      המעבר לאחור הקטום המקורי של הוכרייטר ושמידהובר, המשמיט את האיבר העקיף של חזרת השערים $dz^{\langle t+1\rangle} W_h^{\top}$ כך שהשגיאה זורמת אחורה בזמן אך ורק לאורך קרוסלת התא, מוכפלת ב-$\prod f_k \le 1$ ולעולם אינה מתפוצצת.
+  lesson: '7.1'

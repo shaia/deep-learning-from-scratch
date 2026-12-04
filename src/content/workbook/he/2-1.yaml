@@ -1,0 +1,269 @@
+# חוברת תרגול לשיעור 2.1 — עברית (10 שאלות תרגול + 2 שאלות אתגר ממקורות מאומתים).
+# המבנה וסוגי שלבי הפתרון זהים לקובץ src/content/workbook/en/2-1.yaml.
+lang: he
+lesson: '2.1'
+practice:
+  - id: W-2.1-01
+    level: basic
+    qualitative: true
+    objectives: [OBJ-2.1-1]
+    prompt: >-
+      השוו את $\sigma'(z)$, $\tanh'(z)$ ו-$\mathrm{ReLU}'(z)$ בנקודות $z = 0$ ו-$z = +5$. הסבירו בשני משפטים מדוע רשת סיגמואיד בת $12$ שכבות נתקעת גם אם אף נוירון לא מגיע אל $|z| > 1$.
+    answer: >-
+      ב-$z = 0$: $\sigma'(0) = 0.25$, $\tanh'(0) = 1$, $\mathrm{ReLU}'(0^+) = 1$. ב-$z = 5$: $\sigma'(5) \approx 0.0066$, $\tanh'(5) \approx 0.00018$, $\mathrm{ReLU}'(5) = 1$. גם סביב $z = 0$, $12$ שכבות סיגמואיד מכווצות גרדיאנטים לפחות פי $(1/4)^{12} \approx 6 \times 10^{-8}$.
+    solution:
+      - kind: formula
+        text: >-
+          $\sigma'(z) = \sigma(z)(1 - \sigma(z))$, $\tanh'(z) = 1 - \tanh^2(z)$, ו-$\mathrm{ReLU}'(z) = \mathbf{1}[z > 0]$.
+      - kind: substitution
+        text: >-
+          ב-$z = 0$: $\sigma'(0) = 0.5 \times 0.5 = 0.25$, $\tanh'(0) = 1 - 0 = 1$. ב-$z = 5$: $\sigma(5) \approx 0.9933 \Rightarrow \sigma'(5) \approx 0.00665$; $\tanh(5) \approx 0.99991 \Rightarrow \tanh'(5) \approx 0.00018$; $\mathrm{ReLU}'(5) = 1$.
+      - kind: reasoning
+        text: >-
+          גם ללא רוויה בזנבות, כפל של $12$ שיפועי סיגמואיד הקטנים או שווים ל-$1/4$ מקטין את הגרדיאנט לפחות פי $4^{-12} = 2^{-24} \approx 5.96 \times 10^{-8}$.
+      - kind: result
+        text: >-
+          תקרת השיפוע הגלובלית $1/4$ של סיגמואיד גורמת לגרדיאנטים נעלמים בקצב $4^{-L}$ גם סביב $z = 0$, בעוד ReLU שומרת על שיפוע $1$ לכל $z > 0$.
+
+  - id: W-2.1-02
+    level: basic
+    objectives: [OBJ-2.1-1]
+    prompt: >-
+      כמה שכבות סיגמואיד $L$ (עם משקולות בנורמת יחידה וכל נוירון בשיא האידיאלי $z = 0$) נדרשות כדי שמכפלת הגרדיאנטים $(1/4)^L$ תרד מתחת ל-$10^{-6}$?
+    answer: >-
+      $L = 10$ שכבות, שכן $(1/4)^9 \approx 3.81 \times 10^{-6}$ ו-$(1/4)^{10} \approx 9.54 \times 10^{-7} < 10^{-6}$.
+    solution:
+      - kind: given
+        text: >-
+          נדרש $(1/4)^L < 10^{-6}$, ובשקילות $4^L > 10^6$.
+      - kind: manipulation
+        text: >-
+          לוגריתם בבסיס $2$: $2L > 6 \log_2(10) \approx 19.93$, ולכן $L > 9.97$.
+      - kind: substitution
+        text: >-
+          בדיקה ל-$L = 9$: $4^9 = 262\,144 < 10^6$; בדיקה ל-$L = 10$: $4^{10} = 1\,048\,576 > 10^6$.
+      - kind: result
+        text: >-
+          $L = 10$ שכבות.
+
+  - id: W-2.1-03
+    level: basic
+    objectives: [OBJ-2.1-2]
+    prompt: >-
+      לרשת יש ממדי שכבות $784 \to 128 \to 64 \to 10$ עם אקטיבציות ReLU. חשבו את סטיית התקן של אתחול הי $\sigma_W = \sqrt{2 / n_{\mathrm{in}}}$ עבור כל אחת משלוש מטריצות המשקולות $W_1, W_2, W_3$.
+    answer: >-
+      $\sigma_{W_1} = \sqrt{2/784} \approx 0.0505$, $\sigma_{W_2} = \sqrt{2/128} = 0.125$, $\sigma_{W_3} = \sqrt{2/64} \approx 0.1768$.
+    solution:
+      - kind: formula
+        text: >-
+          אתחול הי קובע $\sigma_W = \sqrt{2 / n_{\mathrm{in}}}$ לפי מספר הכניסות $n_{\mathrm{in}}$ של כל שכבה.
+      - kind: substitution
+        text: >-
+          שכבה 1 ($n_{\mathrm{in}} = 784$): $\sqrt{2/784} = \sqrt{1/392} \approx 0.0505$. שכבה 2 ($n_{\mathrm{in}} = 128$): $\sqrt{2/128} = \sqrt{1/64} = 0.125$. שכבה 3 ($n_{\mathrm{in}} = 64$): $\sqrt{2/64} = \sqrt{1/32} \approx 0.1768$.
+      - kind: result
+        text: >-
+          $\sigma_{W_1} \approx 0.0505$, $\sigma_{W_2} = 0.125$, $\sigma_{W_3} \approx 0.1768$.
+
+  - id: W-2.1-04
+    level: mid
+    objectives: [OBJ-2.1-2]
+    prompt: >-
+      רשת ReLU בת $5$ שכבות ברוחב אחיד $n_{\mathrm{in}} = 128$ מאותחלת באופן נאיבי במשקולות מהתפלגות $\mathrm{Uniform}[-1, 1)$ (שונות $1/3$). העריכו באיזה גורם גדל המומנט השני של האקטיבציה לאחר מעבר בכל $5$ השכבות.
+    answer: >-
+      כל שכבה מגבירה את המומנט השני פי $\frac{1}{2} \cdot 128 \cdot \frac{1}{3} = \frac{64}{3} \approx 21.33$, כך שאחרי $5$ שכבות הוא גדל פי $(64/3)^5 \approx 4.42 \times 10^6$.
+    solution:
+      - kind: formula
+        text: >-
+          בשכבות ReLU עם משקולות בלתי תלויות בעלות תוחלת אפס מתקיים $\mathrm{Var}(z^{(\ell)}) = \tfrac{1}{2}\,n_{\mathrm{in}}\,\mathrm{Var}(W)\,\mathrm{Var}(z^{(\ell-1)})$.
+      - kind: substitution
+        text: >-
+          עבור $\mathrm{Uniform}[-1, 1)$, $\mathrm{Var}(W) = \frac{(1 - (-1))^2}{12} = \frac{1}{3}$. ההגבר לשכבה: $\tfrac{1}{2}(128)(\tfrac{1}{3}) = \frac{64}{3} \approx 21.33$.
+      - kind: manipulation
+        text: >-
+          לאורך $5$ שכבות: $(64/3)^5 = 1\,073\,741\,824 / 243 \approx 4.42 \times 10^6$.
+      - kind: result
+        text: >-
+          משקולות אחידות נאיביות מגבירות את האות פי $\approx 4.4 \times 10^6$ בתוך $5$ שכבות בלבד, מה שממחיש מדוע קנה מידה לפי מספר הכניסות הכרחי.
+
+  - id: W-2.1-05
+    level: mid
+    qualitative: true
+    objectives: [OBJ-2.1-3]
+    prompt: >-
+      הסבירו מדוע תנע כדור כבד ($v_t = \mu v_{t-1} + g_t$, $\theta_t = \theta_{t-1} - \eta v_t$) גם מאיץ תנועה לאורך רצפת הנקיק השטוחה וגם מרסן תנודות בין הקירות התלולים.
+    answer: >-
+      לאורך הרצפה השטוחה הגרדיאנטים שומרים על אותו סימן כך ש-$v_t$ מצטבר עד פי $1/(1-\mu)$ מגרדיאנט בודד; לרוחב הקירות התלולים הגרדיאנטים מחליפים סימן ($+g, -g, +g, \dots$) כך שאיברים עוקבים מבטלים זה את זה בתוך $v_t$.
+    solution:
+      - kind: reasoning
+        text: >-
+          פרישת הרקורסיה $v_t = \sum_{k=0}^{t-1} \mu^k g_{t-k}$ מראה שהתנע הוא סכום משוקלל מעריכית של גרדיאנטים קודמים.
+      - kind: reasoning
+        text: >-
+          בכיוון עקבי ($g_k \approx g$), הטור ההנדסי מסתכם אל $g / (1 - \mu)$ (עבור $\mu = 0.9$, האצה של פי $10$). בין קירות נקיק תלולים שבהם $g_k$ הופך סימן בכל צעד, איברים חיוביים ושליליים מבטלים זה את זה חלקית, מרסנים את הזגזוג ומעלים את תקרת היציבות מ-$2/\lambda_{\max}$ אל $2(1+\mu)/\lambda_{\max}$.
+      - kind: result
+        text: >-
+          תנע מגביר כיוונים עקביים פי $1/(1-\mu)$ תוך ביטול קפיצות הפוכות-סימן בנקיק.
+
+  - id: W-2.1-06
+    level: mid
+    objectives: [OBJ-2.1-3]
+    prompt: >-
+      פרמטר סקלרי מקבל גרדיאנט קבוע $g_t = 3.0$ בצעדים $t = 1$ ו-$t = 2$ ב-Adam עם תיקון הטיה, כאשר $\beta_1 = 0.9$, $\beta_2 = 0.999$, $\eta = 0.01$, $\epsilon = 10^{-8}$, החל מ-$m_0 = v_0 = 0$. חשבו את $\hat{m}_2$, $\hat{v}_2$ ו-$\Delta\theta_2$ בצעד $2$.
+    answer: >-
+      $\hat{m}_2 = 3.0$, $\hat{v}_2 = 9.0$, ו-$\Delta\theta_2 \approx -0.01$.
+    solution:
+      - kind: substitution
+        text: >-
+          צעד $1$: $m_1 = 0.1(3) = 0.3$, $v_1 = 0.001(9) = 0.009$. צעד $2$: $m_2 = 0.9(0.3) + 0.1(3) = 0.57$; $v_2 = 0.999(0.009) + 0.001(9) = 0.017991$.
+      - kind: manipulation
+        text: >-
+          מכני תיקון ההטיה ב-$t = 2$: $1 - 0.9^2 = 0.19$ ו-$1 - 0.999^2 = 0.001999$. לכן $\hat{m}_2 = 0.57 / 0.19 = 3.0$ ו-$\hat{v}_2 = 0.017991 / 0.001999 = 9.0$.
+      - kind: substitution
+        text: >-
+          מכאן $\Delta\theta_2 = -0.01 \cdot \frac{3.0}{\sqrt{9.0} + 10^{-8}} \approx -0.01$.
+      - kind: result
+        text: >-
+          $\hat{m}_2 = 3.0$, $\hat{v}_2 = 9.0$, $\Delta\theta_2 \approx -0.01$ — לכל גרדיאנט קבוע, תיקון ההטיה שומר על $\hat{m}_t = g$ ו-$\hat{v}_t = g^2$ במדויק בכל צעד $t \ge 1$.
+
+  - id: W-2.1-07
+    level: mid
+    objectives: [OBJ-2.1-4]
+    prompt: >-
+      לווקטור משקולות $w = (3.0, -4.0)$ יש גרדיאנט נתונים אפס ($g = (0, 0)$) באצווה מסוימת. עם $\eta = 0.05$ ודעיכת משקולות L2 של $\lambda = 0.4$, חשבו את קנס L2 $\frac{\lambda}{2}\lVert w \rVert_2^2$, את הווקטור המעודכן $w'$, ואת היחס $\lVert w' \rVert_2 / \lVert w \rVert_2$.
+    answer: >-
+      קנס $= 5.0$, $w' = (2.94, -3.92)$, ו-$\lVert w' \rVert_2 / \lVert w \rVert_2 = 0.98$.
+    solution:
+      - kind: formula
+        text: >-
+          $\frac{\lambda}{2}\lVert w \rVert_2^2 = \frac{0.4}{2}(3^2 + (-4)^2) = 0.2 \times 25 = 5.0$.
+      - kind: substitution
+        text: >-
+          מכפיל הדעיכה: $1 - \eta\lambda = 1 - 0.05(0.4) = 0.98$. לכן $w' = 0.98(3.0, -4.0) = (2.94, -3.92)$.
+      - kind: manipulation
+        text: >-
+          מאחר שכל קואורדינטה מוכפלת ב-$0.98$, מתקיים $\lVert w' \rVert_2 = 0.98\lVert w \rVert_2 = 4.9$, כך שיחס הנורמות הוא $0.98$.
+      - kind: result
+        text: >-
+          קנס $= 5.0$, $w' = (2.94, -3.92)$, יחס נורמות $= 0.98$.
+
+  - id: W-2.1-08
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-2.1-4]
+    prompt: >-
+      מדוע דעיכת משקולות L2 מופעלת בדרך כלל רק על מטריצות המשקולות $W$ ולא על וקטורי ההטיה $b$?
+    answer: >-
+      הטיות רק מזיזות את ספי האקטיבציה מבלי להגדיל מורכבות שילוב מאפיינים או רגישות לרעש קלט; רגולריזציה על הטיות יוצרת התאמת חסר מיותרת בעוד ההטיות הן שבריר זעיר מהפרמטרים.
+    solution:
+      - kind: reasoning
+        text: >-
+          התאמת יתר נובעת ממשקולות גדולות שמגבירות תנודות קטנות בקלט על פני מאפיינים רבים ($w \cdot x$). הטיות מוסיפות הסטה קבועה אחת ליחידה ואינן מכפילות רעש קלט.
+      - kind: reasoning
+        text: >-
+          בשכבה בגודל $n_{\mathrm{in}} \times n_{\mathrm{out}}$, ההטיות מהוות רק $1 / (n_{\mathrm{in}} + 1)$ מהפרמטרים; כיווץ שלהן לאפס עלול למנוע מנוירונים להתאים לממוצע הפלט בלי להפחית שונות בצורה משמעותית.
+      - kind: result
+        text: >-
+          קנס על $W$ בלבד מרסן רגישות להתאמת יתר ומשאיר את ההטיות חופשיות למרכז את ספי הנוירונים.
+
+  - id: W-2.1-09
+    level: bagrut
+    objectives: [OBJ-2.1-3]
+    prompt: >-
+      התבוננו במשטח האוכף $f(x, y) = \tfrac{1}{2}x^2 - \tfrac{1}{2}y^2 + 0.08 y^4$ מאיור 2.1א, מנקודת הפתיחה $(-2.2, 0.005)$ עם $\eta = 0.08$. השוו את גודל צעד ה-$y$ הראשון של SGD רגיל לעומת Adam עם תיקון הטיה, והסבירו מדוע Adam בורח מנקודת האוכף מהר בהרבה.
+    answer: >-
+      SGD רגיל זז ב-$|\Delta y_1^{\mathrm{SGD}}| \approx 0.0004$, בעוד Adam עם תיקון הטיה זז ב-$|\Delta y_1^{\mathrm{Adam}}| \approx 0.08$ (גדול פי $200$), ובורח מיד מרכס האוכף השטוח.
+    solution:
+      - kind: substitution
+        text: >-
+          ב-$y_0 = 0.005$, מתקיים $g_y = -y_0 + 0.32 y_0^3 \approx -0.005$.
+      - kind: substitution
+        text: >-
+          SGD רגיל: $|\Delta y_1^{\mathrm{SGD}}| = \eta |g_y| = 0.08 \times 0.005 = 0.0004$.
+      - kind: manipulation
+        text: >-
+          Adam עם תיקון הטיה בצעד $1$ מקיים $\hat{m}_{y,1} = g_y$ ו-$\hat{v}_{y,1} = g_y^2$, ולכן $|\Delta y_1^{\mathrm{Adam}}| = \eta |g_y| / (|g_y| + 10^{-8}) \approx 0.08$, גדול פי $200$ מצעד SGD.
+      - kind: result
+        text: >-
+          Adam צועד ב-$\approx 0.08$ לעומת $0.0004$ של SGD, ובורח מיד מרכס האוכף.
+
+  - id: W-2.1-10
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-2.1-5]
+    prompt: >-
+      נניח שמימוש ה-C מאפס שלכם ל-Adam מסכים עם `torch.optim.Adam` עד $10^{-16}$ בצעד $1$, אך מתרחק לשגיאה יחסית של $10^{-2}$ עד צעד $5$ כשמפעילים `weight_decay = 0.01`. ציינו שני באגים סבירים באופן שבו דעיכת משקולות משתלבת ב-Adam.
+    answer: >-
+      (1) ערבוב בין L2 מצומד (`g_i += wd * p_i` בתוך Adam, כמו ב-`torch.optim.Adam`) לבין דעיכת משקולות מנותקת (`p_i -= lr * wd * p_i` מחוץ לאוגרי המומנטים, כמו ב-`AdamW`); או (2) שכחה להוסיף דעיכת משקולות לפני חישוב `v_i = b2 * v_i + (1 - b2) * g_i^2`, או הפעלתה על הטיות בניגוד לייחוס.
+    solution:
+      - kind: reasoning
+        text: >-
+          ב-Adam עם L2 מצומד תקני (`torch.optim.Adam`), מוסיפים `wd * p` ישירות אל `g` *לפני* עדכון `m` וגם `v`. ב-`AdamW`, דעיכת המשקולות עוקפת את `m` ואת `v` ומכווצת ישירות את `p` ב-`lr * wd * p`.
+      - kind: reasoning
+        text: >-
+          אם `wd = 0` תואם עד $10^{-16}$ בעוד `wd > 0` סוטה מיד, בדקו (א) האם `wd * p` נכנס גם ל-`m` וגם ל-`v` בדיוק כמו בייחוס, ו-(ב) האם ההטיות נכללות או מוחרגות באופן עקבי בשני המימושים.
+      - kind: result
+        text: >-
+          הפער נובע כמעט בוודאות מבלבול בין דעיכה מצומדת למנותקת או מהחרגת הטיות לא עקבית.
+
+challenge:
+  - id: W-2.1-c1
+    stars: 1
+    objectives: [OBJ-2.1-2]
+    prompt: >-
+      **האתחול הסימטרי של גלורו ובנג'יו וגבולות ההתפלגות האחידה.** עבור שכבה לינארית המעתיקה $n_{\mathrm{in}}$ קלטים ל-$n_{\mathrm{out}}$ פלטים, שימור שונות האקטיבציות קדימה דורש $\mathrm{Var}(W) = 1/n_{\mathrm{in}}$, ואילו שימור שונות הגרדיאנטים לאחור דורש $\mathrm{Var}(W) = 1/n_{\mathrm{out}}$. הראו שהממוצע ההרמוני נותן את נוסחת גלורו $\mathrm{Var}(W) = \frac{2}{n_{\mathrm{in}} + n_{\mathrm{out}}}$, וגזרו את הקטע האחיד המדויק $[-a, +a]$ שמשיג שונות זו.
+    answer: >-
+      הממוצע ההרמוני של $1/n_{\mathrm{in}}$ ו-$1/n_{\mathrm{out}}$ הוא $\frac{2}{n_{\mathrm{in}} + n_{\mathrm{out}}}$; מאחר ש-$\mathrm{Var}(\mathrm{Uniform}[-a, a]) = a^2 / 3$, מתקבל $a = \sqrt{\frac{6}{n_{\mathrm{in}} + n_{\mathrm{out}}}}$.
+    solution:
+      - kind: law
+        text: >-
+          המעבר קדימה סוכם על $n_{\mathrm{in}}$ קלטים ($\mathrm{Var}(z) = n_{\mathrm{in}}\mathrm{Var}(W)\mathrm{Var}(a)$); המעבר לאחור סוכם על $n_{\mathrm{out}}$ גרדיאנטים חוזרים ($\mathrm{Var}(\delta_{\mathrm{in}}) = n_{\mathrm{out}}\mathrm{Var}(W)\mathrm{Var}(\delta_{\mathrm{out}})$).
+      - kind: manipulation
+        text: >-
+          הממוצע ההרמוני של $v_1 = 1/n_{\mathrm{in}}$ ו-$v_2 = 1/n_{\mathrm{out}}$ הוא $\frac{2}{v_1^{-1} + v_2^{-1}} = \frac{2}{n_{\mathrm{in}} + n_{\mathrm{out}}}$.
+      - kind: manipulation
+        text: >-
+          להתפלגות אחידה על $[-a, +a]$ יש שונות $\frac{(2a)^2}{12} = \frac{a^2}{3}$. השוואת $\frac{a^2}{3} = \frac{2}{n_{\mathrm{in}} + n_{\mathrm{out}}}$ נותנת $a = \sqrt{\frac{6}{n_{\mathrm{in}} + n_{\mathrm{out}}}}$.
+      - kind: limit
+        text: >-
+          בדיקת גבולות: כאשר $n_{\mathrm{in}} = n_{\mathrm{out}} = n$, דרישות הקדימה והאחור מתלכדות במדויק: $\mathrm{Var}(W) = 1/n$ ו-$a = \sqrt{3/n}$.
+      - kind: result
+        text: >-
+          $\mathrm{Var}(W) = \frac{2}{n_{\mathrm{in}} + n_{\mathrm{out}}}$, המושגת על ידי $W \sim \mathrm{Uniform}\!\left[-\sqrt{\frac{6}{n_{\mathrm{in}} + n_{\mathrm{out}}}},\; +\sqrt{\frac{6}{n_{\mathrm{in}} + n_{\mathrm{out}}}}\right]$.
+    source:
+      name: Glorot & Bengio, Understanding the difficulty of training deep feedforward neural networks (AISTATS / PMLR 9)
+      year: 2010
+      problem: Section 4.2, Eq. (16) — Normalized initialization
+      url: https://proceedings.mlr.press/v9/glorot10a.html
+      verified: '2026-12-04'
+      adapted: true
+
+  - id: W-2.1-c2
+    stars: 2
+    objectives: [OBJ-2.1-2]
+    prompt: >-
+      **הכללת אתחול הי אל Leaky ReLU / PReLU.** התבוננו באקטיבציה $\phi_\alpha(z) = z$ עבור $z > 0$ ו-$\phi_\alpha(z) = \alpha z$ עבור $z \le 0$ (שיפוע $\alpha \in \R$). בהנחת קדמי-אקטיבציה סימטריים בעלי תוחלת אפס $z$, גזרו את שונות המשקולות המדויקת $\mathrm{Var}(W)$ המשמרת את המומנט השני קדימה לאורך שכבות, ואמתו את שני הגבולות הקלאסיים $\alpha = 0$ (ReLU) ו-$\alpha = 1$ (לינארי).
+    answer: >-
+      $\mathbb{E}[\phi_\alpha(z)^2] = \frac{1 + \alpha^2}{2}\mathrm{Var}(z)$, ומכאן $\mathrm{Var}(W) = \frac{2}{(1 + \alpha^2)\,n_{\mathrm{in}}}$.
+    solution:
+      - kind: law
+        text: >-
+          עבור התפלגות סימטרית בעלת תוחלת אפס $p(z) = p(-z)$, מחצית ממסת ההסתברות נמצאת ב-$z > 0$ ומחצית ב-$z < 0$, וכל חצי תורם $\tfrac{1}{2}\mathbb{E}[z^2] = \tfrac{1}{2}\mathrm{Var}(z)$ אל $\mathbb{E}[z^2]$.
+      - kind: manipulation
+        text: >-
+          מפצלים את האינטגרל של $\mathbb{E}[\phi_\alpha(z)^2]$ ב-$z = 0$: $\mathbb{E}[\phi_\alpha(z)^2] = \int_0^\infty z^2 p(z)\,dz + \int_{-\infty}^0 (\alpha z)^2 p(z)\,dz = \tfrac{1}{2}\mathrm{Var}(z) + \tfrac{\alpha^2}{2}\mathrm{Var}(z) = \frac{1 + \alpha^2}{2}\mathrm{Var}(z)$.
+      - kind: manipulation
+        text: >-
+          מציבים ב-$\mathrm{Var}(z^{(\ell)}) = n_{\mathrm{in}}\,\mathrm{Var}(W)\,\mathbb{E}[\phi_\alpha(z^{(\ell-1)})^2]$ ודורשים $\mathrm{Var}(z^{(\ell)}) = \mathrm{Var}(z^{(\ell-1)})$: $n_{\mathrm{in}}\,\mathrm{Var}(W)\,\frac{1 + \alpha^2}{2} = 1 \Rightarrow \mathrm{Var}(W) = \frac{2}{(1 + \alpha^2)\,n_{\mathrm{in}}}$.
+      - kind: limit
+        text: >-
+          בדיקת גבולות: הצבת $\alpha = 0$ (ReLU רגילה) נותנת $\mathrm{Var}(W) = 2/n_{\mathrm{in}}$ (אתחול הי); הצבת $\alpha = 1$ (העתקת זהות לינארית) נותנת $\mathrm{Var}(W) = 1/n_{\mathrm{in}}$ (אתחול קסבייר).
+      - kind: result
+        text: >-
+          $\mathrm{Var}(W) = \frac{2}{(1 + \alpha^2)\,n_{\mathrm{in}}}$, המקשרת ברציפות בין הי ($\alpha = 0$) לקסבייר ($\alpha = 1$).
+    source:
+      name: He, Zhang, Ren & Sun, Delving Deep into Rectifiers (ICCV 2015)
+      year: 2015
+      problem: Section 2.2, Eq. (14) — PReLU variance preservation
+      url: https://arxiv.org/abs/1502.01852
+      verified: '2026-12-04'
+      adapted: true

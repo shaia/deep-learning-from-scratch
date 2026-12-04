@@ -1,0 +1,93 @@
+# Module 06 (Recurrent Neural Networks) glossary — English and Hebrew side by side.
+- id: rnn
+  term:
+    en: Recurrent Neural Network (RNN)
+    he: רשת נוירונים חוזרת (RNN)
+  definition:
+    en: >-
+      A sequence model that reads inputs one step at a time and updates an internal hidden state using the same shared weights at every step: $h_t = \tanh(W_{xh} x_t + W_{hh} h_{t-1} + b_h)$.
+    he: >-
+      מודל רצפים הקורא קלט צעד אחר צעד ומעדכן מצב נסתר פנימי באמצעות אותן משקולות משותפות בכל צעד: $h_t = \tanh(W_{xh} x_t + W_{hh} h_{t-1} + b_h)$.
+  lesson: '6.1'
+
+- id: hidden-state
+  term:
+    en: Hidden state
+    he: מצב נסתר
+  symbol: '$h_t$'
+  definition:
+    en: >-
+      The fixed-size vector $h_t \in (-1, 1)^{n_h}$ carried from one time step to the next in an RNN, serving as a compressed running summary of all inputs seen up to step $t$.
+    he: >-
+      וקטור בגודל קבוע $h_t \in (-1, 1)^{n_h}$ המועבר מצעד זמן אחד לבא אחריו ב-RNN, ומשמש כסיכום רץ דחוס של כל הקלטים שנקראו עד צעד $t$.
+  lesson: '6.1'
+
+- id: bptt
+  term:
+    en: Backpropagation Through Time (BPTT)
+    he: פיעפוע לאחור בזמן (BPTT)
+  definition:
+    en: >-
+      Training an RNN by unrolling its recurrence over $T$ steps into a depth-$T$ computational graph with tied weights, backpropagating error signals backward from $t = T - 1$ to $0$, and summing each weight's gradient across all time steps.
+    he: >-
+      אימון RNN על ידי פרישת הרקורסיה לאורך $T$ צעדים לגרף חישוב בעומק $T$ עם משקולות משותפות, פיעפוע אותות השגיאה לאחור מ-$t = T - 1$ אל $0$, וסכימת גרדיאנט כל משקולת על פני כל צעדי הזמן.
+  lesson: '6.1'
+
+- id: truncated-bptt
+  term:
+    en: Truncated BPTT
+    he: פיעפוע לאחור בזמן קטום (Truncated BPTT)
+  symbol: '$K$'
+  definition:
+    en: >-
+      A practical approximation to BPTT that carries the forward hidden state $h_t$ across chunk boundaries while cutting backward gradient flow every $K$ steps, bounding compute and memory per update at the cost of blinding learning to lags $\ge K$.
+    he: >-
+      קירוב מעשי ל-BPTT המעביר את המצב הנסתר $h_t$ קדימה בין מקטעים אך קוטע את זרימת הגרדיאנט לאחור בכל $K$ צעדים; כך מוגבלים החישוב והזיכרון לכל עדכון, במחיר עיוורון ללמידת תלויות במרחק $\ge K$.
+  lesson: '6.1'
+
+- id: spectral-radius
+  term:
+    en: Spectral radius
+    he: רדיוס ספקטרלי
+  symbol: '$\rho(W_{hh})$'
+  definition:
+    en: >-
+      The largest eigenvalue magnitude of a square matrix: $\rho(W_{hh}) = \max_i |\lambda_i(W_{hh})|$. Because BPTT multiplies by $W_{hh}^\top$ at every step, long-range gradients scale roughly like $\rho(W_{hh})^k$ — vanishing exponentially when $\rho < 1$ and potentially exploding when $\rho > 1$.
+    he: >-
+      הערך המוחלט הגדול ביותר מבין הערכים העצמיים של מטריצה ריבועית: $\rho(W_{hh}) = \max_i |\lambda_i(W_{hh})|$. מכיוון ש-BPTT מכפיל ב-$W_{hh}^\top$ בכל צעד, גרדיאנטים ארוכי-טווח גדלים או דועכים בקירוב כ-$\rho(W_{hh})^k$ — נעלמים מעריכית כש-$\rho < 1$ ועלולים להתפוצץ כש-$\rho > 1$.
+  lesson: '6.1'
+
+- id: exploding-gradient
+  term:
+    en: Exploding gradient
+    he: גרדיאנט מתפוצץ
+  definition:
+    en: >-
+      Exponential growth of the backpropagated gradient norm across many time steps when $\rho(W_{hh}) > 1$, producing sudden loss-surface cliffs that fling parameters far away during gradient descent unless guarded by clipping.
+    he: >-
+      גדילה מעריכית של נורמת הגרדיאנט המפועפע לאורך צעדי זמן רבים כאשר $\rho(W_{hh}) > 1$, היוצרת צוקים חדים בנוף ההפסד שמעיפים את הפרמטרים הרחק בירידת גרדיאנט ללא קטימה.
+  lesson: '6.1'
+
+- id: gradient-clipping
+  term:
+    en: Gradient clipping
+    he: קטימת גרדיאנט
+  symbol: '$\tau$'
+  definition:
+    en: >-
+      Global gradient-norm rescaling: whenever the concatenated gradient vector satisfies $\lVert g \rVert > \tau$, replace $g \leftarrow g \cdot (\tau / \lVert g \rVert)$. It bounds the step length without changing the gradient direction, taming exploding cliffs without fixing vanishing gradients.
+    he: >-
+      שינוי קנה מידה גלובלי של נורמת הגרדיאנט: כאשר וקטור הגרדיאנטים המשורשר מקיים $\lVert g \rVert > \tau$, מחליפים $g \leftarrow g \cdot (\tau / \lVert g \rVert)$. הפעולה חוסמת את אורך הצעד מבלי לשנות את כיוון הגרדיאנט, מרסנת צוקי התפוצצות אך אינה פותרת גרדיאנטים נעלמים.
+  lesson: '6.1'
+
+- id: perplexity
+  term:
+    en: Perplexity
+    he: מבוכה (Perplexity)
+  symbol: '$\exp(\mathcal{L})$'
+  definition:
+    en: >-
+      The exponential of the mean cross-entropy loss in nats per token, $\mathrm{PPL} = e^{\mathcal{L}}$. It measures the effective branching factor — the number of equally likely symbols the model is choosing among at each step (e.g. uniform over $V$ symbols has $\mathcal{L} = \ln V$ and $\mathrm{PPL} = V$).
+    he: >-
+      המעריך של ממוצע אובדן האנטרופיה הצולבת ב-nats לתו: $\mathrm{PPL} = e^{\mathcal{L}}$. מדד זה מבטא את מקדם ההסתעפות האפקטיבי — מספר הסמלים השקולים שהמודל מתלבט ביניהם בכל צעד (למשל ניחוש אחיד על $V$ סמלים נותן $\mathcal{L} = \ln V$ ו-$\mathrm{PPL} = V$).
+  lesson: '6.1'

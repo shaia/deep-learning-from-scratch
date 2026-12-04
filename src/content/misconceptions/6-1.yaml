@@ -1,0 +1,85 @@
+# Module 06 misconception register — English and Hebrew side by side.
+- id: MC-rnn-separate-weights-per-step
+  title:
+    en: Thinking an unrolled RNN has a separate weight matrix at each time step
+    he: המחשבה של-RNN פרוש יש מטריצת משקולות נפרדת לכל צעד זמן
+  belief:
+    en: Unrolling an RNN over T time steps creates T distinct weight matrices W_hh^(1), …, W_hh^(T), so a longer sequence requires more parameters.
+    he: פרישת ⁦RNN⁩ לאורך ⁦T⁩ צעדי זמן יוצרת ⁦T⁩ מטריצות משקולות נפרדות, ולכן רצף ארוך יותר דורש יותר פרמטרים.
+  truth:
+    en: Every time step reuses the exact same parameter matrices W_xh, W_hh, b_h. The parameter count is completely independent of sequence length T, and during BPTT the shared weights receive the sum of gradients from all T steps.
+    he: כל צעד זמן משתמש בדיוק באותן מטריצות פרמטרים ⁦W_xh, W_hh, b_h⁩. מספר הפרמטרים אינו תלוי כלל באורך הרצף ⁦T⁩, וב-⁦BPTT⁩ המשקולות המשותפות מקבלות את סכום הגרדיאנטים מכל ⁦T⁩ הצעדים.
+  remedy:
+    lesson: '6.1'
+    anchor: recurrence
+    label:
+      en: Weight sharing across time in the Elman recurrence
+      he: שיתוף משקולות בזמן ברקורסיית אלמן
+
+- id: MC-truncation-learns-long-range
+  title:
+    en: Thinking truncated BPTT learns dependencies beyond horizon K because h_t is carried forward
+    he: המחשבה ש-BPTT קטום לומד תלויות מעבר לאופק K כי המצב h_t מועבר קדימה
+  belief:
+    en: As long as the hidden state h_t is passed from chunk to chunk in the forward pass, truncated BPTT with horizon K can still learn to remember symbols from d ≥ K steps earlier.
+    he: כל עוד המצב הנסתר ⁦h_t⁩ מועבר קדימה ממקטע למקטע במעבר קדימה, ⁦BPTT⁩ קטום באופק ⁦K⁩ עדיין יכול ללמוד לזכור סמלים ממרחק ⁦d ≥ K⁩ צעדים.
+  truth:
+    en: Carrying h_t forward lets a trained rule run on arbitrarily long sequences, but learning requires the backward gradient to reach the step where the symbol arrived. Cutting gradients every K steps zeroes the credit assignment across the cut, so delays d ≥ K cannot be learned.
+    he: העברת ⁦h_t⁩ קדימה מאפשרת לכלל שכבר נלמד לרוץ על רצפים ארוכים כרצוננו, אך למידה מחייבת שהגרדיאנט לאחור יגיע עד הצעד שבו הסמל נקלט. קטיעת הגרדיאנט בכל ⁦K⁩ צעדים מאפסת את שיוך האחריות מעבר לחיתוך, ולכן אי אפשר ללמוד השהיות ⁦d ≥ K⁩.
+  remedy:
+    lesson: '6.1'
+    anchor: truncation
+    label:
+      en: Truncated BPTT and the Echo staircase
+      he: BPTT קטום ומדרגות משימת ההד
+
+- id: MC-clipping-fixes-vanishing
+  title:
+    en: Thinking gradient clipping solves both exploding and vanishing gradients
+    he: המחשבה שקטימת גרדיאנט פותרת גם גרדיאנטים מתפוצצים וגם נעלמים
+  belief:
+    en: Enabling global gradient-norm clipping stabilizes all long-range gradients in an RNN, preventing both explosions and vanishing signals.
+    he: הפעלת קטימת נורמת גרדיאנט גלובלית מייצבת את כל הגרדיאנטים ארוכי-הטווח ב-⁦RNN⁩ ומונעת גם התפוצצות וגם היעלמות.
+  truth:
+    en: Clipping only fires when ‖g‖ > τ and shrinks large spikes down to τ. When gradients vanish (‖g‖ ≪ τ), clipping is a strict no-op — fixing vanishing gradients requires changing the recurrent architecture (such as LSTM gates in Module 07).
+    he: קטימה מופעלת רק כאשר ⁦‖g‖ > τ⁩ ומקטינה קפיצות גדולות אל ⁦τ⁩. כאשר גרדיאנטים נעלמים (⁦‖g‖ ≪ τ⁩), הקטימה אינה עושה דבר — תיקון גרדיאנטים נעלמים דורש שינוי ארכיטקטוני (כגון שערי ⁦LSTM⁩ במודול 07).
+  remedy:
+    lesson: '6.1'
+    anchor: clipping
+    label:
+      en: Why clipping tames cliffs without curing vanishing gradients
+      he: מדוע קטימה מרסנת צוקים אך אינה מרפאת גרדיאנטים נעלמים
+
+- id: MC-perplexity-linear-in-loss
+  title:
+    en: Thinking perplexity is proportional to cross-entropy loss rather than exponential in it
+    he: המחשבה ש-perplexity לינארית באובדן האנטרופיה הצולבת במקום מעריכית בו
+  belief:
+    en: Halving the cross-entropy loss in nats/char cuts perplexity in half, or perplexity equals the cross-entropy loss directly.
+    he: חציית אובדן האנטרופיה הצולבת ב-⁦nats/char⁩ חוצה את ה-⁦perplexity⁩, או שה-⁦perplexity⁩ שווה ישירות לאובדן.
+  truth:
+    en: Perplexity is PPL = exp(L). Dropping cross-entropy by ΔL multiplies perplexity by exp(−ΔL); halving L takes the square root of perplexity (√PPL), not half of it.
+    he: המבוכה היא ⁦PPL = exp(L)⁩. ירידה של ⁦ΔL⁩ באובדן מכפילה את ה-⁦perplexity⁩ ב-⁦exp(−ΔL)⁩; חציית ⁦L⁩ לוקחת שורש ריבועי מ-⁦PPL⁩ ולא חוצה אותה.
+  remedy:
+    lesson: '6.1'
+    anchor: shakespeare
+    label:
+      en: Cross-entropy in nats/char and perplexity
+      he: אנטרופיה צולבת ב-nats/char ומבוכה (perplexity)
+
+- id: MC-clipping-changes-direction
+  title:
+    en: Thinking global gradient-norm clipping changes the update direction
+    he: המחשבה שקטימת נורמת גרדיאנט גלובלית משנה את כיוון העדכון
+  belief:
+    en: Clipping gradients at threshold τ caps each coordinate independently, which twists the gradient vector away from the steepest-descent direction.
+    he: קטימת גרדיאנט בסף ⁦τ⁩ חותכת כל קואורדינטה בנפרד, ולכן מסובבת את וקטור הגרדיאנט הרחק מכיוון הירידה התלולה ביותר.
+  truth:
+    en: Global norm clipping multiplies every parameter gradient by the same positive scalar τ / ‖g‖. That shrinks the step length to τ while keeping the cosine similarity with the unclipped gradient identically 1.
+    he: קטימת נורמה גלובלית מכפילה כל רכיב של וקטור הגרדיאנט באותו סקלר חיובי ⁦τ / ‖g‖⁩. כך אורך הצעד מתקצר ל-⁦τ⁩ בעוד כיוון הווקטור נשמר במדויק (דמיון קוסינוס 1).
+  remedy:
+    lesson: '6.1'
+    anchor: clipping
+    label:
+      en: Global norm clipping preserves gradient direction
+      he: קטימת נורמה גלובלית משמרת את כיוון הגרדיאנט

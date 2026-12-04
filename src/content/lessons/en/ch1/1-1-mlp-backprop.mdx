@@ -1,0 +1,430 @@
+---
+lang: en
+id: '1.1'
+chapter: 1
+order: 1
+title: 'MLP + Backpropagation: learning hidden representations'
+subtitle: 'Smooth activations, binary cross-entropy, the L-layer chain rule, hidden-space folding, symmetry breaking, and finite-difference verification — escaping the XOR wall from scratch'
+minutes: 85
+objectives:
+  - id: OBJ-1.1-1
+    text: 'Explain why gradient-based training of hidden layers requires a smooth nonlinearity (such as sigmoid) and a smooth loss (cross-entropy), rather than the zero-derivative step function.'
+  - id: OBJ-1.1-2
+    text: 'Derive the sigmoid derivative σ′(z) = σ(z)(1 − σ(z)) and show how binary cross-entropy with sigmoid simplifies the output error signal to δ = ŷ − y.'
+  - id: OBJ-1.1-3
+    text: 'Derive and apply the L-layer backpropagation equations to compute parameter gradients for every layer by reusing upstream error signals via the chain rule.'
+  - id: OBJ-1.1-4
+    text: 'Explain why zero weight initialisation breaks learning in hidden layers through symmetry, and describe geometrically how hidden units fold XOR and two-moons into linearly separable space.'
+  - id: OBJ-1.1-5
+    text: 'Verify analytic backpropagation gradients numerically using central finite differences (f(θ + ε) − f(θ − ε)) / (2ε) and diagnose implementation bugs from relative error.'
+prerequisites: ['0.1']
+figures: [fig-1-1a]
+---
+
+import MlpBoundary from '~/sims/MlpBoundary.astro';
+
+<Spread
+  fig="fig-1-1a"
+  n="1.1a"
+  caption="A two-layer sigmoid MLP ($2 \to H \to 1$) trained by backpropagation. Red plus discs are class $1$; blue minus discs are class $0$; a dark ring marks misclassified points, and the rust curve traces the $\hat{y} = 0.5$ decision contour. Toggle XOR vs Two-Moons, switch to the hidden-unit space $(a_{1,1}, a_{1,2})$, or turn on Zero init to trigger the symmetry trap."
+  figure={MlpBoundary}
+  figureProps={{ mode: 'xor', hidden: 4, lr: 1.2, epochs: 0, zeroInit: false, tasks: ['xor', 'moons', 'zero-init'] }}
+>
+
+<Hook title="How do you train a neuron that has no target?">
+
+Module 00 ended at a theorem, not a bug. A single <Term id="perceptron">perceptron</Term> draws one straight line, and four lines of algebra proved that no straight line can separate <Term id="xor">XOR</Term>. Yet we already saw the escape hatch in Example 0.1.6: wire two threshold neurons in a <Term id="hidden-layer">hidden layer</Term> ($\mathrm{OR}$ and $\mathrm{NAND}$) into an $\mathrm{AND}$ output neuron, and XOR falls cleanly.
+
+The obstacle in 1969 was never expressiveness — it was **credit assignment**. Rosenblatt's rule updates a neuron using its own error $y - \hat{y}$, which works only when the neuron has a target label $y$. A hidden unit has none. Nobody tells hidden unit $3$ what it "ought" to output on $(0, 1)$.
+
+The solution — <Term id="backpropagation">backpropagation</Term> — is the <Term id="chain-rule">chain rule</Term> from calculus paired with clever bookkeeping, and it arrives with three companions: a smooth neuron in place of the flat <Term id="step-function">step function</Term>, a single scalar loss measuring how wrong the whole network is, and gradient descent nudging every weight downhill. Every deep network in the rest of this book, from LeNet-5 to Transformers, trains inside this exact framework.
+
+| Year | Milestone | What it added |
+|---|---|---|
+| 1969 | Minsky & Papert, *Perceptrons* | Rigorous proof of the single-layer XOR wall |
+| 1970 | Seppo Linnainmaa | Reverse-mode automatic differentiation (the engine, without neural nets) |
+| 1974 | Paul Werbos, *Beyond Regression* | Backpropagation proposed for multilayer networks a decade early |
+| 1985 | David Parker; Yann LeCun | Independent rediscoveries in MIT TR and Cognitiva 85 |
+| 1986 | Rumelhart, Hinton & Williams | Clean statement, family-tree demonstration, and *representation learning* |
+
+</Hook>
+
+<Predict
+  id="pred-1-1"
+  prompt="You build a 2 → 4 → 1 sigmoid MLP to solve XOR, and just as in Module 00's perceptron you initialise every weight and bias to 0.0. You train with exact backpropagation and binary cross-entropy for 10,000 epochs. What happens?"
+  choices={[
+    'It reaches 100% accuracy faster than random init because it starts symmetrically in the centre.',
+    'All four hidden units stay identical forever, collapsing the hidden layer to one effective unit and failing XOR.',
+    'The gradients are immediately undefined (NaN) on step 1 because log(0) is evaluated.',
+    'It reaches 100% accuracy only if you increase the learning rate η above 1.0.',
+  ]}
+  answer={1}
+>
+
+Test your prediction live in figure 1.1a below: watch a randomly initialised MLP break the XOR wall, then flip the **Zero init (symmetry trap)** toggle and watch all four hidden units march in lockstep.
+
+</Predict>
+
+<Explore title="Watch a hidden layer bend space — and watch zero init freeze it">
+
+<Step fig="fig-1-1a" set={{ mode: 'xor', hidden: 4, lr: 1.2, epochs: 0, zeroInit: false }} id="step-xor-start">
+
+Start with an untrained $2 \to 4 \to 1$ <Term id="mlp">multilayer perceptron (MLP)</Term> on XOR, initialised with random weights in $[-1, +1]$. Before training (epoch $0$), the probability heatmap is a soft wash and at least one corner carries a dark mistake ring.
+
+</Step>
+
+<Step fig="fig-1-1a" set={{ mode: 'xor', hidden: 4, lr: 1.2, epochs: 600, zeroInit: false }} id="step-xor-solved">
+
+Fast-forward $600$ epochs of gradient descent. Unlike Module 00's perceptron, which spun forever at $50\%\text{–}75\%$, the <Term id="decision-boundary">decision boundary</Term> bends into a diagonal band that cleanly separates $(0,1)$ and $(1,0)$ from $(0,0)$ and $(1,1)$: **$100\%$ accuracy**, and binary cross-entropy loss plummets toward zero.
+
+</Step>
+
+<Step fig="fig-1-1a" set={{ mode: 'xor', hidden: 4, lr: 1.2, epochs: 200, zeroInit: true }} id="symmetry-breaking">
+
+Now flip on **Zero init** and run $200$ epochs. Every hidden unit begins with identical weights $0$, produces the exact same activation $\sigma(0) = 0.5$, receives the exact same backpropagated gradient, and makes the exact same update forever. Four hidden units collapse into one cloned unit, and XOR becomes impossible again — proving why <Term id="symmetry-breaking">symmetry breaking</Term> is mandatory in hidden layers.
+
+</Step>
+
+<Step fig="fig-1-1a" set={{ mode: 'moons', hidden: 8, lr: 1.5, epochs: 800, zeroInit: false }} id="step-moons">
+
+Switch to **Two-Moons** with $H = 8$ hidden units. No single straight line can weave between the two interleaving arcs, yet after $800$ epochs of backpropagation the curved $\hat{y} = 0.5$ contour threads right down the S-shaped gap above $90\%$ accuracy.
+
+</Step>
+
+<Lab topic="01-mlp-backprop" cFile="mlp.c" pyFile="mlp.py" />
+
+</Explore>
+
+<Explain title="From smooth neurons to the general L-layer chain rule">
+
+<h3 id="smooth-activations">Why the step function had to go</h3>
+
+Gradient descent asks a local calculus question for every weight $\theta$: *if I nudge $\theta$ by a tiny amount, does the total loss go up or down?* The Heaviside step function from Module 00 destroys that question. Its graph consists of two completely flat shelves with derivative $0$ everywhere away from $z = 0$ (and undefined at the jump). Multiplying by a zero derivative kills every upstream gradient, so no error signal can pass backward through a hidden step neuron.
+
+We therefore replace the step with its smooth S-shaped cousin, the <Term id="sigmoid">sigmoid</Term>:
+
+<Formula tex="\sigma(z) = \frac{1}{1 + e^{-z}}, \qquad \sigma'(z) = \sigma(z)\,\bigl(1 - \sigma(z)\bigr)" label="Sigmoid activation and its derivative" />
+
+Let us derive $\sigma'(z)$ directly by the quotient rule on $(1 + e^{-z})^{-1}$:
+
+$$
+\sigma'(z) = \frac{e^{-z}}{(1 + e^{-z})^2} = \frac{1}{1 + e^{-z}} \cdot \frac{e^{-z}}{1 + e^{-z}} = \sigma(z)\,\bigl(1 - \sigma(z)\bigr)
+$$
+
+Two properties of this identity shape everything that follows. First, once the forward pass caches $a = \sigma(z)$, the backward pass computes the slope as $a(1 - a)$ with no extra exponentials. Second, $a(1 - a)$ reaches its maximum of $\frac{1}{4}$ at $a = \frac{1}{2}$ ($z = 0$) and decays rapidly toward $0$ on both saturated tails — a seed of the vanishing-gradient problem we will tackle in Module 02.
+
+<h3 id="cross-entropy-cancel">One scalar loss — and why cross-entropy cancels saturation</h3>
+
+Because $\hat{y} = a_2 = \sigma(z_2)$ lies strictly in $(0, 1)$, we interpret it as the predicted probability that $y = 1$. Suppose we first try mean squared error on one example, $L_{\mathrm{MSE}} = \frac{1}{2}(a_2 - y)^2$. By the chain rule,
+
+$$
+\frac{\partial L_{\mathrm{MSE}}}{\partial z_2} = (a_2 - y)\,\sigma'(z_2) = (a_2 - y)\,a_2(1 - a_2)
+$$
+
+Look at the trap: if the model is **confidently wrong** ($y = 1$ but $a_2 = 0.001$), then $a_2(1 - a_2) \approx 0.001$, so the gradient nearly vanishes right when a large correction is needed most.
+
+Instead, take the probability interpretation seriously and minimise the negative log-likelihood of the true label — <Term id="cross-entropy">binary cross-entropy</Term> averaged over $m$ examples:
+
+<Formula tex="L = -\frac{1}{m}\sum_{i=1}^{m}\Bigl[\,y_i \ln \yhat_i + (1 - y_i)\ln(1 - \yhat_i)\,\Bigr]" label="Binary cross-entropy loss" />
+
+Differentiate a single example's loss with respect to $a_2 = \hat{y}$:
+
+$$
+\frac{\partial L}{\partial a_2} = -\frac{y}{a_2} + \frac{1 - y}{1 - a_2} = \frac{-y(1 - a_2) + (1 - y)a_2}{a_2(1 - a_2)} = \frac{a_2 - y}{a_2(1 - a_2)}
+$$
+
+Now multiply by $\sigma'(z_2) = a_2(1 - a_2)$ via the chain rule. The denominator and sigmoid slope cancel identically:
+
+<Formula tex="\delta^{(L)} = \frac{\partial L}{\partial z^{(L)}} = \frac{\partial L}{\partial a^{(L)}}\,\sigma'\!\bigl(z^{(L)}\bigr) = \yhat - y" label="Output error signal (BCE through sigmoid)" />
+
+No flat shelves remain at the output: if $y = 1$ and $\hat{y} = 0.001$, then $\delta^{(L)} = -0.999$ — full corrective strength. The same cancellation holds for multi-class **softmax** with cross-entropy ($p_k = e^{z_k}/\sum_j e^{z_j}$, $L = -\ln p_y$), where $\delta^{(L)} = p - y$ once again.
+
+<h3 id="backprop-derivation">The L-layer backpropagation equations</h3>
+
+Consider any feedforward network of depth $L$ with input $a^{(0)} = x$, pre-activations $z^{(\ell)} = W^{(\ell)} a^{(\ell-1)} + b^{(\ell)}$, and activations $a^{(\ell)} = \sigma(z^{(\ell)})$. Define the **error signal** at layer $\ell$ as $\delta^{(\ell)} = \partial L / \partial z^{(\ell)}$.
+
+Rather than recomputing the chain from $L$ separately for every weight — which would cost $O(P)$ passes for $P$ parameters — reverse-mode differentiation (Linnainmaa, 1970; Rumelhart, Hinton & Williams, 1986) runs **one** forward sweep to cache every $a^{(\ell)}$ and **one** backward sweep that reuses $\delta^{(\ell+1)}$ to obtain $\delta^{(\ell)}$:
+
+<Formula tex="\delta^{(\ell)} = \bigl(W^{(\ell+1)\top}\,\delta^{(\ell+1)}\bigr) \odot \sigma'\!\bigl(z^{(\ell)}\bigr), \qquad \ell = L - 1, \dots, 1" label="Backpropagation recursion across layers" />
+
+<Formula tex="\frac{\partial L}{\partial W^{(\ell)}} = \delta^{(\ell)}\,a^{(\ell-1)\top}, \qquad \frac{\partial L}{\partial b^{(\ell)}} = \delta^{(\ell)}" label="Layer parameter gradients" />
+
+Every parameter $\theta$ then steps downhill with <Term id="learning-rate">learning rate</Term> $\eta$ via <Term id="sgd">stochastic gradient descent (SGD)</Term>:
+
+$$
+\theta \leftarrow \theta - \eta\,\frac{\partial L}{\partial \theta}
+$$
+
+For our two-layer $2 \to H \to 1$ MLP ($L = 2$), the recursion writes out cleanly as:
+- $\delta_2 = a_2 - y$, with $\partial L/\partial W_2 = \delta_2 a_1^\top$ and $\partial L/\partial b_2 = \delta_2$.
+- $\delta_1 = (W_2^\top \delta_2) \odot a_1(1 - a_1)$, with $\partial L/\partial W_1 = \delta_1 x^\top$ and $\partial L/\partial b_1 = \delta_1$.
+
+<Step fig="fig-1-1a" set={{ mode: 'xor', hidden: 2, lr: 1.2, epochs: 1200, zeroInit: false, view: 'hidden' }} id="hidden-geometry">
+
+### Geometry of hidden space: learned coordinates
+
+Geometrically, each hidden unit $j \in \{1, \dots, H\}$ draws its own soft line $W_{1,j}\cdot x + b_{1,j} = 0$ across the input plane, and $a_{1,j} \in (0,1)$ records which side of that line $x$ falls on. The map $x \mapsto a_1$ warps the input plane into a new **hidden coordinate space** where the output neuron is just a single linear classifier!
+
+Look at figure 1.1a right now in **Hidden space** with $H = 2$ on XOR: the four corners — inseparably knotted in input space — have been folded so that $(0,1)$ and $(1,0)$ land together on one side while $(0,0)$ and $(1,1)$ land on the other, separated by a single straight line.
+
+<Note kind="warn">
+
+**Why nonlinear hidden activations are non-negotiable.** If we remove $\sigma$ from the hidden layer so $a_1 = W_1 x + b_1$, then the output pre-activation collapses algebraically to
+$$
+z_2 = W_2(W_1 x + b_1) + b_2 = (W_2 W_1)\,x + (W_2 b_1 + b_2)
+$$
+which is still a single affine hyperplane $w_{\mathrm{eff}}\cdot x + b_{\mathrm{eff}}$ — right back behind the XOR wall. Depth creates curved boundaries *only* when nonlinearities sit between the matrix multiplications.
+
+</Note>
+
+</Step>
+
+<Step fig="fig-1-1a" set={{ mode: 'moons', hidden: 2, lr: 1.2, epochs: 1200, zeroInit: false, view: 'hidden' }} id="step-moons-hidden">
+
+With $H = 2$ on **Two-Moons**, the two hidden units bend the two half-circles toward opposite corners of the unit square $(a_{1,1}, a_{1,2}) \in (0, 1)^2$. With $H > 2$, the network works in an $H$-dimensional hidden cube where the curved moon boundary becomes a clean hyperplane. (Cybenko proved in 1989 that a single sufficiently wide sigmoid hidden layer can approximate any continuous function on a compact domain — *existence*, though finding the weights reliably is the practical art of Modules 02–05.)
+
+</Step>
+
+### From scratch in C and Python — and the gradient check
+
+The standalone C11 and Python implementations (`topics/01-mlp-backprop/c/mlp.c` and `python/mlp.py`) share the exact 64-bit LCG from Module 00 and run the exact loop order of the backward equations, agreeing to machine-level tolerance on XOR:
+
+```c
+/* topics/01-mlp-backprop/c/mlp.c */
+double dz2 = a2 - yi;
+for (int j = 0; j < N_HIDDEN; j++)
+    dW2[j] += dz2 * a1[j];                     /* dL/dW2_j = delta2 * a1_j */
+db2 += dz2;
+for (int j = 0; j < N_HIDDEN; j++) {
+    double da1 = dz2 * m->W2[j];               /* push back through W2     */
+    double dz1 = da1 * a1[j] * (1.0 - a1[j]);  /* multiply by sigmoid'(z1) */
+    dW1[j][0] += dz1 * x0; dW1[j][1] += dz1 * x1;
+    db1[j] += dz1;
+}
+```
+
+```python
+# topics/01-mlp-backprop/python/mlp.py (batched NumPy twin for Two-Moons & MNIST)
+dZ2 = (P - Y) / n                       # delta^(2) for the whole mini-batch
+dW2 = self.A1.T @ dZ2                   # delta^(2) a^(1)T
+db2 = dZ2.sum(axis=0)
+dA1 = dZ2 @ self.W2.T                   # push back through W2
+dZ1 = dA1 * self.A1 * (1.0 - self.A1)   # multiply by sigmoid'(z1)
+dW1 = X.T @ dZ1
+db1 = dZ1.sum(axis=0)
+```
+
+<h3 id="grad-check">How we prove our backward pass is bug-free: finite differences</h3>
+
+A subtle backprop bug — dropping $a_1(1 - a_1)$, transposing a matrix, or flipping a sign — often still *partially* trains, making it dangerously hard to spot from loss curves alone. Every backward pass in this book is therefore audited against <Term id="finite-differences">central finite differences</Term>, which estimate each partial derivative using the forward pass alone:
+
+<Formula tex="\frac{\partial L}{\partial \theta} \approx \frac{L(\theta + \varepsilon) - L(\theta - \varepsilon)}{2\varepsilon}, \qquad \mathrm{err}_{\mathrm{rel}} = \frac{\lvert g_{\mathrm{an}} - g_{\mathrm{num}} \rvert}{\max\bigl(10^{-8},\, \lvert g_{\mathrm{an}} \rvert + \lvert g_{\mathrm{num}} \rvert\bigr)}" label="Central finite-difference gradient check" />
+
+Why central differences instead of one-sided $(L(\theta + \varepsilon) - L(\theta)) / \varepsilon$? Expanding by Taylor's theorem, the $O(\varepsilon)$ terms cancel in $L(\theta + \varepsilon) - L(\theta - \varepsilon)$, leaving truncation error $O(\varepsilon^2)$: with $\varepsilon = 10^{-5}$ in double precision, a correct backward pass matches to relative error $\lesssim 10^{-7}$, whereas a missing derivative factor pushes relative error up to $O(10^{-1})\text{–}O(1)$.
+
+### Toy to real: 97% on MNIST with plain mini-batch SGD
+
+Scaling the exact same two-layer architecture from $2 \to 4 \to 1$ to $784 \to 128 \to 10$ (flattened $28 \times 28$ handwritten digits, sigmoid hidden layer, softmax output, mini-batch size $64$, learning rate $\eta = 0.5$) crosses $95\%$ test accuracy by <Term id="epoch">epoch</Term> $3$ and reaches **$97.0\%$ after $8$ epochs ($97.7\%$ by epoch $15$)** — cutting the error rate five-fold compared with linear softmax regression ($\sim 90\%$). The remaining $\sim 2.3\%$ error hints at our next destinations: flattening ignores 2D spatial neighbourhoods (Module 03), and stacking deep sigmoid layers suffers from the $\sigma' \le \frac{1}{4}$ vanishing-gradient ceiling (Module 02).
+
+<Video src="media/01-mlp-backprop.mp4" caption="Manim animation of backpropagation: forward activations, output error flowing backward through every weight, and the real Two-Moons MLP bending its boundary into place." />
+
+</Explain>
+
+</Spread>
+
+<Page>
+
+<Example id="ex-1-1-1" title="Evaluating the sigmoid slope at the centre vs in the tail">
+
+Evaluate $\sigma(z)$ and its derivative $\sigma'(z) = \sigma(z)(1 - \sigma(z))$ at $z = 0$ and at $z = 4$, and compare the two slopes.
+
+<Solution>
+
+At $z = 0$:
+
+$$
+\sigma(0) = \frac{1}{1 + e^0} = \frac{1}{2} = 0.5, \qquad \sigma'(0) = 0.5\,(1 - 0.5) = 0.25
+$$
+
+At $z = 4$ (with $e^{-4} \approx 0.01832$):
+
+$$
+\sigma(4) = \frac{1}{1 + e^{-4}} \approx 0.9820, \qquad \sigma'(4) \approx 0.9820 \times 0.0180 \approx 0.0177
+$$
+
+Even at a modest pre-activation of $z = 4$, the sigmoid slope has already dropped by a factor of $0.25 / 0.0177 \approx 14.1$ compared with its peak at $z = 0$.
+
+**Limit check:** As $z \to +\infty$, $\sigma(z) \to 1$ and $\sigma'(z) \to 1 \cdot 0 = 0$; as $z \to -\infty$, $\sigma(z) \to 0$ and $\sigma'(z) \to 0 \cdot 1 = 0$. Moreover, $a(1 - a) = \frac{1}{4} - (a - \frac{1}{2})^2 \le \frac{1}{4}$ proves $0.25$ is the global maximum.
+
+</Solution>
+
+</Example>
+
+<Example id="ex-1-1-2" title="Confidently wrong: cross-entropy vs squared error">
+
+A sigmoid output unit receives an example with true label $y = 1$, yet currently predicts $\hat{y} = a_2 = 0.01$ (confidently wrong). Compute the output error signal $\delta_2 = \partial L / \partial z_2$ under:
+
+(a) binary cross-entropy $L_{\mathrm{BCE}} = -[y \ln a_2 + (1 - y)\ln(1 - a_2)]$, and
+
+(b) squared error $L_{\mathrm{MSE}} = \frac{1}{2}(a_2 - y)^2$.
+
+<Solution>
+
+(a) Under binary cross-entropy, the $\sigma'(z_2)$ factor cancels identically:
+
+$$
+\delta_2^{\mathrm{BCE}} = a_2 - y = 0.01 - 1 = -0.99
+$$
+
+(b) Under squared error, $\sigma'(z_2) = a_2(1 - a_2)$ remains in the gradient:
+
+$$
+\delta_2^{\mathrm{MSE}} = (a_2 - y)\,a_2(1 - a_2) = (-0.99)(0.01)(0.99) = -0.009801
+$$
+
+Cross-entropy delivers a gradient **$101\times$ larger** than squared error on this confidently wrong example, driving rapid recovery instead of stalling on the flat tail.
+
+**Limit check:** As $a_2 \to 0^+$ with $y = 1$, $\delta_2^{\mathrm{BCE}} \to -1$ (maximum corrective push) while $\delta_2^{\mathrm{MSE}} \to 0$ (complete learning freeze). Conversely, when $a_2 \to 1^-$ (correct), both $\delta_2^{\mathrm{BCE}} \to 0$ and $\delta_2^{\mathrm{MSE}} \to 0$.
+
+</Solution>
+
+</Example>
+
+<Example id="ex-1-1-3" title="One complete forward and backward pass by hand">
+
+Consider a $1 \to 1 \to 1$ sigmoid network with $w_1 = 0$, $b_1 = 0$, $w_2 = 2$, $b_2 = -1$, trained with binary cross-entropy on the single example $x = 2$, $y = 1$.
+
+(a) Compute $z_1, a_1, z_2, a_2$ and the loss $L$.
+
+(b) Compute $\delta_2$, $\delta_1$, and all four parameter gradients $\partial L/\partial w_2, \partial L/\partial b_2, \partial L/\partial w_1, \partial L/\partial b_1$, then perform one gradient-descent step with $\eta = 0.5$.
+
+<Solution>
+
+(a) Forward pass:
+
+$$
+z_1 = w_1 x + b_1 = 0(2) + 0 = 0 \quad\Longrightarrow\quad a_1 = \sigma(0) = 0.5
+$$
+
+$$
+z_2 = w_2 a_1 + b_2 = 2(0.5) - 1 = 0 \quad\Longrightarrow\quad a_2 = \sigma(0) = 0.5
+$$
+
+The binary cross-entropy loss is $L = -\ln(0.5) = \ln 2 \approx 0.6931$.
+
+(b) Backward pass:
+
+$$
+\delta_2 = a_2 - y = 0.5 - 1 = -0.5
+$$
+
+$$
+\frac{\partial L}{\partial w_2} = \delta_2 a_1 = (-0.5)(0.5) = -0.25, \qquad \frac{\partial L}{\partial b_2} = \delta_2 = -0.5
+$$
+
+Now push $\delta_2$ back through $w_2$ and the hidden sigmoid derivative $a_1(1 - a_1) = 0.25$:
+
+$$
+\delta_1 = (w_2 \delta_2)\,a_1(1 - a_1) = 2(-0.5)(0.25) = -0.25
+$$
+
+$$
+\frac{\partial L}{\partial w_1} = \delta_1 x = (-0.25)(2) = -0.5, \qquad \frac{\partial L}{\partial b_1} = \delta_1 = -0.25
+$$
+
+With $\eta = 0.5$, gradient descent $\theta' = \theta - \eta\,\partial L/\partial \theta$ yields $w_1' = +0.25$, $b_1' = +0.125$, $w_2' = 2.125$, and $b_2' = -0.75$ — every update increases $a_2$ toward $y = 1$.
+
+**Limit check:** If $w_2 = 0$, then $\delta_1 = 0$ and $\partial L/\partial w_1 = 0$ (a disconnected hidden unit cannot affect the output, so its gradient must vanish). If $a_2 = y = 1$, then $\delta_2 = 0$ and every gradient in the network vanishes.
+
+</Solution>
+
+</Example>
+
+<Example id="ex-1-1-4" title="Proving the zero-initialisation symmetry trap">
+
+A $2 \to H \to 1$ sigmoid MLP with $H \ge 2$ starts with every weight and bias equal to zero: $W_1 = 0$, $b_1 = 0$, $W_2 = 0$, $b_2 = 0$. Prove that after $t$ steps of gradient descent on any dataset, all $H$ hidden units still share identical weights and biases.
+
+<Solution>
+
+We prove by induction on step $t$ that all rows of $W_1$ are equal ($W_{1,1} = \dots = W_{1,H}$), all entries of $b_1$ are equal, and all entries of $W_2$ are equal.
+
+- **Base case ($t = 0$):** Every entry is $0$, so all $H$ hidden units are trivially identical.
+- **Inductive step:** Assume at step $t$ that all $H$ hidden units share the same row vector $u \in \R^2$, hidden bias $\beta$, and output weight $v$. For any example $x_i$, every hidden unit computes the exact same pre-activation $z_{1,j} = u \cdot x_i + \beta$ and activation $a_{1,j} = \alpha_i = \sigma(u \cdot x_i + \beta)$. Therefore the output error $\delta_{2,i} = a_{2,i} - y_i$ is shared across all $j$, giving:
+
+$$
+\frac{\partial L}{\partial W_{2,j}} = \frac{1}{m}\sum_{i=1}^{m} \delta_{2,i}\,\alpha_i, \qquad \delta_{1,j,i} = v\,\delta_{2,i}\,\alpha_i(1 - \alpha_i)
+$$
+
+Neither expression depends on the unit index $j$! Consequently $\partial L/\partial W_{1,j}$, $\partial L/\partial b_{1,j}$, and $\partial L/\partial W_{2,j}$ are identical for all $j = 1, \dots, H$, so gradient descent updates every hidden unit by the exact same vector, preserving equality at step $t + 1$.
+
+**Limit check:** On step $t = 0$ specifically, $v = 0$ forces $\delta_{1,j} = 0$, so $W_1$ and $b_1$ do not even move on step 1; once $W_2$ moves to a shared constant $v \ne 0$, all hidden units move together as a single cloned neuron. Breaking symmetry requires distinct initial weights across units.
+
+</Solution>
+
+</Example>
+
+<Example id="ex-1-1-5" title="Folding XOR into linearly separable hidden space">
+
+Consider a $2 \to 2 \to 1$ sigmoid MLP with hidden pre-activations $z_{1,1} = 10 x_0 + 10 x_1 - 5$ (soft $\mathrm{OR}$) and $z_{1,2} = -10 x_0 - 10 x_1 + 15$ (soft $\mathrm{NAND}$), and output pre-activation $z_2 = 10 a_{1,1} + 10 a_{1,2} - 15$. Compute the hidden coordinates $(a_{1,1}, a_{1,2})$ and predicted probability $\hat{y} = \sigma(z_2)$ on all four XOR corners.
+
+<Solution>
+
+Using $\sigma(5) \approx 0.9933$, $\sigma(-5) \approx 0.0067$, and $\sigma(15) \approx 1.0000$:
+
+- At $(0, 0)$: $(z_{1,1}, z_{1,2}) = (-5, +15) \Rightarrow (a_{1,1}, a_{1,2}) \approx (0.007, 1.000) \Rightarrow z_2 \approx -4.93 \Rightarrow \hat{y} \approx 0.007$.
+- At $(0, 1)$ and $(1, 0)$: $(z_{1,1}, z_{1,2}) = (+5, +5) \Rightarrow (a_{1,1}, a_{1,2}) \approx (0.993, 0.993) \Rightarrow z_2 \approx +4.86 \Rightarrow \hat{y} \approx 0.992$.
+- At $(1, 1)$: $(z_{1,1}, z_{1,2}) = (+15, -5) \Rightarrow (a_{1,1}, a_{1,2}) \approx (1.000, 0.007) \Rightarrow z_2 \approx -4.93 \Rightarrow \hat{y} \approx 0.007$.
+
+Both $y = 1$ corners collapse onto $(0.993, 0.993)$ while the two $y = 0$ corners sit near $(0.007, 1)$ and $(1, 0.007)$. In $(a_{1,1}, a_{1,2})$ space, the straight line $a_{1,1} + a_{1,2} = 1.5$ cleanly separates the classes with wide margin.
+
+**Limit check:** If we scale all weights by a sharpness factor $s \to +\infty$, the sigmoids sharpen into exact step functions, recovering Module 00's hard two-layer threshold circuit $\mathrm{AND}(\mathrm{OR}(x_0, x_1), \mathrm{NAND}(x_0, x_1))$ with $\hat{y} \in \{0, 1\}$; as $s \to 0^+$, every corner collapses to $(0.5, 0.5)$ and $\hat{y} \to 0.5$.
+
+</Solution>
+
+</Example>
+
+<Example id="ex-1-1-6" title="Finite-difference gradient check and catching a dropped σ′ bug">
+
+Using the $1 \to 1 \to 1$ network from Example 1.1.3 ($w_1 = 0, b_1 = 0, w_2 = 2, b_2 = -1$, $x = 2, y = 1$), verify $\partial L/\partial w_1 = -0.5$ with central finite differences at $\varepsilon = 10^{-3}$. Then suppose a buggy implementation omits the factor $a_1(1 - a_1)$ from $\delta_1$; compute the resulting relative error.
+
+<Solution>
+
+Perturb $w_1$ by $+\varepsilon = +10^{-3}$: $z_1 = +0.002$, $a_1 = \sigma(0.002) \approx 0.50050000$, $z_2 = 2a_1 - 1 \approx +0.00100000$, $a_2 = \sigma(z_2) \approx 0.50025000$, giving $L(+\varepsilon) = -\ln(a_2) \approx 0.69264731$.
+
+Perturb $w_1$ by $-\varepsilon = -10^{-3}$: by symmetry around $0$, $z_2 \approx -0.00100000$, $a_2 \approx 0.49975000$, giving $L(-\varepsilon) = -\ln(a_2) \approx 0.69364731$.
+
+The central difference estimate is therefore
+
+$$
+g_{\mathrm{num}} = \frac{L(+\varepsilon) - L(-\varepsilon)}{2\varepsilon} = \frac{0.69264731 - 0.69364731}{0.002} = -0.500000
+$$
+
+which agrees with the analytic gradient $g_{\mathrm{an}} = -0.5$ to relative error $< 10^{-7}$.
+
+Now omit $a_1(1 - a_1) = 0.25$: the buggy code computes $\tilde{g} = (w_2 \delta_2)\,x = 2(-0.5)(2) = -2.0$. Its relative error against $g_{\mathrm{num}} = -0.5$ is
+
+$$
+\mathrm{err}_{\mathrm{rel}} = \frac{\lvert -2.0 - (-0.5) \rvert}{\lvert -2.0 \rvert + \lvert -0.5 \rvert} = \frac{1.5}{2.5} = 0.60
+$$
+
+A relative error of $0.60$ is seven orders of magnitude above the $10^{-7}$ threshold — immediately catching the bug before training even begins.
+
+**Limit check:** If $\varepsilon$ is too large (e.g. $\varepsilon = 1$), the $O(\varepsilon^2)$ truncation error pollutes $g_{\mathrm{num}}$; if $\varepsilon$ is too small (e.g. $\varepsilon = 10^{-16}$), floating-point cancellation makes $L(\theta + \varepsilon) - L(\theta - \varepsilon) = 0$. In IEEE-754 double precision, $\varepsilon \approx 10^{-5}$ sits at the sweet spot balancing truncation against round-off.
+
+</Solution>
+
+</Example>
+
+<Check ids={['Q-1.1-step-zero-grad', 'Q-1.1-sigmoid-peak', 'Q-1.1-bce-cancel', 'Q-1.1-backprop-delta', 'Q-1.1-zero-init-trap', 'Q-1.1-fd-formula']} />
+
+<Summary title="What we built — and what 1986 still left unsolved">
+
+<Revisit id="pred-1-1" />
+
+Replacing the flat step threshold with the smooth sigmoid, pairing it with binary cross-entropy so $\delta^{(L)} = \hat{y} - y$, breaking hidden symmetry with random initialisation, and propagating error signals backward via $\delta^{(\ell)} = (W^{(\ell+1)\top}\delta^{(\ell+1)}) \odot \sigma'(z^{(\ell)})$ shatters Module 00's XOR wall, bends smoothly around two interleaving moons, and lifts a from-scratch $784 \to 128 \to 10$ MLP to $97\%$ on MNIST — all verified to $< 10^{-7}$ against central finite differences.
+
+Yet a time bomb sits inside $\sigma'(z) \le \frac{1}{4}$: multiply by at most a quarter across ten layers and the front layers receive a vanishing whisper of the gradient. Taming vanishing gradients, principled initialisation, adaptive optimizers, and regularization is **Module 02 (Making deep nets trainable)**.
+
+</Summary>
+
+</Page>

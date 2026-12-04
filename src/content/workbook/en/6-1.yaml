@@ -1,0 +1,278 @@
+# Lesson 6.1 workbook — English (10 practice problems + 2 sourced challenge problems).
+# Structure and solution step kinds match src/content/workbook/he/6-1.yaml.
+lang: en
+lesson: '6.1'
+practice:
+  - id: W-6.1-01
+    level: basic
+    objectives: [OBJ-6.1-1]
+    prompt: >-
+      Verify the exact parameter count of our Tiny Shakespeare `CharRNN`: one-hot character inputs of size $n_{\mathrm{in}} = 65$, hidden size $n_h = 256$, and output vocabulary $V = 65$, trained on $64$-step chunks. How many parameters live inside $W_{hh}$ alone, and what fraction of the entire model do they represent?
+    answer: >-
+      $99\,137$ total parameters; $W_{hh}$ alone holds $65\,536$ parameters ($\approx 66.1\%$ of the model), completely independent of sequence length $T = 64$.
+    solution:
+      - kind: formula
+        text: >-
+          Count the five shared arrays once: $|W_{xh}| = n_h n_{\mathrm{in}}$, $|W_{hh}| = n_h^2$, $|b_h| = n_h$, $|W_{hy}| = V n_h$, $|b_y| = V$.
+      - kind: substitution
+        text: >-
+          $|W_{xh}| = 256 \times 65 = 16\,640$, $|W_{hh}| = 256^2 = 65\,536$, $|b_h| = 256$, $|W_{hy}| = 65 \times 256 = 16\,640$, $|b_y| = 65$.
+      - kind: manipulation
+        text: >-
+          Sum: $16\,640 + 65\,536 + 256 + 16\,640 + 65 = 99\,137$. Share of $W_{hh}$: $65\,536 / 99\,137 \approx 0.6611$ ($66.1\%$).
+      - kind: result
+        text: >-
+          $99\,137$ trainable parameters in total (independent of $T$), with $W_{hh}$ accounting for $65\,536$ ($66.1\%$).
+
+  - id: W-6.1-02
+    level: basic
+    qualitative: true
+    objectives: [OBJ-6.1-1]
+    prompt: >-
+      Compare temporal weight sharing in an Elman RNN with spatial weight sharing in a 2D convolutional layer (Module 03). What structural benefit do they share, and what crucial computational disadvantage does the RNN introduce that a CNN does not have?
+    answer: >-
+      Both share one parameter set across positions so parameter count is independent of input size/length and learned patterns generalize across shifts; however, the RNN's state $h_t$ depends on $h_{t-1}$, forcing strictly sequential execution across time instead of parallel computation across positions.
+    solution:
+      - kind: reasoning
+        text: >-
+          A convolutional kernel applies the same local weights at every spatial coordinate $(r, c)$, so parameter count is independent of image height and width and features are translation-equivariant. An RNN applies the same $(W_{xh}, W_{hh}, b_h)$ at every time step $t$, making parameter count independent of sequence length $T$.
+      - kind: reasoning
+        text: >-
+          Unlike a CNN, where every output pixel can be computed simultaneously in parallel once the input image is known, step $t$ of an RNN cannot start until $h_{t-1}$ has finished — creating an $O(T)$ sequential dependency bottleneck.
+      - kind: result
+        text: >-
+          Both achieve size-independent parameters and shift generalization, but recurrence trades away parallelism across time.
+
+  - id: W-6.1-03
+    level: basic
+    objectives: [OBJ-6.1-2]
+    prompt: >-
+      Consider a $1$-unit RNN $h_t = \tanh(w x_t + u h_{t-1} + b)$ with $h_{-1} = 0$, parameters $w = 0,\; u = 0.6,\; b = 0$, inputs $x_0 = 2,\; x_1 = -1$, and loss $\mathcal{L} = \frac{1}{2}(h_1 - 0.5)^2$ at $t = 1$ only. Compute the exact Full BPTT gradients $\partial \mathcal{L} / \partial b$ and $\partial \mathcal{L} / \partial w$.
+    answer: >-
+      $\partial \mathcal{L} / \partial b = -0.8$ and $\partial \mathcal{L} / \partial w = -0.1$.
+    solution:
+      - kind: given
+        text: >-
+          With $w = 0$ and $b = 0$, the forward pass gives $z_0 = h_0 = 0$ and $z_1 = h_1 = 0$, so $1 - h_0^2 = 1 - h_1^2 = 1$.
+      - kind: manipulation
+        text: >-
+          Backward from $t = 1$: $\frac{\partial \mathcal{L}}{\partial h_1} = h_1 - 0.5 = -0.5 \Rightarrow \frac{\partial \mathcal{L}}{\partial z_1} = -0.5$. Propagating to $t = 0$: $\frac{\partial \mathcal{L}}{\partial h_0} = u \frac{\partial \mathcal{L}}{\partial z_1} = 0.6(-0.5) = -0.3 \Rightarrow \frac{\partial \mathcal{L}}{\partial z_0} = -0.3$.
+      - kind: substitution
+        text: >-
+          Sum over $t = 0, 1$: $\frac{\partial \mathcal{L}}{\partial b} = -0.5 + (-0.3) = -0.8$, and $\frac{\partial \mathcal{L}}{\partial w} = (-0.5)(-1) + (-0.3)(2) = 0.5 - 0.6 = -0.1$.
+      - kind: result
+        text: >-
+          $\frac{\partial \mathcal{L}}{\partial b} = -0.8$ and $\frac{\partial \mathcal{L}}{\partial w} = -0.1$.
+
+  - id: W-6.1-04
+    level: mid
+    qualitative: true
+    objectives: [OBJ-6.1-2]
+    prompt: >-
+      Explain why BPTT must iterate backward from $t = T - 1$ down to $0$ and why its memory usage scales as $O(T n_h)$ even though the RNN's parameter count is $O(n_h^2)$ independent of $T$.
+    answer: >-
+      Computing $\partial \mathcal{L} / \partial h_t$ requires $\partial \mathcal{L} / \partial z_{t+1}$ from the future step $t + 1$, forcing a reverse pass; meanwhile, computing $(1 - h_t^2)$ and $\frac{\partial \mathcal{L}}{\partial z_t} h_{t-1}^\top$ requires caching every forward hidden state $h_0, \dots, h_{T-1}$ ($T$ vectors of size $n_h$).
+    solution:
+      - kind: formula
+        text: >-
+          The BPTT recursion is $\frac{\partial \mathcal{L}}{\partial h_t} = W_{hy}^\top \frac{\partial \mathcal{L}}{\partial y_t} + W_{hh}^\top \frac{\partial \mathcal{L}}{\partial z_{t+1}}$ and $\frac{\partial \mathcal{L}}{\partial z_t} = \frac{\partial \mathcal{L}}{\partial h_t} \odot (1 - h_t^2)$, with $\frac{\partial \mathcal{L}}{\partial W_{hh}} = \sum_t \frac{\partial \mathcal{L}}{\partial z_t} h_{t-1}^\top$.
+      - kind: reasoning
+        text: >-
+          Because step $t$ depends on $\partial \mathcal{L} / \partial z_{t+1}$, reverse-mode differentiation must proceed strictly backward from $t = T - 1$ to $0$.
+      - kind: reasoning
+        text: >-
+          At every step $t$ during the backward loop, we need both $h_t$ (for the $\tanh$ slope $1 - h_t^2$) and $h_{t-1}$ (for the outer product into $\nabla W_{hh}$), so all $T$ hidden states must remain stored in memory — costing $O(T n_h)$ activations per sequence (which truncated BPTT caps to $O(K n_h)$).
+      - kind: result
+        text: >-
+          Future-to-past dependence enforces reverse order, and caching $\{h_t\}_{t=0}^{T-1}$ for $1 - h_t^2$ and $\nabla W_{hh}$ drives the $O(T n_h)$ memory cost.
+
+  - id: W-6.1-05
+    level: mid
+    objectives: [OBJ-6.1-3]
+    prompt: >-
+      Suppose the dominant mode of $W_{hh}$ has spectral radius $\rho = 0.9$ and the $\tanh$ derivative averages $1 - h_t^2 = 0.8$ at every step. After how many backward steps $k$ does the gradient scaling factor $(0.8\,\rho)^k$ fall below $10^{-3}$?
+    answer: >-
+      After $k = 22$ steps (since $(0.72)^{21} \approx 1.01 \times 10^{-3}$ and $(0.72)^{22} \approx 7.3 \times 10^{-4} < 10^{-3}$).
+    solution:
+      - kind: given
+        text: >-
+          Effective per-step factor: $r = 0.8 \times 0.9 = 0.72$. We need the smallest integer $k$ with $0.72^k < 10^{-3}$.
+      - kind: manipulation
+        text: >-
+          Take base-$10$ logarithms: $k \log_{10}(0.72) < -3$. Since $\log_{10}(0.72) \approx -0.14267 < 0$, dividing flips the inequality: $k > \frac{-3}{-0.14267} \approx 21.03$.
+      - kind: substitution
+        text: >-
+          Verify: $0.72^{21} \approx 0.00101 > 10^{-3}$, whereas $0.72^{22} \approx 0.000727 < 10^{-3}$.
+      - kind: result
+        text: >-
+          $k = 22$ steps: in less than two dozen steps, a signal loses more than three orders of magnitude.
+
+  - id: W-6.1-06
+    level: mid
+    qualitative: true
+    objectives: [OBJ-6.1-3]
+    prompt: >-
+      Suppose you initialize $W_{hh}$ as an exact orthogonal matrix ($W_{hh}^\top W_{hh} = I$, so every eigenvalue and singular value equals $1$ and $\rho(W_{hh}) = 1$). Explain why an orthogonal $W_{hh}$ preserves gradient norms *exactly* in a linear RNN ($h_t = W_{hh} h_{t-1}$), yet still cannot completely prevent vanishing gradients in a $\tanh$ RNN.
+    answer: >-
+      An orthogonal matrix satisfies $\lVert W_{hh}^\top v \rVert = \lVert v \rVert$ for every vector $v$, preserving norms forever in a linear RNN; in a $\tanh$ RNN, however, each step also multiplies by $\mathrm{diag}(1 - h_t^2)$ with entries strictly $< 1$ whenever $h_t \ne 0$, which shrinks the norm exponentially over long lags.
+    solution:
+      - kind: formula
+        text: >-
+          In a linear RNN, $\frac{\partial \mathcal{L}_t}{\partial h_{t-k}} = (W_{hh}^\top)^k \frac{\partial \mathcal{L}_t}{\partial h_t}$. Because $W_{hh}^\top$ is orthogonal, $\lVert (W_{hh}^\top)^k v \rVert = \lVert v \rVert$ for all $k \ge 0$.
+      - kind: reasoning
+        text: >-
+          In a $\tanh$ RNN, the Jacobian product inserts $\mathrm{diag}(1 - h_{t-j}^2)$ at every step. Whenever inputs drive hidden units away from $0$, $0 < 1 - h_{t-j}^2 < 1$, so $\lVert W_{hh}^\top\,\mathrm{diag}(1 - h_{t-j}^2) v \rVert < \lVert v \rVert$ strictly.
+      - kind: reasoning
+        text: >-
+          Moreover, gradient updates during training quickly move $W_{hh}$ away from exact orthogonality unless explicitly constrained, and robust memory storage (Bengio et al., 1994) actively pulls states into saturated regions where $1 - h_t^2 \ll 1$.
+      - kind: result
+        text: >-
+          Orthogonal initialization removes linear-matrix contraction at step $0$, but $\tanh$ saturation ($1 - h_t^2 < 1$) still drives exponential decay across long lags.
+
+  - id: W-6.1-07
+    level: mid
+    objectives: [OBJ-6.1-4]
+    prompt: >-
+      An Echo RNN runs with chunk-truncated BPTT of horizon $K = 10$ on $4$-symbol streams (`A, B, C, D`). Compute the fraction of positions inside each chunk that receive an unbroken backward gradient for delays $d = 2,\; 7,\; 10,$ and $12$, and state the exact gradient norm $\lVert \partial \mathcal{L}_{T-1} / \partial h_{T-1-d} \rVert$ at lag $d = 10$.
+    answer: >-
+      Unbroken fractions: $80\%$ for $d = 2$, $30\%$ for $d = 7$, and $0\%$ for $d = 10$ and $d = 12$; at lag $d = 10$, the gradient norm is identically $0$.
+    solution:
+      - kind: formula
+        text: >-
+          Inside a $K$-step chunk $\{0, 1, \dots, K - 1\}$, position $t$ reaches its target at $t - d$ without crossing the cut iff $t \ge d$, giving $\max(0, K - d) / K$ unbroken positions.
+      - kind: substitution
+        text: >-
+          With $K = 10$: $d = 2 \Rightarrow 8/10 = 80\%$; $d = 7 \Rightarrow 3/10 = 30\%$; $d = 10 \Rightarrow 0/10 = 0\%$; $d = 12 \Rightarrow 0/10 = 0\%$.
+      - kind: reasoning
+        text: >-
+          At lag $d = 10 = K$, the backward loop zeroes the state gradient right at the $K = 10$ cut, so $\lVert \partial \mathcal{L}_{T-1} / \partial h_{T-1-10} \rVert = 0$ identically.
+      - kind: result
+        text: >-
+          Fractions are $80\%, 30\%, 0\%, 0\%$ respectively, and the gradient at lag $d = 10$ is exact zero.
+
+  - id: W-6.1-08
+    level: bagrut
+    objectives: [OBJ-6.1-4]
+    prompt: >-
+      After BPTT on a volatile batch, the concatenated parameter gradient is $g = (4, 3, -12)$ and the clipping threshold is $\tau = 6.5$. Compute (a) the global norm-clipped vector $g_{\mathrm{glob}}$ and its cosine similarity with $g$, and (b) the per-coordinate clipped vector $g_{\mathrm{elem}}$ (clamped to $[-6.5, 6.5]$) and its cosine similarity with $g$.
+    answer: >-
+      (a) $g_{\mathrm{glob}} = (2, 1.5, -6)$ with $\lVert g_{\mathrm{glob}} \rVert = 6.5$ and $\cos\theta = 1$; (b) $g_{\mathrm{elem}} = (4, 3, -6.5)$ with $\lVert g_{\mathrm{elem}} \rVert \approx 8.20$ and $\cos\theta \approx 0.966$.
+    solution:
+      - kind: formula
+        text: >-
+          Compute $\lVert g \rVert = \sqrt{4^2 + 3^2 + (-12)^2} = \sqrt{16 + 9 + 144} = \sqrt{169} = 13 > 6.5$.
+      - kind: substitution
+        text: >-
+          Global norm clipping: scale $= \tau / \lVert g \rVert = 6.5 / 13 = 0.5$, giving $g_{\mathrm{glob}} = (2, 1.5, -6)$, norm $\sqrt{4 + 2.25 + 36} = 6.5$, and $\cos\theta = \frac{g \cdot (0.5 g)}{\lVert g \rVert (0.5 \lVert g \rVert)} = 1$.
+      - kind: substitution
+        text: >-
+          Per-coordinate clipping clamps only $-12 \to -6.5$: $g_{\mathrm{elem}} = (4, 3, -6.5)$, with $\lVert g_{\mathrm{elem}} \rVert = \sqrt{16 + 9 + 42.25} = \sqrt{67.25} \approx 8.201$ and $g \cdot g_{\mathrm{elem}} = 16 + 9 + 78 = 103$. Thus $\cos\theta = 103 / (13 \times 8.201) \approx 0.966 < 1$.
+      - kind: result
+        text: >-
+          $g_{\mathrm{glob}} = (2, 1.5, -6)$ ($\cos\theta = 1$, exact steepest-descent direction); $g_{\mathrm{elem}} = (4, 3, -6.5)$ ($\cos\theta \approx 0.966$, direction distorted and norm still exceeds $6.5$).
+
+  - id: W-6.1-09
+    level: bagrut
+    objectives: [OBJ-6.1-5]
+    prompt: >-
+      On Tiny Shakespeare ($1\,003\,854$ training characters, $V = 65$), validation cross-entropy is $1.750$ nats/char for the best $5$-gram, $2.342$ nats/char for a $7$-gram, and $1.654$ nats/char for our $256$-unit RNN. Convert all three losses to bits/char and perplexities, and explain quantitatively why the $7$-gram performs much worse than the $5$-gram.
+    answer: >-
+      $5$-gram: $2.525$ bits/char ($\mathrm{PPL} = 5.75$); $7$-gram: $3.379$ bits/char ($\mathrm{PPL} = 10.40$); RNN: $2.386$ bits/char ($\mathrm{PPL} = 5.23$). The $7$-gram collapses from data sparsity: there are $65^7 \approx 4.9 \times 10^{12}$ possible $7$-grams versus only $\approx 10^6$ training characters.
+    solution:
+      - kind: formula
+        text: >-
+          Convert nats/char to bits/char via $\mathcal{L}_{\mathrm{bits}} = \mathcal{L} / \ln 2$ ($\ln 2 \approx 0.69315$) and perplexity via $\mathrm{PPL} = e^{\mathcal{L}}$.
+      - kind: substitution
+        text: >-
+          $5$-gram: $1.750 / 0.69315 \approx 2.525$ bits/char, $e^{1.750} \approx 5.75$. $7$-gram: $2.342 / 0.69315 \approx 3.379$ bits/char, $e^{2.342} \approx 10.40$. RNN: $1.654 / 0.69315 \approx 2.386$ bits/char, $e^{1.654} \approx 5.23$.
+      - kind: reasoning
+        text: >-
+          An $n$-gram table tracks exact character substrings, whose number grows exponentially as $V^n$: $65^7 \approx 4.9 \times 10^{12}$ far exceeds the $10^6$ training characters, so almost every validation $7$-gram was never seen in training (sparsity collapse). The RNN compresses history into a continuous $256$-D vector and generalizes across unseen contexts.
+      - kind: result
+        text: >-
+          RNN achieves $2.386$ bits/char ($\mathrm{PPL} = 5.23$), beating both $5$-gram ($5.75$) and sparse $7$-gram ($10.40$).
+
+  - id: W-6.1-10
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-6.1-5]
+    prompt: >-
+      Contrast the internal hidden-state geometry of an Elman RNN solving (1) the mod-$3$ bit counter (which reaches $100\%$ on $10\,000$-bit streams even with $K = 1$) and (2) the Echo task at delay $d = 8$ (which requires $K > 8$). Why does the mod-$3$ counter stay drift-free over $10\,000$ steps while Echo hits a spectral wall around $d \approx 16$–$20$?
+    answer: >-
+      The mod-$3$ counter forms three discrete contracting attractor clusters in $\R^{n_h}$ whose transitions are supervised at every single step (so $K = 1$ learns them and contraction *cancels* drift over $10\,000$ bits); Echo ($d$) must preserve $4^d$ distinct recent histories without intermediate supervision, hitting both the truncation cut ($d \ge K$) and Bengio et al.'s vanishing-gradient wall.
+    solution:
+      - kind: reasoning
+        text: >-
+          In the mod-$3$ counter, only $3$ equivalence classes exist regardless of sequence length, and the target at every step $t$ tells the network which class $h_t$ must occupy. Because each transition maps a neighbourhood of cluster $c$ tightly inside cluster $(c + x_t) \bmod 3$ (a contracting attractor), small numerical perturbations shrink at every step rather than accumulating over $10\,000$ bits.
+      - kind: reasoning
+        text: >-
+          In Echo ($d$), the hidden state must pack $d$ independent symbols ($4^d$ states) into $h_t$, and no target supervises steps $t, \dots, t + d - 1$ about storing $x_t$. Thus learning requires an unbroken backward gradient across $d$ steps, which is killed immediately by $K \le d$ and shrinks exponentially as $\rho_{\mathrm{eff}}^d$ even under Full BPTT.
+      - kind: result
+        text: >-
+          Immediate per-step supervision plus contracting finite-state attractors make mod-$3$ learnable with $K = 1$ and stable for $10\,000$ steps, whereas delayed recall requires long-range gradient flow that plain $\tanh$ RNNs lose past $d \approx 16$–$20$.
+
+challenge:
+  - id: W-6.1-c1
+    stars: 1
+    objectives: [OBJ-6.1-1, OBJ-6.1-5]
+    prompt: >-
+      **Discovering word boundaries without labels (Elman, 1990).** In Elman's classic letter-stream experiment, an unspaced corpus is built by concatenating $M = 15$ distinct $4$-letter words uniformly at random, all starting with different letters (so once the first letter of a word is seen, the remaining $3$ letters are deterministic). Compute the Bayes-optimal cross-entropy (in nats/char) and perplexity at position $1$ (word onset) versus positions $2, 3, 4$ (inside the word), and show how this simple model explains the $2.96$ vs $1.39$–$1.59$ nats profile measured on Tiny Shakespeare.
+    answer: >-
+      At word onset (position $1$), optimal cross-entropy is $\ln 15 \approx 2.708$ nats ($\mathrm{PPL} = 15$); at positions $2, 3, 4$, it drops to $0$ nats ($\mathrm{PPL} = 1$). Real English words share prefixes, so mid-word surprisal drops gradually ($1.39$–$1.59$ nats) rather than to $0$, while word onset spikes ($2.96$ nats) because semantic branching opens up across the entire vocabulary.
+    solution:
+      - kind: law
+        text: >-
+          For a symbol drawn from distribution $p$, the Bayes-optimal (minimum achievable) cross-entropy equals the Shannon entropy $H(p) = -\sum_c p_c \ln p_c$, and the effective branching factor is $\mathrm{PPL} = \exp(H(p))$.
+      - kind: substitution
+        text: >-
+          At position $1$ (word onset), any of the $15$ words is equally likely ($p = 1/15$), so $H_1 = \ln 15 \approx 2.708$ nats and $\mathrm{PPL}_1 = 15$.
+      - kind: substitution
+        text: >-
+          Because all $15$ words begin with distinct letters, once position $1$ is observed, the RNN's hidden state uniquely identifies the word: positions $2, 3, 4$ each occur with probability $1$, giving $H_2 = H_3 = H_4 = -\ln 1 = 0$ nats and $\mathrm{PPL} = 1$.
+      - kind: reasoning
+        text: >-
+          On real English (Tiny Shakespeare), words share prefixes (e.g. `th-` can continue to `the`, `that`, `this`), so mid-word entropy stays positive ($1.39$–$1.59$ nats, branching $\approx 4$–$5$) rather than $0$, while word-initial letters still spike sharply ($2.96$ nats, branching $\approx 19$) — producing the exact sawtooth error spikes Elman (1990) observed without ever labelling word boundaries.
+      - kind: result
+        text: >-
+          Optimal surprisal is $\ln 15 \approx 2.708$ nats at word onset and $0$ nats inside a word; spikes in next-character cross-entropy automatically reveal word boundaries.
+    source:
+      name: Elman, Finding Structure in Time (Cognitive Science 14(2))
+      year: 1990
+      problem: Section 3, Discovering the notion of "word" from letter prediction error
+      url: https://doi.org/10.1207/s15516709cog1402_1
+      verified: '2026-12-04'
+      adapted: true
+
+  - id: W-6.1-c2
+    stars: 2
+    objectives: [OBJ-6.1-3, OBJ-6.1-4]
+    prompt: >-
+      **Exact bifurcation and exploding-cliff geometry of the $1$-unit RNN (Pascanu, Mikolov & Bengio, 2013).** Consider the $1$-unit autonomous RNN $h_t = \tanh(w h_{t-1} + b)$ unrolled for $T$ steps from $h_0 = 0$. (a) At $b = 0$, find the critical weight $w_c$ where $h^* = 0$ loses stability and bifurcates into two non-zero fixed points $\pm h^*$. (b) For $w > 1$, derive the exact critical bias $b_{\mathrm{crit}}(w)$ at which a tangent (saddle-node) bifurcation destroys one of the fixed points, and explain why crossing $|b| = b_{\mathrm{crit}}(w)$ creates a sheer cliff in $\mathcal{L}(w, b) = \frac{1}{2}(h_T + 0.5)^2$ where $|\partial \mathcal{L} / \partial b|$ explodes exponentially with $T$.
+    answer: >-
+      (a) $w_c = 1$ (where $\frac{d}{dh}\tanh(wh)|_{h=0} = w = 1$). (b) $b_{\mathrm{crit}}(w) = \mathrm{arctanh}\!\left(\sqrt{1 - 1/w}\right) - w\sqrt{1 - 1/w}$ (with $|b_{\mathrm{crit}}(w)| = w\sqrt{1 - 1/w} - \mathrm{arctanh}\sqrt{1 - 1/w} > 0$); crossing this curve flips $h_T$ abruptly between the negative and positive attractors, generating a gradient spike that scales exponentially with $T$ and requires global norm clipping.
+    solution:
+      - kind: law
+        text: >-
+          A fixed point $h^*$ satisfies $h^* = \tanh(w h^* + b)$ and loses linear stability when the local slope hits $1$: $\frac{d}{dh}\tanh(w h + b)\big|_{h^*} = w(1 - (h^*)^2) = 1$.
+      - kind: manipulation
+        text: >-
+          At $b = 0$, $h^* = 0$ is always a fixed point, with local slope $w(1 - 0) = w$. Thus $h^* = 0$ loses stability at $w_c = 1$ (pitchfork bifurcation into two stable attractors $\pm h^*$ for $w > 1$).
+      - kind: manipulation
+        text: >-
+          For $w > 1$ and $b \ne 0$, a saddle-node bifurcation occurs when both $h^* = \tanh(w h^* + b)$ and $w(1 - (h^*)^2) = 1$ hold simultaneously. Solving the second equation gives $h^* = \pm\sqrt{1 - 1/w}$. Substituting into $w h^* + b = \mathrm{arctanh}(h^*)$ yields $|b_{\mathrm{crit}}(w)| = w\sqrt{1 - 1/w} - \mathrm{arctanh}\!\left(\sqrt{1 - 1/w}\right)$.
+      - kind: reasoning
+        text: >-
+          Across the curve $|b| = b_{\mathrm{crit}}(w)$ in $(w, b)$-space, the state $h_T$ switches sharply from one saturated branch ($\approx -1$) to the other ($\approx +1$) over a parameter width that shrinks exponentially with $T$, because trajectories linger near the unstable region where $w(1 - h^2) > 1$. Differentiating across that razor-thin transition produces Pascanu's exploding-gradient cliff, which global norm clipping caps so gradient descent steps cleanly across without catapulting away.
+      - kind: limit
+        text: >-
+          Limit check: as $w \to 1^+$, $\sqrt{1 - 1/w} \to 0$, so $|b_{\mathrm{crit}}(w)| \to 0$ (the two cliff branches meet at the pitchfork point $(w, b) = (1, 0)$); for $w = 2$, $|b_{\mathrm{crit}}(2)| = \sqrt{2} - \mathrm{arctanh}(1/\sqrt{2}) \approx 1.414 - 0.881 = 0.533$.
+      - kind: result
+        text: >-
+          $w_c = 1$ and $|b_{\mathrm{crit}}(w)| = w\sqrt{1 - 1/w} - \mathrm{arctanh}\!\left(\sqrt{1 - 1/w}\right)$ locate the exact exploding-gradient cliffs of the $1$-unit $\tanh$ RNN.
+    source:
+      name: Pascanu, Mikolov & Bengio, On the Difficulty of Training Recurrent Neural Networks (ICML)
+      year: 2013
+      problem: Section 2.1, Geometric interpretation of exploding gradients in a 1-unit RNN
+      url: https://arxiv.org/abs/1211.5063
+      verified: '2026-12-04'
+      adapted: true

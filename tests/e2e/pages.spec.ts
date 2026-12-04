@@ -10,6 +10,15 @@ import { hydrated, overflow } from './helpers';
 
 const PAGES = [
   'practice/ch0/', 'test/ch0/', 'summary/ch0/', 'workbook/0-1/',
+  'practice/ch1/', 'test/ch1/', 'summary/ch1/', 'workbook/1-1/',
+  'practice/ch2/', 'test/ch2/', 'summary/ch2/', 'workbook/2-1/',
+  'practice/ch3/', 'test/ch3/', 'summary/ch3/', 'workbook/3-1/',
+  'practice/ch4/', 'test/ch4/', 'summary/ch4/', 'workbook/4-1/',
+  'practice/ch5/', 'test/ch5/', 'summary/ch5/', 'workbook/5-1/',
+  'practice/ch6/', 'test/ch6/', 'summary/ch6/', 'workbook/6-1/',
+  'practice/ch7/', 'test/ch7/', 'summary/ch7/', 'workbook/7-1/',
+  'practice/ch8/', 'test/ch8/', 'summary/ch8/', 'workbook/8-1/',
+  'practice/ch9/', 'test/ch9/', 'summary/ch9/', 'workbook/9-1/',
   'me/', 'formulas/', 'glossary/', 'search/',
 ];
 
@@ -109,15 +118,17 @@ test('the formula sheet collects the lesson’s formula cards', async ({ page })
   }
 });
 
-test('search finds the lesson in each language', async ({ page }) => {
-  for (const [lang, q] of [
-    ['en', 'Novikoff'],
-    ['he', 'נוביקוב'],
+test('search finds lessons in each language', async ({ page }) => {
+  for (const [lang, q, slug] of [
+    ['en', 'Novikoff', '0-1'],
+    ['he', 'נוביקוב', '0-1'],
+    ['en', 'backpropagation', '1-1'],
+    ['he', 'קרוסלת', '7-1'],
   ]) {
     await page.goto(`/${lang}/search/`);
     const box = page.locator('#q');
     await expect(box).toBeEnabled({ timeout: 15_000 });
     await box.fill(q);
-    await expect(page.locator(`.search-results a[href="/${lang}/lessons/0-1/"]`)).toBeVisible();
+    await expect(page.locator(`.search-results a[href="/${lang}/lessons/${slug}/"]`)).toBeVisible();
   }
 });

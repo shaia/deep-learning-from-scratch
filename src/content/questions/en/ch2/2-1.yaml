@@ -1,0 +1,377 @@
+# Module 02 (Lesson 2.1) question bank — English.
+# Ids and answer keys are shared verbatim with src/content/questions/he/ch2/2-1.yaml.
+lang: en
+chapter: 2
+questions:
+  - id: Q-2.1-sigmoid-peak
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-2.1-1]
+    prompt: >-
+      Suppose every sigmoid neuron in a $10$-layer network sits right at $z = 0$ (zero saturation). Why do gradients at layer $1$ still vanish severely?
+    choices:
+      - text: >-
+          Because even at its maximum $z = 0$, $\sigma'(0) = 1/4$, so multiplying across $10$ layers attenuates gradients by at least $(1/4)^{10} \approx 9.5 \times 10^{-7}$.
+        correct: true
+        feedback: >-
+          Correct. Sigmoid's slope is capped at $1/4$ everywhere, so stacking $L$ sigmoid layers drives the gradient product down exponentially as $4^{-L}$ even without tail saturation.
+      - text: >-
+          They do not vanish at $z = 0$; vanishing gradients occur only when sigmoid units saturate at $|z| > 4$.
+        feedback: >-
+          Even at $z = 0$, $\sigma'(0) = 0.25$ shrinks the gradient by a factor of $4$ per layer; after $10$ layers that is already less than $10^{-6}$.
+        misconception: MC-sigmoid-no-vanish
+      - text: >-
+          Because $\sigma'(0) = 0$, so the backward signal stops immediately at the last layer.
+        feedback: >-
+          At $z = 0$, $\sigma(0) = 0.5$ and $\sigma'(0) = 0.5(1 - 0.5) = 0.25 > 0$, not zero — it is small, not identically zero.
+      - text: >-
+          Because sigmoid outputs negative numbers at $z = 0$ that cancel out across layers.
+        feedback: >-
+          Sigmoid outputs lie strictly in $(0, 1)$, so $\sigma(0) = +0.5$ is positive.
+
+  - id: Q-2.1-sigmoid-10
+    type: numeric
+    level: mid
+    objectives: [OBJ-2.1-1]
+    prompt: >-
+      In a $10$-layer sigmoid network with unit-scale weights, the product of activation derivatives is bounded above by $(1/4)^{10} = 2^{-k}$. What is the integer exponent $k$?
+    answer: 20
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Exact: $(1/4)^{10} = (2^{-2})^{10} = 2^{-20} = 1/1\,048\,576 \approx 9.54 \times 10^{-7}$.
+    wrongFeedback: >-
+      Write $1/4 = 2^{-2}$ and raise to the $10$th power: $(2^{-2})^{10} = 2^{-20}$.
+    commonWrong:
+      - value: 10
+        feedback: >-
+          $1/4 = 2^{-2}$ (not $2^{-1}$), so $10$ layers multiply the exponent by $2$: $k = 20$.
+
+  - id: Q-2.1-relu-vs-tanh
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-2.1-1]
+    prompt: >-
+      Why did replacing $\tanh$ and sigmoid with $\mathrm{ReLU}(z) = \max(0, z)$ make genuinely deep networks much easier to train?
+    choices:
+      - text: >-
+          For every active unit ($z > 0$), $\mathrm{ReLU}'(z) = 1$ with no upper saturation, so gradients flow unattenuated across depth.
+        correct: true
+        feedback: >-
+          Exactly. Unlike sigmoid ($\le 1/4$) and $\tanh$ (saturates for large $|z|$), ReLU keeps slope $1$ for all $z > 0$.
+      - text: >-
+          ReLU is strictly smooth everywhere and never produces a zero derivative for any input $z$.
+        feedback: >-
+          ReLU has slope $0$ for all $z < 0$ (which can cause dying ReLUs) and has a corner at $z = 0$; its strength is unit slope on $z > 0$.
+      - text: >-
+          ReLU has peak slope $1$ at $z = 0$ whereas $\tanh$ has peak slope $1/4$.
+        feedback: >-
+          $\tanh'(0) = 1 - \tanh^2(0) = 1$, not $1/4$; $\tanh$ fails in its saturated tails, while sigmoid is capped at $1/4$.
+        misconception: MC-sigmoid-no-vanish
+      - text: >-
+          ReLU outputs are always bounded in $[0, 1]$, preventing activations from growing with depth.
+        feedback: >-
+          ReLU is unbounded above ($[0, \infty)$); preventing activation growth requires fan-in initialization (He init).
+
+  - id: Q-2.1-he-factor
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-2.1-2]
+    prompt: >-
+      Why does He initialization use $\mathrm{Var}(W) = 2 / n_{\mathrm{in}}$ for ReLU layers instead of Xavier's $\mathrm{Var}(W) = 1 / n_{\mathrm{in}}$?
+    choices:
+      - text: >-
+          ReLU zeroes out the negative half of symmetric pre-activations, halving $\mathbb{E}[a^2]$ at each layer; the factor of $2$ restores constant variance across depth.
+        correct: true
+        feedback: >-
+          Correct. Since $\mathbb{E}[\mathrm{ReLU}(z)^2] = \tfrac{1}{2}\mathrm{Var}(z)$, setting $n_{\mathrm{in}}\mathrm{Var}(W) = 2$ keeps $\mathrm{Var}(z^{(\ell)}) = \mathrm{Var}(z^{(\ell-1)})$.
+      - text: >-
+          Xavier and He give the exact same variance propagation in ReLU networks; the factor of $2$ is just an arbitrary convention.
+        feedback: >-
+          Without the factor of $2$, each ReLU layer halves the variance, shrinking a $10$-layer signal by $(1/2)^{10} = 1/1024$.
+        misconception: MC-he-equals-xavier
+      - text: >-
+          Because ReLU's derivative on $z > 0$ equals $2$, requiring twice the weight variance.
+        feedback: >-
+          ReLU's derivative on $z > 0$ is $1$, not $2$; the factor of $2$ compensates for the *half* of inputs zeroed out on $z < 0$.
+      - text: >-
+          Because ReLU networks have twice as many parameters per layer as $\tanh$ networks.
+        feedback: >-
+          Swapping the activation function does not change the parameter count $n_{\mathrm{in}} \times n_{\mathrm{out}}$.
+
+  - id: Q-2.1-he-std
+    type: numeric
+    level: mid
+    objectives: [OBJ-2.1-2]
+    prompt: >-
+      A ReLU linear layer has fan-in $n_{\mathrm{in}} = 200$. What weight standard deviation $\sigma_W$ does He initialization assign?
+    answer: 0.1
+    unit: ''
+    tolerance: 0.02
+    correctFeedback: >-
+      Exact: $\sigma_W = \sqrt{2 / n_{\mathrm{in}}} = \sqrt{2 / 200} = \sqrt{0.01} = 0.1$.
+    wrongFeedback: >-
+      Compute $\sigma_W = \sqrt{2 / n_{\mathrm{in}}}$ for $n_{\mathrm{in}} = 200$.
+    commonWrong:
+      - value: 0.0707
+        feedback: >-
+          $0.0707 \approx \sqrt{1/200}$ is Xavier initialization, missing ReLU's factor of $2$. He init gives $\sqrt{2/200} = 0.1$.
+        misconception: MC-he-equals-xavier
+      - value: 0.01
+        feedback: >-
+          $0.01 = 2/200$ is the *variance* $\mathrm{Var}(W)$; take its square root to get the standard deviation $\sigma_W = 0.1$.
+
+  - id: Q-2.1-xavier-relu-decay
+    type: numeric
+    level: bagrut
+    objectives: [OBJ-2.1-2]
+    prompt: >-
+      A deep ReLU network of $L = 8$ hidden layers is mistakenly initialized with Xavier initialization ($\mathrm{Var}(W) = 1 / n_{\mathrm{in}}$). By what factor does the expected squared activation decrease from the input to layer $8$ (i.e., what is $\mathrm{Var}(z^{(0)}) / \mathrm{Var}(z^{(8)})$)?
+    answer: 256
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Right: each ReLU layer under Xavier multiplies variance by $1/2$, so after $8$ layers variance shrinks by $2^8 = 256$.
+    wrongFeedback: >-
+      Under Xavier, each ReLU layer scales variance by $n_{\mathrm{in}} \cdot (1/n_{\mathrm{in}}) \cdot \tfrac{1}{2} = \tfrac{1}{2}$, so $8$ layers shrink it by $2^8$.
+    commonWrong:
+      - value: 1
+        feedback: >-
+          Variance stays near $1$ under *He* init ($2/n_{\mathrm{in}}$), not Xavier ($1/n_{\mathrm{in}}$). Under Xavier on ReLU, every layer halves the variance.
+        misconception: MC-he-equals-xavier
+
+  - id: Q-2.1-ravine-limit
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-2.1-3]
+    prompt: >-
+      On an ill-conditioned ravine $f(x, y) = 0.5x^2 + 12y^2$, why does RMSProp (or Adam) reach the origin dramatically faster than plain SGD?
+    choices:
+      - text: >-
+          It divides each coordinate's gradient by a running RMS of that coordinate's own past gradients, shrinking wild $y$-steps while boosting gentle $x$-steps.
+        correct: true
+        feedback: >-
+          Correct. Per-coordinate normalization cancels the $24{:}1$ curvature mismatch between $y$ and $x$, letting both axes descend smoothly at comparable rates.
+      - text: >-
+          It computes the exact inverse Hessian matrix $H^{-1}$ at every step.
+        feedback: >-
+          RMSProp and Adam only maintain a cheap diagonal running average of $g^2$ ($O(d)$ memory), never a full $d \times d$ Hessian inverse.
+      - text: >-
+          It sets the learning rate $\eta$ to zero along the $y$-axis whenever $y$ oscillates.
+        feedback: >-
+          It scales the $y$-update down by $1/(\sqrt{v_y} + \epsilon)$ rather than zeroing out the axis.
+      - text: >-
+          It works identically for every value of $\eta > 0$, so even $\eta = 100$ converges smoothly to $(0, 0)$.
+        feedback: >-
+          Adaptive methods still take steps of scale $\approx \eta$ per coordinate; $\eta = 100$ makes them overshoot wildly.
+        misconception: MC-adam-no-lr
+
+  - id: Q-2.1-adam-step1
+    type: numeric
+    level: mid
+    objectives: [OBJ-2.1-3]
+    prompt: >-
+      A scalar parameter starts at $m_0 = 0, v_0 = 0$ and takes step $t = 1$ of bias-corrected Adam with $\eta = 0.01$, $\beta_1 = 0.9$, $\beta_2 = 0.999$, $\epsilon = 10^{-8}$, and gradient $g_1 = 5.0$. What is the magnitude $|\Delta \theta_1|$ of the parameter update (to three decimal places)?
+    answer: 0.01
+    unit: ''
+    tolerance: 0.02
+    correctFeedback: >-
+      Exact! With bias correction on step $1$, $\hat{m}_1 = g_1 = 5.0$ and $\hat{v}_1 = g_1^2 = 25.0$, so $|\Delta \theta_1| = \eta \cdot 5 / (5 + 10^{-8}) \approx \eta = 0.01$.
+    wrongFeedback: >-
+      Compute $\hat{m}_1 = m_1 / (1 - \beta_1) = g_1$ and $\hat{v}_1 = v_1 / (1 - \beta_2) = g_1^2$, then evaluate $\eta |\hat{m}_1| / (\sqrt{\hat{v}_1} + \epsilon)$.
+    commonWrong:
+      - value: 0.0316
+        feedback: >-
+          $0.0316$ is what you get if you *forget* bias correction: $0.01 \cdot 0.1 / \sqrt{0.001} \approx 0.0316$, a $3.16\times$ spike!
+      - value: 0.05
+        feedback: >-
+          $0.05 = \eta g_1$ is a plain *SGD* step; Adam divides by $\sqrt{\hat{v}_1} = |g_1|$, normalizing the step size to $\approx \eta = 0.01$.
+
+  - id: Q-2.1-adam-no-lr
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-2.1-3]
+    prompt: >-
+      A classmate switches from SGD to Adam and sets $\eta = 0.5$, saying "Adam adapts its own learning rate, so $\eta$ no longer matters." What actually happens during optimization?
+    choices:
+      - text: >-
+          Because $\hat{m}_t / (\sqrt{\hat{v}_t} + \epsilon)$ has magnitude near $1$, Adam takes steps of roughly $\pm 0.5$ per coordinate and bounces violently around narrow minima instead of converging cleanly.
+        correct: true
+        feedback: >-
+          Exactly right. Adam normalizes *relative* gradient scales across coordinates, but $\eta$ still directly sets the global step magnitude.
+      - text: >-
+          Adam automatically detects that $\eta = 0.5$ is too big and scales it down to $0.001$ on step $2$.
+        feedback: >-
+          Adam never modifies $\eta$ itself; its ratio $\hat{m}_t / \sqrt{\hat{v}_t}$ stays $O(1)$ regardless of $\eta$, so $\eta = 0.5$ produces huge updates.
+        misconception: MC-adam-no-lr
+      - text: >-
+          Bias correction cancels $\eta$ completely on every step $t \ge 1$.
+        feedback: >-
+          Bias correction cancels the $(1 - \beta_1^t)$ and $(1 - \beta_2^t)$ zero-start bias, never the learning rate $\eta$.
+        misconception: MC-adam-no-lr
+      - text: >-
+          Adam turns into plain SGD whenever $\eta > 0.1$.
+        feedback: >-
+          Adam always uses its moment estimates regardless of the value of $\eta$.
+
+  - id: Q-2.1-l2-tradeoff
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-2.1-4]
+    prompt: >-
+      How does adding L2 weight decay $\frac{\lambda}{2}\lVert w \rVert_2^2$ ($\lambda > 0$) typically affect *training data loss* versus *validation loss* on an overfitting network?
+    choices:
+      - text: >-
+          Training data loss increases slightly, while validation loss decreases because shrinking weights curbs memorization.
+        correct: true
+        feedback: >-
+          Correct. Regularization constrains the weights away from fitting training noise, trading a bit of training loss for better generalization.
+      - text: >-
+          Training data loss drops faster and reaches a strictly lower minimum because L2 pushes weights toward the optimal solution.
+        feedback: >-
+          L2 pulls weights toward zero, not toward the unregularized training minimizer, so training data loss is typically higher, not lower.
+        misconception: MC-l2-improves-train
+      - text: >-
+          Both training data loss and validation loss stay identical because $\frac{\lambda}{2}\lVert w \rVert_2^2$ is just a constant offset.
+        feedback: >-
+          $\frac{\lambda}{2}\lVert w \rVert_2^2$ depends directly on $w$ and adds $\lambda w$ to every gradient, actively shifting the learned weights.
+      - text: >-
+          Training data loss drops to zero immediately while validation loss diverges.
+        feedback: >-
+          That describes severe *overfitting* (unregularized memorization), the exact opposite of L2 regularization.
+        misconception: MC-l2-improves-train
+
+  - id: Q-2.1-l2-shrink
+    type: numeric
+    level: mid
+    objectives: [OBJ-2.1-4]
+    prompt: >-
+      A weight currently equals $w = 2.0$, its training data gradient is $g = 0$, the learning rate is $\eta = 0.1$, and the L2 weight-decay coefficient is $\lambda = 0.5$. What is the updated weight $w'$ after one SGD step with L2 decay?
+    answer: 1.9
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Exact: $w' = (1 - \eta\lambda)w - \eta g = (1 - 0.1 \times 0.5)(2.0) - 0 = 0.95 \times 2.0 = 1.9$.
+    wrongFeedback: >-
+      Use $w' = w - \eta(g + \lambda w) = (1 - \eta\lambda)w$ when $g = 0$.
+    commonWrong:
+      - value: 1.95
+        feedback: >-
+          $0.95$ is the *multiplier* $(1 - \eta\lambda)$, which multiplies $w = 2.0$ to give $1.90$ (not $2.0 - 0.05$).
+      - value: 2
+        feedback: >-
+          Even when the data gradient $g = 0$, the L2 penalty contributes $\lambda w = 1.0$, shrinking $w$ by $\eta\lambda w = 0.1$.
+
+  - id: Q-2.1-early-split
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-2.1-4]
+    prompt: >-
+      Which dataset split must early stopping monitor to choose the stopping epoch (and best checkpoint)?
+    choices:
+      - text: >-
+          A dedicated validation split carved out of the training data, leaving the test set completely untouched until final evaluation.
+        correct: true
+        feedback: >-
+          Correct. Stopping epoch is a hyperparameter and must be chosen on validation data so the test set gives an unbiased generalization score.
+      - text: >-
+          The held-out test set, so we are sure we stop at the exact epoch with highest test accuracy.
+        feedback: >-
+          Selecting the stopping epoch on the test set leaks test information into training and optimistically biases your reported score.
+        misconception: MC-early-stop-uses-test
+      - text: >-
+          The training set, stopping as soon as training loss starts rising.
+        feedback: >-
+          On an overfitting model, training loss keeps decreasing monotonically while validation loss turns up — monitoring training loss never catches overfitting.
+      - text: >-
+          A single random example picked at the start of training.
+        feedback: >-
+          A single example has enormous variance and cannot represent generalization performance.
+
+  - id: Q-2.1-ablation-fair
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-2.1-5]
+    prompt: >-
+      You want to run a fair ablation comparing SGD, Momentum, RMSProp, and Adam on the same ReLU/He network (`topics/02-training-toolkit/python/toolkit.py`). Which experimental protocol is sound?
+    choices:
+      - text: >-
+          Keep architecture, initialization seed, batch size, and data split identical across runs, while giving each optimizer its own reasonable learning rate tuned on validation data.
+        correct: true
+        feedback: >-
+          Correct. Changing one variable (the optimizer) while letting each optimizer use its natural learning-rate regime prevents rigging the comparison.
+      - text: >-
+          Force all four optimizers to use the exact same $\eta = 0.001$ so that SGD barely moves while Adam shines.
+        feedback: >-
+          Adaptive methods like Adam and non-adaptive methods like SGD operate in completely different natural learning-rate scales; fixing one tiny $\eta$ rigs the test.
+      - text: >-
+          Use a different random seed, hidden width, and initialization scheme for each optimizer.
+        feedback: >-
+          Changing multiple variables at once makes it impossible to attribute differences to the optimizer.
+      - text: >-
+          Compare all four optimizers on the test set after every epoch and report each optimizer's single best test-set epoch.
+        feedback: >-
+          Cherry-picking the best epoch on the test set contaminates the evaluation.
+        misconception: MC-early-stop-uses-test
+
+  - id: Q-2.1-nanograd-pow
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-2.1-5]
+    prompt: >-
+      In `topics/02-training-toolkit/c/toolkit.c` and `python/toolkit.py`, why do both implementations track `b1_pow *= beta1` and `b2_pow *= beta2` by repeated multiplication instead of calling `pow(beta1, t)`, and verify against `torch.optim.Adam`?
+    choices:
+      - text: >-
+          Repeated multiplication avoids 1-ULP `pow()` rounding differences between C and Python math libraries, keeping all $2000$ Adam steps identical to $\sim 10^{-14}$ while matching PyTorch to $\sim 10^{-16}$.
+        correct: true
+        feedback: >-
+          Right! Deterministic cross-language agreement plus a machine-precision check against PyTorch proves our nine-line Adam is exact.
+      - text: >-
+          Because C11's `<math.h>` cannot raise floating-point numbers to integer powers.
+        feedback: >-
+          C11 provides `pow()`, but library implementations can differ in the last bit across platforms; multiplication is exact and faster.
+      - text: >-
+          Because multiplying `b1_pow *= beta1` disables bias correction after step $10$.
+        feedback: >-
+          `b1_pow *= beta1` computes the exact same mathematical quantity $\beta_1^t$ on every step $t$.
+      - text: >-
+          Because PyTorch's `torch.optim.Adam` does not use bias correction.
+        feedback: >-
+          PyTorch's `torch.optim.Adam` uses the exact same Kingma & Ba bias correction $1 - \beta_1^t$ and $1 - \beta_2^t$, which is why the two agree to $10^{-16}$.
+
+  - id: Q-2.1-test-leakage
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-2.1-5]
+    prompt: >-
+      A student sweeps $20$ combinations of $(\eta, \lambda)$ and $50$ epochs ($1000$ checkpoints total) on MNIST, picks the checkpoint with the highest accuracy on the $10\,000$ test images ($97.8\%$), and publishes $97.8\%$ as the model's unbiased generalization accuracy. What is wrong?
+    choices:
+      - text: >-
+          Selecting among $1000$ checkpoints on the test set leaks test information into hyperparameter and stopping selection, inflating the reported score above true generalization.
+        correct: true
+        feedback: >-
+          Exactly. Every hyperparameter — including $\eta$, $\lambda$, and stopping epoch — must be selected strictly on a validation split, touching the test set once at the end.
+      - text: >-
+          Nothing is wrong, because the network weights were never updated by backpropagation on the test images.
+        feedback: >-
+          Even without backprop on test images, choosing the best of $1000$ models using test scores overfits the hyperparameters to the test set.
+        misconception: MC-early-stop-uses-test
+      - text: >-
+          Nothing is wrong as long as L2 weight decay $\lambda > 0$ was active during training.
+        feedback: >-
+          L2 regularization reduces weight overfitting to training data, but cannot prevent hyperparameter selection bias when tuning on the test set.
+        misconception: MC-early-stop-uses-test
+      - text: >-
+          The student should have picked the checkpoint with the lowest *training* loss instead.
+        feedback: >-
+          Lowest training loss selects the most overfitted checkpoint; model selection belongs on a held-out validation split.

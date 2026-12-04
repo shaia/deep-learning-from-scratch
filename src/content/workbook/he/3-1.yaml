@@ -1,0 +1,280 @@
+# חוברת תרגול לשיעור 3.1 — עברית (10 שאלות תרגול + 2 שאלות אתגר עם מקורות).
+# המבנה וסוגי שלבי הפתרון תואמים במדויק לקובץ src/content/workbook/en/3-1.yaml.
+lang: he
+lesson: '3.1'
+practice:
+  - id: W-3.1-01
+    level: basic
+    qualitative: true
+    objectives: [OBJ-3.1-1]
+    prompt: >-
+      סטודנט טוען: „מאחר ששכבות קונבולוציה משתפות משקולות במרחב, הזזת ספרת קלט ב-$2$ פיקסלים ימינה משאירה את מפת המאפיינים של שכבת הקונבולוציה הראשונה ללא שינוי כלל.” זהו את הפגם המדויק בטענה וציינו את התכונה האמיתית שמקיימת קונבולוציה.
+    answer: >-
+      קונבולוציה מקיימת *שוויון-הזזה* (equivariance), לא אי-השתנות (invariance): הזזת הקלט ב-$2$ פיקסלים ימינה מזיזה את האקטיבציות במפת המאפיינים ב-$2$ פיקסלים ימינה ($f(T_\delta X) = T_\delta f(X)$).
+    solution:
+      - kind: law
+        text: >-
+          פונקציה $f$ היא *אינוואריאנטית* להזזה אם $f(T_\delta X) = f(X)$, ו*שוות-הזזה* (equivariant) אם $f(T_\delta X) = T_\delta f(X)$.
+      - kind: reasoning
+        text: >-
+          כאשר אותו גרעין מחליק על תמונה מוזזת, הטלאי שישב קודם ב-$(u, v)$ יושב כעת ב-$(u, v + 2)$, ולכן אותה מכפלה סקלרית בדיוק מופיעה כעת בתא הפלט $(u, v + 2)$ במקום להישאר ב-$(u, v)$.
+      - kind: reasoning
+        text: >-
+          אי-השתנות מקורבת של חיזוי המחלקה הסופי מתקבלת רק אחרי סיכום מרחבי (איגום והיררכיה עמוקה יותר).
+      - kind: result
+        text: >-
+          קונבולוציה מקיימת שוויון-הזזה $f(T_\delta X) = T_\delta f(X)$, ולא אי-השתנות.
+
+  - id: W-3.1-02
+    level: basic
+    objectives: [OBJ-3.1-2]
+    prompt: >-
+      תמונה חד-ערוצית בגודל $28 \times 28$ נכנסת לשכבת קונבולוציה עם $F = 8$ מסננים בגודל $3 \times 3$, ריפוד אפסים $P = 1$, פסיעה $S = 1$ והטיה אחת לכל מסנן. מצאו את ממד טנסור הפלט ואת המספר הכולל של הפרמטרים הנלמדים.
+    answer: >-
+      ממד הפלט $(8, 28, 28)$ ו-$80$ פרמטרים נלמדים.
+    solution:
+      - kind: formula
+        text: >-
+          $H_{\mathrm{out}} = \lfloor (H + 2P - K) / S \rfloor + 1$ ו-$N_{\mathrm{params}} = F(C \cdot K_H \cdot K_W + 1)$.
+      - kind: substitution
+        text: >-
+          $H_{\mathrm{out}} = W_{\mathrm{out}} = (28 + 2(1) - 3) / 1 + 1 = 28$, כך שממד הפלט הוא $(8, 28, 28)$.
+      - kind: substitution
+        text: >-
+          $N_{\mathrm{params}} = 8 \times (1 \times 3 \times 3 + 1) = 8 \times 10 = 80$.
+      - kind: result
+        text: >-
+          ממד הפלט $(8, 28, 28)$ עם $80$ פרמטרים.
+
+  - id: W-3.1-03
+    level: basic
+    objectives: [OBJ-3.1-2]
+    prompt: >-
+      בצעו קונבולוציה (קרוס-קורלציה תקפה, $S = 1, P = 0, b = 0$) של גרעין הקצה האופקי $K$ בגודל $3 \times 3$ עם תמונת המדרגה $X$ בגודל $5 \times 3$ ששתי שורותיה העליונות הן $0$ ושלוש שורותיה התחתונות הן $1$:
+      $$K = \begin{pmatrix} -1 & -1 & -1 \\ 0 & 0 & 0 \\ 1 & 1 & 1 \end{pmatrix}, \qquad X = \begin{pmatrix} 0 & 0 & 0 \\ 0 & 0 & 0 \\ 1 & 1 & 1 \\ 1 & 1 & 1 \\ 1 & 1 & 1 \end{pmatrix}$$
+    answer: >-
+      $Y = (3,\; 3,\; 0)^{\top}$ (ממד $3 \times 1$): חיובי לאורך הגבול האופקי בין כהה לבהיר ואפס בתוך האזור הבהיר האחיד.
+    solution:
+      - kind: formula
+        text: >-
+          ממדי הפלט: $H_{\mathrm{out}} = 5 - 3 + 1 = 3$ ו-$W_{\mathrm{out}} = 3 - 3 + 1 = 1$.
+      - kind: substitution
+        text: >-
+          $u = 0$ (שורות $0, 1, 2$): $(-1)(0) + 0(0) + (1)(3) = +3$; $u = 1$ (שורות $1, 2, 3$): $(-1)(0) + 0(3) + (1)(3) = +3$; $u = 2$ (שורות $2, 3, 4$): $(-1)(3) + 0(3) + (1)(3) = 0$.
+      - kind: result
+        text: >-
+          $Y = (3,\; 3,\; 0)^{\top}$, נדלק במעבר האופקי ושוקט בתוך האזור האחיד.
+
+  - id: W-3.1-04
+    level: mid
+    objectives: [OBJ-3.1-2]
+    prompt: >-
+      כהצצה אל AlexNet (מודול 04), שכבת הקונבולוציה הראשונה שלה קוראת תמונת RGB בגודל $227 \times 227$ ($C = 3$) עם $F = 96$ מסננים בגודל $11 \times 11$, ריפוד $P = 0$ ופסיעה $S = 4$. חשבו את גודל הפלט המרחבי $H_{\mathrm{out}}$ ואת מספר הפרמטרים של השכבה (כולל הטיות).
+    answer: >-
+      $H_{\mathrm{out}} = W_{\mathrm{out}} = 55$ (ממד פלט $(96, 55, 55)$) ו-$34{,}944$ פרמטרים.
+    solution:
+      - kind: formula
+        text: >-
+          $H_{\mathrm{out}} = \lfloor (H + 2P - K) / S \rfloor + 1$ ו-$N_{\mathrm{params}} = F(C \cdot K_H \cdot K_W + 1)$.
+      - kind: substitution
+        text: >-
+          $H_{\mathrm{out}} = (227 + 0 - 11) / 4 + 1 = 216 / 4 + 1 = 54 + 1 = 55$.
+      - kind: substitution
+        text: >-
+          $N_{\mathrm{params}} = 96 \times (3 \times 11 \times 11 + 1) = 96 \times (363 + 1) = 96 \times 364 = 34{,}944$.
+      - kind: result
+        text: >-
+          ממד הפלט $(96, 55, 55)$ ו-$34{,}944$ פרמטרים.
+
+  - id: W-3.1-05
+    level: mid
+    qualitative: true
+    objectives: [OBJ-3.1-3]
+    prompt: >-
+      בקובץ `topics/03-lenet/c/lenet.c`, הקריאה למעבר לאחור של שכבת הקונבולוציה הראשונה מעבירה `NULL` עבור `dX`: `ng_conv2d_backward(X, K1, DZ, NULL, gK1, gb1, ...)`. מדוע העברת `NULL` תקינה כאן, ומדוע העברת `NULL` עבור `dX` של `conv2` הייתה שוברת את אימון LeNet-5?
+    answer: >-
+      `conv1` קוראת פיקסלי תמונה קבועים שאינם מתעדכנים בירידה במורד הגרדיאנט, ולכן אף שכבה למטה אינה זקוקה ל-`dX`; לעומת זאת, `dX` של `conv2` הכרחי כדי להוליך את השגיאה אחורה אל `pool1`, ReLU ו-`conv1`.
+    solution:
+      - kind: reasoning
+        text: >-
+          הקלט של `conv1` הוא תמונת האימון $X$, שהיא נתון קבוע ולא פלט של שכבה מתאמנת. דילוג על `dX` חוסך כמחצית מעבודת הלולאה של `conv1` בלי לפגוע ב-`gK1` או ב-`gb1`.
+      - kind: reasoning
+        text: >-
+          לעומת זאת, הקלט של `conv2` הוא טנסור האקטיבציות של `pool1`. השמטת `dX` של `conv2` הייתה קוטעת את כלל השרשרת לפני `conv1` ומקפיאה את כל מסנני `conv1` במשקולות האקראיות ההתחלתיות.
+      - kind: result
+        text: >-
+          `dX` אופציונלי רק בשכבה הראשונה הנוגעת בנתונים הגולמיים; כל שכבה עמוקה יותר חייבת להעביר `dX` לאחור כדי לאמן את השכבות הקודמות.
+
+  - id: W-3.1-06
+    level: mid
+    objectives: [OBJ-3.1-3]
+    prompt: >-
+      עבור קונבולוציה חד-ערוצית תקפה בפסיעה $1$ עם קלט $X$ בגודל $3 \times 3$ וגרדיאנט נכנס $dY$ בגודל $2 \times 2$, חשבו את כל מטריצת גרדיאנט הגרעין $dK$ בגודל $2 \times 2$:
+      $$X = \begin{pmatrix} 1 & 0 & 2 \\ 0 & 1 & 1 \\ 2 & 1 & 0 \end{pmatrix}, \qquad dY = \begin{pmatrix} 2 & -1 \\ 0 & 3 \end{pmatrix}$$
+    answer: >-
+      $dK = \begin{pmatrix} 5 & 1 \\ 2 & 1 \end{pmatrix}$.
+    solution:
+      - kind: formula
+        text: >-
+          $dK[p, q] = \sum_{u=0}^{1} \sum_{v=0}^{1} dY[u, v]\, X[u + p, v + q]$.
+      - kind: substitution
+        text: >-
+          $dK[0, 0] = 2(1) + (-1)(0) + 0(0) + 3(1) = 5$; $dK[0, 1] = 2(0) + (-1)(2) + 0(1) + 3(1) = 1$.
+      - kind: substitution
+        text: >-
+          $dK[1, 0] = 2(0) + (-1)(1) + 0(2) + 3(1) = 2$; $dK[1, 1] = 2(1) + (-1)(1) + 0(1) + 3(0) = 1$.
+      - kind: result
+        text: >-
+          $dK = \begin{pmatrix} 5 & 1 \\ 2 & 1 \end{pmatrix}$.
+
+  - id: W-3.1-07
+    level: mid
+    objectives: [OBJ-3.1-4]
+    prompt: >-
+      חלון איגום יחיד בגודל $2 \times 2$ מכיל את האקטיבציות $\begin{pmatrix} 2 & 9 \\ 1 & 4 \end{pmatrix}$ ומקבל גרדיאנט נכנס $dY = 12$. כתבו את פלט המעבר קדימה ואת מטריצת הגרדיאנט לאחור $dX$ בגודל $2 \times 2$ הן עבור איגום מקסימום והן עבור איגום ממוצע.
+    answer: >-
+      איגום מקסימום: $Y = 9$, $dX = \begin{pmatrix} 0 & 12 \\ 0 & 0 \end{pmatrix}$. איגום ממוצע: $Y = 4$, $dX = \begin{pmatrix} 3 & 3 \\ 3 & 3 \end{pmatrix}$.
+    solution:
+      - kind: formula
+        text: >-
+          איגום מקסימום בוחר $\max$ ומנתב $100\%$ מ-$dY$ למיקום המנצח; איגום ממוצע מוציא $\frac{1}{4}\sum X$ ושולח $dY / 4$ לכל מיקום.
+      - kind: substitution
+        text: >-
+          איגום מקסימום: $\max(2, 9, 1, 4) = 9$ ב-$(0, 1)$, ולכן $dX_{\mathrm{max}} = \begin{pmatrix} 0 & 12 \\ 0 & 0 \end{pmatrix}$.
+      - kind: substitution
+        text: >-
+          איגום ממוצע: $(2 + 9 + 1 + 4)/4 = 4$, ו-$12 / 4 = 3$ נשלח לכל תא: $dX_{\mathrm{avg}} = \begin{pmatrix} 3 & 3 \\ 3 & 3 \end{pmatrix}$.
+      - kind: result
+        text: >-
+          מקסימום: $Y = 9$, $dX = \begin{pmatrix} 0 & 12 \\ 0 & 0 \end{pmatrix}$; ממוצע: $Y = 4$, $dX = \begin{pmatrix} 3 & 3 \\ 3 & 3 \end{pmatrix}$.
+
+  - id: W-3.1-08
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-3.1-4, OBJ-3.1-3]
+    prompt: >-
+      במעבר לאחור של `im2col`, לאחר חישוב $dM_{\mathrm{col}} = dY_{\mathrm{mat}} K_{\mathrm{mat}}$, ממפים את $dM_{\mathrm{col}}$ חזרה אל $dX$ באמצעות `col2im`. הוכיחו מדוע `col2im` חייב *לחבר* (`+=`) כניסות חופפות אל תוך $dX$ במקום לדרוס (`=`) אותן, על ידי כך שתראו שהוא האופרטור הצמוד הלינארי המדויק של `im2col`.
+    answer: >-
+      כל פיקסל קלט $X[i, c, h, w]$ מועתק לשורות רבות ב-$M_{\mathrm{col}}$; לפי כלל השרשרת הרב-משתני (ובאופן שקול $\langle \mathrm{im2col}(X), G \rangle = \langle X, \mathrm{col2im}(G) \rangle$), הגרדיאנט הכולל שלו הוא *סכום* הגרדיאנטים מכל הטלאים שקראו אותו.
+    solution:
+      - kind: law
+        text: >-
+          `im2col` הוא אופרטור לינארי $M_{\mathrm{col}} = A(X)$ המעתיק כל פיקסל $X[i, c, h, w]$ אל קבוצת הכניסות $(r, k)$ שבהן טלאי $r$ קורא את הפיקסל הזה בהסטה $k$.
+      - kind: manipulation
+        text: >-
+          ניקח מכפלה פנימית עם מטריצת גרדיאנטים כלשהי $G = dM_{\mathrm{col}}$: $\langle A(X), G \rangle = \sum_{r, k} M_{\mathrm{col}}[r, k]\, G[r, k] = \sum_{i, c, h, w} X[i, c, h, w] \left(\sum_{(r, k) \mapsto (i, c, h, w)} G[r, k]\right)$.
+      - kind: reasoning
+        text: >-
+          המקדם של $X[i, c, h, w]$ הוא לכן *סכום* $G[r, k]$ על כל הטלאים שהעתיקו את הפיקסל. דריסה (`=`) הייתה משליכה את כל גרדיאנטי הטלאים מלבד האחרון ונכשלת מיד בבדיקת הפרשים סופיים.
+      - kind: result
+        text: >-
+          `col2im` חייב לפזר-ולסכום (`+=`) כדי ש-$\mathrm{col2im} = \mathrm{im2col}^{\top}$ יקיים $\langle \mathrm{im2col}(X), G \rangle = \langle X, \mathrm{col2im}(G) \rangle$.
+
+  - id: W-3.1-09
+    level: bagrut
+    objectives: [OBJ-3.1-4, OBJ-3.1-2]
+    prompt: >-
+      השוו בין (1) שכבת קונבולוציה אחת בגודל $7 \times 7$ ($S = 1$) לבין (2) ערימה של שלוש שכבות קונבולוציה בגודל $3 \times 3$ ($S = 1$ כל אחת), בהנחה שלכל שכבה יש $C$ ערוצי קלט ו-$C$ ערוצי פלט (התעלמו מהטיות). השוו את שדות הקליטה האפקטיביים שלהן ואת מספר המשקולות הכולל.
+    answer: >-
+      לשתיהן אותו שדה קליטה בדיוק $\mathrm{RF} = 7$, בעוד שלוש שכבות $3 \times 3$ משתמשות רק ב-$27 C^2$ משקולות לעומת $49 C^2$ בשכבת $7 \times 7$ אחת (חיסכון של $44.9\%$) ומוסיפות שתי אי-לינאריויות.
+    solution:
+      - kind: formula
+        text: >-
+          כאשר $S_\ell = 1$ בכל מקום, $J_\ell = 1$ ו-$\mathrm{RF}_\ell = 1 + \sum_{m=1}^{\ell} (K_m - 1)$.
+      - kind: substitution
+        text: >-
+          שכבת $7 \times 7$ אחת: $\mathrm{RF} = 1 + 6 = 7$, משקולות $= 7 \cdot 7 \cdot C^2 = 49 C^2$.
+      - kind: substitution
+        text: >-
+          שלוש שכבות $3 \times 3$: $\mathrm{RF} = 1 + 2 + 2 + 2 = 7$, משקולות $= 3 \cdot (3 \cdot 3 \cdot C^2) = 27 C^2$.
+      - kind: result
+        text: >-
+          שדה קליטה זהה של $7 \times 7$ עם $27 C^2$ מול $49 C^2$ משקולות ($44.9\%$ פחות) ועוד שתי שכבות ReLU — הרעיון המרכזי מאחורי VGG (מודול 04).
+
+  - id: W-3.1-10
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-3.1-5, OBJ-3.1-2]
+    prompt: >-
+      חשבו את סטיית התקן של אתחול הי $\sigma = \sqrt{2 / n_{\mathrm{in}}}$ עבור `conv1` ($C=1, K=5$) ועבור `conv2` ($C=6, K=5$) ב-LeNet-5. אם באג מאתחל את `conv2` עם $n_{\mathrm{in}} = 25$ (שוכח את $6$ הערוצים) במקום $150$, פי כמה משתנה השונות ההתחלתית של קדמי-האקטיבציה ב-`conv2`?
+    answer: >-
+      $\sigma_1 = \sqrt{2/25} \approx 0.283$ ו-$\sigma_2 = \sqrt{2/150} \approx 0.115$; שימוש ב-$n_{\mathrm{in}} = 25$ מנפח את השונות ההתחלתית של `conv2` פי $6$.
+    solution:
+      - kind: formula
+        text: >-
+          כל יחידת פלט סוכמת $n_{\mathrm{in}} = C \cdot K_H \cdot K_W$ איברים, ולכן אתחול הי קובע $\mathrm{Var}(K) = 2 / (C K_H K_W)$.
+      - kind: substitution
+        text: >-
+          עבור `conv1`: $n_{\mathrm{in}} = 1 \cdot 25 = 25 \Rightarrow \sigma_1 = \sqrt{2/25} \approx 0.2828$. עבור `conv2`: $n_{\mathrm{in}} = 6 \cdot 25 = 150 \Rightarrow \sigma_2 = \sqrt{2/150} \approx 0.1155$.
+      - kind: manipulation
+        text: >-
+          החלפת $\mathrm{Var}(K) = 2/150$ ב-$2/25$ מכפילה את שונות כל משקולת פי $150 / 25 = 6$, מה שמגדיל את שונות קדם-האקטיבציה $n_{\mathrm{in}} \mathrm{Var}(K) \mathrm{Var}(a)$ בדיוק פי $6$ (ומערער את תחילת האימון).
+      - kind: result
+        text: >-
+          $\sigma_1 \approx 0.283$, $\sigma_2 \approx 0.115$; שכחת $6$ הערוצים מנפחת את השונות ההתחלתית של `conv2` פי $6$.
+
+challenge:
+  - id: W-3.1-c1
+    stars: 1
+    objectives: [OBJ-3.1-5, OBJ-3.1-2]
+    prompt: >-
+      **טבלת החיבור הדלילה C3 של LeNet-5.** במאמר של לקון ואחרים (1998, טבלה 1), במקום לחבר את כל $16$ המסננים של `C3` ($5 \times 5$) לכל $6$ מפות המאפיינים של `S2`, חיווטו את `C3` בדלילות: $6$ מסננים קוראים כל אחד $3$ מפות סמוכות מ-`S2`, $9$ מסננים קוראים כל אחד $4$ מפות מ-`S2`, ומסנן $1$ קורא את כל $6$ המפות (ולכל מסנן עדיין יש הטיה אחת). חשבו את מספר הפרמטרים המדויק של `C3` בטבלה הדלילה, השוו אותו לחיבור המלא ($2{,}416$), וציינו את שתי הסיבות שנתנו לקון ואחרים לשימוש בטבלה.
+    answer: >-
+      $1{,}516$ פרמטרים (חיסכון של $900$ משקולות, כלומר $37.3\%$, לעומת $2{,}416$); נבחרה כדי לצמצם חישובים ופרמטרים ב-1998 וכדי לשבור סימטריה בין מפות המאפיינים.
+    solution:
+      - kind: given
+        text: >-
+          מספרי ערוצי הקלט למסנן בטבלה 1: $6$ מסננים עם $3$ ערוצים, $9$ מסננים עם $4$ ערוצים ומסנן $1$ עם $6$ ערוצים; בכל פרוסת $5 \times 5$ יש $25$ משקולות, ועוד $16$ הטיות.
+      - kind: manipulation
+        text: >-
+          סך כל פרוסות הערוצים הנכנסות ב-$16$ המסננים: $6(3) + 9(4) + 1(6) = 18 + 36 + 6 = 60$ פרוסות (לעומת $16 \times 6 = 96$ בחיבור מלא).
+      - kind: substitution
+        text: >-
+          סך הפרמטרים: $60 \times 25 + 16 = 1{,}500 + 16 = 1{,}516$, חיסכון של $2{,}416 - 1{,}516 = 900$ משקולות ($37.3\%$).
+      - kind: reasoning
+        text: >-
+          לקון ואחרים ציינו שתי סיבות: (1) שמירת מספר החיבורים והמכפלות בתוך מגבלות החומרה של 1998, ו-(2) שבירת סימטריה כך שמפות `C3` שונות רואות תתי-קבוצות שונות של מאפייני `S2` ומתמחות — אב קדמון של קונבולוציות מקובצות (grouped convolutions).
+      - kind: result
+        text: >-
+          ב-`C3` דלילה יש $1{,}516$ פרמטרים ($37.3\%$ פחות מ-$2{,}416$ בחיבור מלא), לחיסכון בחישוב ולשבירת סימטריה.
+    source:
+      name: LeCun, Bottou, Bengio & Haffner, Gradient-Based Learning Applied to Document Recognition (Proc. IEEE 86(11))
+      year: 1998
+      problem: Section II.B & Table 1 (LeNet-5 C3 sparse connection table)
+      url: https://doi.org/10.1109/5.726791
+      verified: '2026-12-04'
+      adapted: true
+
+  - id: W-3.1-c2
+    stars: 2
+    objectives: [OBJ-3.1-1, OBJ-3.1-4]
+    prompt: >-
+      **מהיררכיית S/C של הנאוקוגניטרון אל רשתות CNN מקצה לקצה.** הנאוקוגניטרון של פוקושימה (1980) שילב לסירוגין שכבות S מקומיות משותפות-משקולות (חילוץ מאפיינים) ושכבות C (איגום מרחבי על סביבה) כך שתאים עמוקים יותר קיבלו שדות קליטה גדולים ועמידות להזזות. (א) הראו שאם רשת מערימה $L$ שלבים, שכל אחד מהם מורכב משכבת S בגודל $3 \times 3$ ופסיעה $1$ ואחריה שכבת C בגודל $2 \times 2$ ופסיעה $2$, אז שדה הקליטה אחרי שלב $L$ גדל מעריכית לפי $\mathrm{RF}(L) = 3 \cdot 2^{L} - 2$. (ב) הסבירו את המגבלה האלגוריתמית האחת של הנאוקוגניטרון מ-1980 שאותה פתרו לקון ואחרים (1989, 1998).
+    answer: >-
+      (א) פתרון $\mathrm{RF}_k = \mathrm{RF}_{k-1} + 3 \cdot 2^{k-1}$ מ-$\mathrm{RF}_0 = 1$ נותן $\mathrm{RF}(L) = 1 + 3(2^L - 1) = 3 \cdot 2^L - 2$. (ב) פוקושימה אימן שכבה-אחר-שכבה בלמידה תחרותית בלתי-מונחית במקום בפיעפוע לאחור מקצה לקצה מפונקציית הפסד.
+    solution:
+      - kind: law
+        text: >-
+          נעקוב אחרי $(\mathrm{RF}, J)$ לאורך שלב אחד החל מ-$(\mathrm{RF}_{k-1}, J_{k-1})$ כאשר $J_{k-1} = 2^{k-1}$.
+      - kind: manipulation
+        text: >-
+          שכבת S בגודל $3 \times 3$ ופסיעה $1$ מעדכנת $\mathrm{RF} \leftarrow \mathrm{RF}_{k-1} + (3 - 1) J_{k-1} = \mathrm{RF}_{k-1} + 2 \cdot 2^{k-1}$ תוך שמירה על $J = 2^{k-1}$. שכבת C בגודל $2 \times 2$ ופסיעה $2$ מוסיפה אז $(2 - 1) J_{k-1} = 2^{k-1}$ ומכפילה ל-$J_k = 2^k$.
+      - kind: manipulation
+        text: >-
+          לכן $\mathrm{RF}_k - \mathrm{RF}_{k-1} = 3 \cdot 2^{k-1}$. סכימת הסדרה ההנדסית מ-$k = 1$ עד $L$ עם $\mathrm{RF}_0 = 1$ נותנת $\mathrm{RF}(L) = 1 + 3 \sum_{k=1}^{L} 2^{k-1} = 1 + 3(2^L - 1) = 3 \cdot 2^L - 2$.
+      - kind: limit
+        text: >-
+          בדיקה לשלבים קטנים: $L = 0 \Rightarrow \mathrm{RF} = 1$; $L = 1 \Rightarrow 3 \cdot 2 - 2 = 4$ ($3 \times 3$ ואז איגום $2 \times 2$); $L = 2 \Rightarrow 3 \cdot 4 - 2 = 10$ ($4 + 2\cdot 2 + 1\cdot 2 = 10$).
+      - kind: reasoning
+        text: >-
+          לנאוקוגניטרון הייתה כל האנטומיה של CNN (גלאים מקומיים משוכפלים, איגום והיררכיית שדה קליטה מעריכית), אך הוא אומן שכבה-אחר-שכבה בהתארגנות עצמית תחרותית בלתי-מונחית. לקון (1989, 1998) החליף זאת בפיעפוע לאחור מקצה לקצה, שאיפשר לשגיאות המשימה לעצב ישירות גם את מסנני שכבת S הראשונה.
+      - kind: result
+        text: >-
+          $\mathrm{RF}(L) = 3 \cdot 2^L - 2$; לקון הוסיף פיעפוע לאחור מונחה מקצה לקצה לארכיטקטורת S/C של פוקושימה.
+    source:
+      name: Fukushima, Neocognitron — A Self-organizing Neural Network Model for a Mechanism of Pattern Recognition Unaffected by Shift in Position (Biological Cybernetics 36(4))
+      year: 1980
+      problem: Hierarchical S-cell / C-cell receptive-field growth and learning mechanism
+      url: https://doi.org/10.1007/BF00344251
+      verified: '2026-12-04'
+      adapted: true

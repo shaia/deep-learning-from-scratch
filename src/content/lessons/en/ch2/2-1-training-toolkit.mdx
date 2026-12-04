@@ -1,0 +1,438 @@
+---
+lang: en
+id: '2.1'
+chapter: 2
+order: 1
+title: 'Making deep nets trainable: activations, init, optimizers & regularization'
+subtitle: 'Backprop learns, but slowly and fragilely — the four practical ideas that keep signals alive, cross ill-conditioned valleys, and stop big networks from memorizing noise'
+minutes: 80
+objectives:
+  - id: OBJ-2.1-1
+    text: 'Compare sigmoid, tanh, and ReLU through their derivatives and explain how sigmoid’s maximum slope of 1/4 drives vanishing gradients in deep networks while ReLU preserves unit slope on positive inputs.'
+  - id: OBJ-2.1-2
+    text: 'Derive Xavier (Var(W) = 1 / n_in) and He (Var(W) = 2 / n_in) weight initialisation scales from variance preservation across layers, including the factor of 2 for ReLU.'
+  - id: OBJ-2.1-3
+    text: 'Trace the optimizer lineage from SGD to Momentum, RMSProp, and Adam (with bias correction), and explain how each overcomes ravine oscillation and mismatched coordinate curvatures.'
+  - id: OBJ-2.1-4
+    text: 'Apply L2 regularization (weight decay) and early stopping, and explain how shrinking weights trades training loss for lower generalization error.'
+  - id: OBJ-2.1-5
+    text: 'Design controlled ablations on deep networks and verify that a from-scratch Adam implementation matches reference frameworks across shared seeds.'
+prerequisites: ['1.1']
+figures: [fig-2-1a]
+---
+
+import OptimizerRace from '~/sims/OptimizerRace.astro';
+
+<Spread
+  fig="fig-2-1a"
+  n="2.1a"
+  caption="Four optimizers racing down a 2D loss surface from a shared starting point: SGD (pink circles, dashed), Momentum (amber squares, long dash), RMSProp (green triangles, dash-dot), and Adam (violet diamonds, solid). The bullseye marks each minimum and the cross marks the saddle point. Switch surfaces, slide the learning rate $\eta$, step forward, or click anywhere to move the start."
+  figure={OptimizerRace}
+  figureProps={{ surface: 'ravine', lr: 0.082, steps: 0, tasks: ['ravine', 'rosenbrock', 'high-lr'] }}
+>
+
+<Hook title="“It learns” is not “it learns fast”">
+
+Module 01 ended in both triumph and a quiet confession. The triumph: backpropagation, derived by hand from the chain rule, broke through the XOR wall and trained an MLP on MNIST. The confession hid in the hyperparameters — a hand-tuned <Term id="learning-rate">learning rate</Term>, naive uniform `[-1, 1)` weights, and saturating sigmoids. On a tiny two-layer network, those shortcuts barely sting.
+
+Stack six, ten, or twenty layers and every shortcut turns fatal. Sigmoids flatten out and choke the backward signal; naive initial weights make activations either explode or collapse before the final layer; plain stochastic gradient descent zig-zags helplessly across narrow valleys; and a wide network memorizes training noise while validation error climbs.
+
+Between 1998 and 2015, the field assembled a compact **training toolkit** — four sharp fixes, each just a few lines of arithmetic, that turned deep learning from a fragile art into a repeatable engineering discipline:
+
+| Failure in deep networks | Fix | Key reference |
+|---|---|---|
+| Sigmoids saturate and cap slope at $1/4$ | **ReLU** activation | Nair & Hinton (2010) |
+| Naive init explodes or kills layer variance | **Xavier / He** initialization | Glorot & Bengio (2010); He et al. (2015) |
+| Global step oscillates in narrow valleys | **Momentum → RMSProp → Adam** | Polyak (1964); Hinton (2012); Kingma & Ba (2014) |
+| High-capacity nets memorize training data | **L2 weight decay & early stopping** | Classical Tikhonov / validation stopping |
+
+Because these four tools reappear in every chapter from here onward, this module also packages our hand-written layers and optimizers into a shared from-scratch library, **`nanograd`** — still pure explicit chain rule, never a black-box autograd engine.
+
+</Hook>
+
+<Predict
+  id="pred-2-1"
+  prompt="On the narrow ravine f(x, y) = 0.5x² + 12y², plain SGD zig-zags back and forth across the steep y-walls at η = 0.082. What happens if you increase η to 0.10 for all four optimizers (SGD, Momentum, RMSProp, Adam)?"
+  choices={[
+    'All four optimizers converge faster because a larger learning rate takes bigger steps along the flat x-axis.',
+    'Plain SGD diverges explosively across the steep y-wall, while Momentum, RMSProp, and Adam remain stable and descend toward the minimum.',
+    'Adam diverges first because its adaptive denominator amplifies the large y-gradient.',
+    'SGD stops oscillating and glides smoothly down the ravine floor once η crosses 0.10.',
+  ]}
+  answer={1}
+>
+
+Test your prediction in figure 2.1a right beside this text: run the ravine at $\eta = 0.082$, then raise $\eta$ to $0.10$ and watch what happens to each trail.
+
+</Predict>
+
+<Explore title="Racing four optimizers across valleys, bananas, and saddles">
+
+<Step fig="fig-2-1a" set={{ surface: 'ravine', lr: 0.082, steps: 0 }} id="step-ravine-start">
+
+Start on the **Ravine** $f(x, y) = \tfrac{1}{2}x^2 + 12y^2$. Curvature along $y$ is $24$ times steeper than along $x$ — the exact geometry that appears whenever neural-network weights have mismatched scales or correlated features. All four optimizers start together at $(-2.4, 1.2)$.
+
+</Step>
+
+<Step fig="fig-2-1a" set={{ surface: 'ravine', lr: 0.082, steps: 40 }} id="step-ravine-race">
+
+Advance $40$ steps at $\eta = 0.082$. Because $1 - 24(0.082) = -0.968$, plain **SGD** bounces back and forth across the $y$-walls on every single step while barely shrinking its $y$-error. **Momentum** damps those opposite-sign $y$-bounces and accelerates along $x$. **RMSProp** and **Adam** divide each axis by its own running gradient scale, erasing the $24{:}1$ mismatch and cutting straight into the origin.
+
+</Step>
+
+<Step fig="fig-2-1a" set={{ surface: 'ravine', lr: 0.1, steps: 40 }} id="step-ravine-high-lr">
+
+Now push the learning rate to $\eta = 0.10$ — just past plain SGD’s hard stability ceiling $\eta_{\max} = 2/24 \approx 0.0833$. SGD immediately diverges off the steep wall ($|1 - 24(0.10)| = 1.4 > 1$). Momentum survives (its stability ceiling is nearly twice as high), while RMSProp and Adam stay completely calm and converge straight to the minimum.
+
+</Step>
+
+<Step fig="fig-2-1a" set={{ surface: 'rosenbrock', lr: 0.08, steps: 100 }} id="step-rosenbrock">
+
+Switch to the **Rosenbrock banana valley** $f(x, y) = (1 - x)^2 + 10(y - x^2)^2$ with minimum at $(1, 1)$. Its curved canyon has sheer walls and a nearly flat floor. At $\eta = 0.08$, both SGD and Momentum get flung off the wall immediately, while RMSProp and Adam normalize the huge wall gradients and bend smoothly around the curve toward $(1, 1)$.
+
+</Step>
+
+<Step fig="fig-2-1a" set={{ surface: 'saddle', lr: 0.08, steps: 35 }} id="step-saddle">
+
+Finally, try the **Saddle** $f(x, y) = \tfrac{1}{2}x^2 - \tfrac{1}{2}y^2 + 0.08 y^4$, starting near the ridge at $(-2.2, 0.005)$. Plain SGD slides straight onto the saddle point $(0, 0)$ and stalls because $\partial f/\partial y \approx -y$ is tiny. RMSProp and Adam normalize that tiny $y$-gradient by its own tiny running RMS, launching off the ridge and dropping straight into the basin at $(0, 1.77)$.
+
+</Step>
+
+<Lab topic="02-training-toolkit" cFile="toolkit.c" pyFile="toolkit.py" />
+
+</Explore>
+
+<Explain title="Idea 1 — Activations: the slope is the whole story" id="activations">
+
+An activation function plays two roles. On the forward pass, it bends a linear map into a nonlinear feature detector. On the backward pass, its **derivative multiplies every error gradient that flows through that neuron**. Wherever that slope is small, learning silently starves.
+
+Compare the three classic activations and their derivatives:
+
+<Formula tex="\sigma'(z) = \sigma(z)\bigl(1 - \sigma(z)\bigr) \le \frac{1}{4}, \qquad \tanh'(z) = 1 - \tanh^2(z) \le 1, \qquad \mathrm{ReLU}'(z) = \mathbf{1}[z > 0]" label="Derivatives of sigmoid, tanh, and ReLU" />
+
+Look closely at sigmoid’s peak at $z = 0$: $\sigma(0) = \tfrac{1}{2}$, so even when a sigmoid unit is *completely unsaturated*, its slope is at most $\tfrac{1}{4}$. Once $|z| \gtrsim 4$, $\sigma'(z) < 0.018$ and the neuron is effectively a closed gate. Stack $L$ sigmoid layers with unit-scale weights, and the chain rule multiplies $L$ factors each bounded by $\tfrac{1}{4}$:
+
+$$
+\prod_{\ell=1}^{L} \sigma'(z^{(\ell)}) \le \left(\frac{1}{4}\right)^{L} = 4^{-L}
+$$
+
+By depth $L = 10$, even the best-case gradient is attenuated by $4^{-10} = 2^{-20} \approx 9.5 \times 10^{-7}$ — a textbook <Term id="vanishing-gradient">vanishing gradient</Term>. Hyperbolic tangent ($\tanh$) is zero-centred and improves the peak slope to $\tanh'(0) = 1$, yet it still saturates exponentially to zero whenever $|z|$ grows large.
+
+<Term id="relu">ReLU</Term>, $\mathrm{ReLU}(z) = \max(0, z)$, solves positive-side saturation outright: for every active neuron ($z > 0$), its derivative is **identically $1$**, no matter how large $z$ becomes. Gradients pass through active units unattenuated. Its one trade-off is the *dying ReLU*: if a unit’s <Term id="pre-activation">pre-activation</Term> $z$ becomes negative for every training example (for instance after an overly large step), both its output and slope are $0$ and it stops updating. Good initialization and sensible learning rates keep most units alive.
+
+<h3 id="initialization">Idea 2 — Initialization: keeping variance alive across depth</h3>
+
+Activations control whether one layer passes gradients; initialization controls whether an *entire stack* preserves signal scale. Consider a single linear layer $z_j = \sum_{i=1}^{n_{\mathrm{in}}} W_{ji} a_i$ with zero <Term id="bias">bias</Term>, independent zero-mean <Term id="weight">weights</Term> $W_{ji}$ of variance $\mathrm{Var}(W)$, and independent inputs $a_i$ with second moment $\mathbb{E}[a^2]$:
+
+$$
+\mathrm{Var}(z_j) = \sum_{i=1}^{n_{\mathrm{in}}} \mathrm{Var}(W_{ji} a_i) = n_{\mathrm{in}} \, \mathrm{Var}(W) \, \mathbb{E}[a^2]
+$$
+
+To keep the signal neither exploding ($> 1$ per layer) nor collapsing ($< 1$ per layer) across $L$ layers, we demand $\mathrm{Var}(z_j) = \mathbb{E}[a^2]$, or equivalently for symmetric linear-near-zero activations like $\tanh$ (where $a \approx z$ near $0$ and $\mathbb{E}[a^2] \approx \mathrm{Var}(z)$):
+
+<Formula tex="\mathrm{Var}(W) = \frac{1}{n_{\mathrm{in}}}, \qquad \mathrm{Var}_{\mathrm{sym}}(W) = \frac{2}{n_{\mathrm{in}} + n_{\mathrm{out}}}" label="Xavier (Glorot) initialization for symmetric activations" />
+
+That is <Term id="xavier-init">Xavier initialization</Term> (Glorot & Bengio, 2010), where the symmetric compromise $2/(n_{\mathrm{in}} + n_{\mathrm{out}})$ balances forward fan-in $n_{\mathrm{in}}$ and backward fan-out $n_{\mathrm{out}}$.
+
+Now swap $\tanh$ for ReLU. Because the pre-activation $z$ is symmetric around $0$, ReLU sets half of its inputs to $0$ and keeps the positive half untouched, cutting the expected squared activation exactly in half:
+
+$$
+\mathbb{E}\bigl[\mathrm{ReLU}(z)^2\bigr] = \frac{1}{2}\,\mathbb{E}[z^2] = \frac{1}{2}\,\mathrm{Var}(z)
+$$
+
+Plug $\mathbb{E}[a^2] = \tfrac{1}{2}\mathrm{Var}(z^{(\ell-1)})$ into the layer recursion:
+
+$$
+\mathrm{Var}(z^{(\ell)}) = \frac{1}{2}\,n_{\mathrm{in}}\,\mathrm{Var}(W)\,\mathrm{Var}(z^{(\ell-1)})
+$$
+
+If you mistakenly use Xavier ($\mathrm{Var}(W) = 1/n_{\mathrm{in}}$) on a deep ReLU network, every layer multiplies variance by $\tfrac{1}{2}$, so after $L = 10$ layers the signal shrinks by $(1/2)^{10} = 1/1024 \approx 10^{-3}$! Restoring $\tfrac{1}{2}\,n_{\mathrm{in}}\,\mathrm{Var}(W) = 1$ yields <Term id="he-init">He initialization</Term> (He et al., 2015):
+
+<Formula tex="\mathrm{Var}(W) = \frac{2}{n_{\mathrm{in}}}, \qquad \sigma_W = \sqrt{\frac{2}{n_{\mathrm{in}}}}" label="He (Kaiming) initialization for ReLU networks" />
+
+Notice how naive `Uniform[-1, 1)` weights have fixed variance $\tfrac{1}{3}$ regardless of width: at width $n_{\mathrm{in}} = 128$, each ReLU layer amplifies variance by $\tfrac{1}{2} \cdot 128 \cdot \tfrac{1}{3} \approx 21.3$, exploding to $21^{10} > 10^{13}$ in ten layers! Conversely, tiny fixed weights ($\sigma_W = 0.05$) decay to zero. Fan-in scaling is what makes depth possible.
+
+<h3 id="optimizers">Idea 3 — Optimizers: momentum, adaptive scale, and bias correction</h3>
+
+Plain stochastic gradient descent, $\theta_t = \theta_{t-1} - \eta g_t$, uses a single scalar step size $\eta$ for every parameter and has zero memory. On a quadratic bowl with largest curvature $\lambda_{\max}$ (such as $\lambda_{\max} = 24$ on our ravine), SGD’s error along the steep eigenvector multiplies by $(1 - \eta \lambda_{\max})$ per step. Stability requires $|1 - \eta \lambda_{\max}| < 1$, locking $\eta < 2/\lambda_{\max}$ — so progress along the flat axis ($\lambda_{\min} = 1$) crawls at factor $(1 - \eta \lambda_{\min})$ per step.
+
+Three small refinements solve both the oscillation and the curvature mismatch:
+
+<Formula tex="v_t = \mu\,v_{t-1} + g_t, \qquad \theta_t = \theta_{t-1} - \eta\,v_t" label="Heavy-ball Momentum (Polyak, 1964)" />
+
+With <Term id="momentum">Momentum</Term> ($\mu \approx 0.9$), consistent gradients along the valley floor build velocity up to $\tfrac{1}{1-\mu} = 10\times$ larger, while alternating-sign bounces across steep walls cancel out, raising the stability ceiling to $\eta < 2(1+\mu)/\lambda_{\max}$.
+
+<Formula tex="s_t = \beta\,s_{t-1} + (1 - \beta)\,g_t^{2}, \qquad \theta_t = \theta_{t-1} - \frac{\eta}{\sqrt{s_t} + \epsilon}\,g_t" label="RMSProp (Hinton, 2012)" />
+
+<Term id="rmsprop">RMSProp</Term> ($\beta \approx 0.9$, $\epsilon = 10^{-8}$) tracks an exponential moving average of squared gradients *per coordinate*. Dividing by $\sqrt{s_t} + \epsilon$ shrinks steps along steep directions (large $g^2$) and boosts steps along flat or saddle directions (tiny $g^2$).
+
+<Term id="adam">Adam</Term> (Kingma & Ba, 2014) combines both moving averages — first moment $m_t$ (momentum) and second moment $v_t$ (RMSProp) — and fixes one subtle startup bug. Because $m_0 = 0$ and $v_0 = 0$, after step $1$ we have $m_1 = (1-\beta_1)g_1 = 0.1\,g_1$ and $v_1 = (1-\beta_2)g_1^2 = 0.001\,g_1^2$ (for $\beta_1 = 0.9, \beta_2 = 0.999$), heavily biased toward zero. Without correction, $m_1 / \sqrt{v_1} = 0.1 / \sqrt{0.001} \approx 3.16\,\mathrm{sign}(g_1)$, causing early steps to spike over $3\times$ larger than $\eta$. Dividing by $(1 - \beta_1^t)$ and $(1 - \beta_2^t)$ removes that bias exactly:
+
+<Formula tex="\begin{aligned} m_t &= \beta_1 m_{t-1} + (1 - \beta_1)\,g_t, & \hat{m}_t &= \frac{m_t}{1 - \beta_1^{t}} \\ v_t &= \beta_2 v_{t-1} + (1 - \beta_2)\,g_t^{2}, & \hat{v}_t &= \frac{v_t}{1 - \beta_2^{t}} \\ \theta_t &= \theta_{t-1} - \frac{\eta\,\hat{m}_t}{\sqrt{\hat{v}_t} + \epsilon} \end{aligned}" label="Adam with bias correction (Kingma & Ba, 2014)" />
+
+<Step fig="fig-2-1a" set={{ surface: 'ravine', lr: 0.28, steps: 40 }} id="step-adam-high-lr">
+
+**Caution: Adam still depends on $\eta$.** Because $\hat{m}_t / (\sqrt{\hat{v}_t} + \epsilon)$ has magnitude near $1$, Adam takes steps of size roughly $\pm \eta$ on every coordinate. Raise $\eta$ to $0.28$ in figure 2.1a and watch even Adam overshoot and bounce wildly around the ravine minimum instead of settling cleanly! Adaptive scaling normalizes *relative* curvatures between axes; it never removes the need to pick a sensible global $\eta$.
+
+</Step>
+
+<h3 id="regularization">Idea 4 — Regularization: L2 weight decay and early stopping</h3>
+
+Once optimization works cleanly, a new enemy appears: **overfitting**. A wide network with thousands of weights can drive training loss near zero by fitting quirks and label noise specific to the training set, while validation loss bottoms out and climbs back up.
+
+<Term id="weight-decay">L2 regularization (weight decay)</Term> adds a quadratic penalty on the weight norm to the data loss (biases are normally left unpenalized):
+
+<Formula tex="\mathcal{L}_{\mathrm{reg}}(w) = \mathcal{L}_{\mathrm{data}}(w) + \frac{\lambda}{2}\,\lVert w \rVert_{2}^{2} \quad\Longrightarrow\quad w \leftarrow (1 - \eta\lambda)\,w - \eta\,\nabla_w \mathcal{L}_{\mathrm{data}}(w)" label="L2 regularization and weight decay under SGD" />
+
+Every update shrinks each weight toward zero by the multiplicative factor $(1 - \eta\lambda)$ before subtracting the data gradient. Notice the crucial trade-off: **L2 regularization does not lower training loss** — by constraining the weights, it typically *raises* training data loss slightly in exchange for smoother decision boundaries and lower generalization error on unseen data.
+
+<Term id="early-stopping">Early stopping</Term> provides a complementary safeguard with zero change to the loss function: evaluate the model on a dedicated **validation** split after each <Term id="epoch">epoch</Term>, save the weights whenever validation loss hits a new minimum, and stop once validation loss stops improving for a patience window. Crucially, the held-out **test set** must never be used to pick the stopping epoch or tune $\lambda$ — doing so leaks test information into model selection and invalidates your final accuracy estimate.
+
+### From scratch in `nanograd` (C & Python) — and controlled ablations
+
+In `topics/02-training-toolkit`, all four ideas live in our shared `nanograd` library (`lib/c/nanograd` and `lib/python/nanograd`). Here is the entire Adam step side by side:
+
+```c
+/* lib/c/nanograd/optim.c — ng_adam_step (b1c = 1 - beta1^t, b2c = 1 - beta2^t) */
+for (int i = 0; i < n; i++) {
+    double gi = g[i] + weight_decay * p[i];
+    m[i] = beta1 * m[i] + (1.0 - beta1) * gi;
+    v[i] = beta2 * v[i] + (1.0 - beta2) * (gi * gi);
+    double m_hat = m[i] / b1c;
+    double v_hat = v[i] / b2c;
+    p[i] -= lr * m_hat / (sqrt(v_hat) + eps);
+}
+```
+
+```python
+# lib/python/nanograd/optim.py — Adam.step
+self.t += 1
+b1c = 1.0 - self.beta1 ** self.t
+b2c = 1.0 - self.beta2 ** self.t
+for i, (p, g) in enumerate(zip(params, grads)):
+    gi = g + self.weight_decay * p
+    self.m[i] = self.beta1 * self.m[i] + (1.0 - self.beta1) * gi
+    self.v[i] = self.beta2 * self.v[i] + (1.0 - self.beta2) * (gi * gi)
+    m_hat = self.m[i] / b1c
+    v_hat = self.v[i] / b2c
+    p -= self.lr * m_hat / (np.sqrt(v_hat) + self.eps)
+```
+
+Notice how `toolkit.c` and `toolkit.py` advance `b1_pow *= beta1` and `b2_pow *= beta2` by multiplication instead of calling `pow()`, keeping C11 and Python identical to `~1e-14` across $2000$ Adam steps on a `2→8→2` ReLU/He XOR network. Against `torch.optim.Adam` on the same weights and gradients, our nine lines agree to **`1e-16`** — machine precision.
+
+When running **controlled ablations** (`toolkit.py`), change *one knob at a time* with a fixed seed and give each optimizer its own reasonable learning rate (`OPT_LR = {sgd: 0.5, momentum: 0.2, rmsprop: 0.01, adam: 0.01}` — never rig the test with one rate that favors only one method). On MNIST (`784 → 128 → 10`, ReLU + He + Adam, $8$ epochs), our from-scratch `nanograd` network crosses $95\%$ within a couple of epochs and settles near **$96.5\%$** test accuracy (matching idiomatic PyTorch/Keras to within ~0.5%).
+
+<Video src="media/02-training-toolkit.mp4" caption="Manim animation built from nanograd snapshots: left, SGD, Momentum, and Adam racing down a curved valley; right, activation standard deviation across a deep tanh stack dying under small-uniform init and holding steady under Xavier." />
+
+</Explain>
+
+</Spread>
+
+<Page>
+
+<Example id="ex-2-1-1" title="Vanishing gradient ceiling across 10 sigmoid layers vs ReLU">
+
+A $10$-layer feedforward network has unit-norm weights ($\lVert W^{(\ell)} \rVert \approx 1$) and computes $\frac{\partial \mathcal{L}}{\partial z^{(1)}} = \frac{\partial \mathcal{L}}{\partial z^{(10)}} \prod_{\ell=1}^{9} \dots$ passing through $10$ activations.
+
+(a) Even if every single sigmoid neuron sits right at its optimal peak $z = 0$, compute the maximum possible product of activation slopes $\prod_{\ell=1}^{10} \sigma'(z^{(\ell)})$.
+
+(b) Compute the same product if $10$ ReLU neurons are all on their active side ($z > 0$).
+
+<Solution>
+
+(a) For sigmoid, $\sigma'(z) = \sigma(z)(1 - \sigma(z))$ attains its global maximum at $\sigma(0) = \tfrac{1}{2}$, where $\sigma'(0) = \tfrac{1}{2} \cdot \tfrac{1}{2} = \tfrac{1}{4}$. Across $10$ layers:
+
+$$
+\prod_{\ell=1}^{10} \sigma'(z^{(\ell)}) \le \left(\frac{1}{4}\right)^{10} = \frac{1}{2^{20}} = \frac{1}{1\,048\,576} \approx 9.54 \times 10^{-7}
+$$
+
+Thus the first layer receives less than one-millionth of the output gradient even under ideal zero saturation.
+
+(b) For ReLU with $z^{(\ell)} > 0$, $\mathrm{ReLU}'(z^{(\ell)}) = 1$ at every layer, so
+
+$$
+\prod_{\ell=1}^{10} \mathrm{ReLU}'(z^{(\ell)}) = 1^{10} = 1
+$$
+
+**Limit check:** As depth $L \to \infty$, $(1/4)^L \to 0$ exponentially fast, whereas $1^L = 1$ remains unchanged at any depth (assuming active paths exist and weights are scaled by He initialization).
+
+</Solution>
+
+</Example>
+
+<Example id="ex-2-1-2" title="Why Xavier init shrinks a 10-layer ReLU network by 1/1024">
+
+A deep ReLU network has $L = 10$ hidden layers, each of width $n_{\mathrm{in}} = 256$, zero biases, and standard-normal inputs ($\mathrm{Var}(x) = 1$).
+
+(a) What weight standard deviation $\sigma_W$ does He initialization assign to each layer?
+
+(b) If you accidentally initialize the same $10$-layer ReLU network with Xavier initialization ($\mathrm{Var}(W) = 1/n_{\mathrm{in}}$), by what factor does the pre-activation variance shrink from layer $1$ to layer $10$?
+
+<Solution>
+
+(a) He initialization sets $\mathrm{Var}(W) = 2 / n_{\mathrm{in}}$ to preserve variance through ReLU:
+
+$$
+\sigma_W^{\mathrm{He}} = \sqrt{\frac{2}{256}} = \sqrt{\frac{1}{128}} = \frac{1}{8\sqrt{2}} \approx 0.0884
+$$
+
+(b) Because each ReLU layer zeroes half of its symmetric zero-mean inputs, $\mathbb{E}[\mathrm{ReLU}(z)^2] = \tfrac{1}{2}\mathrm{Var}(z)$. With Xavier ($\mathrm{Var}(W) = 1/n_{\mathrm{in}}$), each layer obeys
+
+$$
+\mathrm{Var}(z^{(\ell)}) = n_{\mathrm{in}} \cdot \frac{1}{n_{\mathrm{in}}} \cdot \frac{1}{2}\mathrm{Var}(z^{(\ell-1)}) = \frac{1}{2}\mathrm{Var}(z^{(\ell-1)})
+$$
+
+Across $L = 10$ layers, the variance shrinks by
+
+$$
+\left(\frac{1}{2}\right)^{10} = \frac{1}{1024} \approx 9.77 \times 10^{-4}
+$$
+
+(corresponding to an activation standard deviation drop of $1/\sqrt{1024} = 1/32 \approx 0.031$).
+
+**Limit check:** Setting $L = 0$ gives $(1/2)^0 = 1$ (no attenuation); letting $L \to \infty$ drives Xavier-initialized ReLU activations to $0$ exponentially fast, whereas He’s extra factor of $2$ gives $(2 \cdot \tfrac{1}{2})^L = 1^L = 1$ for every $L$.
+
+</Solution>
+
+</Example>
+
+<Example id="ex-2-1-3" title="SGD stability limit on the ravine vs Momentum">
+
+Consider the 2D ravine $f(x, y) = \tfrac{1}{2}x^2 + 12y^2$ from figure 2.1a, with gradient $\nabla f(x, y) = (x, 24y)$.
+
+(a) Find the exact maximum learning rate $\eta_{\max}$ for which plain SGD remains stable along the steep $y$-axis, and compute the $y$-contraction factor at $\eta = 0.082$ versus $\eta = 0.10$.
+
+(b) Compute the stability ceiling $\eta_{\max}^{\mathrm{mom}} = \frac{2(1+\mu)}{\lambda_{\max}}$ for heavy-ball Momentum with $\mu = 0.9$, and explain why Momentum stays stable at $\eta = 0.10$ while SGD diverges.
+
+<Solution>
+
+(a) Along $y$, one SGD step gives $y_{t+1} = y_t - \eta (24 y_t) = (1 - 24\eta)y_t$. Convergence requires $|1 - 24\eta| < 1$, i.e. $0 < 24\eta < 2$:
+
+$$
+\eta_{\max}^{\mathrm{SGD}} = \frac{2}{24} = \frac{1}{12} \approx 0.0833
+$$
+
+At $\eta = 0.082$: $1 - 24(0.082) = -0.968$ (violent sign-flipping zig-zag, slowly decaying since $|-0.968| < 1$).
+
+At $\eta = 0.10$: $1 - 24(0.10) = -1.40$ (since $|-1.40| > 1$, $|y_t|$ grows by $1.4^t \to \infty$ — divergence!).
+
+(b) For heavy-ball Momentum ($v_t = \mu v_{t-1} + \lambda y_{t-1}$, $y_t = y_{t-1} - \eta v_t$), the characteristic roots lie inside the unit circle iff $\eta \lambda_{\max} < 2(1+\mu)$:
+
+$$
+\eta_{\max}^{\mathrm{mom}} = \frac{2(1 + 0.9)}{24} = \frac{3.8}{24} \approx 0.1583
+$$
+
+Because $0.10 < 0.1583$, Momentum remains strictly stable at $\eta = 0.10$ — the alternating signs of $g_y$ partially cancel in the velocity buffer $v_y$.
+
+**Limit check:** Setting $\mu \to 0$ recovers $\eta_{\max}^{\mathrm{mom}} = 2/24 = \eta_{\max}^{\mathrm{SGD}}$ exactly; letting $\lambda_{\max} \to \infty$ (an infinitely steep ravine wall) forces $\eta_{\max} \to 0$ for both non-adaptive methods.
+
+</Solution>
+
+</Example>
+
+<Example id="ex-2-1-4" title="Tracing Adam’s step 1 with and without bias correction">
+
+A scalar parameter starts at $\theta_0 = 5.0$ with Adam hyperparameters $\eta = 0.01$, $\beta_1 = 0.9$, $\beta_2 = 0.999$, $\epsilon = 10^{-8}$, and receives gradient $g_1 = 2.0$ on step $t = 1$.
+
+(a) Compute $m_1, v_1, \hat{m}_1, \hat{v}_1$, and the updated parameter $\theta_1$ using standard bias-corrected Adam.
+
+(b) Compute what $\theta_1$ would have been if you omitted bias correction (using raw $m_1 / (\sqrt{v_1} + \epsilon)$).
+
+<Solution>
+
+(a) Starting from $m_0 = 0, v_0 = 0$:
+
+$$
+m_1 = (1 - 0.9)(2.0) = 0.2, \qquad v_1 = (1 - 0.999)(2.0)^2 = 0.004
+$$
+
+Applying bias correction at $t = 1$ ($1 - \beta_1^1 = 0.1$, $1 - \beta_2^1 = 0.001$):
+
+$$
+\hat{m}_1 = \frac{0.2}{0.1} = 2.0, \qquad \hat{v}_1 = \frac{0.004}{0.001} = 4.0
+$$
+
+Therefore $\theta_1 = 5.0 - 0.01 \cdot \frac{2.0}{\sqrt{4.0} + 10^{-8}} \approx 5.0 - 0.01 = 4.9900$. Notice the step size is almost *exactly* $\eta = 0.01$, independent of the gradient’s magnitude $2.0$!
+
+(b) Without bias correction:
+
+$$
+\frac{m_1}{\sqrt{v_1} + \epsilon} \approx \frac{0.2}{\sqrt{0.004}} = \frac{0.2}{0.06325} \approx 3.1623
+$$
+
+So $\theta_1^{\mathrm{raw}} \approx 5.0 - 0.01(3.1623) = 4.9684$ — an unintended $3.16\times$ overshoot on step $1$!
+
+**Limit check:** As $t \to \infty$ (with $0 < \beta_1, \beta_2 < 1$), both $1 - \beta_1^t \to 1$ and $1 - \beta_2^t \to 1$, so bias correction fades away smoothly once the moving averages warm up.
+
+</Solution>
+
+</Example>
+
+<Example id="ex-2-1-5" title="How L2 weight decay shrinks weights and raises training data loss">
+
+Consider a 1D parameter with quadratic training data loss $\mathcal{L}_{\mathrm{data}}(w) = \tfrac{1}{2}(w - 4)^2$, regularized by $\mathcal{L}_{\mathrm{reg}}(w) = \mathcal{L}_{\mathrm{data}}(w) + \tfrac{\lambda}{2} w^2$ with $\lambda = 0.25$.
+
+(a) Find the exact minimizer $w_{\mathrm{reg}}^*$ and compare $\mathcal{L}_{\mathrm{data}}(w_{\mathrm{reg}}^*)$ against the unregularized minimum $\mathcal{L}_{\mathrm{data}}(4) = 0$.
+
+(b) Starting from $w_0 = 4$ with learning rate $\eta = 0.1$, compute one SGD step with L2 weight decay $\lambda = 0.25$.
+
+<Solution>
+
+(a) Differentiating $\mathcal{L}_{\mathrm{reg}}(w) = \tfrac{1}{2}(w - 4)^2 + \tfrac{\lambda}{2}w^2$ and setting the derivative to zero:
+
+$$
+(w - 4) + \lambda w = 0 \quad\Longrightarrow\quad w_{\mathrm{reg}}^* = \frac{4}{1 + \lambda} = \frac{4}{1.25} = 3.2
+$$
+
+At $w_{\mathrm{reg}}^* = 3.2$, the *training data loss* is $\mathcal{L}_{\mathrm{data}}(3.2) = \tfrac{1}{2}(3.2 - 4)^2 = 0.32 > 0$. L2 strictly increases training data loss in exchange for shrinking $|w|$ from $4$ down to $3.2$.
+
+(b) At $w_0 = 4$, the data gradient is $\nabla \mathcal{L}_{\mathrm{data}}(4) = 0$, so the L2 step shrinks purely via the decay term:
+
+$$
+w_1 = (1 - \eta\lambda)w_0 - \eta(0) = (1 - 0.1 \times 0.25)(4) = 0.975 \times 4 = 3.9
+$$
+
+**Limit check:** When $\lambda \to 0^+$, $w_{\mathrm{reg}}^* \to 4$ (no shrinkage, zero training data loss); when $\lambda \to \infty$, $w_{\mathrm{reg}}^* \to 0$ (all weights crushed to zero, severe underfitting).
+
+</Solution>
+
+</Example>
+
+<Example id="ex-2-1-6" title="Designing an uncontaminated ablation and early-stopping protocol">
+
+A team has $60\,000$ labelled training images and $10\,000$ test images (MNIST). They want to compare three weight-decay values $\lambda \in \{0, 10^{-4}, 10^{-3}\}$ and use early stopping to pick the best epoch.
+
+(a) Design the exact data split and selection protocol so the reported final accuracy is unbiased.
+
+(b) Suppose someone instead monitors the $10\,000$ test images at every epoch and picks the pair $(\lambda, e)$ with highest test accuracy. Explain qualitatively why that number cannot be trusted.
+
+<Solution>
+
+(a) Split the $60\,000$ training images into **$50\,000$ train** and **$10\,000$ validation**, locking the $10\,000$ **test** images away until the very end:
+
+1. Fix the random seed, architecture (`784→128→10`, ReLU + He), batch size, and optimizer (`Adam`, $\eta = 10^{-3}$).
+2. For each $\lambda \in \{0, 10^{-4}, 10^{-3}\}$, train on the $50\,000$ training images and record validation loss after each epoch, saving the checkpoint at the validation-loss minimum.
+3. Select the single $(\lambda^*, e^*)$ checkpoint with the lowest validation loss.
+4. Evaluate that *one* final checkpoint once on the untouched $10\,000$ test images and report that accuracy.
+
+(b) Choosing $\lambda$ and stopping epoch using the test set turns the test set into a validation set: out of dozens of noisy checkpoints, you cherry-pick whichever random fluctuation happened to align best with those $10\,000$ images, systematically inflating reported test accuracy above true generalization performance.
+
+**Limit check:** If the validation split shrinks to size $0$ (using training loss for early stopping), training never stops early because training loss keeps falling while memorization worsens; if the test set is touched repeatedly across $K \to \infty$ hyperparameter trials, selection bias grows steadily even when every model is weak.
+
+</Solution>
+
+</Example>
+
+<Check ids={['Q-2.1-sigmoid-peak', 'Q-2.1-he-factor', 'Q-2.1-ravine-limit', 'Q-2.1-adam-step1', 'Q-2.1-l2-tradeoff', 'Q-2.1-early-split']} />
+
+<Summary title="The complete training toolkit — and what comes next">
+
+<Revisit id="pred-2-1" />
+
+Four small ideas turned deep networks from fragile toys into reliable workhorses: **ReLU** eliminates sigmoid’s $\tfrac{1}{4}$ slope ceiling and vanishing gradients; **Xavier** ($1/n_{\mathrm{in}}$) and **He** ($2/n_{\mathrm{in}}$) initialization preserve forward and backward variance across depth; **Momentum**, **RMSProp**, and bias-corrected **Adam** conquer narrow ravines and saddles; and **L2 weight decay** plus validation-based **early stopping** protect generalization.
+
+We can now train deep MLPs cleanly and fast — yet on MNIST we are still flattening a $28 \times 28$ image into $784$ unrelated numbers, discarding the fact that neighbouring pixels form edges and shapes. In **Module 03 (Convolutions & LeNet-5)**, we build locality and weight sharing directly into the architecture.
+
+</Summary>
+
+</Page>

@@ -1,0 +1,47 @@
+---
+lang: en
+chapter: 4
+title: 'Module 04 in one page: AlexNet, ReLU at depth, dropout, and augmentation'
+---
+
+## The big idea
+
+AlexNet kept LeNet-5's convolution and backpropagation intact, scaled it up $1{,}000\times$ to $60$ million parameters on $1.2$ million ImageNet photos across two GPUs, and beat hand-crafted computer vision by ten percentage points. Surviving that scale required four pillars working together: **stride and padding** to keep early layers affordable, **ReLU** to prevent vanishing gradients across depth, **inverted dropout** to break co-adaptation in the $58.6\text{M}$-weight dense head, and **label-preserving data augmentation** to inject domain symmetries the training set lacked.
+
+## What to remember
+
+<Formula tex="H_{\mathrm{out}} = \left\lfloor \frac{H + 2P - K}{S} \right\rfloor + 1" label="Feature-map output dimension with stride S and padding P" />
+
+<Formula tex="\frac{\partial L}{\partial X[i, c, h, w]} = \sum_{(u, v) \in \mathcal{W}(h, w)} \frac{\partial L}{\partial Y[i, c, u, v]}" label="Overlapping max-pooling backward (scatter-add)" />
+
+<Formula tex="m_j = \frac{\mathbf{1}[\,u_j < 1 - p\,]}{1 - p}, \qquad \tilde{h} = h \odot m, \qquad \mathbb{E}[\tilde{h}_j] = h_j" label="Inverted dropout forward pass (training mode)" />
+
+<Formula tex="\frac{\partial L}{\partial h} = \frac{\partial L}{\partial \tilde{h}} \odot m" label="Inverted dropout backward pass" />
+
+- **Geometry:** Stride $S$ cuts each spatial axis by $\sim S$ (and 2D compute by $\sim S^2$). Overlapping $3\times 3$ stride-$2$ pooling maps $55 \to 27 \to 13 \to 6$ and requires scatter-add (`np.add.at`) in backprop. See <LessonLink id="4.1" anchor="stride-padding">stride, padding, and overlapping pooling</LessonLink>.
+- **ReLU at depth:** Active units satisfy $\mathrm{ReLU}'(z) = 1$, avoiding the exponential attenuation $(\tanh'(z))^L$ across $L$ layers. See <LessonLink id="4.1" anchor="relu-depth">ReLU at depth</LessonLink>.
+- **Dropout vs. augmentation:** Dropout restrains dense-layer co-adaptation and approximates a $2^n$ ensemble; augmentation injects label-preserving domain symmetries ($2(H - C + 1)^2$ cropped-and-flipped views). See <LessonLink id="4.1" anchor="inverted-dropout">inverted dropout</LessonLink> and <LessonLink id="4.1" anchor="augmentation">data augmentation</LessonLink>.
+
+## Common mistakes
+
+- **"Keep dropout on at test time."** False: evaluation runs the full deterministic network (eval mode, all units active). See <LessonLink id="4.1" anchor="inverted-dropout">inverted dropout in eval mode</LessonLink>.
+- **"Drop units in training without scaling by $\frac{1}{1-p}$."** Omitting the inverted scale shifts expected activations by $\frac{1}{1-p}$ between training and inference.
+- **"Stride preserves spatial size (or subtracts $S$)."** Always divide $(H + 2P - K)$ by $S$ and floor before adding $1$. See <LessonLink id="4.1" anchor="stride-padding">the output-size formula</LessonLink>.
+- **"Augmentation manufactures independent real data, or dropout can replace it."** Mirror-glyphs ($68\%$ dropout-only vs. $96\%$ crops + flips) proves augmentation adds missing symmetry information that dropout cannot conjure. See <LessonLink id="4.1" anchor="augmentation">data augmentation</LessonLink>.
+- **"Overfitting means high training loss and high validation loss."** High loss on both is *underfitting*; overfitting is near-zero training loss paired with high or rising validation loss. See <LessonLink id="4.1" anchor="overfitting-curves">train-vs-validation curves</LessonLink>.
+
+## How to solve
+
+1. **Trace spatial dimensions layer by layer** with $H_{\mathrm{out}} = \lfloor(H + 2P - K)/S\rfloor + 1$ before counting dense parameters ($C \times H \times W \times n_{\mathrm{out}}$).
+2. **Accumulate overlapping pool gradients:** whenever $S < K$, sum every window that a cell won instead of overwriting.
+3. **Check the dropout mode first:** training multiplies by $m_j \in \{0, \frac{1}{1-p}\}$ in both forward and backward passes; eval mode is exact identity ($\tilde{h} = h$).
+4. **Separate capacity problems from symmetry problems:** inspect train vs. val loss (underfit vs. overfit) and verify that every augmentation preserves ground-truth labels.
+5. **Test limits:** check $p \to 0^+$ (identity), $p \to 1^-$ (diverging variance), $S = K$ (disjoint pooling), and $C \to H$ (no crop diversity).
+
+## Checklist before an exam
+
+- I can explain the three forces behind the 2012 ImageNet win and compute output sizes for any $(H, K, S, P)$ including AlexNet's `224` vs `227` conv1 and $3\times 3$/$2$ overlapping pooling.
+- I can compute overlapping max-pooling scatter-add gradients by hand and explain the NumPy overwrite bug.
+- I can derive inverted dropout's forward expectation $\mathbb{E}[\tilde{h}] = h$, variance $\frac{p}{1-p}h^2$, backward gradient $\frac{\partial L}{\partial h} = \frac{\partial L}{\partial \tilde{h}} \odot m$, and eval-mode behaviour.
+- I can quantify why $\tanh$ gradients vanish exponentially with depth $L$ while active ReLU units keep slope $1$ (and why initialization still matters for dying ReLUs).
+- I can diagnose underfitting vs. overfitting from train/val curves and explain why augmentation and dropout are complementary on mirror-glyphs and CIFAR-10.

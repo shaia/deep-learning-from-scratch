@@ -1,0 +1,328 @@
+# Module 05 review problems (25 points each, ≥ 13 open points, last part open with limit check).
+# Ids and structure match src/content/questions/he/ch5/bagrut.yaml.
+lang: en
+chapter: 5
+questions:
+  - id: Q-5-bagrut-1
+    type: bagrut
+    title: >-
+      Degradation, the +1 highway, and scaled shortcuts
+    prompt: >-
+      Consider a deep stack of $L$ clean pre-activation residual blocks $x_{\ell+1} = \lambda\,x_\ell + \mathcal{F}_\ell(x_\ell)$, where $\lambda \ge 0$ is a constant scalar multiplier placed on every shortcut (standard ResNet uses $\lambda = 1$).
+    parts:
+      - label: a
+        type: mc
+        points: 5
+        objectives: [OBJ-5.1-1]
+        prompt: >-
+          When $\lambda = 0$ (plain network), a 56-layer CNN achieves both higher training error and higher test error on CIFAR-10 than a 20-layer CNN. Why does this diagnose degradation rather than overfitting?
+        choices:
+          - text: >-
+              Overfitting lowers training error while raising test error; higher training error in a strictly more expressive network proves an optimization failure (degradation).
+            correct: true
+            feedback: >-
+              Correct. Appending 36 identity layers proves the 56-layer network can match the 20-layer training error, so failing to fit the training set is degradation, not overfitting.
+          - text: >-
+              The 56-layer network memorises training noise, which simultaneously increases training error and test error.
+            feedback: >-
+              Memorising training noise *decreases* training error toward zero while hurting test error. Higher training error rules out overfitting.
+            misconception: MC-degradation-is-overfitting
+          - text: >-
+              A 56-layer network has smaller expressive capacity than a 20-layer network because convolutions shrink the feature space.
+            feedback: >-
+              Because identity layers are representable in theory, adding layers cannot reduce the theoretical function class.
+          - text: >-
+              BatchNorm is incompatible with plain networks deeper than 20 layers and always outputs NaN at step 0.
+            feedback: >-
+              Forward activations stay finite and unit-variance with BatchNorm; the issue is backward gradient explosion and optimization failure, not NaN at step 0.
+      - label: b
+        type: numeric
+        points: 5
+        objectives: [OBJ-5.1-2]
+        prompt: >-
+          Take a single scalar residual block ($\lambda = 1$) with $\mathcal{F}_0(x) = w_2\,\mathrm{ReLU}(w_1 x)$, weights $w_1 = 0.4$, $w_2 = 0.5$, input $x_0 = 5$, and upstream gradient $\frac{\partial L}{\partial x_1} = 10$. Compute $\frac{\partial L}{\partial x_0}$.
+        answer: 12
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $w_1 x_0 = 2 > 0$, so $\partial \mathcal{F}_0 / \partial x_0 = w_2 w_1 = 0.2$ and $\frac{\partial L}{\partial x_0} = 10 \times (1 + 0.2) = 12$.
+        wrongFeedback: >-
+          Compute $\frac{\partial L}{\partial x_0} = \frac{\partial L}{\partial x_1}\left(1 + \frac{\partial \mathcal{F}_0}{\partial x_0}\right)$ with $\frac{\partial \mathcal{F}_0}{\partial x_0} = w_2 w_1 = 0.2$.
+        commonWrong:
+          - value: 2
+            feedback: >-
+              $2 = 10 \times 0.2$ is the plain-network gradient ($\lambda = 0$); you omitted the $+1$ identity shortcut contribution ($+10$).
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-5.1-2]
+        prompt: >-
+          Unroll $x_{\ell+1} = \lambda\,x_\ell + \mathcal{F}_\ell(x_\ell)$ from $\ell = 0$ to $L$, differentiate to find the direct shortcut contribution to $\frac{\partial L}{\partial x_0}$, evaluate the shortcut gain $\lambda^L$ for $L = 40$ at $\lambda = 0.95, 1.0, 1.05$, and perform limit checks at $\lambda = 0$ and $\mathcal{F}_\ell \equiv 0$.
+        solution:
+          - kind: law
+            text: >-
+              Apply the recurrence $x_{\ell+1} = \lambda\,x_\ell + \mathcal{F}_\ell(x_\ell)$ repeatedly from $\ell = 0$ to $\ell = L - 1$.
+          - kind: manipulation
+            text: >-
+              By induction, $x_L = \lambda^L x_0 + \sum_{i=0}^{L-1} \lambda^{L-1-i}\mathcal{F}_i(x_i)$. Differentiating via the chain rule yields $\frac{\partial L}{\partial x_0} = \frac{\partial L}{\partial x_L}\left(\lambda^L + \frac{\partial}{\partial x_0}\sum_{i=0}^{L-1}\lambda^{L-1-i}\mathcal{F}_i(x_i)\right)$.
+          - kind: substitution
+            text: >-
+              For $L = 40$, the direct shortcut factor $\lambda^{40}$ evaluates to: $0.95^{40} \approx 0.1285$ (decays nearly $8\times$), $1.0^{40} = 1$ (exact unit highway), and $1.05^{40} \approx 7.040$ (amplifies $7\times$ and explodes exponentially as $L$ grows).
+          - kind: limit
+            text: >-
+              Limit checks: at $\lambda = 0$, $\lambda^L = 0$ and every shortcut disappears, collapsing the stack back into a plain network $x_{\ell+1} = \mathcal{F}_\ell(x_\ell)$; when $\mathcal{F}_\ell \equiv 0$ with $\lambda = 1$, $x_L = x_0$ and $\partial L/\partial x_0 = \partial L/\partial x_L$ identically at any depth.
+          - kind: result
+            text: >-
+              $\frac{\partial L}{\partial x_0} = \frac{\partial L}{\partial x_L}\left(\lambda^L + \frac{\partial}{\partial x_0}\sum_{i=0}^{L-1}\lambda^{L-1-i}\mathcal{F}_i(x_i)\right)$; only an unscaled identity shortcut ($\lambda = 1$) preserves an exact $+1$ highway across arbitrary depth.
+        rubric:
+          - text: >-
+              Unrolls the recurrence cleanly to $x_L = \lambda^L x_0 + \sum_{i=0}^{L-1}\lambda^{L-1-i}\mathcal{F}_i(x_i)$ and differentiates for $\partial L/\partial x_0$.
+            weight: 2
+          - text: >-
+              Evaluates $0.95^{40} \approx 0.129$, $1.0^{40} = 1$, and $1.05^{40} \approx 7.04$ and explains why $\lambda \ne 1$ breaks the highway.
+          - text: >-
+              Verifies both limits ($\lambda = 0$ recovers a plain network; $\mathcal{F}_\ell \equiv 0, \lambda = 1$ gives exact identity).
+
+  - id: Q-5-bagrut-2
+    type: bagrut
+    title: >-
+      Batch Normalization: forward transform, inference mode, and coupled gradients
+    prompt: >-
+      A single Batch Normalization channel receives a training mini-batch of $m = 4$ activations $x = [2, 2, 6, 6]$ with learned parameters $\gamma = 2$, $\beta = 3$, $\epsilon = 0$, running statistics initialised at $\bar{\mu}_0 = 0, \bar{\sigma}_0^2 = 1$, and momentum $\alpha = 0.1$.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-5.1-3]
+        prompt: >-
+          Compute the training-mode BatchNorm output $y_4$ corresponding to $x_4 = 6$.
+        answer: 5
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $\mu = (2 + 2 + 6 + 6)/4 = 4$, biased variance $\sigma^2 = (4 + 4 + 4 + 4)/4 = 4 \Rightarrow \sigma = 2$. Thus $\hat{x}_4 = (6 - 4)/2 = +1$ and $y_4 = 2(1) + 3 = 5$.
+        wrongFeedback: >-
+          Compute $\mu = 4$, biased variance $\sigma^2 = 4$, normalised $\hat{x}_4 = (6 - 4)/2$, then $y_4 = \gamma\hat{x}_4 + \beta$.
+        commonWrong:
+          - value: 1
+            feedback: >-
+              $1$ is the normalised value $\hat{x}_4$; remember to apply $y_4 = \gamma \hat{x}_4 + \beta = 2(1) + 3 = 5$.
+      - label: b
+        type: mc
+        points: 5
+        objectives: [OBJ-5.1-3]
+        prompt: >-
+          After this training step, you switch the network to `eval()` mode to classify a single test sample $x_{\mathrm{test}} = 5$. Which mean and variance must BatchNorm use?
+        choices:
+          - text: >-
+              The frozen running statistics $\bar{\mu}_1 = 0.4$ and $\bar{\sigma}_1^2 = 1.433$, so the prediction is deterministic and well-defined even for $m = 1$.
+            correct: true
+            feedback: >-
+              Correct! $\bar{\mu}_1 = 0.9(0) + 0.1(4) = 0.4$ and using the unbiased batch variance $s^2 = \frac{4}{3}(4) = \frac{16}{3}$, $\bar{\sigma}_1^2 = 0.9(1) + 0.1(\frac{16}{3}) \approx 1.433$.
+          - text: >-
+              The test batch's own mean $\mu = 5$ and variance $\sigma^2 = 0$.
+            feedback: >-
+              On a single test point, batch variance is $0$ and $x - \mu = 0$, collapsing every input to $\beta$! Inference always uses frozen running statistics.
+            misconception: MC-bn-same-at-test
+          - text: >-
+              Zero mean and unit variance ($\mu = 0, \sigma^2 = 1$), discarding $\gamma$ and $\beta$.
+            feedback: >-
+              `eval()` mode keeps $\gamma, \beta$ and uses the accumulated running statistics $\bar{\mu}, \bar{\sigma}^2$, not hardcoded $(0, 1)$.
+          - text: >-
+              The training batch's $\mu = 4$ and $\sigma^2 = 4$ without any exponential moving average.
+            feedback: >-
+              BatchNorm updates exponential moving averages across many mini-batches rather than relying on the noise of only the last batch.
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-5.1-3]
+        prompt: >-
+          Suppose the upstream gradient arriving at this channel during training is $g = \partial L/\partial y = [3, 1, 2, -2]$. Compute $\partial L/\partial \beta$, $\partial L/\partial \gamma$, and the exact coupled input gradient $\partial L/\partial x = [\partial L/\partial x_1, \dots, \partial L/\partial x_4]$, prove that both $\sum_{j=1}^4 \partial L/\partial x_j = 0$ and $\sum_{j=1}^4 \hat{x}_j\,\partial L/\partial x_j = 0$, and verify the limit $g = [c, c, c, c]$.
+        solution:
+          - kind: formula
+            text: >-
+              With $\hat{x} = [-1, -1, +1, +1]$, $m = 4$, $\gamma = 2$, $\sigma = 2$, $\epsilon = 0$: $\frac{\partial L}{\partial \beta} = \sum_i g_i$, $\frac{\partial L}{\partial \gamma} = \sum_i g_i \hat{x}_i$, and $\frac{\partial L}{\partial x_j} = \frac{\gamma}{m\sigma}\left(m g_j - \frac{\partial L}{\partial \beta} - \hat{x}_j \frac{\partial L}{\partial \gamma}\right)$.
+          - kind: substitution
+            text: >-
+              $\frac{\partial L}{\partial \beta} = 3 + 1 + 2 - 2 = 4$, and $\frac{\partial L}{\partial \gamma} = 3(-1) + 1(-1) + 2(1) + (-2)(1) = -4$. With prefactor $\frac{\gamma}{m\sigma} = \frac{2}{8} = \frac{1}{4}$: $\partial L/\partial x_1 = \frac{1}{4}(12 - 4 - 4) = +1$, $\partial L/\partial x_2 = \frac{1}{4}(4 - 4 - 4) = -1$, $\partial L/\partial x_3 = \frac{1}{4}(8 - 4 + 4) = +2$, $\partial L/\partial x_4 = \frac{1}{4}(-8 - 4 + 4) = -2$.
+          - kind: manipulation
+            text: >-
+              Check both orthogonality identities: $\sum_j \partial L/\partial x_j = 1 - 1 + 2 - 2 = 0$ (in general $\sum_j (m g_j - \sum_i g_i - \hat{x}_j \frac{\partial L}{\partial \gamma}) = m\sum g_j - m\sum g_i - 0 = 0$ because $\sum \hat{x}_j = 0$), and $\sum_j \hat{x}_j \partial L/\partial x_j = (-1)(1) + (-1)(-1) + (1)(2) + (1)(-2) = 0$ (using $\sum \hat{x}_j^2 = m$ for $\epsilon = 0$).
+          - kind: limit
+            text: >-
+              Limit check: if $g = [c, c, c, c]$ is uniform across the batch, then $\partial L/\partial \beta = 4c$, $\partial L/\partial \gamma = c\sum \hat{x}_i = 0$, and $m g_j - \partial L/\partial \beta = 4c - 4c = 0$, giving $\partial L/\partial x \equiv [0, 0, 0, 0]$ (a uniform shift of $x$ cannot alter $\hat{x}$).
+          - kind: result
+            text: >-
+              $\partial L/\partial \beta = 4$, $\partial L/\partial \gamma = -4$, and $\partial L/\partial x = [+1, -1, +2, -2]$, satisfying $\sum_j \partial L/\partial x_j = 0$ and $\sum_j \hat{x}_j \partial L/\partial x_j = 0$.
+        rubric:
+          - text: >-
+              Computes $\partial L/\partial \beta = 4$ and $\partial L/\partial \gamma = -4$ correctly using $\hat{x} = [-1, -1, 1, 1]$.
+          - text: >-
+              Applies the coupled backward formula to get $\partial L/\partial x = [+1, -1, +2, -2]$ (not the uncoupled eval gradient).
+            weight: 2
+          - text: >-
+              Verifies both $\sum \partial L/\partial x_j = 0$ and $\sum \hat{x}_j \partial L/\partial x_j = 0$, and checks the constant-$g$ limit.
+
+  - id: Q-5-bagrut-3
+    type: bagrut
+    title: >-
+      Downsampling shortcuts and Global Average Pooling parameter budget
+    prompt: >-
+      A CIFAR-10 residual network has three stages with $(H \times W \times C)$ shapes $32\times 32\times 16$, $16\times 16\times 32$, and $8\times 8\times 64$, followed by a 10-class classifier. Two stride-2 downsampling blocks perform the transitions $16 \to 32$ and $32 \to 64$ channels.
+    parts:
+      - label: a
+        type: mc
+        points: 5
+        objectives: [OBJ-5.1-4]
+        prompt: >-
+          If both downsampling blocks use Option (A) shortcuts (stride-2 spatial subsampling + zero-padding extra channels), how many extra trainable parameters does the ResNet have compared to its plain twin?
+        choices:
+          - text: >-
+              Zero: both identity shortcuts and Option (A) zero-padding shortcuts add no trainable parameters at all.
+            correct: true
+            feedback: >-
+              Correct. Every convolutional and BatchNorm weight is identical between the Option (A) ResNet and its plain twin.
+          - text: >-
+              $2{,}752$ extra parameters from the two downsampling shortcuts.
+            feedback: >-
+              $2{,}752$ is the cost of Option (B) ($1\times 1$ projection conv + BN), whereas Option (A) uses parameter-free zero-padding.
+            misconception: MC-skip-adds-params
+          - text: >-
+              Twice as many parameters because every residual block duplicates its input channels.
+            feedback: >-
+              Identity and zero-padding shortcuts never duplicate trainable weights; channel doubling occurs only in the conv layers shared by both twins.
+            misconception: MC-skip-adds-params
+          - text: >-
+              $650$ extra parameters from Global Average Pooling.
+            feedback: >-
+              GAP has zero parameters and is shared by both twins; $650$ is the final $64 \to 10$ linear head.
+      - label: b
+        type: numeric
+        points: 5
+        objectives: [OBJ-5.1-4]
+        prompt: >-
+          Now switch both stage transitions ($16 \to 32$ and $32 \to 64$) to Option (B) shortcuts: a strided $1\times 1$ convolution without bias followed by BatchNorm ($\gamma, \beta$ per output channel). How many total trainable parameters do the two shortcuts add together?
+        answer: 2752
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $(16 \times 32 + 2 \times 32) + (32 \times 64 + 2 \times 64) = (512 + 64) + (2048 + 128) = 576 + 2176 = 2752$.
+        wrongFeedback: >-
+          Sum $C_{\mathrm{in}} C_{\mathrm{out}} + 2 C_{\mathrm{out}}$ over both transitions: $(16 \to 32)$ and $(32 \to 64)$.
+        commonWrong:
+          - value: 2560
+            feedback: >-
+              $2560 = 512 + 2048$ counts only the $1\times 1$ conv weights and omits the $2(32 + 64) = 192$ BatchNorm parameters.
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-5.1-4]
+        prompt: >-
+          Write the forward and backward equations of Global Average Pooling (GAP) on a feature map $x \in \R^{N \times C \times H \times W}$, compute the parameter count of the ResNet GAP head ($64 \to 10$, with bias) versus an AlexNet-style flattened dense head ($8\times 8\times 64 \to 512 \to 10$, with biases), and check the spatial limit $H = W \to 1$.
+        solution:
+          - kind: formula
+            text: >-
+              GAP forward: $y_{n,c} = \frac{1}{HW}\sum_{h=1}^H\sum_{w=1}^W x_{n,c,h,w}$ (zero parameters).
+          - kind: manipulation
+            text: >-
+              GAP backward: since each spatial pixel enters $y_{n,c}$ with coefficient $\frac{1}{HW}$, the chain rule distributes the upstream gradient uniformly: $\frac{\partial L}{\partial x_{n,c,h,w}} = \frac{1}{HW}\frac{\partial L}{\partial y_{n,c}}$.
+          - kind: substitution
+            text: >-
+              GAP + linear head ($64 \to 10$ with bias): $64 \times 10 + 10 = 650$ parameters. Flattened dense head ($4096 \to 512 \to 10$ with biases): $(4096 \times 512 + 512) + (512 \times 10 + 10) = 2{,}097{,}664 + 5{,}130 = 2{,}102{,}794$ parameters — over $3{,}235\times$ larger than the GAP head!
+          - kind: limit
+            text: >-
+              Limit check: as $H = W \to 1$, GAP becomes the identity $y_{n,c} = x_{n,c,1,1}$ with backward gain $\frac{1}{1} = 1$, and a single direct flattened layer ($C \to 10$) reduces to the exact same $64 \times 10 + 10 = 650$ parameters; the savings scale linearly with $H \cdot W$ for a single layer and even faster when a hidden dense layer is removed.
+          - kind: result
+            text: >-
+              $\frac{\partial L}{\partial x_{n,c,h,w}} = \frac{1}{HW}\frac{\partial L}{\partial y_{n,c}}$; GAP cuts the classifier head from $2{,}102{,}794$ parameters down to $650$.
+        rubric:
+          - text: >-
+              Writes both GAP forward $y_{n,c} = \frac{1}{HW}\sum_{h,w} x_{n,c,h,w}$ and backward $\frac{\partial L}{\partial x_{n,c,h,w}} = \frac{1}{HW}\frac{\partial L}{\partial y_{n,c}}$.
+            weight: 2
+          - text: >-
+              Computes $650$ parameters for the GAP head and $2{,}102{,}794$ for the $4096 \to 512 \to 10$ flattened head.
+          - text: >-
+              Checks the $H = W \to 1$ spatial limit cleanly.
+
+  - id: Q-5-bagrut-4
+    type: bagrut
+    title: >-
+      Unraveled ResNets: 2ⁿ paths, lesion resilience, and gradient shattering
+    prompt: >-
+      An unraveled residual network consists of $n = 12$ identical pre-activation residual blocks in sequence ($x_{i+1} = x_i + \mathcal{F}_i(x_i)$) with no downsampling.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-5.1-5]
+        prompt: >-
+          How many distinct input-to-output paths exist when this 12-block ResNet is unraveled?
+        answer: 4096
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: each of the $12$ blocks offers $2$ choices (skip or branch $\mathcal{F}_i$), giving $2^{12} = 4096$ distinct paths.
+        wrongFeedback: >-
+          Each block doubles the number of paths: compute $2^{12}$.
+        commonWrong:
+          - value: 12
+            feedback: >-
+              The choices multiply across blocks ($2^{12} = 4096$), rather than adding linearly.
+      - label: b
+        type: mc
+        points: 5
+        objectives: [OBJ-5.1-5]
+        prompt: >-
+          In a lesion experiment, you delete 2 of the 12 blocks at test time without retraining. What fraction of the $2^{12}$ paths remain completely intact, and how does this compare to deleting 2 blocks from a 12-block plain network?
+        choices:
+          - text: >-
+              $25\%$ ($2^{10} = 1024$ paths) remain intact in the ResNet, whereas $0\%$ remain intact in the plain network (which collapses to chance).
+            correct: true
+            feedback: >-
+              Correct! Deleting each block halves the surviving paths ($1/2 \times 1/2 = 1/4 = 25\%$), leaving $1024$ working paths, whereas a plain network has only $1$ chain that breaks completely.
+          - text: >-
+              $0\%$ remain intact in both networks, because deleting any two blocks severs the single path from input to output.
+            feedback: >-
+              A ResNet does not rely on a single sequential path; $2^{12-2} = 1024$ paths avoid both deleted blocks entirely.
+            misconception: MC-resnet-single-deep-path
+          - text: >-
+              $83.3\%$ ($10/12$) of paths remain intact in both the ResNet and the plain network.
+            feedback: >-
+              In the ResNet each deleted block removes *half* of the paths ($2^{n-2}/2^n = 25\%$), and in the plain network deleting even one block destroys $100\%$ of paths.
+          - text: >-
+              $50\%$ ($2048$ paths) remain intact in the ResNet because deleting a second block affects no additional paths.
+            feedback: >-
+              Deleting the first block halves the paths to $2^{11} = 2048$; deleting a second distinct block halves the remaining paths again to $2^{10} = 1024$ ($25\%$).
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-5.1-5]
+        prompt: >-
+          For general $n$, derive the number of paths of length $k$ (traversing exactly $k$ branches $\mathcal{F}_i$). For $n = 12$, compute the counts for $k = 0, 1, 2$ and the peak length $k = 6$; explain how Veit et al.'s (2016) ensemble view and Balduzzi et al.'s (2017) gradient-shattering measurements jointly explain why deep ResNets train stably; and check the limits $n = 1$ and $k = n$.
+        solution:
+          - kind: law
+            text: >-
+              Each path corresponds to a binary vector $b \in \{0, 1\}^n$ where $b_i = 1$ enters $\mathcal{F}_i$ and $b_i = 0$ takes the identity skip.
+          - kind: manipulation
+            text: >-
+              The number of paths of length $k$ is the number of ways to choose $k$ branches out of $n$: $\binom{n}{k} = \frac{n!}{k!(n-k)!}$, summing to $\sum_{k=0}^n \binom{n}{k} = 2^n$ with peak at $k = \lfloor n/2 \rfloor$.
+          - kind: substitution
+            text: >-
+              For $n = 12$: $\binom{12}{0} = 1$, $\binom{12}{1} = 12$, $\binom{12}{2} = 66$, and at the peak $k = 6$, $\binom{12}{6} = \frac{12 \times 11 \times 10 \times 9 \times 8 \times 7}{720} = 924$ ($22.6\%$ of all $4096$ paths).
+          - kind: manipulation
+            text: >-
+              Veit et al. showed that because path lengths follow a binomial distribution and gradients attenuate along very long paths, most effective training gradient flows through relatively short paths (making single-block lesions mild). Balduzzi et al. showed that in deep plain networks input gradients decorrelate exponentially with depth into white noise (gradient shattering), whereas skip connections slow this decay to sublinear, preserving coherent gradient structure across neighbouring inputs.
+          - kind: limit
+            text: >-
+              Limit checks: at $n = 1$, $\binom{1}{0} = 1$ and $\binom{1}{1} = 1$ (just the identity skip and $\mathcal{F}_1$, total $2$ paths); at $k = n$, only $\binom{n}{n} = 1$ path traverses every block (for $n = 12$, just $1/4096 \approx 0.024\%$ of paths).
+          - kind: result
+            text: >-
+              $\binom{n}{k}$ paths of length $k$ (for $n = 12$: $1, 12, 66$ at $k = 0, 1, 2$ and peak $924$ at $k = 6$); short-path ensembles plus sublinear gradient-shattering decay explain ResNet's stability and lesion resilience.
+        rubric:
+          - text: >-
+              Derives the binomial count $\binom{n}{k}$ and computes $\binom{12}{0}=1, \binom{12}{1}=12, \binom{12}{2}=66, \binom{12}{6}=924$ accurately.
+            weight: 2
+          - text: >-
+              Connects Veit et al.'s short-path ensemble & lesion resilience with Balduzzi et al.'s gradient-shattering decorrelation.
+          - text: >-
+              Checks both limits $n = 1$ and $k = n$.

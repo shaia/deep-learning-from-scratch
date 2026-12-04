@@ -1,0 +1,278 @@
+# Lesson 7.1 workbook — English (10 practice problems + 2 sourced challenge problems).
+# Structure and solution step kinds match src/content/workbook/he/7-1.yaml.
+lang: en
+lesson: '7.1'
+practice:
+  - id: W-7.1-01
+    level: basic
+    qualitative: true
+    objectives: [OBJ-7.1-1]
+    prompt: >-
+      Explain in terms of the ledger-versus-rewrite analogy why an Elman RNN's hidden state $h_t = \tanh(x_t W_{xh} + h_{t-1} W_{hh} + b)$ struggles to keep an untouched memory across $100$ noisy steps, whereas an LSTM cell $c_t = f_t \odot c_{t-1} + i_t \odot g_t$ can hold it verbatim.
+    answer: >-
+      An RNN rewrites its entire state through $W_{hh}$ and $\tanh$ at every step, whereas an LSTM updates $c_t$ additively so setting $f_t \approx 1$ and $i_t \approx 0$ leaves $c_t = c_{t-1}$ untouched.
+    solution:
+      - kind: law
+        text: >-
+          In an Elman RNN, every step transforms the entire memory by multiplying by $W_{hh}$ and squashing through $\tanh$.
+      - kind: reasoning
+        text: >-
+          In an LSTM, the cell state $c_t = f_t \odot c_{t-1} + i_t \odot g_t$ is updated additively without multiplying $c_{t-1}$ by a weight matrix or applying $\tanh$ in place.
+      - kind: reasoning
+        text: >-
+          When $f_t \approx 1$ and $i_t \approx 0$, the previous entry survives verbatim ($c_t \approx c_{t-1}$) regardless of incoming distractors, while $h_t = o_t \odot \tanh(c_t)$ controls what is read out.
+      - kind: result
+        text: >-
+          Additive cell updates let an LSTM preserve memories untouched when $f_t \approx 1, i_t \approx 0$, whereas an RNN is forced to rewrite its state every step.
+
+  - id: W-7.1-02
+    level: basic
+    objectives: [OBJ-7.1-1]
+    prompt: >-
+      A scalar LSTM cell has $c_{t-1} = -1.2$, $f_t = 0.9$, $i_t = 0.25$, $g_t = 0.8$, and $o_t = 0.6$. Compute $c_t$ and $h_t$ (to three decimal places).
+    answer: >-
+      $c_t = -0.88$, $h_t = 0.6\tanh(-0.88) \approx -0.424$.
+    solution:
+      - kind: formula
+        text: >-
+          $c_t = f_t c_{t-1} + i_t g_t$ and $h_t = o_t \tanh(c_t)$.
+      - kind: substitution
+        text: >-
+          $c_t = 0.9(-1.2) + 0.25(0.8) = -1.08 + 0.20 = -0.88$.
+      - kind: substitution
+        text: >-
+          $\tanh(-0.88) \approx -0.7064$, so $h_t = 0.6(-0.7064) \approx -0.424$.
+      - kind: result
+        text: >-
+          $c_t = -0.88$ and $h_t \approx -0.424$.
+
+  - id: W-7.1-03
+    level: basic
+    objectives: [OBJ-7.1-5]
+    prompt: >-
+      Compute the number of trainable parameters in a single recurrent LSTM layer (without an output head) with input dimension $D = 16$ and hidden width $H = 32$, and compare it with an Elman RNN of the same $(D, H)$.
+    answer: >-
+      $P_{\mathrm{LSTM}} = 6\,272$ parameters versus $P_{\mathrm{RNN}} = 1\,568$ parameters (exact ratio $4$).
+    solution:
+      - kind: formula
+        text: >-
+          $P_{\mathrm{RNN}} = H(D + H + 1)$ and $P_{\mathrm{LSTM}} = 4H(D + H + 1)$.
+      - kind: substitution
+        text: >-
+          $P_{\mathrm{RNN}} = 32(16 + 32 + 1) = 32 \times 49 = 1\,568$.
+      - kind: substitution
+        text: >-
+          $P_{\mathrm{LSTM}} = 4 \times 1\,568 = 6\,272$.
+      - kind: result
+        text: >-
+          $P_{\mathrm{LSTM}} = 6\,272$, exactly $4\times$ the RNN's $1\,568$.
+
+  - id: W-7.1-04
+    level: mid
+    qualitative: true
+    objectives: [OBJ-7.1-2, OBJ-7.1-4]
+    prompt: >-
+      A colleague claims: "Because an LSTM has a Constant Error Carousel, setting $b_f = 0$ gives zero forgetting and prevents vanishing gradients at any lag $T$." Identify both errors in this claim.
+    answer: >-
+      First, $b_f = 0$ sets $f_t \approx \sigma(0) = 0.5$ (not $1$), losing half the cell every step ($\tau = 2$ steps). Second, the carousel gradient multiplies by $\prod f_k$, which still vanishes exponentially whenever $f_k < 1$ over lags much longer than $\tau(b_f)$.
+    solution:
+      - kind: reasoning
+        text: >-
+          Error 1 (gate semantics): $f_t = \sigma(z_f)$ multiplies $c_{t-1}$ directly, so $f_t = 1$ keeps $100\%$ while $b_f = 0$ yields $f_t \approx \sigma(0) = 0.5$ — discarding half the memory every step ($\tau = 1 + e^0 = 2$).
+      - kind: reasoning
+        text: >-
+          Error 2 (vanishing is still possible): along the carousel, $\partial c_t / \partial c_{t-k} = \prod_{j=0}^{k-1} f_{t-j}$. At $b_f = 0$, $0.5^{50} \approx 8.9 \times 10^{-16}$, so gradients vanish completely long before $T = 80$.
+      - kind: result
+        text: >-
+          Both claims are false: $b_f = 0$ gives $f_t \approx 0.5$ ($\tau = 2$ steps), and the carousel still vanishes exponentially unless $b_f$ is initialised positive enough for the task's lag.
+
+  - id: W-7.1-05
+    level: mid
+    objectives: [OBJ-7.1-2]
+    prompt: >-
+      A scalar LSTM step has cached values $c_{t-1} = 1.0$, $i_t = 0.4$, $f_t = 0.9$, $g_t = -0.5$, $o_t = 0.5$, and $\tanh(c_t) = 0.6$. Incoming gradients are $dh_t = 2.0$ and $dc_{\mathrm{next}} = 1.0$. Compute $dc_t$, $dz_f$, and the gradient passed back to $c_{t-1}$ along the carousel.
+    answer: >-
+      $dc_t = 1.64$, $dz_f = 0.1476$, and $dc_{t-1} \supset 1.476$.
+    solution:
+      - kind: formula
+        text: >-
+          $dc_t = dc_{\mathrm{next}} + dh_t \cdot o_t (1 - \tanh^2 c_t)$, $dz_f = dc_t \cdot c_{t-1} \cdot f_t(1 - f_t)$, and $dc_{t-1} \supset dc_t \cdot f_t$.
+      - kind: substitution
+        text: >-
+          $dc_t = 1.0 + 2.0(0.5)(1 - 0.6^2) = 1.0 + 1.0(0.64) = 1.64$.
+      - kind: substitution
+        text: >-
+          $dz_f = 1.64(1.0)(0.9)(0.1) = 0.1476$, and $dc_{t-1} \supset 1.64 \times 0.9 = 1.476$.
+      - kind: result
+        text: >-
+          $dc_t = 1.64$, $dz_f = 0.1476$, and $dc_{t-1} \supset 1.476$.
+
+  - id: W-7.1-06
+    level: mid
+    qualitative: true
+    objectives: [OBJ-7.1-3]
+    prompt: >-
+      On the $T = 80$ Latch task, full BPTT triggers $11$–$27$ gradient clips per seed (max $\lVert g \rVert = 46.3$) while `cell_only=True` triggers almost none (max $\lVert g \rVert = 1.5$), yet both solve the task in an average of $119$ updates. Explain why the two have nearly identical learning speeds but dramatically different gradient norms.
+    answer: >-
+      The long-range signal needed to solve Latch travels along the cell carousel $\prod f_k$, which both modes share identically; the spikes come solely from the indirect $dz^{\langle t+1\rangle} W_h^{\top}$ path, which `cell_only=True` removes.
+    solution:
+      - kind: reasoning
+        text: >-
+          At lag $T = 80$, the error that teaches step $0$ to write the signal travels back along the Constant Error Carousel $\prod_{k=1}^{79} f_k$, which is identical in both full BPTT and `cell_only=True`.
+      - kind: reasoning
+        text: >-
+          Full BPTT additionally propagates $dh_{\mathrm{next}} = dz^{\langle t+1\rangle} W_h^{\top}$ through repeated matrix multiplications by $W_h^{\top}$. That path contributes little useful long-range signal on Latch, yet occasionally amplifies into steep cliffs ($\lVert g \rVert = 46.3$).
+      - kind: result
+        text: >-
+          Both modes share the exact carousel highway that drives learning, while `cell_only=True` strips out the $W_h^{\top}$ path responsible for gradient spikes.
+
+  - id: W-7.1-07
+    level: mid
+    objectives: [OBJ-7.1-4]
+    prompt: >-
+      Using $\tau(b_f) = 1 + e^{b_f}$, compute the forget-gate bias $b_f$ required for an initial characteristic memory timescale of $\tau = 50$ steps, and find the corresponding initial forget-gate value $\sigma(b_f)$.
+    answer: >-
+      $b_f = \ln(49) \approx 3.892$, giving $\sigma(b_f) = 49/50 = 0.98$.
+    solution:
+      - kind: formula
+        text: >-
+          $\tau(b_f) = 1 + e^{b_f} = 50$ and $\sigma(b_f) = 1 - \frac{1}{\tau}$.
+      - kind: manipulation
+        text: >-
+          $e^{b_f} = 49 \Rightarrow b_f = \ln(49) \approx 3.892$.
+      - kind: substitution
+        text: >-
+          $\sigma(b_f) = 1 - \frac{1}{50} = 0.98$.
+      - kind: result
+        text: >-
+          $b_f = \ln(49) \approx 3.892$ and $\sigma(b_f) = 0.98$.
+
+  - id: W-7.1-08
+    level: bagrut
+    objectives: [OBJ-7.1-4]
+    prompt: >-
+      In Tallec and Ollivier's (2018) *chrono initialisation* for tasks with maximum lag $T_{\max} = 320$, each unit's forget bias is drawn independently as $b_f = \ln u$ with $u \sim \operatorname{Uniform}[1, T_{\max} - 1]$ and $b_i = -b_f$. Show what distribution the initial memory timescale $\tau(b_f) = 1 + e^{b_f}$ follows, find its minimum and maximum values, and explain why pairing $b_i = -b_f$ keeps initial writes proportional to $1/\tau$.
+    answer: >-
+      $\tau = 1 + u$ is uniform on $[2, 320]$ steps; pairing $b_i = -b_f$ makes $i_t \approx \sigma(-b_f) = 1 - \sigma(b_f) = 1/\tau$, balancing retention and write rates across every timescale.
+    solution:
+      - kind: formula
+        text: >-
+          Substitute $b_f = \ln u$ into $\tau(b_f) = 1 + e^{b_f}$ and use the sigmoid symmetry $\sigma(-z) = 1 - \sigma(z)$.
+      - kind: manipulation
+        text: >-
+          $\tau = 1 + e^{\ln u} = 1 + u$. Since $u \sim \operatorname{Uniform}[1, 319]$, $\tau$ is uniformly distributed on $[2, 320]$ steps (minimum $2$, maximum $320$).
+      - kind: manipulation
+        text: >-
+          With $b_i = -b_f$, the initial input gate is $\sigma(b_i) = \sigma(-b_f) = 1 - \sigma(b_f) = \frac{1}{\tau} = 1 - f$. Thus $c_t \approx (1 - \tfrac{1}{\tau}) c_{t-1} + \tfrac{1}{\tau} g_t$ is a normalised exponential moving average with time constant $\tau$, preventing drift on long-memory cells!
+      - kind: result
+        text: >-
+          $\tau \sim \operatorname{Uniform}[2, 320]$, and $b_i = -b_f$ sets $i_t \approx 1 - f_t = 1/\tau$, turning each cell into a stable moving average at its own timescale.
+
+  - id: W-7.1-09
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-7.1-5]
+    prompt: >-
+      In the Tiny Shakespeare character-level LSTM ($H = 122$), cell #11 tracks character position along a line of verse with single-unit correlation $+0.79$, maintaining $f_t \approx 0.93$ inside a line and dropping to $f_t \approx 0.75$ at newlines. Explain geometrically why an additive LSTM cell can easily implement a sawtooth line-length counter while an Elman RNN unit struggles ($R^2 = 0.36$ vs $0.81$).
+    answer: >-
+      Holding $f_t \approx 1$ and adding a nearly constant $i_t g_t$ increments $c_t$ linearly character by character until a newline triggers a lower $f_t$ reset; an Elman RNN squashes its state through $\tanh$ every step, distorting linear accumulation into saturation.
+    solution:
+      - kind: reasoning
+        text: >-
+          Counting characters along a line requires integrating a constant $+1$ (or $+\delta$) at every step inside the line and resetting to a baseline when `\n` arrives.
+      - kind: reasoning
+        text: >-
+          In an LSTM cell $c_t = f_t c_{t-1} + i_t g_t$, setting $f_t \approx 1$ and $i_t g_t \approx \delta$ produces linear ramp accumulation $c_t \approx c_0 + t\delta$ over dozens of characters, and lowering $f_t$ (or writing a negative pulse) on `\n` cleanly resets the sawtooth.
+      - kind: reasoning
+        text: >-
+          An Elman RNN passes $h_t = \tanh(W_{hh} h_{t-1} + \dots)$ through a saturating nonlinearity every single step, bending linear increments into an S-curve and losing resolution past a handful of characters.
+      - kind: result
+        text: >-
+          Linear additive integration in $c_t$ makes counting natural for an LSTM, whereas repeated $\tanh$ squashing prevents a plain RNN from accumulating cleanly.
+
+  - id: W-7.1-10
+    level: bagrut
+    objectives: [OBJ-7.1-3, OBJ-7.1-5]
+    prompt: >-
+      Suppose a 2-layer stacked LSTM takes one-hot inputs of dimension $D = 65$, has hidden size $H = 128$ in *both* layers, and ends in a linear head mapping $H \to V = 65$. Compute the total parameter count, and explain how the 1997 cell-only truncation (`cell_only=True`) affects gradients travelling between layer 2 and layer 1 versus gradients travelling through time inside each layer.
+    answer: >-
+      Total parameters: $239\,297$ ($99\,328$ in layer 1 + $131\,584$ in layer 2 + $8\,385$ in the output head). Cell-only cuts recurrent $h$-to-gate paths *within* each layer over time, while vertical gradients $\partial L / \partial x^{(2)}_t = dz^{(2)}_t W_{x}^{(2)\top}$ still flow from layer 2 down into layer 1 at each step $t$.
+    solution:
+      - kind: formula
+        text: >-
+          Layer 1 has input dim $D_1 = 65$, hidden $H = 128$: $P_1 = 4H(D_1 + H + 1)$. Layer 2 has input dim $D_2 = H = 128$, hidden $H = 128$: $P_2 = 4H(H + H + 1)$. Output head: $P_{\mathrm{head}} = HV + V$.
+      - kind: substitution
+        text: >-
+          $P_1 = 4(128)(65 + 128 + 1) = 512 \times 194 = 99\,328$. $P_2 = 4(128)(128 + 128 + 1) = 512 \times 257 = 131\,584$. $P_{\mathrm{head}} = 128(65) + 65 = 8\,320 + 65 = 8\,385$.
+      - kind: manipulation
+        text: >-
+          Summing gives $P_{\mathrm{total}} = 99\,328 + 131\,584 + 8\,385 = 239\,297$ parameters.
+      - kind: reasoning
+        text: >-
+          In `cell_only=True`, each layer zeros out $dh_{\mathrm{next}}$ across time steps ($t+1 \to t$), keeping each layer's temporal Jacobian bounded by $\prod f_k \le 1$, while still returning $dX^{(2)}_t = dz^{(2)}_t W_x^{(2)\top}$ vertically to layer 1's $dH^{(1)}_t$ at the same step $t$.
+      - kind: result
+        text: >-
+          $P_{\mathrm{total}} = 239\,297$ parameters; cell-only truncates horizontal $h$-recurrence inside each layer while preserving vertical layer-to-layer backpropagation.
+
+challenge:
+  - id: W-7.1-c1
+    stars: 1
+    objectives: [OBJ-7.1-2, OBJ-7.1-3]
+    prompt: >-
+      **Deriving the Constant Error Carousel condition.** Consider a general scalar self-connected memory unit $c_t = \phi(w_{cc} c_{t-1} + u_t)$ where $\phi$ is a differentiable activation and $w_{cc}$ is a constant self-weight. Show that requiring the local backward error flow $\frac{\partial c_t}{\partial c_{t-1}}$ to equal $1$ identically for all $c_{t-1}$ uniquely forces $\phi$ to be linear with unit effective self-weight ($\phi(z) = a z + d$ with $a\,w_{cc} = 1$, i.e. $\phi(z) = z$ and $w_{cc} = 1$), and explain why multiplicative input and output gates are then necessary to prevent weight conflicts.
+    answer: >-
+      Setting $\phi'(w_{cc} c_{t-1} + u_t) w_{cc} \equiv 1$ for all $c_{t-1}$ forces $\phi'$ to be constant $1/w_{cc}$, hence linear; with $\phi = \mathrm{id}$ and $w_{cc} = 1$, input and output gates decouple *when* to write and read from the constant self-loop.
+    solution:
+      - kind: law
+        text: >-
+          Differentiate $c_t = \phi(w_{cc} c_{t-1} + u_t)$ with respect to $c_{t-1}$: $\frac{\partial c_t}{\partial c_{t-1}} = \phi'(w_{cc} c_{t-1} + u_t)\,w_{cc}$.
+      - kind: manipulation
+        text: >-
+          Enforcing Constant Error Flow $\phi'(w_{cc} c_{t-1} + u_t)\,w_{cc} = 1$ for every state $c_{t-1}$ requires $w_{cc} \ne 0$ and $\phi'(z) = 1/w_{cc}$ identically for all $z$. Integrating gives $\phi(z) = (1/w_{cc})z + d$, so the unit must be affine with effective self-slope $1$. Normalising scale ($a = 1, d = 0$) gives the identity activation $\phi(z) = z$ and self-weight $w_{cc} = 1$: $c_t = c_{t-1} + u_t$.
+      - kind: reasoning
+        text: >-
+          Without gates, a single input weight $w_{cx}$ must simultaneously admit relevant signals and block irrelevant noise (input weight conflict), and a single output weight must simultaneously expose stored contents at readout time while hiding them during intermediate distractors (output weight conflict). Multiplicative sigmoid gates $i_t$ and $o_t$ resolve both conflicts while keeping $\partial c_t / \partial c_{t-1} = 1$.
+      - kind: limit
+        text: >-
+          Limit check: replacing $\phi$ with $\tanh$ gives $\phi'(z) = 1 - \tanh^2 z < 1$ for all $z \ne 0$, making constant unit error flow impossible everywhere except $z = 0$.
+      - kind: result
+        text: >-
+          Constant error flow uniquely requires a linear cell with effective self-weight $1$ ($c_t = c_{t-1} + i_t g_t$ in 1997), and multiplicative gates resolve input/output weight conflicts without breaking the carousel.
+    source:
+      name: Hochreiter & Schmidhuber, Long Short-Term Memory (Neural Computation 9(8))
+      year: 1997
+      problem: Section 3.1–3.2, Constant Error Flow and Input/Output Weight Conflicts
+      url: https://doi.org/10.1162/neco.1997.9.8.1735
+      verified: '2026-12-04'
+      adapted: true
+
+  - id: W-7.1-c2
+    stars: 2
+    objectives: [OBJ-7.1-1, OBJ-7.1-4]
+    prompt: >-
+      **Why continual streams require a forget gate.** In Hochreiter and Schmidhuber's 1997 LSTM ($f_t \equiv 1$), suppose a cell runs on a continual non-episodic stream (no state resets) where each write satisfies $i_t g_t \ge \mu > 0$ (or has zero mean and variance $\sigma_w^2 > 0$). Prove that $|c_t| \to \infty$ as $t \to \infty$ and therefore the readout derivative $\frac{\partial h_t}{\partial c_t} = o_t (1 - \tanh^2 c_t) \to 0$. Then show that adding a forget gate bounded above by $f_{\max} < 1$ with bounded writes $|i_t g_t| \le M$ guarantees $|c_t| \le \frac{M}{1 - f_{\max}}$ for all $t \ge 0$ (starting from $c_0 = 0$).
+    answer: >-
+      Without a forget gate ($f_t \equiv 1$), $c_t \ge t\mu \to \infty$ (or $\operatorname{RMS}(c_t) = \sigma_w\sqrt{t} \to \infty$), saturating $\tanh(c_t)$ permanently; with $0 \le f_t \le f_{\max} < 1$, the geometric series bounds $|c_t| \le \frac{M}{1 - f_{\max}}$ uniformly for all $t$.
+    solution:
+      - kind: law
+        text: >-
+          In the 1997 cell ($f_t \equiv 1$, $c_0 = 0$), $c_t = \sum_{k=1}^{t} i_k g_k$.
+      - kind: manipulation
+        text: >-
+          If $i_k g_k \ge \mu > 0$, then $c_t \ge t\mu \to +\infty$; if $i_k g_k$ are independent zero-mean with variance $\sigma_w^2$, then $\operatorname{Var}(c_t) = t\sigma_w^2 \to \infty$, so $|c_t|$ escapes every bounded interval. In either case $|\tanh(c_t)| \to 1$ and $1 - \tanh^2(c_t) \le 4 e^{-2|c_t|} \to 0$, killing readout sensitivity and turning $h_t \approx \pm o_t$ into a plain feedforward unit.
+      - kind: manipulation
+        text: >-
+          With a forget gate $0 \le f_k \le f_{\max} < 1$ and $|i_k g_k| \le M$, induction on $t$ gives $|c_t| \le f_{\max}|c_{t-1}| + M \le M \sum_{j=0}^{t-1} f_{\max}^j = M \frac{1 - f_{\max}^t}{1 - f_{\max}} < \frac{M}{1 - f_{\max}}$ for every $t \ge 0$.
+      - kind: limit
+        text: >-
+          Limit check: as $f_{\max} \to 1^-$, the ceiling $\frac{M}{1 - f_{\max}} \to \infty$, recovering the unbounded growth of the 1997 forget-free cell; as $f_{\max} \to 0^+$, $|c_t| \le M$ (single-step reset).
+      - kind: result
+        text: >-
+          Without a forget gate, continual streams drive $|c_t| \to \infty$ and saturate $\tanh(c_t)$; a forget gate $f_t \le f_{\max} < 1$ uniformly bounds $|c_t| < \frac{M}{1 - f_{\max}}$ and enables self-resetting continual prediction.
+    source:
+      name: Gers, Schmidhuber & Cummins, Learning to Forget (Neural Computation 12(10))
+      year: 2000
+      problem: Section 2, Continual Prediction and Unbounded Cell Growth
+      url: https://doi.org/10.1162/089976600300015015
+      verified: '2026-12-04'
+      adapted: true

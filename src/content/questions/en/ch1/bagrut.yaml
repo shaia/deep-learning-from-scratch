@@ -1,0 +1,316 @@
+# Module 01 review problems (25 points each, ≥ 13 open points, last part open with limit check).
+# Ids and structure match src/content/questions/he/ch1/bagrut.yaml.
+lang: en
+chapter: 1
+questions:
+  - id: Q-1-bagrut-1
+    type: bagrut
+    title: >-
+      Sigmoid slope and binary cross-entropy cancellation
+    prompt: >-
+      A binary classifier outputs a probability $\hat{y} = a_2 = \sigma(z_2) = (1 + e^{-z_2})^{-1}$ for a training example with label $y \in \{0, 1\}$.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-1.1-2]
+        prompt: >-
+          At a certain input, the sigmoid output equals $a_2 = 0.25$. Compute the exact value of the sigmoid derivative $\sigma'(z_2)$.
+        answer: 0.1875
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $\sigma'(z_2) = a_2(1 - a_2) = 0.25 \times 0.75 = 0.1875$.
+        wrongFeedback: >-
+          Use the identity $\sigma'(z) = a(1 - a)$ directly with $a = 0.25$.
+        commonWrong:
+          - value: 0.25
+            feedback: >-
+              $0.25$ is $\sigma'(0)$ (where $a = 0.5$); when $a = 0.25$, $\sigma'(z) = 0.25 \times 0.75 = 0.1875$.
+      - label: b
+        type: mc
+        points: 5
+        objectives: [OBJ-1.1-1]
+        prompt: >-
+          Suppose the true label is $y = 0$, yet the network is confidently wrong with $a_2 = 0.99$. Which statement correctly compares $\partial L / \partial z_2$ under binary cross-entropy versus squared error $L_{\mathrm{MSE}} = \frac{1}{2}(a_2 - y)^2$?
+        choices:
+          - text: >-
+              Cross-entropy gives $+0.99$ (full corrective push), whereas MSE gives $+0.99 \times 0.0099 \approx +0.0098$ (stalled by sigmoid saturation).
+            correct: true
+            feedback: >-
+              Correct. Cross-entropy cancels $a_2(1 - a_2) = 0.0099$, while MSE retains it and shrinks the gradient by over $100\times$.
+          - text: >-
+              MSE gives a larger gradient because $(a_2 - y)^2$ penalises large errors quadratically.
+            feedback: >-
+              The derivative of $\frac{1}{2}(a_2 - y)^2$ with respect to $z_2$ is $(a_2 - y)a_2(1 - a_2)$, which is crushed by $a_2(1 - a_2) = 0.0099$.
+            misconception: MC-mse-beats-ce
+          - text: >-
+              Both losses give $+0.99$ because $\sigma'(z_2)$ cancels out of every differentiable loss.
+            feedback: >-
+              Only binary cross-entropy has denominator $a_2(1 - a_2)$ that cancels $\sigma'(z_2)$.
+            misconception: MC-mse-beats-ce
+          - text: >-
+              Cross-entropy gives $-0.99$ because $y = 0$ flips the sign of $a_2 - y$.
+            feedback: >-
+              $\delta_2 = a_2 - y = 0.99 - 0 = +0.99 > 0$, so gradient descent subtracts a positive gradient and lowers $z_2$ toward $0$.
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-1.1-2]
+        prompt: >-
+          Derive both identities from first principles: (1) $\sigma'(z) = \sigma(z)(1 - \sigma(z))$, and (2) $\delta_2 = \partial L_{\mathrm{BCE}}/\partial z_2 = a_2 - y$ for $L_{\mathrm{BCE}} = -[y\ln a_2 + (1 - y)\ln(1 - a_2)]$. Perform limit checks as $a_2 \to 0^+$ and $a_2 \to 1^-$ for $y = 1$.
+        solution:
+          - kind: law
+            text: >-
+              Start from $\sigma(z) = (1 + e^{-z})^{-1}$ and apply the chain/quotient rule, then apply the chain rule $\delta_2 = (\partial L_{\mathrm{BCE}}/\partial a_2)\,\sigma'(z_2)$.
+          - kind: manipulation
+            text: >-
+              Differentiating $\sigma(z)$: $\sigma'(z) = -(1 + e^{-z})^{-2}(-e^{-z}) = \frac{1}{1 + e^{-z}} \cdot \frac{e^{-z}}{1 + e^{-z}} = \sigma(z)(1 - \sigma(z))$.
+          - kind: manipulation
+            text: >-
+              Differentiating $L_{\mathrm{BCE}}$ with respect to $a_2$: $\frac{\partial L_{\mathrm{BCE}}}{\partial a_2} = -\frac{y}{a_2} + \frac{1 - y}{1 - a_2} = \frac{-y(1 - a_2) + (1 - y)a_2}{a_2(1 - a_2)} = \frac{a_2 - y}{a_2(1 - a_2)}$.
+          - kind: substitution
+            text: >-
+              Multiply by $\sigma'(z_2) = a_2(1 - a_2)$: $\delta_2 = \frac{a_2 - y}{a_2(1 - a_2)} \cdot a_2(1 - a_2) = a_2 - y$.
+          - kind: limit
+            text: >-
+              Limit check for $y = 1$: as $a_2 \to 1^-$ (correct prediction), $\delta_2 \to 0$ (updates stop); as $a_2 \to 0^+$ (confidently wrong), $\delta_2 \to -1$ (maximum corrective push, never stalling unlike MSE where $\delta_2^{\mathrm{MSE}} \to 0$).
+          - kind: result
+            text: >-
+              $\sigma'(z) = \sigma(z)(1 - \sigma(z))$ and $\delta_2 = a_2 - y$.
+        rubric:
+          - text: >-
+              Derives $\sigma'(z) = \sigma(z)(1 - \sigma(z))$ cleanly from $(1 + e^{-z})^{-1}$.
+            weight: 2
+          - text: >-
+              Combines $-\frac{y}{a_2} + \frac{1 - y}{1 - a_2}$ over a common denominator and cancels $a_2(1 - a_2)$ with $\sigma'(z_2)$.
+            weight: 2
+          - text: >-
+              Checks both limits $a_2 \to 1^-$ and $a_2 \to 0^+$ for $y = 1$.
+
+  - id: Q-1-bagrut-2
+    type: bagrut
+    title: >-
+      Tracing backpropagation through a two-unit hidden layer
+    prompt: >-
+      Consider a $1 \to 2 \to 1$ sigmoid MLP trained with binary cross-entropy on the single example $x = 1$, $y = 1$. Both hidden weights and biases are currently $w_{1,1} = 0, b_{1,1} = 0$ and $w_{1,2} = 0, b_{1,2} = 0$, while the output layer has $W_2 = (2, -2)$ and $b_2 = 0$.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-1.1-3]
+        prompt: >-
+          Compute the output error signal $\delta_2 = \partial L / \partial z_2$ on this example.
+        answer: -0.5
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Both hidden units output $a_{1,1} = a_{1,2} = \sigma(0) = 0.5$, so $z_2 = 2(0.5) - 2(0.5) + 0 = 0$, $a_2 = 0.5$, and $\delta_2 = 0.5 - 1 = -0.5$.
+        wrongFeedback: >-
+          Evaluate $a_1 = (\sigma(0), \sigma(0)) = (0.5, 0.5)$, then $z_2 = W_2 \cdot a_1 + b_2 = 0$, $a_2 = 0.5$, and $\delta_2 = a_2 - y$.
+      - label: b
+        type: numeric
+        points: 5
+        objectives: [OBJ-1.1-3]
+        prompt: >-
+          Compute the gradient $\partial L / \partial W_{2,1}$ for the first output weight.
+        answer: -0.25
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $\partial L / \partial W_{2,1} = \delta_2\,a_{1,1} = (-0.5)(0.5) = -0.25$.
+        wrongFeedback: >-
+          Use $\partial L / \partial W_{2,j} = \delta_2\,a_{1,j}$.
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-1.1-3]
+        prompt: >-
+          Write the general layer-$\ell$ backpropagation equations, compute $\delta_{1,1}, \delta_{1,2}, \partial L/\partial w_{1,1}, \partial L/\partial w_{1,2}$ for this network, explain why the two hidden units now move in opposite directions despite starting with equal hidden weights, and verify two limits ($W_{2,j} = 0$ and $a_2 = y$).
+        solution:
+          - kind: law
+            text: >-
+              General backpropagation equations: $\delta^{(\ell)} = (W^{(\ell+1)\top}\delta^{(\ell+1)}) \odot \sigma'(z^{(\ell)})$, $\partial L/\partial W^{(\ell)} = \delta^{(\ell)} a^{(\ell-1)\top}$, and $\partial L/\partial b^{(\ell)} = \delta^{(\ell)}$.
+          - kind: substitution
+            text: >-
+              Here $\delta_2 = -0.5$ and $\sigma'(z_{1,j}) = 0.5(1 - 0.5) = 0.25$ for $j \in \{1, 2\}$. Thus $\delta_{1,1} = W_{2,1}\delta_2(0.25) = 2(-0.5)(0.25) = -0.25$ and $\delta_{1,2} = W_{2,2}\delta_2(0.25) = (-2)(-0.5)(0.25) = +0.25$.
+          - kind: substitution
+            text: >-
+              Since $x = 1$, $\partial L/\partial w_{1,1} = \delta_{1,1} x = -0.25$ and $\partial L/\partial w_{1,2} = \delta_{1,2} x = +0.25$. Because $W_{2,1} = +2$ and $W_{2,2} = -2$ are already distinct, symmetry is broken and gradient descent pushes $w_{1,1}$ upward and $w_{1,2}$ downward.
+          - kind: limit
+            text: >-
+              Limit check: if $W_{2,j} = 0$, then $\delta_{1,j} = 0$ and $\partial L/\partial w_{1,j} = 0$ (a disconnected hidden unit gets zero gradient); if $a_2 = y$, then $\delta_2 = 0$, driving every upstream $\delta^{(\ell)}$ and parameter gradient to $0$.
+          - kind: result
+            text: >-
+              $\delta_{1,1} = -0.25,\; \delta_{1,2} = +0.25,\; \partial L/\partial w_{1,1} = -0.25,\; \partial L/\partial w_{1,2} = +0.25$.
+        rubric:
+          - text: >-
+              States the general L-layer recursion for $\delta^{(\ell)}$, $\partial L/\partial W^{(\ell)}$, and $\partial L/\partial b^{(\ell)}$.
+            weight: 2
+          - text: >-
+              Computes $\delta_{1,1} = -0.25$, $\delta_{1,2} = +0.25$, and the corresponding input-weight gradients accurately.
+            weight: 2
+          - text: >-
+              Checks both limits ($W_{2,j} = 0$ and $a_2 = y$).
+
+  - id: Q-1-bagrut-3
+    type: bagrut
+    title: >-
+      Symmetry breaking and nonlinear hidden representations
+    prompt: >-
+      Two classmates each train a $2 \to 6 \to 1$ MLP on XOR for $5\,000$ epochs using exact backpropagation. Student A uses sigmoid hidden units but initialises every weight and bias to $0$. Student B uses random initial weights in $[-1, +1]$ but replaces the hidden sigmoid with the linear identity $a_1 = z_1$.
+    parts:
+      - label: a
+        type: mc
+        points: 5
+        objectives: [OBJ-1.1-4]
+        prompt: >-
+          Why does Student A's network fail to reach $100\%$ accuracy on XOR?
+        choices:
+          - text: >-
+              All $6$ hidden units start identical, receive identical gradients on every step, and stay permanently identical — collapsing the hidden layer to one unit.
+            correct: true
+            feedback: >-
+              Correct. Zero initialisation traps every hidden unit in exact symmetry, destroying the multi-unit capacity needed for XOR.
+          - text: >-
+              Because $\sigma(0)$ is undefined and produces NaN on epoch $1$.
+            feedback: >-
+              $\sigma(0) = 0.5$ is well-defined and finite; the failure is caused by symmetry across the $6$ identical units.
+            misconception: MC-zero-init-mlp
+          - text: >-
+              Because $6$ hidden units are too few to represent XOR.
+            feedback: >-
+              Even $2$ randomly initialised sigmoid hidden units suffice for XOR.
+          - text: >-
+              Because backpropagation cannot update output weights when $b_1 = 0$.
+            feedback: >-
+              Output weights can update, yet all $6$ hidden units receive the same update and stay cloned copies of one another.
+            misconception: MC-zero-init-mlp
+      - label: b
+        type: mc
+        points: 5
+        objectives: [OBJ-1.1-4]
+        prompt: >-
+          Why does Student B's network also fail to reach $100\%$ accuracy on XOR despite random initialisation?
+        choices:
+          - text: >-
+              A linear hidden layer composed with a linear output pre-activation collapses to a single affine hyperplane $z_2 = (W_2 W_1)x + (W_2 b_1 + b_2)$, which cannot separate XOR.
+            correct: true
+            feedback: >-
+              Exactly. Without a hidden nonlinearity, extra layers add zero geometric bending power.
+          - text: >-
+              Because the identity function $a_1 = z_1$ has derivative $0$, blocking backpropagation.
+            feedback: >-
+              The identity function has derivative $1$ everywhere; it passes gradients cleanly, yet lacks nonlinear expressive power.
+            misconception: MC-linear-layers-solve-xor
+          - text: >-
+              Because random weights in $[-1, +1]$ are too small for XOR.
+            feedback: >-
+              No weight scale can make a linear composition separate XOR.
+            misconception: MC-linear-layers-solve-xor
+          - text: >-
+              Because binary cross-entropy works only when both layers use sigmoids.
+            feedback: >-
+              Cross-entropy works whenever the output produces valid probabilities; the bottleneck is linear collapse.
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-1.1-4]
+        prompt: >-
+          Prove by induction that in Student A's zero-initialised $2 \to H \to 1$ MLP, all $H$ hidden units keep identical parameters after any number of gradient-descent steps $t \ge 0$. Then describe geometrically what a *valid* randomly initialised $2 \to 2 \to 1$ sigmoid MLP does to the four XOR corners in hidden space $(a_{1,1}, a_{1,2})$, and check the $H = 1$ and linear-activation limits.
+        solution:
+          - kind: law
+            text: >-
+              Inductive hypothesis at step $t$: for all $j \in \{1, \dots, H\}$, $W_{1,j} = u$, $b_{1,j} = \beta$, and $W_{2,j} = v$ (independent of $j$).
+          - kind: manipulation
+            text: >-
+              Base case $t = 0$: $u = (0,0), \beta = 0, v = 0$. Inductive step: on every sample $x_i$, every hidden unit computes the same $a_{1,j} = \alpha_i = \sigma(u\cdot x_i + \beta)$, hence the same $\partial L/\partial W_{2,j} = \frac{1}{m}\sum_i \delta_{2,i}\alpha_i$ and the same $\delta_{1,j,i} = v\,\delta_{2,i}\alpha_i(1 - \alpha_i)$. Thus every unit receives the exact same SGD update, preserving equality at $t + 1$.
+          - kind: manipulation
+            text: >-
+              Geometrically, two distinct sigmoid hidden units (e.g., soft OR and soft NAND) map the two $y = 1$ corners $(0,1)$ and $(1,0)$ close together near $(1,1)$ in hidden space while sending $(0,0)$ and $(1,1)$ near $(0,1)$ and $(1,0)$, where the output neuron's single straight line $W_2 \cdot a_1 + b_2 = 0$ separates them cleanly.
+          - kind: limit
+            text: >-
+              Limit check: setting $H = 1$ collapses hidden space to a 1D segment $a_{1,1} \in (0, 1)$, so the output boundary in input space is still a single straight line (impossible for XOR); likewise replacing $\sigma$ by the linear identity collapses $z_2$ to one affine function $w_{\mathrm{eff}}\cdot x + b_{\mathrm{eff}}$ regardless of $H$.
+          - kind: result
+            text: >-
+              Zero initialisation preserves $H$-fold symmetry forever, collapsing the layer to $H = 1$; escaping XOR requires both symmetry-breaking initialisation and nonlinear hidden units ($H \ge 2$).
+        rubric:
+          - text: >-
+              Gives a complete induction proof showing forward activations and backward gradients are independent of unit index $j$.
+            weight: 2
+          - text: >-
+              Explains geometrically how two distinct nonlinear hidden units fold the four XOR corners into linearly separable hidden coordinates.
+            weight: 2
+          - text: >-
+              Checks both the $H = 1$ limit and the linear-activation collapse limit.
+
+  - id: Q-1-bagrut-4
+    type: bagrut
+    title: >-
+      Auditing backpropagation with central finite differences
+    prompt: >-
+      Before launching a long training run on MNIST, you run a central finite-difference gradient check on a single parameter $\theta$ using perturbation $\varepsilon = 10^{-5}$. The forward pass returns $L(\theta + \varepsilon) = 0.500012$ and $L(\theta - \varepsilon) = 0.499992$.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-1.1-5]
+        prompt: >-
+          Compute the central finite-difference estimate $g_{\mathrm{num}} = (L(\theta + \varepsilon) - L(\theta - \varepsilon)) / (2\varepsilon)$.
+        answer: 1
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $(0.500012 - 0.499992) / (2 \times 10^{-5}) = 0.000020 / 0.000020 = 1.0$.
+        wrongFeedback: >-
+          Divide $L(\theta + \varepsilon) - L(\theta - \varepsilon) = 2 \times 10^{-5}$ by $2\varepsilon = 2 \times 10^{-5}$.
+        commonWrong:
+          - value: 2
+            feedback: >-
+              You divided by $\varepsilon$ instead of $2\varepsilon$.
+      - label: b
+        type: numeric
+        points: 5
+        objectives: [OBJ-1.1-5]
+        prompt: >-
+          Suppose your analytic backward pass returns $g_{\mathrm{an}} = 0.25$ instead of $1.0$. Compute the symmetric relative error $\lvert g_{\mathrm{an}} - g_{\mathrm{num}} \rvert / (\lvert g_{\mathrm{an}} \rvert + \lvert g_{\mathrm{num}} \rvert)$.
+        answer: 0.6
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $\lvert 0.25 - 1.0 \rvert / (0.25 + 1.0) = 0.75 / 1.25 = 0.60$, flagging a severe implementation bug (such as an extra factor of $0.25$ or a dropped term).
+        wrongFeedback: >-
+          Evaluate $\lvert 0.25 - 1.0 \rvert / (0.25 + 1.0)$.
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-1.1-5]
+        prompt: >-
+          Using Taylor expansions around $\theta$, prove that the central finite difference $(L(\theta + \varepsilon) - L(\theta - \varepsilon))/(2\varepsilon)$ has truncation error $O(\varepsilon^2)$ whereas the one-sided difference $(L(\theta + \varepsilon) - L(\theta))/\varepsilon$ has truncation error $O(\varepsilon)$. Explain why finite differences are used only for verification and not for training, and check the two limits $\varepsilon \to 0^+$ (floating-point arithmetic) and large $\varepsilon$.
+        solution:
+          - kind: law
+            text: >-
+              Expand $L(\theta \pm \varepsilon)$ to third order by Taylor's theorem: $L(\theta \pm \varepsilon) = L(\theta) \pm \varepsilon L'(\theta) + \frac{\varepsilon^2}{2}L''(\theta) \pm \frac{\varepsilon^3}{6}L'''(\theta) + O(\varepsilon^4)$.
+          - kind: manipulation
+            text: >-
+              One-sided difference: $\frac{L(\theta + \varepsilon) - L(\theta)}{\varepsilon} = L'(\theta) + \frac{\varepsilon}{2}L''(\theta) + O(\varepsilon^2)$, leaving error $O(\varepsilon)$.
+          - kind: manipulation
+            text: >-
+              Central difference: subtract $L(\theta - \varepsilon)$ from $L(\theta + \varepsilon)$ so both $L(\theta)$ and $\frac{\varepsilon^2}{2}L''(\theta)$ cancel: $\frac{L(\theta + \varepsilon) - L(\theta - \varepsilon)}{2\varepsilon} = L'(\theta) + \frac{\varepsilon^2}{6}L'''(\theta) + O(\varepsilon^4)$, giving truncation error $O(\varepsilon^2)$.
+          - kind: manipulation
+            text: >-
+              For $P$ parameters, finite differences need $2P$ forward passes per step ($O(P)$ times slower than one backprop sweep), so they verify correctness on a small network or single batch rather than driving MNIST training.
+          - kind: limit
+            text: >-
+              Limit check: as $\varepsilon \to 0^+$ in IEEE-754 double precision (machine epsilon $\approx 2.2 \times 10^{-16}$), catastrophic cancellation causes $L(\theta + \varepsilon) - L(\theta - \varepsilon)$ to lose significant digits and collapse to $0$; conversely, for large $\varepsilon$ (e.g. $\varepsilon \sim 1$), the $\frac{\varepsilon^2}{6}L'''(\theta)$ curvature term overwhelms $L'(\theta)$. Choosing $\varepsilon \approx 10^{-5}$ minimises total error near $10^{-10}$.
+          - kind: result
+            text: >-
+              Central differences achieve $O(\varepsilon^2)$ truncation error (versus $O(\varepsilon)$ one-sided), making $\varepsilon \approx 10^{-5}$ a sharp diagnostic witness for backpropagation.
+        rubric:
+          - text: >-
+              Uses Taylor expansion to show $L''(\theta)$ cancels in the central difference ($O(\varepsilon^2)$) but remains in the one-sided difference ($O(\varepsilon)$).
+            weight: 2
+          - text: >-
+              Contrasts $O(P)$ forward-pass cost of finite differences against $O(1)$ cost of backpropagation.
+          - text: >-
+              Analyses both limits: floating-point cancellation as $\varepsilon \to 0^+$ and curvature truncation error for large $\varepsilon$.

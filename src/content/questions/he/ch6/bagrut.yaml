@@ -1,0 +1,325 @@
+# שאלות מבחן למודול 06 (25 נקודות כל אחת, ≥ 13 נקודות פתוחות, סעיף אחרון פתוח עם בדיקת גבולות).
+# מזהים ומבנה תואמים במדויק לקובץ src/content/questions/en/ch6/bagrut.yaml.
+lang: he
+chapter: 6
+questions:
+  - id: Q-6-bagrut-1
+    type: bagrut
+    title: >-
+      שיתוף משקולות ופיעפוע לאחור בזמן (BPTT)
+    prompt: >-
+      רשת RNN של אלמן מעדכנת את המצב הנסתר שלה לפי $z_t = W_{xh} x_t + W_{hh} h_{t-1} + b_h$, $h_t = \tanh(z_t)$ החל מ-$h_{-1} = 0$, ומפיקה לוגיטים $y_t = W_{hy} h_t + b_y$.
+    parts:
+      - label: א
+        type: numeric
+        points: 5
+        objectives: [OBJ-6.1-1]
+        prompt: >-
+          כמה פרמטרים ניתנים לאימון בסך הכול יש ל-RNN זה כאשר $n_{\mathrm{in}} = 8$, $n_h = 32$ ואוצר מילים בפלט $V = 8$, בהרצה על רצפים באורך $T = 100$?
+        answer: 1576
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          מדויק: $|W_{xh}| = 32 \times 8 = 256$, $|W_{hh}| = 32^2 = 1\,024$, $|b_h| = 32$, $|W_{hy}| = 8 \times 32 = 256$ ו-$|b_y| = 8$, ובסך הכול $1\,576$ פרמטרים.
+        wrongFeedback: >-
+          סכמו פעם אחת $n_h n_{\mathrm{in}} + n_h^2 + n_h + V n_h + V$; אורך הרצף $T = 100$ אינו מכפיל את הספירה.
+        commonWrong:
+          - value: 157600
+            feedback: >-
+              $157\,600$ מכפיל את $1\,576$ הפרמטרים ב-$T = 100$. כל צעד זמן משתמש בדיוק באותן מטריצות.
+            misconception: MC-rnn-separate-weights-per-step
+      - label: ב
+        type: mc
+        points: 5
+        objectives: [OBJ-6.1-1]
+        prompt: >-
+          לאחר אימון על רצפים באורך $T = 100$, אתם פורסים את אותו RNN על רצפים באורך $T = 400$. מה משתנה במודל?
+        choices:
+          - text: >-
+              מספר הפרמטרים נשאר קבוע על $1\,576$, בעוד לולאת הרקורסיה מריצה $400$ צעדים סדרתיים במקום $100$.
+            correct: true
+            feedback: >-
+              נכון. שיתוף המשקולות בזמן מנתק את מספר הפרמטרים מאורך הרצף $T$, אך זמן הריצה וזיכרון האקטיבציות גדלים לינארית עם $T$.
+          - text: >-
+              המודל חייב להקצות פי $4$ יותר מטריצות משקולות $W_{hh}^{(t)}$ כדי לכסות $400$ צעדים.
+            feedback: >-
+              מטריצה משותפת אחת $W_{hh}$ רצה בכל צעד ללא תלות ב-$T$.
+            misconception: MC-rnn-separate-weights-per-step
+          - text: >-
+              כל $400$ הצעדים רצים במקביל בו-זמנית, כך שזמן הריצה נשאר זהה ל-$T = 100$.
+            feedback: >-
+              משום ש-$h_t$ תלוי ב-$h_{t-1}$, הלולאה על פני הזמן היא סדרתית בהכרח ונמשכת פי $4$ יותר צעדים.
+          - text: >-
+              וקטור המצב הנסתר $h_t$ חייב להתרחב מממד $32$ לממד $128$.
+            feedback: >-
+              ממד המצב הנסתר $n_h = 32$ קבוע ללא תלות באורך הרצף $T$.
+      - label: ג
+        type: open
+        points: 15
+        objectives: [OBJ-6.1-2]
+        prompt: >-
+          נתון RNN סקלרי בן יחידה אחת $h_t = \tanh(w x_t + u h_{t-1} + b)$ עם $h_{-1} = 0$, קלטים $x_0 = 1,\; x_1 = 0$, והפסד $\mathcal{L} = \frac{1}{2}(h_1 - 1)^2$ המופעל בצעד $t = 1$ בלבד. גזרו את נוסחאות ה-BPTT המלא הכלליות עבור $\partial \mathcal{L} / \partial b$ ו-$\partial \mathcal{L} / \partial w$, חשבו אותן במדויק עבור $w = 0,\; b = 0,\; u = 0.8$, ובדקו את הגבולות $u = 0$ וקטימת $K = 1$ של אלמן.
+        solution:
+          - kind: law
+            text: >-
+              בפרישה ל-$t = 0, 1$, מפעילים את כלל השרשרת לאחור מ-$t = 1$ אל $t = 0$: $\frac{\partial \mathcal{L}}{\partial z_t} = \frac{\partial \mathcal{L}}{\partial h_t}(1 - h_t^2)$, $\frac{\partial \mathcal{L}}{\partial h_0} = u\,\frac{\partial \mathcal{L}}{\partial z_1}$, וסוכמים את תרומות הפרמטרים המשותפים על פני שני הצעדים.
+          - kind: manipulation
+            text: >-
+              גרדיאנטים סמליים: $\frac{\partial \mathcal{L}}{\partial z_1} = (h_1 - 1)(1 - h_1^2)$, $\frac{\partial \mathcal{L}}{\partial z_0} = u\,\frac{\partial \mathcal{L}}{\partial z_1}(1 - h_0^2)$, ולכן $\frac{\partial \mathcal{L}}{\partial b} = \frac{\partial \mathcal{L}}{\partial z_1} + \frac{\partial \mathcal{L}}{\partial z_0}$ ו-$\frac{\partial \mathcal{L}}{\partial w} = \frac{\partial \mathcal{L}}{\partial z_1} x_1 + \frac{\partial \mathcal{L}}{\partial z_0} x_0$.
+          - kind: substitution
+            text: >-
+              ב-$w = 0,\; b = 0,\; u = 0.8$: מתקיים $z_0 = h_0 = 0$ ו-$z_1 = h_1 = 0$, כך ש-$1 - h_0^2 = 1 - h_1^2 = 1$. לכן $\frac{\partial \mathcal{L}}{\partial z_1} = -1$, $\frac{\partial \mathcal{L}}{\partial z_0} = 0.8(-1) = -0.8$, ומתקבל $\frac{\partial \mathcal{L}}{\partial b} = -1 + (-0.8) = -1.8$ ו-$\frac{\partial \mathcal{L}}{\partial w} = (-1)(0) + (-0.8)(1) = -0.8$.
+          - kind: limit
+            text: >-
+              בדיקת גבולות: הצבת $u = 0$ מנתקת את הקשר קדימה בין $h_0$ ל-$h_1$, ונותנת $\frac{\partial \mathcal{L}}{\partial z_0} = 0$, $\frac{\partial \mathcal{L}}{\partial b} = -1$ ו-$\frac{\partial \mathcal{L}}{\partial w} = 0$. בדומה, בקטימת $K = 1$ של אלמן מאפסים $\frac{\partial \mathcal{L}}{\partial h_0} = 0$, ומאבדים את כל תרומת $-0.8$ הן ל-$b$ והן ל-$w$.
+          - kind: result
+            text: >-
+              $\frac{\partial \mathcal{L}}{\partial b} = -1.8$ ו-$\frac{\partial \mathcal{L}}{\partial w} = -0.8$; שניהם תלויים בפיעפוע השגיאה לאחור דרך $u$ ובסכימה על פני $t = 0, 1$.
+        rubric:
+          - text: >-
+              גוזר את הנסיגה לאחור $\partial \mathcal{L}/\partial z_1$, $\partial \mathcal{L}/\partial z_0 = u\,(\partial \mathcal{L}/\partial z_1)(1 - h_0^2)$, וסוכם את גרדיאנטי הפרמטרים המשותפים על פני $t = 0, 1$.
+            weight: 2
+          - text: >-
+              מחשב במדויק $\partial \mathcal{L}/\partial b = -1.8$ ו-$\partial \mathcal{L}/\partial w = -0.8$ עבור $w = 0, b = 0, u = 0.8$.
+          - text: >-
+              בודק את שני הגבולות ($u = 0$ וקטימת $K = 1$).
+
+  - id: Q-6-bagrut-2
+    type: bagrut
+    title: >-
+      קיר הרדיוס הספקטרלי: גרדיאנטים נעלמים ומתפוצצים
+    prompt: >-
+      ברשת אלמן עם $\tanh$ המאומנת ב-BPTT מלא, הרגישות של הפסד בצעד $t$ למצב נסתר קדום יותר $h_{t-k}$ נקבעת על ידי מכפלת יעקוביאנים חוזרת לאורך $k$ צעדים.
+    parts:
+      - label: א
+        type: numeric
+        points: 5
+        objectives: [OBJ-6.1-3]
+        prompt: >-
+          נניח של-RNN סקלרי יש $|W_{hh}| = \rho = 0.8$ ושיפוע $\tanh$ קבוע $1 - h_t^2 = 0.75$ בכל צעד. חשבו את גורם הכפל של הגרדיאנט $(0.75\,\rho)^k$ לאורך $k = 3$ צעדים.
+        answer: 0.216
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          מדויק: $0.75 \times 0.8 = 0.6$ לכל צעד, ו-$0.6^3 = 0.216$ אחרי $3$ צעדים.
+        wrongFeedback: >-
+          כפלו $0.75 \times 0.8 = 0.6$, ואז העלו בחזקת $k = 3$.
+        commonWrong:
+          - value: 0.512
+            feedback: >-
+              $0.512 = 0.8^3$ משמיט את שיפוע ה-$\tanh$ ($1 - h_t^2 = 0.75$) בכל צעד.
+      - label: ב
+        type: mc
+        points: 5
+        objectives: [OBJ-6.1-3]
+        prompt: >-
+          מדוע אתחול קסבייר ($\rho(W_{hh}) \approx 1.0$) עדיין חווה גרדיאנטים נעלמים לאורך $40$ צעדים ב-RNN עם $\tanh$?
+        choices:
+          - text: >-
+              כל צעד כופל גם ב-$W_{hh}^\top$ וגם ב-$\mathrm{diag}(1 - h_{t-j}^2)$, ומכיוון ש-$1 - h_{t-j}^2 < 1$ בכל פעם ש-$h_{t-j} \ne 0$, המכפלה מתכווצת מעריכית עם הפיגור $k$.
+            correct: true
+            feedback: >-
+              נכון. אפילו ממש על $\rho(W_{hh}) = 1$, מצבים נסתרים שונים מאפס דוחפים את $1 - h_t^2$ אל מתחת ל-$1$, וזה מצטבר מעריכית לאורך $40$ צעדים.
+          - text: >-
+              משום שאתחול קסבייר מאפס את כל איברי $W_{hh}$.
+            feedback: >-
+              קסבייר מגריל $W_{hh} \sim \mathcal{N}(0, 1/n_h)$ וממקם את הערכים העצמיים בתוך עיגול היחידה ($\rho \approx 1$), לא באפס.
+          - text: >-
+              משום שקטימת נורמת גרדיאנט גלובלית מכווצת גרדיאנטים בפיגורים ארוכים.
+            feedback: >-
+              קטימה פועלת רק כאשר $\lVert g \rVert > \tau$ ומשאירה גרדיאנטים קטנים ללא שינוי.
+            misconception: MC-clipping-fixes-vanishing
+          - text: >-
+              משום שפלט $\tanh$ עובר את $1$, מה שהופך את $1 - h_t^2$ לשלילי.
+            feedback: >-
+              $\tanh(z) \in (-1, 1)$ במדויק, כך ש-$1 - h_t^2 \in (0, 1]$ תמיד חיובי וקטן או שווה ל-$1$.
+      - label: ג
+        type: open
+        points: 15
+        objectives: [OBJ-6.1-3]
+        prompt: >-
+          גזרו את מכפלת היעקוביאנים לאורך $k$ צעדים $\frac{\partial \mathcal{L}_t}{\partial h_{t-k}} = \left(\prod_{j=0}^{k-1} W_{hh}^\top\,\mathrm{diag}(1 - h_{t-j}^2)\right)\frac{\partial \mathcal{L}_t}{\partial h_t}$, הסבירו מדוע הרדיוס הספקטרלי $\rho(W_{hh})$ מפריד בין דעיכה מעריכית להתפוצצות מעריכית, נסחו את הדילמה של בנג'ו, סימאר ופרסקוני (1994) בין חסינות לאימון, ואמתו את הגבולות $k = 0$ ו-$\rho \to 0^+$.
+        solution:
+          - kind: law
+            text: >-
+              בכל צעד $s$, מתקיים $h_s = \tanh(W_{xh} x_s + W_{hh} h_{s-1} + b_h)$, ולכן היעקוביאן החד-צעדי הוא $\frac{\partial h_s}{\partial h_{s-1}} = \mathrm{diag}(1 - h_s^2)\,W_{hh}$.
+          - kind: manipulation
+            text: >-
+              הפעלת כלל השרשרת $k$ פעמים מ-$s = t$ אחורה אל $t - k$ ושיחלוף עבור גרדיאנטים כווקטורי עמודה נותנים $\frac{\partial \mathcal{L}_t}{\partial h_{t-k}} = \left(\prod_{j=0}^{k-1} W_{hh}^\top\,\mathrm{diag}(1 - h_{t-j}^2)\right)\frac{\partial \mathcal{L}_t}{\partial h_t}$.
+          - kind: manipulation
+            text: >-
+              סמוך לתחום הלינארי ($1 - h^2 \approx \alpha \le 1$), פירוק לערכים עצמיים $W_{hh}^\top = Q \Lambda Q^{-1}$ מראה שהמכפלה מתנהגת כ-$(\alpha\,\Lambda)^k$, ונשלטת על ידי הרדיוס הספקטרלי $\rho(W_{hh}) = \max_i |\lambda_i(W_{hh})|$: אם $\alpha\rho < 1$ הגרדיאנטים נעלמים מעריכית כ-$(\alpha\rho)^k$; אם $\alpha\rho > 1$ הגרדיאנטים עלולים להתפוצץ מעריכית כ-$(\alpha\rho)^k$.
+          - kind: law
+            text: >-
+              בנג'ו, סימאר ופרסקוני (1994) הוכיחו ששמירה חסינה של סיבית מול הפרעות קלט מחייבת מושך מכווץ ($\rho_{\mathrm{eff}} < 1$), שהוא בדיוק התנאי שמאלץ גרדיאנטים ארוכי-טווח להיעלם.
+          - kind: limit
+            text: >-
+              בדיקת גבולות: ב-$k = 0$ המכפלה הריקה היא מטריצת היחידה $I$, והנוסחה מחזירה את $\partial \mathcal{L}_t / \partial h_t$ ללא שינוי; כאשר $\rho(W_{hh}) \to 0^+$ (לכל $k \ge 1$), המכפלה קורסת לאפס ומנתקת כל זרימת גרדיאנט לאורך הזמן.
+          - kind: result
+            text: >-
+              כפל חוזר ב-$W_{hh}^\top\,\mathrm{diag}(1 - h^2)$ גורם לגרדיאנטים ארוכי-טווח להתנהג מעריכית לפי $\rho(W_{hh})$, ויוצר סתירה מובנית בין זיכרון חסין לזרימת גרדיאנט ב-RNN פשוט עם $\tanh$.
+        rubric:
+          - text: >-
+              גוזר בצורה מסודרת את מכפלת $k$ הצעדים $\prod_{j=0}^{k-1} W_{hh}^\top\,\mathrm{diag}(1 - h_{t-j}^2)$ מתוך היעקוביאן החד-צעדי.
+            weight: 2
+          - text: >-
+              מקשר את $\rho(W_{hh})$ לדעיכה/התפוצצות מעריכית ומנסח את דילמת המושך המכווץ של בנג'ו ואח' (1994).
+            weight: 2
+          - text: >-
+              בודק את שני הגבולות ($k = 0$ ו-$\rho \to 0^+$).
+
+  - id: Q-6-bagrut-3
+    type: bagrut
+    title: >-
+      BPTT קטום וקטימת נורמת גרדיאנט גלובלית של פסקנו
+    prompt: >-
+      שני מנגנונים מעשיים שומרים על יציבות ועלות אימון של RNN ברצפים ארוכים: BPTT קטום-מקטעים באופק $K$, וקטימת נורמת גרדיאנט גלובלית בסף $\tau$.
+    parts:
+      - label: א
+        type: numeric
+        points: 5
+        objectives: [OBJ-6.1-4]
+        prompt: >-
+          רשת למשימת ההד מאומנת עם BPTT קטום-מקטעים באופק $K = 8$ על השהיה $d = 6$. איזה אחוז ($0$–$100$) מהמיקומים בתוך כל מקטע בן $8$ צעדים נושא גרדיאנט לאחור בלתי-קטוע עד לסמל היעד $6$ צעדים קודם לכן?
+        answer: 25
+        unit: '%'
+        tolerance: 0.01
+        correctFeedback: >-
+          מדויק: בתוך מקטע $\{0, \dots, 7\}$, רק $t = 6$ (יעד ב-$0$) ו-$t = 7$ (יעד ב-$1$) אינם נחתכים, ולכן $(K - d)/K = 2/8 = 25\%$.
+        wrongFeedback: >-
+          בתוך מקטע באורך $K = 8$, המיקומים $t \in \{d, \dots, K - 1\}$ מגיעים $d$ צעדים אחורה בלי לחצות את החיתוך: חשבו $100 \times (K - d)/K$.
+        commonWrong:
+          - value: 100
+            feedback: >-
+              רק מיקומים עם $t - d \ge 0$ נשארים בתוך המקטע; $t \in \{0, \dots, 5\}$ נחתכים בקיר הקטימה.
+            misconception: MC-truncation-learns-long-range
+      - label: ב
+        type: numeric
+        points: 5
+        objectives: [OBJ-6.1-4]
+        prompt: >-
+          בצעד על צוק התפוצצות, וקטור הגרדיאנט המשורשר הוא $g = (8, -15)$ וסף הקטימה הגלובלית הוא $\tau = 3.4$. מהי הקואורדינטה הראשונה של הגרדיאנט הקטום $g_{\mathrm{clip}}$?
+        answer: 1.6
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          מדויק: $\lVert g \rVert = \sqrt{8^2 + (-15)^2} = \sqrt{289} = 17 > 3.4$, ולכן גורם הכיווץ הוא $3.4 / 17 = 0.2$ ו-$g_{\mathrm{clip}} = 0.2(8, -15) = (1.6, -3.0)$.
+        wrongFeedback: >-
+          חשבו $\lVert g \rVert = \sqrt{8^2 + (-15)^2} = 17$, וכפלו את הקואורדינטה הראשונה $8$ ב-$\tau / \lVert g \rVert = 3.4 / 17$.
+        commonWrong:
+          - value: 3.4
+            feedback: >-
+              $3.4$ מתקבל מקטימה לפי קואורדינטות החותכת $8 \to 3.4$ ו-$-15 \to -3.4$ ומסובבת את הכיוון. קטימת נורמה גלובלית מכפילה ב-$\tau/\lVert g \rVert = 0.2$ ונותנת $1.6$.
+            misconception: MC-clipping-changes-direction
+      - label: ג
+        type: open
+        points: 15
+        objectives: [OBJ-6.1-4]
+        prompt: >-
+          הוכיחו שקטימת נורמת גרדיאנט גלובלית $g_{\mathrm{clip}} = (\tau/\lVert g \rVert)g$ (כאשר $\lVert g \rVert > \tau$) מבטיחה $\lVert g_{\mathrm{clip}} \rVert = \tau$ ודמיון קוסינוס $1$ עם $g$; הסבירו גאומטרית מדוע היא מייצבת את צוק ההתפוצצות של פסקנו ואח' (2013); ובצעו בדיקות גבולות לגרדיאנט נעלם ($\lVert g \rVert \ll \tau$) ולקטימה כאשר $d \ge K$.
+        solution:
+          - kind: formula
+            text: >-
+              קטימת נורמה גלובלית קובעת $g_{\mathrm{clip}} = c\,g$ עם סקלר חיובי $c = \tau / \lVert g \rVert$ בכל פעם ש-$\lVert g \rVert > \tau$, ו-$g_{\mathrm{clip}} = g$ אחרת.
+          - kind: manipulation
+            text: >-
+              בדיקת נורמה: $\lVert g_{\mathrm{clip}} \rVert = \lVert c\,g \rVert = c\,\lVert g \rVert = (\tau / \lVert g \rVert)\lVert g \rVert = \tau$. בדיקת כיוון: $\cos\theta = \frac{g \cdot (c\,g)}{\lVert g \rVert\,\lVert c\,g \rVert} = \frac{c\,\lVert g \rVert^2}{c\,\lVert g \rVert^2} = 1$, מה שמוכיח שימור כיוון מדויק.
+          - kind: law
+            text: >-
+              בגאומטריית הצוק של פסקנו ואח' (2013), התפצלות חדה יוצרת קיר צר שבו $\lVert g \rVert$ קופץ בסדרי גודל. ללא קטימה, צעד גרדיאנט יחיד מעיף את $(w, b)$ הרחק אל רמה רוויה ושטוחה; קטימת נורמה גלובלית שומרת על כיוון הירידה התלולה ביותר אך חוסמת את אורך הצעד ל-$\eta\tau$, ומאפשרת לעבור בבטחה מעבר לצוק.
+          - kind: limit
+            text: >-
+              בדיקות גבולות: (1) כאשר $\lVert g \rVert \ll \tau$ (גרדיאנט נעלם), התנאי $\lVert g \rVert > \tau$ אינו מתקיים ולכן $g_{\mathrm{clip}} = g$ — הקטימה אינה עושה דבר ואינה יכולה לרפא גרדיאנטים נעלמים; (2) ב-BPTT קטום כאשר $d \ge K$, מתקיים $(K - d)/K \le 0$, כך שאפס מיקומים מעבירים גרדיאנט בן $d$ צעדים והלמידה נתקעת על ניחוש ללא קשר לקטימה.
+          - kind: result
+            text: >-
+              $\lVert g_{\mathrm{clip}} \rVert = \tau$ עם $\cos\theta = 1$; קטימה מרסנת צוקי התפוצצות בלי לשנות כיוון, אך אינה פותרת גרדיאנטים נעלמים או חיתוכי קטימת זמן.
+        rubric:
+          - text: >-
+              מוכיח אלגברית גם $\lVert g_{\mathrm{clip}} \rVert = \tau$ וגם $\cos\theta = 1$.
+            weight: 2
+          - text: >-
+              מסביר את גאומטריית הצוק של פסקנו ומדוע חסימת אורך הצעד מונעת העפה לרמה שטוחה.
+          - text: >-
+              בודק את שני הגבולות ($\lVert g \rVert \ll \tau$ כפעולה ריקה בגרדיאנטים נעלמים, ו-$d \ge K$ כחיתוך מלא).
+
+  - id: Q-6-bagrut-4
+    type: bagrut
+    title: >-
+      מבחני רצפים, מבוכה (Perplexity) וגבולות מילים
+    prompt: >-
+      אנו מעריכים מודלי רצפים חוזרים בשלוש משימות: משימת ההד, מונה סיביות מודולו $3$, ומודל שפה ברמת תו על Tiny Shakespeare ($V = 65$ תווים ייחודיים).
+    parts:
+      - label: א
+        type: numeric
+        points: 5
+        objectives: [OBJ-6.1-5]
+        prompt: >-
+          חזאי אחיד על אוצר מילים בן $V = 64$ תווים נותן הסתברות $1/64$ לכל תו. מהו אובדן האנטרופיה הצולבת שלו ב**ביטים לתו** ($\log_2 V$)?
+        answer: 6
+        unit: 'bits/char'
+        tolerance: 0.01
+        correctFeedback: >-
+          מדויק: $-\log_2(1/64) = \log_2(64) = 6$ ביטים לתו (שקול ל-$\ln 64 \approx 4.159$ nats/char, עם perplexity של $\mathrm{PPL} = 64$).
+        wrongFeedback: >-
+          המירו הסתברות אחידה $p = 1/64$ לביטים באמצעות $-\log_2(1/64) = \log_2 64$.
+        commonWrong:
+          - value: 64
+            feedback: >-
+              $64$ הוא ה-perplexity ($\mathrm{PPL} = 2^6 = 64$), לא אובדן האנטרופיה הצולבת בביטים לתו.
+            misconception: MC-perplexity-linear-in-loss
+      - label: ב
+        type: mc
+        points: 5
+        objectives: [OBJ-6.1-5]
+        prompt: >-
+          במהלך אימון על Tiny Shakespeare, הפסד האימות יורד מ-$\mathcal{L}_1 = 3.0$ nats/char אל $\mathcal{L}_2 = 1.5$ nats/char. כיצד משתנה ה-perplexity באימות?
+        choices:
+          - text: >-
+              היא יורדת לשורש הריבועי של ערכה הקודם: $\mathrm{PPL}_2 = \sqrt{\mathrm{PPL}_1} = e^{1.5} \approx 4.48$ (ירידה מ-$e^3 \approx 20.09$).
+            correct: true
+            feedback: >-
+              נכון. משום ש-$\mathrm{PPL} = e^{\mathcal{L}}$, חציית $\mathcal{L}$ לוקחת שורש ריבועי של $\mathrm{PPL}$.
+          - text: >-
+              היא יורדת בחצי: $\mathrm{PPL}_2 = \mathrm{PPL}_1 / 2 \approx 10.04$.
+            feedback: >-
+              perplexity מעריכית ב-$\mathcal{L}$ ולא לינארית; חציית $\mathcal{L}$ מקטינה את $\mathrm{PPL}$ מהר בהרבה מחצייה.
+            misconception: MC-perplexity-linear-in-loss
+          - text: >-
+              היא יורדת בדיוק ב-$1.5$: $\mathrm{PPL}_2 = \mathrm{PPL}_1 - 1.5$.
+            feedback: >-
+              הפחתת $1.5$ nats מחלקת את ה-perplexity ב-$e^{1.5} \approx 4.48$, ולא מחסרת ממנה $1.5$.
+            misconception: MC-perplexity-linear-in-loss
+          - text: >-
+              היא נשארת ללא שינוי כי גודל אוצר המילים $V = 65$ לא השתנה.
+            feedback: >-
+              גודל אוצר המילים קובע את תקרת הניחוש האחיד ($65$), בעוד המבוכה של מודל מאומן יורדת ככל שחיזוייו מתחדדים.
+      - label: ג
+        type: open
+        points: 15
+        objectives: [OBJ-6.1-5]
+        prompt: >-
+          הסבירו (1) מדוע קטימת $K = 1$ של אלמן מגיעה ל-$100\%$ דיוק במנייה מודולו $3$ על $10\,000$ סיביות אך נתקעת על ניחוש במשימת ההד $d = 4$; (2) מדוע ה-RNN בן $256$ היחידות על Tiny Shakespeare מקבל הפתעה ממוצעת של $2.96$ nats באות הראשונה של מילה לעומת $1.39$–$1.59$ nats בתוך המילה (שחזור אלמן 1990); ו-(3) אמתו את שני גבולות המבוכה $\mathcal{L} \to 0$ ו-$\mathcal{L} = \ln V$.
+        solution:
+          - kind: law
+            text: >-
+              BPTT קטום ($K = 1$) נותן שיוך אחריות מדויק לאופן שבו $(h_{t-1}, x_t)$ מפיק את הפלט המיידי בצעד $t$, אך מאפס שיוך אחריות להשפעות בעוד $d \ge 1$ צעדים.
+          - kind: manipulation
+            text: >-
+              במונה מודולו $3$, כל סיבית מפקחת ישירות על המצב הנוכחי (סכום רץ $\bmod 3$), ולכן $K = 1$ מלמד בצורה נקייה כלל מעבר בין $3$ אשכולות מצב; מרגע שנלמד, העברת $h_t$ קדימה מריצה את האוטומט במדויק על $10\,000$ סיביות. במשימת ההד ($d = 4$), צעדי הביניים אינם מפקחים על מה לשמור ב-$h_t$, וללא גרדיאנט לאחור בן $4$ צעדים התא לעולם אינו לומד לאחסן את $x_{t-4}$.
+          - kind: law
+            text: >-
+              ב-Tiny Shakespeare, ברגע שמתחילה מילה, האיות האנגלי מגביל מאוד את ההמשכים האפשריים (הפתעה נמוכה, $1.39$–$1.59$ nats, הסתעפות אפקטיבית $\approx 4$–$5$). באות הראשונה של מילה חדשה מתחרות מילים רבות האפשריות סמנטית, מה שמכפיל את ההפתעה ל-$2.96$ nats (הסתעפות $\approx 19$) — וכך משוחזרת תגליתו של אלמן (1990) לגילוי בלתי-מפוקח של גבולות מילים.
+          - kind: limit
+            text: >-
+              בדיקות גבולות על $\mathrm{PPL} = e^{\mathcal{L}}$: חזאי מושלם ודטרמיניסטי נותן $p = 1$ לכל תו אמיתי ($\mathcal{L} = 0$) ומקבל $\mathrm{PPL} = e^0 = 1$ (אפס אי-ודאות); מנחש אחיד נותן $p = 1/V$ ($\mathcal{L} = \ln V$) ומקבל $\mathrm{PPL} = e^{\ln V} = V$ (הסתעפות מלאה על כל אוצר המילים, $65$ ב-Tiny Shakespeare).
+          - kind: result
+            text: >-
+              פיקוח צעד-אחר-צעד מאפשר ל-$K = 1$ ללמוד מעברי אוטומט סופי (מודולו $3$), זיכרון מושהה מחייב BPTT רב-צעדי (הד), קפיצות ההפתעה בתחילת מילה משקפות הסתעפות, ו-$\mathrm{PPL} \in [1, V]$ נעה בין שלמות דטרמיניסטית לניחוש אחיד.
+        rubric:
+          - text: >-
+              מבחין בין פיקוח מיידי על המצב (מונה מודולו $3$) לבין שיוך אחריות מושהה (הד $d = 4$) תחת $K = 1$.
+            weight: 2
+          - text: >-
+              מסביר את הפתעת תחילת-מילה לעומת אמצע-מילה דרך אילוצי איות מול הסתעפות סמנטית (אלמן 1990).
+          - text: >-
+              בודק את שני גבולות המבוכה ($\mathcal{L} = 0 \Rightarrow \mathrm{PPL} = 1$ ו-$\mathcal{L} = \ln V \Rightarrow \mathrm{PPL} = V$).

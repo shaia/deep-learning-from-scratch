@@ -1,0 +1,47 @@
+---
+lang: en
+chapter: 9
+title: 'Module 09 in one page: Seq2Seq, Source Reversal, and Beam Search'
+---
+
+## The big idea
+
+**Seq2Seq** (Sutskever, Vinyals & Le 2014; Cho et al. 2014) decouples input length $T$ from output length $T^\prime$ by wiring an **encoder** RNN (which compresses $x_{1:T}$ into a fixed-dimensional **thought vector** $v = h_T^{\mathrm{enc}} \in \mathbb{R}^H$) to an autoregressive **decoder** RNN that emits $y_{1:T^\prime}$ until `<eos>`. Reversing the source sentence preserves the average aligned distance $T$ while collapsing the minimal lag for early words from $T$ to $1$; beam search ($B > 1$) with length normalisation escapes greedy decoding traps; and the fixed size of $v$ creates the **information bottleneck** that Module 10 (Attention) will break.
+
+## What to remember
+
+<Formula tex="P(y_1, \dots, y_{T^\prime} \mid x_1, \dots, x_T) = \prod_{t=1}^{T^\prime} P\!\big(y_t \mid v,\, y_1, \dots, y_{t-1}\big)" label="Seq2Seq autoregressive conditional factorisation" />
+
+<Formula tex="\mathcal{L}(\theta) = -\sum_{t=1}^{T^\prime} \log P_\theta\!\big(y_t^* \mid v,\, y_1^*, \dots, y_{t-1}^*\big)" label="Teacher-forced sequence cross-entropy loss" />
+
+<Formula tex="d_{\mathrm{rev}}(i) = 2i + 1, \qquad \bar{d}_{\mathrm{rev}} = \frac{1}{T}\sum_{i=0}^{T-1}(2i+1) = T = \bar{d}_{\mathrm{fwd}}, \qquad d_{\mathrm{rev}}^{\min} = 1" label="Aligned source–target lag under source reversal" />
+
+<Formula tex="\mathrm{score}(y_{1:L}) = \frac{1}{L^{\alpha}} \sum_{t=1}^{L} \log P\!\big(y_t \mid v,\, y_{<t}\big)" label="Length-normalised beam search score" />
+
+- **Variable $T \to T^\prime$ mapping:** the encoder stops at source `<eos>` and the decoder runs until predicting target `<eos>`, so $T$ and $T^\prime$ are independent. See <LessonLink id="9.1" anchor="factorization">encoder–decoder factorisation</LessonLink>.
+- **Fixed-vector bottleneck:** $v \in \mathbb{R}^H$ never grows with $T$, so per-token capacity shrinks as $H / T$ and long-sentence BLEU falls. See <LessonLink id="9.1" anchor="bottleneck">the information bottleneck</LessonLink>.
+- **Teacher forcing vs test-time decoding:** conditioning on ground-truth $y_{<t}^*$ in training vs predicted $\hat{y}_{<t}$ at inference creates **exposure bias**. See <LessonLink id="9.1" anchor="teacher-forcing-exposure">teacher forcing and exposure bias</LessonLink>.
+
+## Common mistakes
+
+- **"Seq2Seq requires source and target sentences to have the same length."** False: the decoder generates tokens until it emits `<eos>`, so $T$ and $T^\prime$ can differ arbitrarily. See <LessonLink id="9.1" anchor="factorization">encoder–decoder factorisation</LessonLink>.
+- **"The thought vector $v$ expands on longer sentences."** False: $v \in \mathbb{R}^H$ always has fixed dimension $H$; that bottleneck is why plain Seq2Seq struggles on long sentences. See <LessonLink id="9.1" anchor="bottleneck">the information bottleneck</LessonLink>.
+- **"Teacher forcing is also used at test time."** False: ground truth $y^*$ is unavailable at test time, so the decoder feeds back $\hat{y}_{t-1}$, creating exposure bias. See <LessonLink id="9.1" anchor="teacher-forcing-exposure">exposure bias</LessonLink>.
+- **"Greedy decoding always finds the most probable sentence."** False: locally choosing $\arg\max P(y_t)$ can miss a higher joint-probability path found by beam search ($B > 1$). See <LessonLink id="9.1" anchor="beam-decoding">beam search</LessonLink>.
+- **"Source reversal shrinks the average distance or hurts long sentences."** False: average lag stays strictly $T$, min lag drops from $T$ to $1$, and long-sentence BLEU *improves* sharply. See <LessonLink id="9.1" anchor="source-reversal-math">source reversal</LessonLink>.
+
+## How to solve
+
+1. **Factorise cleanly:** write $\log P(y_{1:T^\prime} \mid x_{1:T}) = \sum_{t=1}^{T^\prime} \log P(y_t \mid v, y_{<t})$ and remember to include `<eos>` as the final target token.
+2. **Compute reversal lags with $0$-based indices:** forward gives $d_{\mathrm{fwd}}(i) = T$; reversed gives $d_{\mathrm{rev}}(i) = 2i + 1$ for $i = 0 \dots T - 1$ (min $1$, max $2T - 1$, mean $T$).
+3. **Trace beam search in a table:** at each step $t$, list all $B V$ extensions, sum their log-probabilities, keep only the top $B$, and apply $L^{-\alpha}$ when comparing finished hypotheses of different lengths.
+4. **Compare compute budgets:** greedy costs $O(T^\prime V)$ softmax evaluations; beam width $B$ costs $O(B T^\prime V)$.
+5. **Check limits:** test $T = 1$ (reversal = identity), $B = 1$ (beam = greedy), $\alpha = 0$ vs $\alpha = 1$ (raw vs per-token score), and $\varepsilon = 0$ (zero exposure bias).
+
+## Checklist before an exam
+
+- I can write the Seq2Seq conditional probability factorisation and training cross-entropy loss, and explain why $T \ne T^\prime$ works naturally.
+- I can explain the fixed-vector information bottleneck ($v \in \mathbb{R}^H$) and why BLEU drops on long sentences.
+- I can prove $\bar{d}_{\mathrm{rev}} = T$ and $d_{\mathrm{rev}}^{\min} = 1$ for source reversal and explain why short initial lags jump-start SGD.
+- I can distinguish teacher forcing from autoregressive inference and quantify compounding exposure bias $(1 - \varepsilon)^{T^\prime}$.
+- I can execute greedy decoding vs beam search ($B \ge 2$) by hand, apply length normalisation $L^{-\alpha}$, and compare $O(T^\prime V)$ vs $O(B T^\prime V)$ costs.

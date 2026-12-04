@@ -1,0 +1,360 @@
+# Module 09 (Lesson 9.1) question bank — Hebrew.
+# Ids and answer keys match src/content/questions/en/ch9/9-1.yaml verbatim.
+lang: he
+chapter: 9
+questions:
+  - id: Q-9.1-var-length
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-9.1-1]
+    prompt: >-
+      כיצד מקודד-מפענח Seq2Seq ממפה משפט באנגלית בן $7$ מילים למשפט בצרפתית בן $11$ מילים בלי לדעת מראש ש-$T^\prime = 11$?
+    choices:
+      - text: >-
+          המקודד קורא את $7$ אסימוני המקור לוקטור מחשבה קבוע $v$, והמפענח מפיק אסימוני יעד באופן אוטורגרסיבי עד שהוא חוזה את אסימון העצירה המיוחד $\langle\mathrm{eos}\rangle$.
+        correct: true
+        feedback: >-
+          נכון. עצירה על $\langle\mathrm{eos}\rangle$ מאפשרת לאורך היעד $T^\prime$ להשתנות בחופשיות ללא תלות ב-$T$.
+      - text: >-
+          הוא מרפד את הקלט באנגלית ב-$4$ אסימוני דמה כי Seq2Seq מחייב $T = T^\prime$.
+        feedback: >-
+          Seq2Seq מנתק את לולאת המקודד (אורך $T$) מלולאת המפענח (אורך $T^\prime$); אין צורך שיהיו שווים.
+        misconception: MC-seq2seq-same-length
+      - text: >-
+          הוא פולט את כל $11$ המילים בו-זמנית משכבת softmax ענקית אחת בגודל $11 V$.
+        feedback: >-
+          המפענח פולט אסימון אחד בכל פעם לפי $P(y_t \mid v, y_{<t})$ עד שהוא חוזה $\langle\mathrm{eos}\rangle$.
+      - text: >-
+          הוא מגדיל לינארית את ממד $v$ ל-$11 H$ כך שלכל מילת יעד יש תא משלה.
+        feedback: >-
+          לוקטור המחשבה $v \in \mathbb{R}^H$ יש תמיד ממד קבוע $H$.
+        misconception: MC-thought-vector-grows-with-length
+
+  - id: Q-9.1-factor-prob-num
+    type: numeric
+    level: basic
+    objectives: [OBJ-9.1-1]
+    prompt: >-
+      תחת מפענח Seq2Seq, רצף יעד בן $3$ אסימונים $(y_1, y_2, \langle\mathrm{eos}\rangle)$ מקבל הסתברויות צעד $P(y_1 \mid v) = 0.5$, $P(y_2 \mid v, y_1) = 0.4$ ו-$P(\langle\mathrm{eos}\rangle \mid v, y_1, y_2) = 0.8$. מהי ההסתברות המשותפת של הרצף $P(y_1, y_2, \langle\mathrm{eos}\rangle \mid x)$?
+    answer: 0.16
+    unit: ''
+    tolerance: 0.005
+    correctFeedback: >-
+      מדויק: $0.5 \times 0.4 \times 0.8 = 0.16$.
+    wrongFeedback: >-
+      הכפילו את ההסתברויות המותנות לפי כלל השרשרת: $\prod_{t=1}^{3} P(y_t \mid v, y_{<t})$.
+    commonWrong:
+      - value: 1.7
+        feedback: >-
+          הסתברויות מוכפלות (רק *לוג*-הסתברויות מתחברות): $0.5 \times 0.4 \times 0.8 = 0.16$.
+      - value: 0.2
+        feedback: >-
+          זכרו לכלול במכפלה גם את הסתברות צעד ה-$\langle\mathrm{eos}\rangle$ ($0.8$)!
+
+  - id: Q-9.1-nll-num
+    type: numeric
+    level: mid
+    objectives: [OBJ-9.1-1]
+    prompt: >-
+      אם לרצף יעד באורך $T^\prime = 4$ יש הסתברות משותפת $P(y_{1:4}^* \mid x) = e^{-6}$, מהו הפסד האנטרופיה הצולבת הממוצע לאסימון (ב-nats לאסימון)?
+    answer: 1.5
+    unit: 'nats'
+    tolerance: 0.01
+    correctFeedback: >-
+      מדויק: ה-NLL הכולל הוא $-\ln(e^{-6}) = 6$, ולכן ההפסד הממוצע לאסימון הוא $6 / 4 = 1.5$ nats לאסימון.
+    wrongFeedback: >-
+      חלקו את הלוג-נראות השלילית הכוללת $-\ln P(y_{1:4}^* \mid x)$ באורך היעד $T^\prime = 4$.
+    commonWrong:
+      - value: 6
+        feedback: >-
+          $6$ הוא ה-NLL ה*כולל* של הרצף; חלקו ב-$T^\prime = 4$ כדי לקבל את הממוצע לאסימון.
+
+  - id: Q-9.1-bottleneck-dim
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-9.1-2]
+    prompt: >-
+      מודל Seq2Seq משתמש במקודד LSTM חד-שכבתי ברוחב נסתר $H = 512$. כשהוא מקודד משפט בן $60$ מילים במקום משפט בן $10$ מילים, מה קורה לממד של וקטור המחשבה $v = h_T^{\mathrm{enc}}$?
+    choices:
+      - text: >-
+          הוא נשאר קבוע על $H = 512$, דוחס פי $6$ יותר מילים לתוך אותו וקטור ויוצר את צוואר הבקבוק המידעי.
+        correct: true
+        feedback: >-
+          נכון. מאחר ש-$v \in \mathbb{R}^{512}$ לעולם אינו גדל עם $T$, קיבולת הייצוג למילה מתכווצת כמו $H / T$.
+      - text: >-
+          הוא גדל פי $6$ ל-$3072$ ממדים כדי שכל מילה תשמור תא ייעודי משלה.
+        feedback: >-
+          מקודד Seq2Seq פשוט מוסר תמיד רק את מצבו הסופי בגודל קבוע $h_T^{\mathrm{enc}} \in \mathbb{R}^H$. (שמירת כל $T$ מצבי המקודד היא מה שמוסיף הקשב במודול 10!)
+        misconception: MC-thought-vector-grows-with-length
+      - text: >-
+          הוא מתכווץ ל-$512 / 6 \approx 85$ ממדים כדי להתאים לתקציב הזיכרון של המפענח.
+        feedback: >-
+          ממד הוקטור נשאר קבוע על $H = 512$; רק *הקיבולת האפקטיבית למילה* $H / T$ מתכווצת.
+      - text: >-
+          המודל מסרב לקבל משפט בן $60$ מילים אלא אם גם היעד בן $60$ מילים.
+        feedback: >-
+          מקודד RNN מקבל כל אורך $T$ ללא תלות ב-$T^\prime$.
+        misconception: MC-seq2seq-same-length
+
+  - id: Q-9.1-bottleneck-budget-num
+    type: numeric
+    level: mid
+    objectives: [OBJ-9.1-2]
+    prompt: >-
+      מקודד עם וקטור מחשבה ברוחב קבוע $H = 1000$ מעבד משפט בן $T = 50$ מילים. כמה קואורדינטות של $v$ זמינות בממוצע לכל מילת מקור ($H / T$)?
+    answer: 20
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      מדויק: $H / T = 1000 / 50 = 20$ קואורדינטות למילה.
+    wrongFeedback: >-
+      חלקו את רוחב הוקטור הקבוע $H = 1000$ באורך המקור $T = 50$.
+    commonWrong:
+      - value: 1000
+        feedback: >-
+          $1000$ הוא הרוחב הכולל המשותף לכל $50$ המילים; למילה מתקבל $1000 / 50 = 20$.
+        misconception: MC-thought-vector-grows-with-length
+
+  - id: Q-9.1-bottleneck-curve
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-9.1-2]
+    prompt: >-
+      במאמר של צ'ו ועמיתיו (2014), מדוע ציוני ה-BLEU של מקודד-מפענח RNN פשוט ירדו בחדות ברגע שאורך משפט המקור עבר כ-$20$–$30$ מילים?
+    choices:
+      - text: >-
+          כל מילה, תואר ופסוקית בכל משפט המקור חייבים להידחס תוך אובדן מידע לוקטור אחד מממד קבוע $v \in \mathbb{R}^H$ עוד לפני שהפענוח מתחיל.
+        correct: true
+        feedback: >-
+          נכון. צוואר הבקבוק של הוקטור הקבוע הניע ישירות את מנגנון הקשב של בהדנאו ועמיתיו במודול 10.
+      - text: >-
+          מפני שהמפענח עוצר אחרי $20$ מילים ללא קשר ל-$\langle\mathrm{eos}\rangle$.
+        feedback: >-
+          המפענח רץ עד לפליטת $\langle\mathrm{eos}\rangle$; הכשל הוא אובדן מידע מהמקור בתוך $v$.
+      - text: >-
+          מפני שהיפוך משפט המקור תמיד פוגע במשפטים ארוכים.
+        feedback: >-
+          צ'ו ועמיתיו לא הפכו את המקור, וסוטסקבר ועמיתיו הראו שההיפוך דווקא *משפר* משמעותית משפטים ארוכים.
+        misconception: MC-reverse-hurts-long-sentences
+      - text: >-
+          מפני שוקטור המחשבה גדל יותר מדי מכדי להיכנס לזיכרון ה-GPU מעבר ל-$30$ מילים.
+        feedback: >-
+          ל-$v \in \mathbb{R}^H$ יש גודל קבוע שאינו תלוי ב-$T$.
+        misconception: MC-thought-vector-grows-with-length
+
+  - id: Q-9.1-rev-lag-num
+    type: numeric
+    level: basic
+    objectives: [OBJ-9.1-3]
+    prompt: >-
+      בתרגום מונוטוני של $1$-ל-$1$ של משפט בן $T = 20$ מילים שבו המקור **הפוך** $(x_{19}, \dots, x_0) \mapsto (y_0, \dots, y_{19})$, מהי השהיית הזמן המיושרת $d_{\mathrm{rev}}(0)$ בין קריאת מילת המקור הראשונה $x_0$ לבין פליטת מילת היעד הראשונה $y_0$?
+    answer: 1
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      מדויק: $d_{\mathrm{rev}}(0) = 2(0) + 1 = 1$ צעד, קוצץ מ-$T = 20$!
+    wrongFeedback: >-
+      השתמשו ב-$d_{\mathrm{rev}}(i) = 2i + 1$ עבור $i = 0$.
+    commonWrong:
+      - value: 20
+        feedback: >-
+          $20$ היא ההשהיה *הממוצעת* (וההשהיה בסדר הישר); עבור $x_0 \to y_0$ בהיפוך מקור ההשהיה צונחת ל-$1$.
+      - value: 39
+        feedback: >-
+          $2(19) + 1 = 39$ היא ההשהיה *המרבית* (למילה האחרונה $x_{19} \to y_{19}$), לא למילה הראשונה $x_0 \to y_0$.
+
+  - id: Q-9.1-rev-avg-num
+    type: numeric
+    level: mid
+    objectives: [OBJ-9.1-3]
+    prompt: >-
+      עבור אותו משפט בן $T = 20$ מילים תחת סדר מקור **הפוך**, מהו המרחק המיושר **הממוצע** המדויק $\bar{d}_{\mathrm{rev}} = \frac{1}{20}\sum_{i=0}^{19}(2i + 1)$ על פני כל $20$ זוגות המילים?
+    answer: 20
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      מדויק: סכום $20$ המספרים האי-זוגיים הראשונים הוא $20^2 = 400$, ולכן הממוצע הוא $400 / 20 = 20 = T$ — ללא שינוי מהסדר הישר!
+    wrongFeedback: >-
+      זכרו ש-$\sum_{i=0}^{T-1}(2i + 1) = T^2$, ואז חלקו ב-$T$.
+    commonWrong:
+      - value: 1
+        feedback: >-
+          $1$ היא ההשהיה *המינימלית* ($x_0 \to y_0$); *הממוצע* על כל $20$ הזוגות נשאר בדיוק $T = 20$.
+        misconception: MC-reverse-hurts-long-sentences
+      - value: 10
+        feedback: >-
+          זהירות: $d_{\mathrm{rev}}(i)$ משתרע מ-$1$ עד $39$, שהממוצע שלהם הוא $(1 + 39)/2 = 20$, לא $10$.
+
+  - id: Q-9.1-rev-why-works
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-9.1-3]
+    prompt: >-
+      מדוע היפוך משפט המקור אצל סוטסקבר, ויניאלס ולי (2014) הקפיץ את ה-BLEU למודל יחיד ב-WMT'14 מ-$26.17$ ל-$30.59$ — כולל רווחים גדולים במשפטים ארוכים?
+    choices:
+      - text: >-
+          אף שהמרחק המיושר הממוצע נשאר $T$, קיצוץ ההשהיה למילים הראשונות ($x_0 \to y_0, x_1 \to y_1, \dots$) ל-$1, 3, 5$ מוסיף תלויות קצרות-טווח שנותנות ל-SGD גרדיאנטים חדים ותחיליות מדויקות.
+        correct: true
+        feedback: >-
+          נכון. השהיות מינימליות קצרות מתניעות את האופטימיזציה, ותחזיות מוקדמות מדויקות מפחיתות הצטברות שגיאות אוטורגרסיבית במשפטים ארוכים.
+      - text: >-
+          מפני שההיפוך חוצה בחצי את המרחק הממוצע בין כל המילים, מ-$T$ אל $T / 2$.
+        feedback: >-
+          המרחק הממוצע אינו משתנה מתמטית ($\frac{1}{T}\sum_{i=0}^{T-1}(2i+1) = T$); ההשהיה *המינימלית* היא שצונחת מ-$T$ ל-$1$.
+        misconception: MC-reverse-hurts-long-sentences
+      - text: >-
+          מפני שסדר המילים בצרפתית הוא ההפך המדויק מסדר המילים באנגלית.
+        feedback: >-
+          אנגלית וצרפתית חולקות בעיקר סדר מילים SVO מונוטוני; ההיפוך עבד בגלל גאומטריית האופטימיזציה, לא דקדוק הפוך!
+      - text: >-
+          מפני שההיפוך מכפיל את הממד של וקטור המחשבה $v$.
+        feedback: >-
+          ההיפוך משנה את סדר הקלט בלבד; ממדי המודל אינם משתנים כלל.
+        misconception: MC-thought-vector-grows-with-length
+
+  - id: Q-9.1-exposure-bias
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-9.1-4]
+    prompt: >-
+      מהי **הטיית חשיפה (exposure bias)** במודלי Seq2Seq?
+    choices:
+      - text: >-
+          באימון (כפיית מורה) המפענח תמיד מותנה באסימוני האמת הקודמים $y_{t-1}^*$, ואילו בבדיקה עליו להתנות בחיזויים העצמיים שלו $\hat{y}_{t-1}$, כך שטעות מוקדמת דוחפת אותו מחוץ להתפלגות האימון.
+        correct: true
+        feedback: >-
+          נכון. המפענח לעולם אינו נחשף לשגיאות של עצמו במהלך אימון בכפיית מורה.
+      - text: >-
+          איבר ההטיה $b_o$ בשכבת ה-softmax של המפענח גדל מדי במשפטים ארוכים.
+        feedback: >-
+          הטיית חשיפה מתייחסת לפער ההתניה בין אימון לבדיקה תחת כפיית מורה, לא להטיה הלינארית $b_o$.
+      - text: >-
+          כפיית מורה נשארת דלוקה בזמן בדיקה ומדליפה תשובות אמת במהלך ההערכה.
+        feedback: >-
+          אסימוני האמת אינם זמינים בבדיקה; *כיבוי* כפיית המורה בזמן הבדיקה הוא שיוצר את הטיית החשיפה.
+        misconception: MC-teacher-forcing-at-test
+      - text: >-
+          היפוך משפט המקור חושף את המפענח קודם למילה האחרונה.
+        feedback: >-
+          למעשה ההיפוך חושף את מילת המקור *הראשונה* $x_1$ מיד לפני $y_1$, והטיית חשיפה היא תופעה נפרדת של אימון מול פענוח.
+
+  - id: Q-9.1-tf-at-test
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-9.1-4]
+    prompt: >-
+      כשמריצים מתרגם Seq2Seq מאומן על משפט חדש באנגלית שלא נראה קודם, איזה אסימון מוזן למפענח בצעד $t = 3$?
+    choices:
+      - text: >-
+          אסימון הצרפתית שהמפענח עצמו חזה בצעד הקודם $\hat{y}_2$ (מצעד $2$).
+        correct: true
+        feedback: >-
+          נכון: בהסקה הפענוח הוא אוטורגרסיבי לחלוטין כי אין תרגום אמת $y^*$.
+      - text: >-
+          אסימון האמת בצרפתית $y_2^*$ דרך כפיית מורה, כדי להתאים לתנאי האימון.
+        feedback: >-
+          אין תרגום אמת זמין עבור משפט חדש בזמן בדיקה!
+        misconception: MC-teacher-forcing-at-test
+      - text: >-
+          מילת המקור השלישית באנגלית $x_3$ ישירות.
+        feedback: >-
+          ב-Seq2Seq בסיסי המפענח קורא רק אסימוני יעד $\hat{y}_{t-1}$ ואת המצב החוזר שלו שאותחל מ-$v$.
+      - text: >-
+          האסימון `<eos>` כדי שהמפענח ידע מתי לעצור.
+        feedback: >-
+          `<eos>` נפלט על ידי המפענח עצמו כשהתרגום מסתיים, ולא מוזן בצעד $3$.
+
+  - id: Q-9.1-exposure-compound-num
+    type: numeric
+    level: mid
+    objectives: [OBJ-9.1-4]
+    prompt: >-
+      אם למפענח אוטורגרסיבי יש הסתברות טעות בלתי-תלויה בכל צעד $\varepsilon = 0.10$, מהי ההסתברות באחוזים ($\%$) להפיק משפט נקי לגמרי מטעויות באורך $T^\prime = 3$?
+    answer: 72.9
+    unit: '%'
+    tolerance: 0.1
+    correctFeedback: >-
+      מדויק: $(1 - 0.10)^3 = 0.9^3 = 0.729 = 72.9\%$.
+    wrongFeedback: >-
+      חשבו $(1 - \varepsilon)^{T^\prime}$ והמירו לאחוזים.
+    commonWrong:
+      - value: 90
+        feedback: >-
+          $90\%$ הוא הדיוק לצעד יחיד ($T^\prime = 1$); על פני $3$ צעדים הוא מצטבר ל-$0.9^3 = 72.9\%$.
+      - value: 70
+        feedback: >-
+          הסתברויות בלתי-תלויות מוכפלות ($0.9^3 = 0.729$), לא מחסירים $3 \times 10\% = 30\%$.
+
+  - id: Q-9.1-beam-trap
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-9.1-5]
+    prompt: >-
+      מדוע חיפוש אלומה ברוחב $B = 2$ מסוגל למצוא תרגום בעל הסתברות גבוהה יותר מפענוח חמדני ($B = 1$)?
+    choices:
+      - text: >-
+          פענוח חמדני מתחייב ללא חזרה לאסימון הסביר ביותר בצעד $t$, שעלול להוביל להמשכים בעלי הסתברות נמוכה, בעוד חיפוש אלומה שומר $B$ תחיליות מתחרות כדי לגלות מכפלה משותפת גבוהה יותר $\prod P(y_t \mid v, y_{<t})$.
+        correct: true
+        feedback: >-
+          נכון. לדוגמה, $0.6 \times 0.4 = 0.24 < 0.4 \times 0.9 = 0.36$: החמדני בוחר $0.6$ ומפסיד.
+      - text: >-
+          חיפוש אלומה תמיד מוצא את האופטימום הגלובלי המדויק לכל $B \ge 2$.
+        feedback: >-
+          חיפוש אלומה הוא היוריסטיקה: הוא עדיין עלול לגזום את האופטימום הגלובלי אם תחיליתו נופלת מחוץ ל-$B$ המובילים בצעד ביניים.
+      - text: >-
+          פענוח חמדני וחיפוש אלומה מחזירים תמיד בדיוק את אותו רצף כי מקסום כל גורם ממקסם את המכפלה.
+        feedback: >-
+          הגורמים המותנים $P(y_{t+1} \mid v, y_{\le t})$ *תלויים* בבחירה הקודמת $y_t$, ולכן מקסום חמדני אינו מבטיח מקסום המכפלה המשותפת!
+        misconception: MC-greedy-equals-beam
+      - text: >-
+          חיפוש אלומה משתמש בכפיית מורה בבדיקה כדי להציץ באסימוני האמת.
+        feedback: >-
+          חיפוש אלומה משתמש אך ורק בהסתברויות המותנות של המודל עצמו בזמן בדיקה.
+        misconception: MC-teacher-forcing-at-test
+
+  - id: Q-9.1-beam-score-num
+    type: numeric
+    level: mid
+    objectives: [OBJ-9.1-5]
+    prompt: >-
+      להשערה גמורה באורך $L = 4$ יש סכום לוג-הסתברויות מצטבר $\sum_{t=1}^{4} \log P(y_t \mid v, y_{<t}) = -3.2$. תחת נרמול אורך עם $\alpha = 0.5$ ($\mathrm{score} = \frac{1}{L^{\alpha}} \sum \log P$), מהו הציון המנורמל שלה?
+    answer: -1.6
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      מדויק: $4^{0.5} = \sqrt{4} = 2$, ולכן $\mathrm{score} = -3.2 / 2 = -1.6$.
+    wrongFeedback: >-
+      חשבו $\frac{\sum \log P}{L^{\alpha}}$ עבור $L = 4$ ו-$\alpha = 0.5$.
+    commonWrong:
+      - value: -0.8
+        feedback: >-
+          $-0.8 = -3.2 / 4$ משתמש ב-$\alpha = 1.0$; כאן $\alpha = 0.5$ ולכן מחלקים ב-$4^{0.5} = 2$.
+      - value: -3.2
+        feedback: >-
+          $-3.2$ הוא הציון הלא-מנורמל ($\alpha = 0$).
+
+  - id: Q-9.1-beam-cost-num
+    type: numeric
+    level: bagrut
+    objectives: [OBJ-9.1-5]
+    prompt: >-
+      בצעד פענוח יחיד $t$ (לאחר צעד $1$), מפענח Seq2Seq בעל אוצר מילים $V = 5000$ מריץ חיפוש אלומה ברוחב $B = 4$. כמה מועמדי הרחבה מדורגים לפני הגיזום חזרה ל-$B = 4$ הטובים ביותר?
+    answer: 20000
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      מדויק: כל אחת מ-$B = 4$ ההשערות הפעילות יכולה להתרחב בכל אחד מ-$V = 5000$ האסימונים, כלומר $B \times V = 4 \times 5000 = 20\,000$ מועמדים בצעד.
+    wrongFeedback: >-
+      הכפילו את מספר האלומות הפעילות $B$ בגודל אוצר המילים $V$.
+    commonWrong:
+      - value: 5000
+        feedback: >-
+          $5000$ היא עלות פענוח *חמדני* ($B = 1$); עם $B = 4$ אלומות מרחיבים $B V = 20\,000$ מועמדים בכל צעד.
+        misconception: MC-greedy-equals-beam

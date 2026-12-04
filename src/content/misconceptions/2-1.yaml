@@ -1,0 +1,85 @@
+# Module 02 misconception register — English and Hebrew side by side.
+- id: MC-sigmoid-no-vanish
+  title:
+    en: Thinking sigmoid gradients vanish only when units are heavily saturated
+    he: המחשבה שגרדיאנטי סיגמואיד נעלמים רק כאשר היחידות רוויות מאוד
+  belief:
+    en: As long as sigmoid pre-activations stay near z = 0 (out of the flat tails), a deep sigmoid network will not suffer from vanishing gradients.
+    he: כל עוד קדמי-האקטיבציה של סיגמואיד נשארים קרובים ל-⁦z = 0⁩ (מחוץ לזנבות השטוחים), רשת סיגמואיד עמוקה לא תסבול מגרדיאנטים נעלמים.
+  truth:
+    en: Even at the optimal peak z = 0, sigmoid’s derivative is only σ′(0) = 1/4. Multiplying ≤ 1/4 across L layers shrinks early-layer gradients by at least (1/4)^L (less than 10⁻⁶ by layer 10), even with zero saturation.
+    he: אפילו בשיא האידיאלי ⁦z = 0⁩, נגזרת הסיגמואיד היא רק ⁦σ′(0) = 1/4⁩. כפל ב-⁦≤ 1/4⁩ לאורך ⁦L⁩ שכבות מכווץ גרדיאנטים לפחות פי ⁦(1/4)^L⁩ (פחות מ-⁦10⁻⁶⁩ אחרי 10 שכבות), גם בלי שום רוויה.
+  remedy:
+    lesson: '2.1'
+    anchor: activations
+    label:
+      en: Why sigmoid’s 1/4 ceiling drives vanishing gradients
+      he: מדוע תקרת 1/4 של סיגמואיד גורמת לגרדיאנטים נעלמים
+
+- id: MC-he-equals-xavier
+  title:
+    en: Using Xavier initialization for ReLU networks without the factor of 2
+    he: שימוש באתחול קסבייר לרשתות ReLU ללא גורם ה-2
+  belief:
+    en: Xavier initialization Var(W) = 1/n_in preserves activation variance across deep ReLU layers just as well as across tanh layers.
+    he: אתחול קסבייר ⁦Var(W) = 1/n_in⁩ משמר את שונות האקטיבציות בשכבות ⁦ReLU⁩ עמוקות בדיוק כפי שהוא עושה בשכבות ⁦tanh⁩.
+  truth:
+    en: ReLU zeroes out every negative pre-activation, cutting the expected squared signal in half at each layer. Under Xavier, a deep ReLU stack loses variance as (1/2)^L; He initialization Var(W) = 2/n_in supplies the missing factor of 2.
+    he: ⁦ReLU⁩ מאפסת כל קדם-אקטיבציה שלילי וחותכת את המומנט השני לשניים בכל שכבה. תחת קסבייר, רשת ⁦ReLU⁩ עמוקה מאבדת שונות בקצב ⁦(1/2)^L⁩; אתחול הי ⁦Var(W) = 2/n_in⁩ משלים את גורם ה-2 החסר.
+  remedy:
+    lesson: '2.1'
+    anchor: initialization
+    label:
+      en: Xavier vs He initialization and the ReLU factor of 2
+      he: אתחול קסבייר מול אתחול הי וגורם ה-2 של ReLU
+
+- id: MC-adam-no-lr
+  title:
+    en: Believing Adam automatically eliminates the need to choose a learning rate
+    he: האמונה ש-Adam מבטל לחלוטין את הצורך לבחור קצב למידה
+  belief:
+    en: Because Adam adapts each parameter’s effective step using running gradient moments, any learning rate η works equally well and Adam cannot overshoot or stall.
+    he: מאחר ש-⁦Adam⁩ מתאים את גודל הצעד לכל פרמטר בעזרת מומנטים רצים של הגרדיאנט, כל קצב למידה ⁦η⁩ עובד היטב ו-⁦Adam⁩ אינו יכול לחרוג או להיתקע.
+  truth:
+    en: Adam normalizes the gradient’s scale so typical coordinate steps are roughly ±η, not zero-tuned. Setting η far too large makes Adam bounce violently around minima or diverge, while setting η far too small makes it crawl.
+    he: ⁦Adam⁩ מנרמל את קנה המידה של הגרדיאנט כך שצעדי קואורדינטה אופייניים הם בערך ⁦±η⁩, אך אינו מבטל את ⁦η⁩. קצב למידה גדול מדי יגרום ל-⁦Adam⁩ לקפץ סביב המינימום או להתבדר, וקטן מדי יגרום לו לזחול.
+  remedy:
+    lesson: '2.1'
+    anchor: optimizers
+    label:
+      en: Adam’s adaptive step and why η still sets the step scale
+      he: הצעד המסתגל של Adam ומדוע η עדיין קובע את קנה המידה
+
+- id: MC-l2-improves-train
+  title:
+    en: Thinking L2 weight decay lowers training loss
+    he: המחשבה שדעיכת משקולות L2 מקטינה את הפסד האימון
+  belief:
+    en: Adding an L2 regularization penalty (λ/2)‖w‖² helps the optimizer reach a lower training loss on the training set.
+    he: הוספת קנס רגולריזציה ⁦(λ/2)‖w‖²⁩ עוזרת לאופטימיזטור להגיע להפסד אימון נמוך יותר על ערכת האימון.
+  truth:
+    en: L2 regularization restricts the model’s weights toward zero, so the data loss on the training set is typically higher (never strictly easier to minimize). You deliberately trade a bit of training loss for lower validation and test error.
+    he: רגולריזציית ⁦L2⁩ מושכת את המשקולות לכיוון אפס, ולכן הפסד הנתונים על ערכת האימון לרוב גבוה יותר. מוותרים במכוון על מעט מהפסד האימון כדי להשיג שגיאת אימות ומבחן נמוכה יותר.
+  remedy:
+    lesson: '2.1'
+    anchor: regularization
+    label:
+      en: 'L2 regularization: trading training loss for generalization'
+      he: 'רגולריזציית L2: החלפת הפסד אימון בהכללה'
+
+- id: MC-early-stop-uses-test
+  title:
+    en: Using the held-out test set to decide when to stop training
+    he: שימוש בערכת המבחן השמורה כדי להחליט מתי לעצור את האימון
+  belief:
+    en: Early stopping monitors test-set loss after each epoch and stops when test loss starts rising.
+    he: עצירה מוקדמת עוקבת אחרי הפסד ערכת המבחן בכל אפוק ועוצרת ברגע שהפסד המבחן מתחיל לעלות.
+  truth:
+    en: Stopping time is a hyperparameter! Choosing it on the test set leaks test information into model selection and produces an optimistically biased accuracy estimate. Early stopping must always monitor a separate validation split.
+    he: מועד העצירה הוא היפר-פרמטר! בחירתו לפי ערכת המבחן מדליפה מידע מהמבחן אל בחירת המודל ומטה כלפי מעלה את הערכת הדיוק. עצירה מוקדמת חייבת לעקוב אך ורק אחר פיצול אימות נפרד.
+  remedy:
+    lesson: '2.1'
+    anchor: regularization
+    label:
+      en: Early stopping with a validation split (never the test set)
+      he: עצירה מוקדמת בעזרת ערכת אימות (לעולם לא ערכת המבחן)

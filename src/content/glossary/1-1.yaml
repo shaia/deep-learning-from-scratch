@@ -1,0 +1,103 @@
+# Module 01 (MLP + Backpropagation) glossary — English and Hebrew side by side.
+- id: mlp
+  term:
+    en: Multilayer perceptron (MLP)
+    he: רשת רב-שכבתית (MLP)
+  definition:
+    en: >-
+      A feedforward neural network that stacks one or more nonlinear hidden layers between input and output: $a^{(\ell)} = \sigma(W^{(\ell)} a^{(\ell-1)} + b^{(\ell)})$. Unlike a single perceptron, an MLP can carve curved, non-linearly separable decision boundaries.
+    he: >-
+      רשת נוירונים מזינה-קדימה המערימה שכבה נסתרת לא-לינארית אחת או יותר בין הקלט לפלט: $a^{(\ell)} = \sigma(W^{(\ell)} a^{(\ell-1)} + b^{(\ell)})$. בניגוד לפרצפטרון יחיד, רשת רב-שכבתית מסוגלת ליצור גבולות החלטה עקומים.
+  lesson: '1.1'
+
+- id: hidden-layer
+  term:
+    en: Hidden layer
+    he: שכבה נסתרת
+  symbol: '$a^{(1)}$'
+  definition:
+    en: >-
+      An intermediate layer of neurons that receives neither raw targets nor direct external labels. Each hidden unit learns a nonlinear feature of the input, warping data into a new coordinate space where the output layer can separate the classes linearly.
+    he: >-
+      שכבת ביניים של נוירונים שאין לה תוויות יעד ישירות. כל יחידה נסתרת לומדת מאפיין לא-לינארי של הקלט ומעוותת את הנתונים למרחב קואורדינטות חדש שבו שכבת הפלט מפרידה בין המחלקות בקו ישר.
+  lesson: '1.1'
+
+- id: sigmoid
+  term:
+    en: Sigmoid activation
+    he: פונקציית סיגמואיד
+  symbol: '$\sigma(z)$'
+  definition:
+    en: >-
+      The smooth S-shaped squashing function $\sigma(z) = (1 + e^{-z})^{-1} \in (0, 1)$. Its derivative is $\sigma'(z) = \sigma(z)(1 - \sigma(z))$, which peaks at $1/4$ at $z = 0$ and decays toward $0$ on both flat tails.
+    he: >-
+      פונקציית מעיכה חלקה בצורת S המוגדרת $\sigma(z) = (1 + e^{-z})^{-1} \in (0, 1)$. נגזרתה היא $\sigma'(z) = \sigma(z)(1 - \sigma(z))$, המגיעה לשיא של $1/4$ ב-$z = 0$ ודועכת אל $0$ בשני הזנבות השטוחים.
+  lesson: '1.1'
+
+- id: cross-entropy
+  term:
+    en: Binary cross-entropy
+    he: אנטרופיה צולבת בינארית
+  symbol: '$L$'
+  definition:
+    en: >-
+      The negative log-likelihood loss for binary probabilities: $L = -[y \log \hat{y} + (1 - y)\log(1 - \hat{y})]$. Paired with a sigmoid output, its derivative with respect to the output pre-activation simplifies cleanly to $\delta = \hat{y} - y$, cancelling sigmoid saturation.
+    he: >-
+      פונקציית הפסד של מינוס לוג-סבירות להסתברויות בינאריות: $L = -[y \log \hat{y} + (1 - y)\log(1 - \hat{y})]$. בשילוב עם פלט סיגמואיד, נגזרתה לפי קדם-האקטיבציה של הפלט מצטמצמת אל $\delta = \hat{y} - y$ ומבטלת את הרוויה של הסיגמואיד.
+  lesson: '1.1'
+
+- id: backpropagation
+  term:
+    en: Backpropagation
+    he: פיעפוע לאחור
+  symbol: '$\delta^{(\ell)}$'
+  definition:
+    en: >-
+      Reverse-mode differentiation applied to a neural network: starting from the output error $\delta^{(L)} = \partial L / \partial z^{(L)}$, error signals propagate backward layer by layer via $\delta^{(\ell)} = (W^{(\ell+1)\top} \delta^{(\ell+1)}) \odot \sigma'(z^{(\ell)})$, computing every parameter gradient in one backward sweep.
+    he: >-
+      גזירה במצב אחורי המיושמת על רשת נוירונים: החל מאות השגיאה בפלט $\delta^{(L)} = \partial L / \partial z^{(L)}$, אותות השגיאה מפעפעים לאחור שכבה אחר שכבה לפי $\delta^{(\ell)} = (W^{(\ell+1)\top} \delta^{(\ell+1)}) \odot \sigma'(z^{(\ell)})$, וכך מחושבים כל הגרדיאנטים בסריקה אחורית אחת.
+  lesson: '1.1'
+
+- id: chain-rule
+  term:
+    en: Chain rule
+    he: כלל השרשרת
+  definition:
+    en: >-
+      The calculus rule for differentiating composed functions: if $L$ depends on $a$ and $a$ depends on $z$, then $\partial L / \partial z = (\partial L / \partial a)(\partial a / \partial z)$. Backpropagation caches and reuses upstream factors of this product across all layers.
+    he: >-
+      כלל החשבון הדיפרנציאלי לגזירת הרכבת פונקציות: אם $L$ תלויה ב-$a$ ו-$a$ תלויה ב-$z$, אז $\partial L / \partial z = (\partial L / \partial a)(\partial a / \partial z)$. פיעפוע לאחור שומר ומשתמש מחדש בגורמים במעלה השרשרת לאורך כל השכבות.
+  lesson: '1.1'
+
+- id: sgd
+  term:
+    en: Stochastic gradient descent (SGD)
+    he: ירידת גרדיאנט סטוכסטית (SGD)
+  definition:
+    en: >-
+      Iterative parameter optimization that steps opposite the gradient of the loss evaluated on a training batch: $\theta \leftarrow \theta - \eta\,\nabla_\theta L$. Mini-batch SGD estimates the full dataset gradient cheaply from small shuffled subsets of examples.
+    he: >-
+      אופטימיזציה איטרטיבית הצועדת בניגוד לגרדיאנט ההפסד המחושב על אצוות אימון: $\theta \leftarrow \theta - \eta\,\nabla_\theta L$. בגרסת מיני-אצווה, אומדים את הגרדיאנט המלא בזול בעזרת תת-קבוצות מעורבבות קטנות.
+  lesson: '1.1'
+
+- id: symmetry-breaking
+  term:
+    en: Symmetry breaking
+    he: שבירת סימטריה
+  definition:
+    en: >-
+      Randomly initialising hidden-layer weights to distinct values so hidden units receive different gradients and specialise into different features. Starting all weights at zero leaves every hidden unit permanently identical, collapsing an $H$-unit layer to a single unit.
+    he: >-
+      אתחול אקראי של משקולות השכבה הנסתרת לערכים שונים כדי שכל יחידה נסתרת תקבל גרדיאנט שונה ותתמחה במאפיין אחר. אתחול כל המשקולות באפס משאיר את כל היחידות הנסתרות זהות לצמיתות ומקריס שכבה בת $H$ יחידות ליחידה אחת.
+  lesson: '1.1'
+
+- id: finite-differences
+  term:
+    en: Central finite differences
+    he: הפרשים סופיים מרכזיים
+  definition:
+    en: >-
+      A numerical derivative estimate obtained by perturbing one parameter by $\pm \varepsilon$ and running the forward pass twice: $\partial L / \partial \theta \approx (L(\theta + \varepsilon) - L(\theta - \varepsilon)) / (2\varepsilon)$, accurate to $O(\varepsilon^2)$ and used to verify analytic backpropagation gradients.
+    he: >-
+      אומדן מספרי לנגזרת המתקבל מהזזת פרמטר אחד ב-$\pm \varepsilon$ והרצת המעבר קדימה פעמיים: $\partial L / \partial \theta \approx (L(\theta + \varepsilon) - L(\theta - \varepsilon)) / (2\varepsilon)$, מדויק עד $O(\varepsilon^2)$ ומשמש לאימות גרדיאנטים אנליטיים של פיעפוע לאחור.
+  lesson: '1.1'

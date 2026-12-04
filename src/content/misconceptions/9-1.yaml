@@ -1,0 +1,95 @@
+# Module 09 misconception register — English and Hebrew side by side.
+- id: MC-seq2seq-same-length
+  title:
+    en: Thinking Seq2Seq requires source and target sequences to have the same length
+    he: המחשבה ש-Seq2Seq מחייב אורך זהה לרצף המקור ולרצף היעד
+  belief:
+    en: Because Seq2Seq uses an encoder RNN and a decoder RNN, a 10-word input sentence must always produce a 10-word output sentence.
+    he: מאחר ש-Seq2Seq משתמש ב-RNN מקודד וב-RNN מפענח, משפט קלט בן 10 מילים חייב תמיד להפיק משפט פלט בן 10 מילים.
+  truth:
+    en: >-
+      The encoder runs for T steps (until source <eos>) and hands a single fixed vector v to the decoder, which then runs autoregressively for T' steps until it predicts target <eos>. T and T' are completely independent (e.g. translating 6 English words into 9 French words).
+    he: >-
+      המקודד רץ במשך ⁦T⁩ צעדים (עד ⁦<eos>⁩ של המקור) ומוסר וקטור קבוע יחיד ⁦v⁩ למפענח, שרץ אוטורגרסיבית במשך ⁦T'⁩ צעדים עד שהוא חוזה את ⁦<eos>⁩ של היעד. ⁦T⁩ ו-⁦T'⁩ בלתי-תלויים לחלוטין (למשל תרגום 6 מילים באנגלית ל-9 מילים בצרפתית).
+  remedy:
+    lesson: '9.1'
+    anchor: factorization
+    label:
+      en: Encoder–decoder factorisation for variable-length sequences
+      he: פירוק מקודד-מפענח לרצפים באורך משתנה
+
+- id: MC-thought-vector-grows-with-length
+  title:
+    en: Thinking the Seq2Seq thought vector grows wider on longer sentences
+    he: המחשבה שוקטור המחשבה ב-Seq2Seq מתרחב במשפטים ארוכים יותר
+  belief:
+    en: When a Seq2Seq encoder reads a 50-word sentence instead of a 10-word sentence, its thought vector v becomes 5× larger to hold all the extra words.
+    he: כשמקודד Seq2Seq קורא משפט בן 50 מילים במקום 10 מילים, וקטור המחשבה ⁦v⁩ שלו גדל פי 5 כדי להכיל את כל המילים הנוספות.
+  truth:
+    en: >-
+      The thought vector v = h_T^enc always has the exact same fixed dimension H (for example H = 1000), whether T = 5 or T = 80. That fixed width is precisely the information bottleneck that makes plain Seq2Seq lose detail on long sentences — and motivates Attention in Module 10.
+    he: >-
+      לוקטור המחשבה ⁦v = h_T^enc⁩ יש תמיד בדיוק אותו ממד קבוע ⁦H⁩ (למשל ⁦H = 1000⁩), בין אם ⁦T = 5⁩ ובין אם ⁦T = 80⁩. רוחב קבוע זה הוא בדיוק צוואר הבקבוק המידעי שגורם ל-Seq2Seq בסיסי לאבד פרטים במשפטים ארוכים — ומניע את מנגנון הקשב במודול 10.
+  remedy:
+    lesson: '9.1'
+    anchor: bottleneck
+    label:
+      en: The fixed-vector information bottleneck
+      he: צוואר הבקבוק המידעי של הוקטור הקבוע
+
+- id: MC-teacher-forcing-at-test
+  title:
+    en: Thinking teacher forcing is also used during inference / test-time translation
+    he: המחשבה שמשתמשים בכפיית מורה (teacher forcing) גם בזמן הסקה ובדיקה
+  belief:
+    en: At test time, the Seq2Seq decoder continues receiving the true previous target token y*_{t−1} at every step just like during training.
+    he: בזמן הבדיקה, מפענח ה-Seq2Seq ממשיך לקבל את אסימון היעד האמיתי הקודם ⁦y*_{t−1}⁩ בכל צעד בדיוק כמו בזמן האימון.
+  truth:
+    en: >-
+      At test time the true target sentence does not exist — generating it is the whole task! The decoder must feed its own previous prediction ŷ_{t−1} back as the next input, creating the train–test mismatch known as exposure bias.
+    he: >-
+      בזמן הבדיקה משפט היעד האמיתי אינו קיים — יצירתו היא כל המשימה! המפענח חייב להזין חזרה את התחזית העצמית הקודמת שלו ⁦ŷ_{t−1}⁩ כקלט הבא, מה שיוצר את פער האימון-בדיקה המכונה הטיית חשיפה.
+  remedy:
+    lesson: '9.1'
+    anchor: teacher-forcing-exposure
+    label:
+      en: Teacher forcing vs autoregressive decoding and exposure bias
+      he: כפיית מורה מול פענוח אוטורגרסיבי והטיית חשיפה
+
+- id: MC-greedy-equals-beam
+  title:
+    en: Thinking greedy decoding always finds the highest-probability target sequence
+    he: המחשבה שפענוח חמדני תמיד מוצא את רצף היעד בעל ההסתברות הגבוהה ביותר
+  belief:
+    en: Picking argmax P(y_t | v, y_{<t}) at every step t is guaranteed to maximise the joint sequence probability ∏ P(y_t | v, y_{<t}).
+    he: בחירת ⁦argmax P(y_t | v, y_{<t})⁩ בכל צעד ⁦t⁩ מבטיחה למקסם את ההסתברות המשותפת של הרצף ⁦∏ P(y_t | v, y_{<t})⁩.
+  truth:
+    en: >-
+      A locally highest-probability token at step t can lead into low-probability continuations at step t + 1 (e.g. 0.6 × 0.4 = 0.24 < 0.4 × 0.9 = 0.36). Beam search of width B > 1 keeps multiple competing prefixes alive so it can discover higher-probability sequences that greedy decoding discards immediately.
+    he: >-
+      אסימון בעל הסתברות מקומית גבוהה בצעד ⁦t⁩ עלול להוביל להמשכים בעלי הסתברות נמוכה בצעד ⁦t + 1⁩ (למשל ⁦0.6 × 0.4 = 0.24 < 0.4 × 0.9 = 0.36⁩). חיפוש אלומה ברוחב ⁦B > 1⁩ שומר מספר תחיליות מתחרות חיות כדי למצוא רצפים סבירים יותר שהפענוח החמדני זורק מיד.
+  remedy:
+    lesson: '9.1'
+    anchor: beam-decoding
+    label:
+      en: Greedy decoding vs beam search and length normalisation
+      he: פענוח חמדני מול חיפוש אלומה ונרמול אורך
+
+- id: MC-reverse-hurts-long-sentences
+  title:
+    en: Thinking reversing the source sentence shrinks the average distance or hurts long sentences
+    he: המחשבה שהיפוך משפט המקור מקטין את המרחק הממוצע או פוגע במשפטים ארוכים
+  belief:
+    en: Reversing the source sentence reduces the average distance between all source and target words, or makes long sentences harder because the last source word is farther away.
+    he: היפוך משפט המקור מקטין את המרחק הממוצע בין כל מילות המקור והיעד, או מקשה על משפטים ארוכים כי המילה האחרונה של המקור רחוקה יותר.
+  truth:
+    en: >-
+      Reversing the source leaves the average aligned distance strictly unchanged at T (mean of 1, 3, 5, …, 2T − 1 is T), while cutting the minimal lag for early target words from T down to 1. Those short-term early gradients jump-start SGD and actually improve long-sentence translation dramatically!
+    he: >-
+      היפוך המקור משאיר את המרחק המיושר הממוצע ללא שינוי בדיוק על ⁦T⁩ (הממוצע של ⁦1, 3, 5, …, 2T − 1⁩ הוא ⁦T⁩), אך חותך את ההשהיה המינימלית למילות היעד הראשונות מ-⁦T⁩ ל-⁦1⁩. הגרדיאנטים הקצרים הללו מתניעים את ⁦SGD⁩ ומשפרים בפועל דרמטית דווקא משפטים ארוכים!
+  remedy:
+    lesson: '9.1'
+    anchor: source-reversal-math
+    label:
+      en: Why reversing the source sentence works
+      he: מדוע היפוך משפט המקור עובד

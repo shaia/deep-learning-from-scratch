@@ -1,0 +1,351 @@
+# שאלות מבחן למודול 07 (25 נקודות כל אחת, ≥ 13 נקודות פתוחות, סעיף אחרון פתוח עם בדיקת גבולות).
+# מזהים ומבנה תואמים במדויק לקובץ src/content/questions/en/ch7/bagrut.yaml.
+lang: he
+chapter: 7
+questions:
+  - id: Q-7-bagrut-1
+    type: bagrut
+    title: >-
+      מעבר קדימה ולאחור דרך תא LSTM מבוקר-שערים
+    prompt: >-
+      תא LSTM יחיד ($H = 1$) מחזיק מצב תא קודם $c_{t-1} = 3.0$. בצעד הזמן $t$, השערים והמועמד שלו מקבלים את הערכים $f_t = 0.75$, $i_t = 0.40$, $g_t = -0.50$ ו-$o_t = 0.80$.
+    parts:
+      - label: א
+        type: numeric
+        points: 5
+        objectives: [OBJ-7.1-1]
+        prompt: >-
+          חשבו את מצב התא המעודכן $c_t$.
+        answer: 2.05
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          מדויק: $c_t = f_t c_{t-1} + i_t g_t = 0.75(3.0) + 0.40(-0.50) = 2.25 - 0.20 = 2.05$.
+        wrongFeedback: >-
+          הפעילו את עדכון התא החיבורי $c_t = f_t c_{t-1} + i_t g_t$.
+        commonWrong:
+          - value: 2.45
+            feedback: >-
+              בדקו את הסימן של $g_t = -0.50$: מתקיים $2.25 + 0.40(-0.50) = 2.05$, לא $2.45$.
+          - value: 0.55
+            feedback: >-
+              הכפלתם את $c_{t-1}$ ב-$(1 - f_t) = 0.25$ במקום ב-$f_t = 0.75$. זכרו ש-$f_t$ הוא החלק הנשמר, לא החלק הנמחק.
+            misconception: MC-forget-zero-remembers
+      - label: ב
+        type: mc
+        points: 5
+        objectives: [OBJ-7.1-1]
+        prompt: >-
+          נניח שבצעד הבא $t + 1$ השערים מקבלים $f_{t+1} = 1$, $i_{t+1} = 0$ ו-$o_{t+1} = 0.1$. כיצד מתנהגים $c_{t+1}$ ו-$h_{t+1}$?
+        choices:
+          - text: >-
+              $c_{t+1} = c_t$ נשאר ללא שינוי כלל, ואילו $h_{t+1} = 0.1\tanh(c_t)$ חושף לשאר הרשת רק קריאה דחוסה וקטנה.
+            correct: true
+            feedback: >-
+              נכון: $c_{t+1} = 1\cdot c_t + 0\cdot g_{t+1} = c_t$ משמר את הפנקס בשלמותו, בעוד $o_{t+1} = 0.1$ מסתיר את רוב התוכן משאר הרשת.
+          - text: >-
+              $h_{t+1} = c_t$ נשאר ללא שינוי, ואילו $c_{t+1}$ נדחס ב-$\tanh$ ומוכפל ב-$0.1$.
+            feedback: >-
+              זה מחליף בין שני המצבים: $c_t$ הוא פנקס הזיכרון החיבורי ו-$h_t = o_t \odot \tanh(c_t)$ הוא הקריאה הדחוסה.
+            misconception: MC-lstm-h-is-memory
+          - text: >-
+              $c_{t+1} = 0$ כי $f_{t+1} = 1$ מוחק $100\%$ ממצב התא הקודם.
+            feedback: >-
+              $f_{t+1} = 1$ מכפיל את $c_t$ ב-$1$ ושומר $100\%$ מהזיכרון; $f_{t+1} = 0$ הוא זה שמוחק אותו.
+            misconception: MC-forget-zero-remembers
+          - text: >-
+              $c_{t+1}$ נדרס על ידי $\tanh(W_h h_t)$ בלי קשר ל-$f_{t+1}$ ול-$i_{t+1}$.
+            feedback: >-
+              רק RNN של אלמן דורס את מצבו דרך $\tanh(W_h h_t)$; תא ה-LSTM מתעדכן חיבורית.
+            misconception: MC-lstm-h-is-memory
+      - label: ג
+        type: open
+        points: 15
+        objectives: [OBJ-7.1-2]
+        prompt: >-
+          מתוך $c_t = f_t \odot c_{t-1} + i_t \odot g_t$ ו-$h_t = o_t \odot \tanh(c_t)$, גזרו את משוואת המעבר לאחור עבור $dc_t = \frac{\partial L}{\partial c_t}$ במונחי $dc_{t+1}$ ו-$dh_t = \frac{\partial L}{\partial h_t}$, גזרו את כל ארבעת גרדיאנטי קדמי-האקטיבציה $(dz_i, dz_f, dz_g, dz_o)$, ובצעו בדיקות גבולות עבור $f_t \to 1$, $f_t \to 0$ ו-$|c_t| \to \infty$.
+        solution:
+          - kind: law
+            text: >-
+              מצב התא $c_t$ מזין הן את $c_{t+1} = f_{t+1} \odot c_t + i_{t+1} \odot g_{t+1}$ והן את $h_t = o_t \odot \tanh(c_t)$. לפי כלל השרשרת הרב-משתני, $dc_t = dc_{t+1} \odot \frac{\partial c_{t+1}}{\partial c_t} + dh_t \odot \frac{\partial h_t}{\partial c_t}$.
+          - kind: manipulation
+            text: >-
+              מאחר ש-$\frac{\partial c_{t+1}}{\partial c_t} = f_{t+1}$ ו-$\frac{\partial h_t}{\partial c_t} = o_t \odot (1 - \tanh^2 c_t)$, מקבלים $dc_t = dc_{t+1} \odot f_{t+1} + dh_t \odot o_t \odot (1 - \tanh^2 c_t)$, והמעבר הישיר בקרוסלה אל $t - 1$ הוא $dc_{t-1} \supset dc_t \odot f_t$.
+          - kind: manipulation
+            text: >-
+              הפעלת $\sigma'(z) = \sigma(z)(1 - \sigma(z))$ ו-$\tanh'(z) = 1 - \tanh^2 z$ בכל ענף נותנת $dz_i = dc_t \odot g_t \odot i_t(1 - i_t)$, $dz_f = dc_t \odot c_{t-1} \odot f_t(1 - f_t)$, $dz_g = dc_t \odot i_t \odot (1 - g_t^2)$ ו-$dz_o = dh_t \odot \tanh(c_t) \odot o_t(1 - o_t)$.
+          - kind: limit
+            text: >-
+              בדיקת גבולות: כאשר $f_t \to 1$, הקרוסלה מעבירה את $dc_t$ אל $c_{t-1}$ ללא הנחתה (שיפוע יחידה); כאשר $f_t \to 0$, הקרוסלה נקטעת ושום שגיאת תא אינה מגיעה ל-$c_{t-1}$; כאשר $|c_t| \to \infty$, מתקיים $1 - \tanh^2 c_t \to 0$, מה שסוגר את הזרקת הגרדיאנט מ-$dh_t$ אל $dc_t$ (סחף מצב פנימי) בעוד איבר הקרוסלה הישיר $dc_{t+1} \odot f_{t+1}$ נשאר שלם.
+          - kind: result
+            text: >-
+              $dc_t = dc_{t+1} \odot f_{t+1} + dh_t \odot o_t \odot (1 - \tanh^2 c_t)$ יחד עם ארבעת גרדיאנטי השערים $(dz_i, dz_f, dz_g, dz_o)$ שלעיל וגורם הקרוסלה הישיר $\partial c_t / \partial c_{t-1} = f_t$.
+        rubric:
+          - text: >-
+              גוזרים נכונה את $dc_t = dc_{t+1} \odot f_{t+1} + dh_t \odot o_t \odot (1 - \tanh^2 c_t)$ משני הענפים היוצאים מ-$c_t$.
+            weight: 2
+          - text: >-
+              גוזרים נכונה את כל ארבעת גרדיאנטי קדמי-האקטיבציה $dz_i, dz_f, dz_g, dz_o$ כולל נגזרות סיגמואיד ו-$\tanh$.
+            weight: 2
+          - text: >-
+              מספקים בדיקות גבולות תקינות עבור $f_t \to 1$, $f_t \to 0$ ו-$|c_t| \to \infty$.
+
+  - id: Q-7-bagrut-2
+    type: bagrut
+    title: >-
+      אתחול הטיות שערים, סקאלת זמן זיכרון וסחף מצב פנימי
+    prompt: >-
+      באתחול עם משקולות קסבייר בעלות תוחלת אפס, שערי תא ה-LSTM נעים סביב $f_t \approx \sigma(b_f)$ ו-$i_t \approx \sigma(b_i)$, מה שמקנה סקאלת זמן זיכרון התחלתית $\tau(b_f) = \frac{1}{1 - \sigma(b_f)} = 1 + e^{b_f}$.
+    parts:
+      - label: א
+        type: numeric
+        points: 5
+        objectives: [OBJ-7.1-4]
+        prompt: >-
+          חשבו את סקאלת זמן הזיכרון ההתחלתית האופיינית $\tau(b_f)$ (בצעדים, בעיגול לספרה אחת אחרי הנקודה) כאשר הטיית שער השכחה מאותחלת ל-$b_f = 4$.
+        answer: 55.6
+        unit: ''
+        tolerance: 0.02
+        correctFeedback: >-
+          מדויק: $\tau(4) = 1 + e^4 \approx 1 + 54.598 = 55.6$ צעדים.
+        wrongFeedback: >-
+          חשבו $\tau(b_f) = 1 + e^{b_f}$ עבור $b_f = 4$ (כאשר $e^4 \approx 54.60$).
+        commonWrong:
+          - value: 0.98
+            feedback: >-
+              $0.982$ הוא ערך השער $\sigma(4)$, לא סקאלת הזמן $\tau = 1 / (1 - \sigma(4)) = 1 + e^4 \approx 55.6$.
+          - value: 4
+            feedback: >-
+              סקאלת הזמן גדלה מעריכית עם $b_f$ ($1 + e^4 \approx 55.6$), לא לינארית.
+      - label: ב
+        type: mc
+        points: 5
+        objectives: [OBJ-7.1-4]
+        prompt: >-
+          במשימת הבריח בהשהיה $T = 320$, אתחול $b_f = +5$ עם השארת $b_i = 0$ נכשל ברוב הזרעים, בעוד $b_f = +5, b_i = -5$ פותר כל זרע ב-$100\%$. איזה מנגנון מכשיל את ההרצה עם $b_i = 0$?
+        choices:
+          - text: >-
+              סחף מצב פנימי: עם $i_t \approx \sigma(0) = 0.5$, מאות כתיבות מסיח מצטברות בתוך התא הפתוח, מגדילות את $|c_t|$ ומרוות את $\tanh(c_t)$ כך ש-$1 - \tanh^2(c_t) \to 0$.
+            correct: true
+            feedback: >-
+              נכון: ב-$b_f = 5, b_i = 0$, הממוצע $|c_t|$ מטפס ל-$14.8$ עד צעד $320$ ו-$1 - \tanh^2 c_t$ נופל ל-$0.11$, וקובר את גרדיאנט הקריאה.
+          - text: >-
+              קביעת $b_i = 0$ נותנת $i_t = 0$, ומונעת מהאות ב-$t = 0$ להיכנס בכלל לתא.
+            feedback: >-
+              $\sigma(0) = 0.5$, לא $0$: $b_i = 0$ משאיר את שער הקלט פתוח למחצה ולא סגור.
+            misconception: MC-forget-zero-remembers
+          - text: >-
+              קביעת $b_f = +5$ גורמת לקרוסלה להתפוצץ מעריכית לאורך $320$ צעדים.
+            feedback: >-
+              $\sigma(5) = 0.9933 < 1$, כך שמכפלת הקרוסלה $\prod f_k$ קטנה תמיד ממש מ-$1$.
+            misconception: MC-cell-only-explodes
+          - text: >-
+              קרוסלת השגיאה הקבועה של LSTM אינה מסוגלת לשאת גרדיאנטים לאורך $320$ צעדים באף אתחול.
+            feedback: >-
+              עם $b_f = +5, b_i = -5$ בדיוק אותו LSTM פותר את $T = 320$ ב-$100\%$ בכל זרע.
+            misconception: MC-lstm-never-vanishes
+      - label: ג
+        type: open
+        points: 15
+        objectives: [OBJ-7.1-2, OBJ-7.1-4]
+        prompt: >-
+          הוכיחו את הזהות $\tau(b_f) = \frac{1}{1 - \sigma(b_f)} = 1 + e^{b_f}$ מתוך $\sigma(z) = (1 + e^{-z})^{-1}$, הראו שעבור $b_f$ גדול מקדם שרידת הקרוסלה מקיים $\sigma(b_f)^T \approx e^{-T/\tau(b_f)}$, מצאו את הטיית השכחה $b_f$ הדרושה כדי שיתקיים $\sigma(b_f)^{100} \approx e^{-1}$, ובדקו את שני הגבולות $b_f = 0$ ו-$b_f \to +\infty$.
+        solution:
+          - kind: formula
+            text: >-
+              נתחיל מ-$\sigma(b_f) = \frac{1}{1 + e^{-b_f}} = \frac{e^{b_f}}{1 + e^{b_f}}$.
+          - kind: manipulation
+            text: >-
+              נחסר מ-$1$: $1 - \sigma(b_f) = \frac{1}{1 + e^{b_f}}$, ולכן היפוך נותן $\tau(b_f) = \frac{1}{1 - \sigma(b_f)} = 1 + e^{b_f}$.
+          - kind: manipulation
+            text: >-
+              נרשום $\sigma(b_f) = 1 - \frac{1}{\tau}$. בעזרת $\ln(1 - u) \approx -u$ עבור $u = 1/\tau \ll 1$, מקבלים $\sigma(b_f)^T = (1 - 1/\tau)^T \approx e^{-T/\tau}$.
+          - kind: substitution
+            text: >-
+              דרישת $T/\tau = 1$ ב-$T = 100$ נותנת $\tau = 1 + e^{b_f} = 100 \Rightarrow e^{b_f} = 99 \Rightarrow b_f = \ln(99) \approx 4.60$. בדיקה מדויקת: $\sigma(4.60)^{100} \approx 0.99005^{100} \approx 0.368 \approx e^{-1}$.
+          - kind: limit
+            text: >-
+              בדיקת גבולות: ב-$b_f = 0$, מתקיים $\sigma(0) = 0.5$ ו-$\tau(0) = 1 + 1 = 2$ צעדים (מחצית אובדת בכל צעד, *לא* אפס שכחה); כאשר $b_f \to +\infty$, מתקבל $\tau(b_f) \to +\infty$ ו-$\sigma(b_f)^T \to 1$, מה שמשחזר את התא מ-1997 ללא שער שכחה.
+          - kind: result
+            text: >-
+              $\tau(b_f) = 1 + e^{b_f}$, $\sigma(b_f)^T \approx e^{-T/\tau}$, ו-$b_f \approx \ln(99) \approx 4.60$ מעניק אורך דעיכה אופייני של $100$ צעדים.
+        rubric:
+          - text: >-
+              מוכיחים אלגברית כי $1 / (1 - \sigma(b_f)) = 1 + e^{b_f}$.
+            weight: 2
+          - text: >-
+              גוזרים $\sigma(b_f)^T \approx e^{-T/\tau}$ ופותרים $b_f = \ln(99) \approx 4.60$ עבור $T = 100$.
+            weight: 2
+          - text: >-
+              בודקים את שני הגבולות $b_f = 0$ ($\tau = 2$, לא זיכרון אינסופי) ו-$b_f \to +\infty$ ($\tau \to \infty$).
+
+  - id: Q-7-bagrut-3
+    type: bagrut
+    title: >-
+      BPTT מלא מול גרדיאנט התא-בלבד (1997) של הוכרייטר ושמידהובר
+    prompt: >-
+      באימון LSTM על משימת הבריח ב-$T = 80$ על פני שמונה זרעים עם קטימת נורמת גרדיאנט גלובלית ב-$1.0$, BPTT מלא נקטם $11$–$27$ פעמים לזרע עם שיא $\lVert g \rVert = 46.3$, ואילו מצב התא-בלבד מ-1997 (`cell_only=True`) פותר את כל שמונת הזרעים באותה מהירות בדיוק עם שיא $\lVert g \rVert = 1.5$.
+    parts:
+      - label: א
+        type: mc
+        points: 5
+        objectives: [OBJ-7.1-3]
+        prompt: >-
+          איזה איבר במעבר לאחור מושמט על ידי `cell_only=True`, ומדוע השמטתו מעלימה את קפיצות הגרדיאנט של פי $46.3$?
+        choices:
+          - text: >-
+              הוא משמיט את איבר המצב הנסתר העקיף $dh_{\mathrm{next}} = dz^{\langle t+1\rangle} W_h^{\top}$, ומסיר את כפל המטריצה החוזר שגורם לצוקי התפוצצות בסגנון RNN.
+            correct: true
+            feedback: >-
+              נכון: כל קפיצת גרדיאנט נכנסת דרך $dz^{\langle t+1\rangle} W_h^{\top}$; הסרתו משאירה רק את מכפלת שערי השכחה החסומה $\prod f_k \le 1$ לאורך התא.
+          - text: >-
+              הוא משמיט את איבר התא הישיר $dc_{t+1} \odot f_{t+1}$, שהתפוצץ מעריכית לאורך $80$ צעדים.
+            feedback: >-
+              `cell_only=True` *שומר* את $dc_{t+1} \odot f_{t+1}$ ומשמיט את $dh_{\mathrm{next}}$ — ו-$f_k \in (0, 1)$ לעולם אינו יכול להתפוצץ!
+            misconception: MC-cell-only-explodes
+          - text: >-
+              הוא משמיט את גרדיאנט משקולות הקלט $dW_x$ כך שרק ההטיות מתעדכנות.
+            feedback: >-
+              $dW_x$, $dW_h$ ו-$db$ ממשיכים כולן להתחשב ולהתעדכן כרגיל במצב תא-בלבד.
+          - text: >-
+              הוא קוטם כל שער שכחה בנפרד ל-$f_t \le 0.5$ כדי שהגרדיאנטים ידעכו מהר יותר.
+            feedback: >-
+              שערי השכחה נשארים סיגמואידים חופשיים ב-$(0, 1)$ (קרוב ל-$0.99$ כאשר $b_f = +5$).
+      - label: ב
+        type: mc
+        points: 5
+        objectives: [OBJ-7.1-3]
+        prompt: >-
+          כיצד ניתן לאמת מימוש של `cell_only=True` עד דיוק $10^{-8}$ באמצעות הפרשים סופיים מרכזיים?
+        choices:
+          - text: >-
+              לגזור מעבר קדימה ששעריו מקבלים עותק מנותק (קפוא) של $h^{\langle t-1\rangle}$, התואם בדיוק לגרף שנגזרתו משמיטה את $dh_{\mathrm{next}}$.
+            correct: true
+            feedback: >-
+              מדויק: הקפאת $h^{\langle t-1\rangle}$ שומרת את כל האקטיבציות קדימה וחוסמת רק את נתיב ה-$h$ בנגזרת, מה שהופך את `cell_only=True` לגרדיאנט אנליטי מדויק.
+          - text: >-
+              להשוות את `cell_only=True` ישירות להפרשים סופיים של המעבר קדימה הסטנדרטי המלא של LSTM.
+            feedback: >-
+              המעבר קדימה הסטנדרטי תלוי בפרמטרים גם דרך $h^{\langle t-1\rangle}$, ולכן הפרשים סופיים שלו תואמים ל-BPTT *מלא*, לא ל-`cell_only=True`.
+          - text: >-
+              לאפס $W_h = 0$ ב-LSTM הסטנדרטי ולהריץ הפרשים סופיים.
+            feedback: >-
+              איפוס $W_h = 0$ משנה לגמרי את מסלול המעבר קדימה ומאפס את $dW_h$ במסלול הלא-נכון.
+          - text: >-
+              אי אפשר לבדוק בהפרשים סופיים כי גרדיאנטים קטומים אינם נגזרות מדויקות של אף גרף קדימה.
+            feedback: >-
+              עצירת גרדיאנט (`detach`) על $h^{\langle t-1\rangle}$ מגדירה גרף קדימה מדויק שנגזרתו היא `cell_only=True`.
+      - label: ג
+        type: open
+        points: 15
+        objectives: [OBJ-7.1-3]
+        prompt: >-
+          הוכיחו מתמטית שבתנאי `cell_only=True`, היעקוביאן תא-אל-תא מצעד $t$ אחורה לצעד $t - k$ הוא אלכסוני וכל איבר בו חסום ממש ב-$(0, 1)$, הסבירו מדוע BPTT מלא *אינו* כפוף לחסם זה, ובדקו את שני הגבולות $f_j \to 1^-$ ו-$f_j \to 0^+$.
+        solution:
+          - kind: law
+            text: >-
+              כאשר $dh_{\mathrm{next}} = 0$, שום גרדיאנט אינו זורם משערי צעד $s$ ($(i_s, f_s, g_s, o_s)$) חזרה אל $h_{s-1}$ או אל $c_{s-1}$. לכן $c_s = f_s \odot c_{s-1} + i_s \odot g_s$ תלוי ב-$c_{s-1}$ לצורך פיעפוע לאחור אך ורק דרך הגורם המפורש $f_s$.
+          - kind: manipulation
+            text: >-
+              מכאן שהיעקוביאן בצעד בודד הוא $\left.\frac{\partial c_s}{\partial c_{s-1}}\right|_{\mathrm{cell\text{-}only}} = \operatorname{diag}(f_s)$. שרשור $k$ צעדים מ-$t$ אל $t - k$ מכפיל מטריצות אלכסוניות איבר-איבר: $\left.\frac{\partial c_t}{\partial c_{t-k}}\right|_{\mathrm{cell\text{-}only}} = \operatorname{diag}\!\left(\prod_{j=0}^{k-1} f_{t-j}\right)$.
+          - kind: manipulation
+            text: >-
+              מאחר ש-$f_{s,r} = \sigma(z_{f,s,r}) \in (0, 1)$ לכל יחידה $r$ וצעד $s$, כל איבר אלכסוני מקיים $0 < \prod_{j=0}^{k-1} f_{t-j,r} < 1$. לכן נתיב התא-בלבד יכול להנחית שגיאה אך לעולם לא להגבירה מעבר ל-$1$. ב-BPTT מלא, הוספת $dz^{\langle s+1\rangle} W_h^{\top}$ מחזירה כפלים צולבים של $W_h^{\top}$ שהנורמה שלהם יכולה לעבור את $1$ ולהצטבר מעריכית.
+          - kind: limit
+            text: >-
+              בדיקת גבולות: כאשר כל $f_{s,r} \to 1^-$ (התא מ-1997 ללא שער שכחה), היעקוביאן מתכנס למטריצת היחידה $I$ לכל השהיה $k$; כאשר אפילו $f_{s,r} \to 0^+$ בודד מתאפס, כל המכפלה $\prod f_{t-j,r} \to 0$ וחותכת את הגרדיאנט בצורה נקייה בצעד האיפוס.
+          - kind: result
+            text: >-
+              $\left.\frac{\partial c_t}{\partial c_{t-k}}\right|_{\mathrm{cell\text{-}only}} = \operatorname{diag}\!\left(\prod_{j=0}^{k-1} f_{t-j}\right)$ עם איברים ב-$(0, 1)$, מה שמוכיח שגרדיאנט התא-בלבד מ-1997 יכול לדעוך אך לעולם לא להתפוצץ.
+        rubric:
+          - text: >-
+              גוזרים את היעקוביאן האלכסוני $\operatorname{diag}(\prod f_{t-j})$ מ-$dh_{\mathrm{next}} = 0$ וחוסמים כל איבר ב-$(0, 1)$ בעזרת $f \in (0, 1)$.
+            weight: 2
+          - text: >-
+              מעמתים בבירור עם נתיב $dz^{\langle s+1\rangle} W_h^{\top}$ ב-BPTT מלא כמקור קפיצות הגרדיאנט.
+          - text: >-
+              בודקים את שני הגבולות $f \to 1^-$ (זהות / תא 1997) ו-$f \to 0^+$ (חיתוך איפוס נקי).
+
+  - id: Q-7-bagrut-4
+    type: bagrut
+    title: >-
+      תקציבי פרמטרים, השוואות הוגנות ואופק BPTT קטום
+    prompt: >-
+      מהנדסת מחקר משווה RNN חד-שכבתי של אלמן מול LSTM חד-שכבתי במידול רצפים ומבקשת להתאים במדויק את תקציב הפרמטרים של השכבה החוזרת לפני השוואת הפסד האימות.
+    parts:
+      - label: א
+        type: numeric
+        points: 5
+        objectives: [OBJ-7.1-5]
+        prompt: >-
+          כמה פרמטרים נלמדים יש בשכבת LSTM חוזרת בודדת (ללא ראש פלט) עם ממד קלט $D = 32$ וגודל מצב נסתר $H = 64$?
+        answer: 24832
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          מדויק: $4H(D + H + 1) = 4(64)(32 + 64 + 1) = 256 \times 97 = 24\,832$.
+        wrongFeedback: >-
+          הפעילו $P_{\mathrm{LSTM}} = 4H(D + H + 1)$ עבור ארבעת בלוקי השערים ($i, f, g, o$).
+        commonWrong:
+          - value: 6208
+            feedback: >-
+              $6\,208 = H(D + H + 1)$ הוא מספר הפרמטרים של RNN של אלמן, לא של LSTM — הכפילו פי $4$ עבור ארבעת בלוקי השערים.
+            misconception: MC-lstm-same-params-as-rnn
+          - value: 24576
+            feedback: >-
+              חישבתם $4H(D + H) = 24\,576$ ושכחתם את $4H = 256$ פרמטרי ההטיה של השערים.
+      - label: ב
+        type: mc
+        points: 5
+        objectives: [OBJ-7.1-5]
+        prompt: >-
+          ב-Tiny Shakespeare (תקציב זהה ~99 אלף פרמטרים, אימון בחלונות BPTT קטומים באורך $64$ תווים), הפסד האימות משתפר עם גידול אורך ההקשר $L$ עד $L = 16$ ב-RNN ועד $L = 64$ ב-LSTM, ואז נשאר שטוח ב-$L = 128$ וב-$L = 512$ ב-LSTM. מדוע?
+        choices:
+          - text: >-
+              הקרוסלה מאפשרת לגרדיאנטי ה-LSTM לכסות את כל חלון האימון בן $64$ הצעדים (מול תקרת $16$ הצעדים של ה-RNN), אך BPTT קטום עוצר גרדיאנטים ב-$64$ צעדים כך שה-LSTM מעולם לא למד תלויות ארוכות יותר.
+            correct: true
+            feedback: >-
+              בדיוק: ה-LSTM מנצל את כל אופק האימון $K = 64$, ואילו הקיטום מונע למידה מעבר ל-$K$.
+          - text: >-
+              לקרוסלת השגיאה הקבועה של ה-LSTM יש תקרה מתמטית קבועה של $64$ צעדים.
+            feedback: >-
+              אותה ארכיטקטורת LSTM פותרת משימות בריח ב-$320$ צעדים כשאינה נקטמת ב-$64$.
+          - text: >-
+              מאחר שהגרדיאנט של LSTM לעולם אינו נעלם, ההשתטחות ב-$L = 64$ מוכיחה שאין בנתונים מתאמים מעבר ל-$64$ תווים.
+            feedback: >-
+              BPTT קטום חותך ממש את גרף המעבר לאחור ב-$64$ צעדים; המישור הוא מגבלת חלון האימון, לא תכונה של שייקספיר.
+            misconception: MC-lstm-never-vanishes
+          - text: >-
+              כי ל-LSTM בן $122$ התאים יש פחות פרמטרים מאשר ל-RNN בן $256$ היחידות.
+            feedback: >-
+              ל-$122$ תאי LSTM יש למעשה מעט *יותר* פרמטרים ($99\,739$) מאשר ל-$256$ יחידות RNN ($99\,137$).
+            misconception: MC-lstm-same-params-as-rnn
+      - label: ג
+        type: open
+        points: 15
+        objectives: [OBJ-7.1-5]
+        prompt: >-
+          כתבו את המשוואה המדויקת המתאימה את מספר הפרמטרים בשכבה החוזרת של LSTM ($H_{\mathrm{LSTM}}$) לזה של RNN של אלמן ($H_{\mathrm{RNN}}$) בממד קלט משותף $D$, פתרו אותה במדויק עבור $D = 54$ ו-$H_{\mathrm{RNN}} = 120$, וקבעו את יחס הרוחבים האסימפטוטי $H_{\mathrm{LSTM}} / H_{\mathrm{RNN}}$ בשני הגבולות $H_{\mathrm{RNN}} \gg D$ ו-$D \gg H_{\mathrm{RNN}}$.
+        solution:
+          - kind: formula
+            text: >-
+              נשווה $P_{\mathrm{LSTM}} = P_{\mathrm{RNN}}$: כלומר $4H_{\mathrm{LSTM}}(D + H_{\mathrm{LSTM}} + 1) = H_{\mathrm{RNN}}(D + H_{\mathrm{RNN}} + 1)$.
+          - kind: substitution
+            text: >-
+              עבור $D = 54$ ו-$H_{\mathrm{RNN}} = 120$: $P_{\mathrm{RNN}} = 120(54 + 120 + 1) = 120 \times 175 = 21\,000$.
+          - kind: manipulation
+            text: >-
+              נפתור $4H_{\mathrm{LSTM}}(55 + H_{\mathrm{LSTM}}) = 21\,000 \Rightarrow H_{\mathrm{LSTM}}^2 + 55 H_{\mathrm{LSTM}} - 5\,250 = 0$. פירוק לגורמים נותן $(H_{\mathrm{LSTM}} - 50)(H_{\mathrm{LSTM}} + 105) = 0$, כך שהשורש החיובי הוא $H_{\mathrm{LSTM}} = 50$ ($4 \times 50 \times 105 = 21\,000$ במדויק, יחס $50/120 \approx 0.417$).
+          - kind: limit
+            text: >-
+              בדיקת גבולות: כאשר $H_{\mathrm{RNN}} \gg D$, האיברים הריבועיים $H^2$ שולטים כך ש-$4 H_{\mathrm{LSTM}}^2 \approx H_{\mathrm{RNN}}^2 \Rightarrow H_{\mathrm{LSTM}} / H_{\mathrm{RNN}} \to 1/2$; כאשר $D \gg H_{\mathrm{RNN}}$, האיברים הלינאריים $DH$ שולטים כך ש-$4 D H_{\mathrm{LSTM}} \approx D H_{\mathrm{RNN}} \Rightarrow H_{\mathrm{LSTM}} / H_{\mathrm{RNN}} \to 1/4$. היחס שלנו $0.417$ יושב בצורה נקייה בין $0.25$ ל-$0.50$.
+          - kind: result
+            text: >-
+              $H_{\mathrm{LSTM}} = 50$ תואם ל-$H_{\mathrm{RNN}} = 120$ ב-$D = 54$ ($21\,000$ פרמטרים כל אחד), עם יחסי רוחב אסימפטוטיים $1/2$ ($H \gg D$) ו-$1/4$ ($D \gg H$).
+        rubric:
+          - text: >-
+              רושמים $4H_{\mathrm{LSTM}}(D + H_{\mathrm{LSTM}} + 1) = H_{\mathrm{RNN}}(D + H_{\mathrm{RNN}} + 1)$ ופותרים $H_{\mathrm{LSTM}} = 50$ ($21\,000$ פרמטרים).
+            weight: 2
+          - text: >-
+              גוזרים את שני הגבולות האסימפטוטיים $H_{\mathrm{LSTM}}/H_{\mathrm{RNN}} \to 1/2$ ($H \gg D$) ו-$1/4$ ($D \gg H$) ובודקים ש-$50/120$ נמצא ביניהם.
+            weight: 2

@@ -1,0 +1,87 @@
+# Module 01 misconception register — English and Hebrew side by side.
+- id: MC-zero-init-mlp
+  title:
+    en: Thinking an MLP can start with all weights equal to zero just like a single perceptron
+    he: המחשבה שרשת רב-שכבתית יכולה להתחיל מכל המשקולות באפס בדיוק כמו פרצפטרון יחיד
+  belief:
+    en: Initialising all weights and biases of a hidden layer to zero is safe because gradient descent will push each hidden unit toward a different feature.
+    he: אתחול כל המשקולות וההטיות של שכבה נסתרת באפס הוא בטוח כי ירידת הגרדיאנט תדחוף כל יחידה נסתרת לעבר מאפיין אחר.
+  truth:
+    en: When all hidden units start identically at zero, every forward pass produces identical activations and every backward pass delivers identical gradients, so all H hidden units remain identical copies forever — collapsing the layer to a single unit.
+    he: כשכל היחידות הנסתרות מתחילות זהה באפס, כל מעבר קדימה מפיק אקטיבציות זהות וכל מעבר לאחור מוסר גרדיאנטים זהים, ולכן כל H היחידות נשארות עותקים זהים לנצח — והשכבה קורסת ליחידה אחת.
+  remedy:
+    lesson: '1.1'
+    anchor: symmetry-breaking
+    label:
+      en: Why zero initialisation traps hidden layers in symmetry
+      he: מדוע אתחול באפס לוכד שכבות נסתרות בסימטריה
+
+- id: MC-step-backprop
+  title:
+    en: Thinking backpropagation can train hidden layers that use a hard step threshold
+    he: המחשבה שפיעפוע לאחור יכול לאמן שכבות נסתרות עם פונקציית מדרגה קשיחה
+  belief:
+    en: Backpropagation works directly on McCulloch–Pitts step neurons as long as you stack two layers and use a smooth loss.
+    he: פיעפוע לאחור עובד ישירות על נוירוני מדרגה של מקאלוך-פיטס כל עוד מערימים שתי שכבות ומשתמשים בהפסד חלק.
+  truth:
+    en: The Heaviside step function has zero derivative everywhere away from z = 0 (and is undefined at the jump), so multiplying by its derivative kills every hidden gradient. Gradient-based training requires a smooth, non-zero-slope activation such as sigmoid.
+    he: לפונקציית המדרגה של הביסייד יש נגזרת אפס בכל מקום פרט ל-⁦z = 0⁩ (והיא אינה גזירה בקפיצה), ולכן כפל בנגזרתה מאפס כל גרדיאנט בשכבה הנסתרת. אימון בגרדיאנט מחייב פונקציית אקטיבציה חלקה כגון סיגמואיד.
+  remedy:
+    lesson: '1.1'
+    anchor: smooth-activations
+    label:
+      en: Why the step function had to be replaced by sigmoid
+      he: מדוע היה חייבים להחליף את פונקציית המדרגה בסיגמואיד
+
+- id: MC-mse-beats-ce
+  title:
+    en: Thinking squared error learns faster than cross-entropy when a sigmoid output is confidently wrong
+    he: המחשבה ששגיאה ריבועית לומדת מהר יותר מאנטרופיה צולבת כשפלט סיגמואיד טועה בביטחון
+  belief:
+    en: With a sigmoid output, mean squared error produces a larger gradient when the prediction is far from the true label, so it recovers quickly from confident mistakes.
+    he: עם פלט סיגמואיד, שגיאה ריבועית מייצרת גרדיאנט גדול יותר כשהחיזוי רחוק מהתווית הנכונה, ולכן היא מתאוששת מהר מטעויות בטוחות.
+  truth:
+    en: Under squared error, ∂L/∂z₂ = (ŷ − y)σ′(z₂) multiplies the error by the vanishing tail slope σ′(z₂) ≈ 0, stalling learning on confident mistakes. Cross-entropy cancels σ′(z₂) exactly to yield δ₂ = ŷ − y, delivering full gradient strength whenever the model is confidently wrong.
+    he: תחת שגיאה ריבועית מתקבל ⁦∂L/∂z₂ = (ŷ − y)σ′(z₂)⁩, המכפיל את השגיאה בשיפוע הזנב הנעלם ⁦σ′(z₂) ≈ 0⁩ ותוקע את הלמידה בטעויות בטוחות. אנטרופיה צולבת מצמצמת את ⁦σ′(z₂)⁩ במדויק ומותירה ⁦δ₂ = ŷ − y⁩ בעוצמה מלאה.
+  remedy:
+    lesson: '1.1'
+    anchor: cross-entropy-cancel
+    label:
+      en: Why binary cross-entropy cancels sigmoid saturation
+      he: מדוע אנטרופיה צולבת מבטלת את רוויית הסיגמואיד
+
+- id: MC-backprop-recomputes
+  title:
+    en: Thinking backpropagation computes each weight’s gradient independently from scratch
+    he: המחשבה שפיעפוע לאחור מחשב את הגרדיאנט של כל משקולת בנפרד מאפס
+  belief:
+    en: Computing gradients for P parameters with backpropagation requires O(P) separate passes through the network, just like finite differences.
+    he: חישוב גרדיאנטים עבור ⁦P⁩ פרמטרים בעזרת פיעפוע לאחור דורש ⁦O(P)⁩ מעברים נפרדים ברשת, בדיוק כמו הפרשים סופיים.
+  truth:
+    en: >-
+      Backpropagation is reverse-mode automatic differentiation: it caches forward activations and reuses upstream error signals δ^(ℓ) from output to input, computing all P parameter gradients in a single backward sweep whose cost matches one forward pass.
+    he: >-
+      פיעפוע לאחור הוא גזירה אוטומטית במצב אחורי: הוא שומר את האקטיבציות מהמעבר קדימה ומשתמש מחדש באותות השגיאה ⁦δ^(ℓ)⁩ מהפלט אל הקלט, וכך מחשב את כל ⁦P⁩ הגרדיאנטים בסריקה אחורית אחת שעלותה כמעבר קדימה בודד.
+  remedy:
+    lesson: '1.1'
+    anchor: backprop-derivation
+    label:
+      en: How the backward recursion reuses error signals
+      he: כיצד הרקורסיה לאחור משתמשת מחדש באותות השגיאה
+
+- id: MC-linear-layers-solve-xor
+  title:
+    en: Thinking stacking multiple linear layers without a nonlinearity can solve XOR
+    he: המחשבה שהערמת שכבות לינאריות ללא אי-לינאריות מסוגלת לפתור XOR
+  belief:
+    en: Adding a hidden layer of linear units (a₁ = W₁x + b₁) increases capacity enough to separate XOR and curved boundaries like two moons.
+    he: הוספת שכבה נסתרת של יחידות לינאריות (⁦a₁ = W₁x + b₁⁩) מגדילה את הקיבולת מספיק כדי להפריד ⁦XOR⁩ וגבולות עקומים כמו שני סהרונים.
+  truth:
+    en: Composing affine transformations collapses algebraically to a single affine map W₂(W₁x + b₁) + b₂ = (W₂W₁)x + (W₂b₁ + b₂), which draws only one straight hyperplane and cannot solve XOR. Nonlinear hidden activations are essential.
+    he: הרכבת העתקות אפיניות קורסת אלגברית להעתקה אפינית יחידה ⁦W₂(W₁x + b₁) + b₂ = (W₂W₁)x + (W₂b₁ + b₂)⁩, המציירת רק על-מישור ישר אחד ואינה יכולה לפתור ⁦XOR⁩. אקטיבציות לא-לינאריות הן הכרחיות.
+  remedy:
+    lesson: '1.1'
+    anchor: hidden-geometry
+    label:
+      en: Geometry of nonlinear hidden representations
+      he: הגאומטריה של ייצוגים נסתרים לא-לינאריים

@@ -1,0 +1,72 @@
+# Module 08 (RNN Regularization) glossary — English and Hebrew side by side.
+- id: non-recurrent-dropout
+  term:
+    en: Non-recurrent dropout (Zaremba dropout)
+    he: Dropout לא-חוזר (Dropout של זרמבה)
+  symbol: '$\mathbf{D}(h_t^{(l-1)})$'
+  definition:
+    en: >-
+      Zaremba, Sutskever, and Vinyals's (2014) recipe for regularising stacked RNNs and LSTMs: apply dropout exclusively to the vertical non-recurrent inputs between layers while leaving all horizontal recurrent connections $h_{t-1}^{(l)} \to h_t^{(l)}$ and $c_{t-1}^{(l)} \to c_t^{(l)}$ untouched.
+    he: >-
+      השיטה של זרמבה, סוטסקבר וויניאלס (2014) לרגולריזציה של רשתות RNN ו-LSTM מוערמות: החלת Dropout אך ורק על הקלטים האנכיים הלא-חוזרים בין שכבות, תוך השארת כל החיבורים החוזרים האופקיים $h_{t-1}^{(l)} \to h_t^{(l)}$ ו-$c_{t-1}^{(l)} \to c_t^{(l)}$ ללא הפרעה.
+  lesson: '8.1'
+
+- id: recurrent-connection
+  term:
+    en: Recurrent connection
+    he: חיבור חוזר
+  symbol: '$h_{t-1}^{(l)} \to h_t^{(l)}$'
+  definition:
+    en: >-
+      A horizontal edge in an unrolled sequence network that carries hidden or cell state from time step $t - 1$ to time step $t$ within the same layer $l$. Repeatedly applying fresh random masks along this edge destroys long-term memory exponentially.
+    he: >-
+      קשת אופקית ברשת רצפים פרושה בזמן הנושאת מצב נסתר או מצב תא מצעד הזמן $t - 1$ אל צעד הזמן $t$ בתוך אותה שכבה $l$. החלה חוזרת של מסכות אקראיות חדשות לאורך קשת זו הורסת זיכרון ארוך-טווח באופן מעריכי.
+  lesson: '8.1'
+
+- id: stacked-lstm
+  term:
+    en: Stacked (deep) LSTM
+    he: LSTM מוערם (עמוק)
+  symbol: '$h_t^{(l)},\, c_t^{(l)}$'
+  definition:
+    en: >-
+      A multi-layer recurrent network with $L$ vertical layers where layer $l$ reads $h_t^{(l-1)}$ from below as its input (with $h_t^{(0)} = x_t$) and maintains its own recurrent state $(h_t^{(l)}, c_t^{(l)})$ across time.
+    he: >-
+      רשת חוזרת רב-שכבתית בעלת $L$ שכבות אנכיות שבה שכבה $l$ קוראת מלמטה את $h_t^{(l-1)}$ כקלט שלה (כאשר $h_t^{(0)} = x_t$) ושומרת על מצב חוזר משלה $(h_t^{(l)}, c_t^{(l)})$ לאורך הזמן.
+  lesson: '8.1'
+
+- id: memory-corruption
+  term:
+    en: Exponential memory corruption
+    he: השחתת זיכרון מעריכית
+  symbol: '$(1 - p)^{\Delta t}$'
+  definition:
+    en: >-
+      The failure mode of naive per-step recurrent dropout: sampling a fresh Bernoulli($1 - p$) mask on the recurrent edge at every time step causes a stored coordinate to survive $\Delta t$ steps untouched with probability only $(1 - p)^{\Delta t} \to 0$.
+    he: >-
+      אופן הכשל של Dropout חוזר נאיבי בכל צעד: דגימת מסכת ברנולי($1 - p$) חדשה על הקשת החוזרת בכל צעד זמן גורמת לכך שקואורדינטה מאוחסנת שורדת $\Delta t$ צעדים ללא פגע בהסתברות $(1 - p)^{\Delta t} \to 0$ בלבד.
+  lesson: '8.1'
+
+- id: variational-dropout
+  term:
+    en: Variational recurrent dropout
+    he: Dropout חוזר וריאציוני
+  symbol: '$m^{(l)} \sim \mathrm{Bern}(1 - p)$'
+  definition:
+    en: >-
+      Gal and Ghahramani's (2016) Bayesian formulation of dropout for RNNs that regularises *both* non-recurrent and recurrent connections by sampling a single binary mask per sequence and locking it across every time step $t = 1, \dots, T$.
+    he: >-
+      הניסוח הבייסיאני של גל וגהרמני (2016) ל-Dropout ברשתות חוזרות, המבצע רגולריזציה הן על החיבורים הלא-חוזרים והן על החיבורים החוזרים על ידי דגימת מסכה בינארית אחת לכל רצף ונעילתה בכל צעדי הזמן $t = 1, \dots, T$.
+  lesson: '8.1'
+
+- id: locked-mask
+  term:
+    en: Locked (time-tied) mask
+    he: מסכה נעולה (משותפת בזמן)
+  symbol: '$m_t = m_1\;\forall t$'
+  definition:
+    en: >-
+      A dropout mask drawn once at the start of a sequence (or mini-batch item) and reused unchanged at every time step $t$. Because the same sub-network persists across time, memory coordinates that survive step $1$ survive all $T$ steps intact with constant probability $1 - p$.
+    he: >-
+      מסכת Dropout הנדגמת פעם אחת בתחילת רצף (או דוגמה באצווה) וממוחזרת ללא שינוי בכל צעד זמן $t$. מאחר שאותה תת-רשת מתמידה לאורך הזמן, קואורדינטות זיכרון ששורדות את צעד $1$ שורדות את כל $T$ הצעדים שלמות בהסתברות קבועה $1 - p$.
+  lesson: '8.1'

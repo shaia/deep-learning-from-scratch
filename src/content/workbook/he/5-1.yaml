@@ -1,0 +1,300 @@
+# חוברת תרגול לשיעור 5.1 — עברית (10 תרגילים + 2 שאלות אתגר ממאמרים מקוריים).
+# המבנה וסוגי שלבי הפתרון תואמים במדויק ל-src/content/workbook/en/5-1.yaml.
+lang: he
+lesson: '5.1'
+practice:
+  - id: W-5.1-01
+    level: basic
+    qualitative: true
+    objectives: [OBJ-5.1-1]
+    prompt: >-
+      שלושה ניסויים משווים רשת בת 20 שכבות ורשת בת 56 שכבות על אותו מאגר נתונים:
+      (I) 20 שכבות: שגיאת אימון $8\%$, שגיאת מבחן $12\%$; 56 שכבות: שגיאת אימון $0.5\%$, שגיאת מבחן $21\%$.
+      (II) 20 שכבות: שגיאת אימון $10\%$, שגיאת מבחן $14\%$; 56 שכבות: שגיאת אימון $24\%$, שגיאת מבחן $29\%$.
+      (III) 20 שכבות: שגיאת אימון $9\%$, שגיאת מבחן $12\%$; 56 שכבות: שגיאת אימון $6\%$, שגיאת מבחן $9\%$.
+      סווגו כל ניסוי כהתאמת יתר, דגרדציה או גדילת עומק בריאה, ונמקו.
+    answer: >-
+      (I) התאמת יתר; (II) דגרדציה; (III) גדילת עומק בריאה (כמו ב-ResNet).
+    solution:
+      - kind: reasoning
+        text: >-
+          ב-(I), המודל העמוק מתאים לערכת האימון כמעט מושלם ($0.5\%$ מול $8\%$) תוך פגיעה בהכללה ($21\%$ מול $12\%$): התאמת יתר קלאסית (שינון).
+      - kind: reasoning
+        text: >-
+          ב-(II), למודל העמוק יש שגיאת אימון *גבוהה* יותר ($24\%$ מול $10\%$) אף שכוח הביטוי שלו רחב יותר בבניית שכבות זהות: דגרדציה קלאסית (כשל אופטימיזציה).
+      - kind: reasoning
+        text: >-
+          ב-(III), גם שגיאת האימון וגם שגיאת המבחן יורדות עם העומק: המודל העמוק מתאמן בצורה נקייה ומשפר הכללה.
+      - kind: result
+        text: >-
+          (I) התאמת יתר, (II) דגרדציה, (III) גדילת עומק בריאה.
+
+  - id: W-5.1-02
+    level: basic
+    objectives: [OBJ-5.1-2]
+    prompt: >-
+      בלוק שארית חד-ממדי ללא ReLU אחרי החיבור מחשב $y = x + \mathcal{F}(x)$ כאשר $\mathcal{F}(x) = w_2\,\mathrm{ReLU}(w_1 x)$, משקולות $w_1 = -0.5$ ו-$w_2 = 0.8$, קלט $x = 4$, וגרדיאנט במעלה הזרם $\frac{\partial L}{\partial y} = 3$. חשבו את $y$ ואת $\frac{\partial L}{\partial x}$ גם עבור בלוק השארית וגם עבור התאום הרגיל $y_{\mathrm{plain}} = \mathcal{F}(x)$.
+    answer: >-
+      בלוק שארית: $y = 4,\; \frac{\partial L}{\partial x} = 3$. תאום רגיל: $y_{\mathrm{plain}} = 0,\; \frac{\partial L}{\partial x} = 0$.
+    solution:
+      - kind: substitution
+        text: >-
+          בתוך הענף: $w_1 x = (-0.5)(4) = -2 < 0$, לכן $\mathrm{ReLU}(-2) = 0$, $\mathcal{F}(4) = 0$ ו-$\frac{\partial \mathcal{F}}{\partial x} = 0$ (נוירון ה-ReLU כבוי).
+      - kind: manipulation
+        text: >-
+          עבור בלוק השארית: $y = x + 0 = 4$ ו-$\frac{\partial L}{\partial x} = \frac{\partial L}{\partial y}\left(1 + \frac{\partial \mathcal{F}}{\partial x}\right) = 3(1 + 0) = 3$.
+      - kind: manipulation
+        text: >-
+          עבור התאום הרגיל: $y_{\mathrm{plain}} = 0$ ו-$\frac{\partial L}{\partial x} = 3 \times 0 = 0$ — ה-ReLU המת חוסם לחלוטין את זרימת הגרדיאנט לכל השכבות שלפניו.
+      - kind: result
+        text: >-
+          שארית: $y = 4,\; \partial L/\partial x = 3$; רגיל: $y_{\mathrm{plain}} = 0,\; \partial L/\partial x = 0$. אפילו ענף מת אינו יכול לכבות את הנתיב המהיר $+1$.
+
+  - id: W-5.1-03
+    level: basic
+    objectives: [OBJ-5.1-3]
+    prompt: >-
+      ערוץ נרמול אצווה מקבל מיני-אצוות אימון $x = [1, 1, 9, 9]$ עם $\gamma = 3$, $\beta = 2$, $\epsilon = 0$, סטטיסטיקות רצות התחלתיות $\bar{\mu}_0 = 0, \bar{\sigma}_0^2 = 1$, ותנע $\alpha = 0.2$. חשבו את פלטי האימון $y$ ואת הסטטיסטיקות הרצות המעודכנות $\bar{\mu}_1, \bar{\sigma}_1^2$ (באמצעות שונות האצווה הבלתי-מוטה עבור $\bar{\sigma}_1^2$).
+    answer: >-
+      $y = [-1, -1, 5, 5]$, $\bar{\mu}_1 = 1.0$, ו-$\bar{\sigma}_1^2 = \frac{76}{15} \approx 5.0667$.
+    solution:
+      - kind: formula
+        text: >-
+          $\mu = \frac{1}{m}\sum x_i$, $\sigma^2 = \frac{1}{m}\sum(x_i - \mu)^2$, $\hat{x}_i = (x_i - \mu)/\sigma$, ו-$y_i = \gamma \hat{x}_i + \beta$.
+      - kind: substitution
+        text: >-
+          $\mu = (1 + 1 + 9 + 9)/4 = 5$. הסטיות הן $[-4, -4, +4, +4]$, לכן $\sigma^2 = (16 + 16 + 16 + 16)/4 = 16$ ו-$\sigma = 4$. מכאן $\hat{x} = [-1, -1, +1, +1]$ ו-$y = 3\hat{x} + 2 = [-1, -1, 5, 5]$.
+      - kind: substitution
+        text: >-
+          השונות הבלתי-מוטה היא $s^2 = \frac{4}{3}(16) = \frac{64}{3}$. עדכון סטטיסטיקות רצות עם $\alpha = 0.2$: $\bar{\mu}_1 = 0.8(0) + 0.2(5) = 1.0$ ו-$\bar{\sigma}_1^2 = 0.8(1) + 0.2\left(\frac{64}{3}\right) = \frac{12 + 64}{15} = \frac{76}{15} \approx 5.0667$.
+      - kind: result
+        text: >-
+          $y = [-1, -1, 5, 5]$, $\bar{\mu}_1 = 1.0$, $\bar{\sigma}_1^2 \approx 5.0667$.
+
+  - id: W-5.1-04
+    level: mid
+    qualitative: true
+    objectives: [OBJ-5.1-3]
+    prompt: >-
+      נניח ששכבה לינארית או קונבולוציה מחשבת $u = W a + b$ ומעבירה את $u$ מיד אל שכבת נרמול אצווה. הוכיחו אלגברית שלוקטור ההטיה $b$ יש השפעה אפסית על פלט נרמול האצווה $y$ ושהוא מקבל גרדיאנט אפס זהותית $\partial L / \partial b = 0$ באימון.
+    answer: >-
+      הוספת $b$ מזיזה כל $u_i$ ואת ממוצע האצווה $\mu$ בדיוק באותו $+b$, כך ש-$u_i - \mu$ מבטל את $b$ זהותית ו-$\partial L/\partial b = \sum_{j=1}^m \partial L/\partial u_j = 0$.
+    solution:
+      - kind: formula
+        text: >-
+          כתבו $u_i = v_i + b$ כאשר $v_i = (W a_i)_c$. ממוצע הערוץ הוא $\mu_u = \frac{1}{m}\sum_{i=1}^m (v_i + b) = \mu_v + b$.
+      - kind: manipulation
+        text: >-
+          חיסור הממוצע מבטל את $b$ זהותית: $u_i - \mu_u = (v_i + b) - (\mu_v + b) = v_i - \mu_v$. לכן $\sigma_u^2 = \sigma_v^2$, $\hat{u}_i = \hat{v}_i$ ו-$y_i = \gamma \hat{v}_i + \beta$ אינו תלוי ב-$b$.
+      - kind: manipulation
+        text: >-
+          בפיעפוע לאחור, $\frac{\partial L}{\partial b} = \sum_{j=1}^m \frac{\partial L}{\partial u_j} \cdot \frac{\partial u_j}{\partial b} = \sum_{j=1}^m \frac{\partial L}{\partial u_j} = 0$, בהתאמה לזהות סכום האפס של גרדיאנט הקלט בנרמול אצווה.
+      - kind: result
+        text: >-
+          $b$ מתבטל הן במעבר קדימה והן במעבר לאחור, ולכן שכבות לפני BN משמיטות את ההטיה ומשאירות את ההסטה ל-$\beta$ של BN.
+
+  - id: W-5.1-05
+    level: mid
+    objectives: [OBJ-5.1-3]
+    prompt: >-
+      לערוץ נרמול אצווה יש $m = 4$, קלטים $x = [1, 1, 9, 9]$ ($\hat{x} = [-1, -1, +1, +1]$, $\sigma = 4$), $\gamma = 4$, $\epsilon = 0$, והוא מקבל גרדיאנט במעלה הזרם $g = \partial L/\partial y = [2, -2, 6, 2]$. חשבו את $\partial L/\partial \beta$, את $\partial L/\partial \gamma$ ואת גרדיאנט הקלט המקושר $\partial L/\partial x$, ואמתו ש-$\sum_j \partial L/\partial x_j = 0$.
+    answer: >-
+      $\partial L/\partial \beta = 8$, $\partial L/\partial \gamma = 8$, ו-$\partial L/\partial x = [+2, -2, +2, -2]$ (סכום $= 0$).
+    solution:
+      - kind: formula
+        text: >-
+          $\frac{\partial L}{\partial \beta} = \sum_i g_i$, $\frac{\partial L}{\partial \gamma} = \sum_i g_i \hat{x}_i$, ו-$\frac{\partial L}{\partial x_j} = \frac{\gamma}{m\sigma}\left(m g_j - \frac{\partial L}{\partial \beta} - \hat{x}_j \frac{\partial L}{\partial \gamma}\right)$.
+      - kind: substitution
+        text: >-
+          $\frac{\partial L}{\partial \beta} = 2 - 2 + 6 + 2 = 8$, ו-$\frac{\partial L}{\partial \gamma} = 2(-1) + (-2)(-1) + 6(1) + 2(1) = -2 + 2 + 6 + 2 = 8$.
+      - kind: substitution
+        text: >-
+          המקדם המקדים הוא $\frac{\gamma}{m\sigma} = \frac{4}{4 \times 4} = \frac{1}{4}$. לכן:
+          $\partial L/\partial x_1 = \frac{1}{4}(8 - 8 - (-1)(8)) = +2$;
+          $\partial L/\partial x_2 = \frac{1}{4}(-8 - 8 - (-1)(8)) = -2$;
+          $\partial L/\partial x_3 = \frac{1}{4}(24 - 8 - (1)(8)) = +2$;
+          $\partial L/\partial x_4 = \frac{1}{4}(8 - 8 - (1)(8)) = -2$.
+      - kind: result
+        text: >-
+          $\partial L/\partial \beta = 8$, $\partial L/\partial \gamma = 8$, $\partial L/\partial x = [+2, -2, +2, -2]$, עם סכום מדויק $2 - 2 + 2 - 2 = 0$.
+
+  - id: W-5.1-06
+    level: mid
+    objectives: [OBJ-5.1-4]
+    prompt: >-
+      השוו את מספר המשקולות (ללא הטיות) של שני ראשי מסווג ל-1000 מחלקות ImageNet המחוברים למפת מאפיינים בגודל $7 \times 7 \times 512$:
+      (א) איגום ממוצע גלובלי של ResNet-18 ואחריו שכבה לינארית אחת ($512 \to 1000$).
+      (ב) הראש הצפוף המשוטח של VGG-16 ($7\cdot 7\cdot 512 \to 4096 \to 4096 \to 1000$).
+      פי כמה מקטין GAP את משקולות ראש המסווג?
+    answer: >-
+      ראש ResNet-18: $512{,}000$ משקולות; ראש VGG-16: $123{,}633{,}664$ משקולות — GAP מקטין את משקולות הראש ביותר מפי $241$.
+    solution:
+      - kind: given
+        text: >-
+          גודל הווקטור המשוטח הוא $7 \times 7 \times 512 = 25{,}088$, ואילו GAP מכווץ אותו ל-$512$ עם $0$ פרמטרים.
+      - kind: substitution
+        text: >-
+          משקולות ראש ה-GAP ב-ResNet-18: $512 \times 1000 = 512{,}000$.
+      - kind: substitution
+        text: >-
+          משקולות הראש הצפוף של VGG-16: $25{,}088 \times 4096 + 4096 \times 4096 + 4096 \times 1000 = 102{,}760{,}448 + 16{,}777{,}216 + 4{,}096{,}000 = 123{,}633{,}664$.
+      - kind: result
+        text: >-
+          יחס: $123{,}633{,}664 / 512{,}000 \approx 241.5\times$ פחות משקולות עם GAP, תוך ביטול של מעל $123$ מיליון פרמטרים צפופים.
+
+  - id: W-5.1-07
+    level: mid
+    qualitative: true
+    objectives: [OBJ-5.1-1, OBJ-5.1-4]
+    prompt: >-
+      על CIFAR-10 השוו הי ואח׳ בין קיצורי ריפוד אפסים באפשרות (A), קיצורי היטל $1\times 1$ באפשרות (B), והיטלי $1\times 1$ בכל בלוק באפשרות (C). מדוע הייתה אפשרות (A) חיונית מדעית אף שאפשרות (B) השיגה דיוק מעט גבוה יותר?
+    answer: >-
+      אפשרות (A) מוסיפה אפס פרמטרים לעומת התאומה הרגילה, וכך מוכיחה שפתרון בעיית הדגרדציה נובע מנתיב האופטימיזציה של קיצור הזהות ולא ממשקולות היטל נוספות.
+    solution:
+      - kind: reasoning
+        text: >-
+          אילו היו נבדקות רק אפשרויות (B) או (C), אפשר היה לטעון שה-ResNet ניצחה את הרשת הרגילה משום שמטריצות ההיטל $1\times 1$ הוסיפו משקולות וקיבולת נוספת.
+      - kind: reasoning
+        text: >-
+          אפשרות (A) משתמשת בתת-דגימה בפסיעה 2 ובריפוד אפסים, ומוסיפה בדיוק $0$ פרמטרים נלמדים כך שלרשת הרגילה ולרשת השארית מספר פרמטרים זהה. מאחר שאפשרות (A) כבר מבטלת את הדגרדציה וכמעט משתווה ל-(B), נתיב הזהות — ולא עוד משקולות — הוא המנגנון האמיתי.
+      - kind: result
+        text: >-
+          אפשרות (A) מבודדת את יתרון האופטימיזציה של חיבורי הקיצור במספר פרמטרים זהה לחלוטין.
+
+  - id: W-5.1-08
+    level: bagrut
+    objectives: [OBJ-5.1-2]
+    prompt: >-
+      נתונה ערימת שארית לא-מנורמלת $x_{\ell+1} = x_\ell + \mathcal{F}_\ell(x_\ell)$ (ללא BatchNorm). הניחו ש-$x_0$ וכל ענפי השארית $\mathcal{F}_\ell(x_\ell)$ בלתי מתואמים הדדית, בעלי תוחלת אפס ושונות שווה $\mathrm{Var}(\mathcal{F}_\ell) = \mathrm{Var}(x_0) = v_0$. חשבו את $\mathrm{Var}(x_L)$ לאחר $L$ בלוקים, והסבירו שתי דרכים למנוע משונות האקטיבציות להתנפח ב-$L = 100$.
+    answer: >-
+      $\mathrm{Var}(x_L) = (1 + L)\,v_0$; מרסנים את הגידול בעזרת נרמול אצווה בכל ענף (או לפני האקטיבציה) או באמצעות הכפלת כל ענף שארית ב-$1/\sqrt{L}$ (או אתחול $\gamma = 0$ של ה-BN האחרון בכל בלוק).
+    solution:
+      - kind: law
+        text: >-
+          פרישה נותנת $x_L = x_0 + \sum_{i=0}^{L-1} \mathcal{F}_i(x_i)$. עבור משתנים מקריים בלתי מתואמים עם תוחלת אפס, השונויות מתחברות.
+      - kind: manipulation
+        text: >-
+          $\mathrm{Var}(x_L) = \mathrm{Var}(x_0) + \sum_{i=0}^{L-1} \mathrm{Var}(\mathcal{F}_i) = v_0 + L v_0 = (1 + L)\,v_0$. ב-$L = 100$ השונות גדלה פי $101$ (סטיית התקן גדולה ביותר מפי $10$).
+      - kind: reasoning
+        text: >-
+          פתרון 1: שילוב BatchNorm בכל בלוק (המחזיר את קלט כל ענף לשונות יחידה כדי שהענפים לא יתפוצצו). פתרון 2: כפל פלט כל ענף ב-$\alpha = 1/\sqrt{L}$ (מה שמקבע $\mathrm{Var}(x_L) = 2v_0$ לכל $L$) או אתחול $\gamma = 0$ ב-BN האחרון של כל בלוק כך שכל בלוק מתחיל כזהות מדויקת.
+      - kind: result
+        text: >-
+          $\mathrm{Var}(x_L) = (1 + L)\,v_0$; BatchNorm או סקאלת ענף $1/\sqrt{L}$ מונעים צמיחת שונות עם העומק.
+
+  - id: W-5.1-09
+    level: bagrut
+    objectives: [OBJ-5.1-5]
+    prompt: >-
+      לשלב ResNet פרוש יש $n = 20$ בלוקי שארית זהים ($2^{20} = 1{,}048{,}576$ נתיבים בסך הכול).
+      (א) כמה נתיבים הם באורך $k = 0$, $k = 1$, $k = 2$, ובאורך השיא $k = 10$?
+      (ב) אם מוחקים $3$ בלוקים בזמן מבחן ללא אימון מחדש, איזה שבר וכמה נתיבים בדיוק נשארים שלמים לחלוטין?
+    answer: >-
+      (א) $1,\; 20,\; 190$, ו-$184{,}756$ ב-$k = 10$. (ב) $\frac{1}{8} = 12.5\%$, שהם עדיין $2^{17} = 131{,}072$ נתיבים שלמים.
+    solution:
+      - kind: formula
+        text: >-
+          מספר הנתיבים באורך $k$ הוא $\binom{n}{k} = \frac{n!}{k!(n-k)!}$; מחיקת $d$ בלוקים מותירה $2^{n-d}$ נתיבים שלמים.
+      - kind: substitution
+        text: >-
+          עבור $n = 20$: $\binom{20}{0} = 1$, $\binom{20}{1} = 20$, $\binom{20}{2} = \frac{20 \times 19}{2} = 190$, ו-$\binom{20}{10} = 184{,}756$ ($\approx 17.6\%$ מכלל הנתיבים).
+      - kind: substitution
+        text: >-
+          מחיקת $d = 3$ בלוקים מותירה $2^{20-3} = 2^{17} = 131{,}072$ נתיבים שלמים — שבר שורד של $2^{-3} = \frac{1}{8} = 12.5\%$ (לעומת $0\%$ ברשת רגילה כבר לאחר מחיקת בלוק $1$).
+      - kind: result
+        text: >-
+          ספירות: $1, 20, 190, 184{,}756$; לאחר $3$ מחיקות נשארים $131{,}072$ נתיבים ($12.5\%$) שלמים לחלוטין.
+
+  - id: W-5.1-10
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-5.1-3, OBJ-5.1-5]
+    prompt: >-
+      מזגו שלושה ממצאי מחקר שלאחר 2015 על נרמול אצווה:
+      (1) השערת הסטת המשתנים הפנימית המקורית של יופה וסגדי (2015),
+      (2) ניסוי החלקת משטח ההפסד של סנטורקר ואח׳ (2018), ו-
+      (3) משפט התפוצצות הגרדיאנטים בשדה ממוצע של יאנג ואח׳ (2019) עבור רשתות רגילות עמוקות.
+      כיצד שלושתם משתלבים יחד בתכנון CNN בת 100 שכבות?
+    answer: >-
+      נרמול אצווה מאיץ אימון בעיקר באמצעות החלקת משטח ההפסד (ולא ביטול הסטת משתנים פנימית), אך ברשתות רגילות עמוקות ללא קיצורים הוא גורם לגרדיאנטים במעבר לאחור להתפוצץ מעריכית לכיוון הקלט — לכן CNN בת 100 שכבות זקוקה *גם* לנרמול אצווה וגם לחיבורי קיצור זהות.
+    solution:
+      - kind: reasoning
+        text: >-
+          (1) יופה וסגדי הציעו ששמירה על התפלגות קלט יציבה לכל שכבה (צמצום הסטת משתנים פנימית) מסבירה את ההאצה פי $14$ של BN.
+      - kind: reasoning
+        text: >-
+          (2) סנטורקר ואח׳ הזריקו הסטת משתנים מכוונת *אחרי* BN ועדיין קיבלו אימון מהיר; הם הוכיחו ש-BN הופך את ההפסד ואת הגרדיאנטים לחלקי-ליפשיץ הרבה יותר, מה שמאפשר קצבי למידה יציבים גבוהים בהרבה.
+      - kind: reasoning
+        text: >-
+          (3) יאנג ואח׳ הוכיחו שברשתות רגילות עמוקות עם BN (ללא קיצורים), נורמות הגרדיאנט במעבר לאחור גדלות מעריכית לכיוון הקלט (מעל $1000\times$ ב-34 שכבות) וגורמות לדגרדציה; חיבורי קיצור שוברים את השרשרת המעריכית הזו.
+      - kind: result
+        text: >-
+          BN מחליק את האופטימיזציה המקומית ושומר על סקאלות המעבר קדימה, ואילו חיבורי שארית מונעים את התפוצצות הגרדיאנט לאחור של BN בעומק: יחד הם מאפשרים אימון של 100+ שכבות.
+
+challenge:
+  - id: W-5.1-c1
+    stars: 1
+    objectives: [OBJ-5.1-2]
+    prompt: >-
+      **ReLU לפני אקטיבציה (pre-activation) מול אחרי חיבור (post-activation) על נתיב הקיצור.** השוו את בלוק ResNet-v1 המקורי $x_{\ell+1} = \mathrm{ReLU}(x_\ell + \mathcal{F}_\ell(x_\ell))$ לבלוק ResNet-v2 מסוג pre-activation $x_{\ell+1} = x_\ell + \mathcal{F}_\ell(\mathrm{ReLU}(\mathrm{BN}(x_\ell)))$. גזרו את $\frac{\partial x_L}{\partial x_\ell}$ עבור שניהם לאורך $L - \ell$ בלוקים, הסבירו מדוע ReLU אחרי החיבור מכניס שיעור כופל על נתיב הזהות, והראו מדוע ResNet-v2 אפשרה לאמן רשת בת 1,001 שכבות על CIFAR-10.
+    answer: >-
+      ReLU לאחר החיבור מכפיל את הנתיב לאחור בשרשרת מסיכות בינאריות $\prod_{i=\ell}^{L-1} D_i$ (המאפסת את הנתיב בכל פעם ש-$x_i + \mathcal{F}_i(x_i) < 0$), ואילו pre-activation משאיר את הקיצור לינארי לחלוטין כך ש-$\frac{\partial x_L}{\partial x_\ell} = I + \frac{\partial}{\partial x_\ell}\sum_{i=\ell}^{L-1}\mathcal{F}_i$ מתקיים עם $+I$ נקי ובלתי חסום לאורך 1,001 שכבות.
+    solution:
+      - kind: law
+        text: >-
+          כתבו את היעקוביאן של $\mathrm{ReLU}(z)$ כמטריצת מסיכה אלכסונית בינארית $D = \mathrm{diag}(\mathbf{1}_{z > 0})$.
+      - kind: manipulation
+        text: >-
+          ב-ResNet-v1 ($x_{i+1} = \mathrm{ReLU}(x_i + \mathcal{F}_i(x_i))$), יעקוביאן כל צעד הוא $\frac{\partial x_{i+1}}{\partial x_i} = D_i\left(I + \frac{\partial \mathcal{F}_i}{\partial x_i}\right)$. הכפלה מ-$\ell$ עד $L - 1$ נותנת איבר קיצור ישיר $\prod_{i=\ell}^{L-1} D_i$: כל סכום שלילי $z_i < 0$ מאפס לחלוטין את הנתיב המהיר של אותו ערוץ.
+      - kind: manipulation
+        text: >-
+          ב-ResNet-v2 ($x_{i+1} = x_i + \mathcal{F}_i(\mathrm{ReLU}(\mathrm{BN}(x_i)))$), העברת BN ו-ReLU לתוך $\mathcal{F}_i$ משאירה את החיבור נקי: $x_L = x_\ell + \sum_{i=\ell}^{L-1}\mathcal{F}_i(\mathrm{ReLU}(\mathrm{BN}(x_i)))$, כך של-$\frac{\partial x_L}{\partial x_\ell} = I + \frac{\partial}{\partial x_\ell}\sum_{i=\ell}^{L-1}\mathcal{F}_i$ יש $+I$ מדויק ובלתי חסום בכל עומק.
+      - kind: limit
+        text: >-
+          בדיקת גבולות: כאשר כל הסכומים שלפני ה-ReLU חיוביים ממש ($D_i = I$), ResNet-v1 מצטמצמת לאותו נתיב $+I$ כמו ResNet-v2; אך כש-$L \to 1000$, ההסתברות שערוץ יישאר חיובי בכל ה-ReLU-ים צונחת בחדות, מה שמסביר מדוע ResNet-v2 הביסה דרמטית את ResNet-v1 ב-1,001 שכבות.
+      - kind: result
+        text: >-
+          Pre-activation מסיר את שער הכפל $\prod D_i$ מהקיצור, ויוצר נתיב זהות $+I$ טהור לאורך 1,001 שכבות.
+    source:
+      name: He, Zhang, Ren & Sun, Identity Mappings in Deep Residual Networks (ECCV)
+      year: 2016
+      problem: Section 2 & 4, Analysis of Deep Residual Networks and Pre-activation Identity Shortcuts
+      url: https://arxiv.org/abs/1603.05027
+      verified: '2026-12-04'
+      adapted: true
+
+  - id: W-5.1-c2
+    stars: 2
+    objectives: [OBJ-5.1-3]
+    prompt: >-
+      **גזירת יעקוביאן נרמול האצווה והוכחת אי-תלות בקנה מידה במעבר לאחור.** עבור ערוץ יחיד עם $m$ אקטיבציות $x_1, \dots, x_m$, $\mu = \frac{1}{m}\sum x_k$, $\sigma^2 = \frac{1}{m}\sum(x_k - \mu)^2$, ו-$\hat{x}_i = (x_i - \mu)/\sqrt{\sigma^2 + \epsilon}$:
+      (א) גזרו את $\hat{x}_i$ לפי $x_j$ מהגדרות היסוד כדי להוכיח ש-$\frac{\partial \hat{x}_i}{\partial x_j} = \frac{1}{\sqrt{\sigma^2 + \epsilon}}\left(\delta_{ij} - \frac{1}{m} - \frac{\hat{x}_i\hat{x}_j}{m}\right)$ (עבור $\epsilon = 0$, או עם $\frac{\sigma^2}{\sigma^2+\epsilon}$ באיבר האחרון כאשר $\epsilon > 0$).
+      (ב) עבור $\epsilon = 0$, הוכיחו שהכפלת כל וקטור הקלט $x \mapsto a\,x$ (לכל $a > 0$) משאירה את $y$ ללא שינוי ומכפילה את גרדיאנט הקלט $\partial L/\partial x$ בדיוק ב-$1/a$.
+    answer: >-
+      גזירת $\mu$ ו-$\sigma^2$ נותנת $\frac{\partial \hat{x}_i}{\partial x_j} = \frac{1}{\sqrt{\sigma^2 + \epsilon}}\left(\delta_{ij} - \frac{1}{m} - \frac{\hat{x}_i\hat{x}_j}{m}\right)$ (מדויק ב-$\epsilon = 0$); תחת $x \mapsto a x$ ($a > 0$), $\hat{x}$ ו-$y$ אינם משתנים בעוד $\sigma \mapsto a\sigma$, ולכן $\frac{\partial L}{\partial (a x)} = \frac{1}{a}\frac{\partial L}{\partial x}$.
+    solution:
+      - kind: law
+        text: >-
+          השתמשו ב-$\frac{\partial \mu}{\partial x_j} = \frac{1}{m}$ וב-$\frac{\partial \sigma^2}{\partial x_j} = \frac{2}{m}(x_j - \mu)$ (כי $\sum_k (x_k - \mu) = 0$ מבטל את האיבר הצולב $-\frac{1}{m}$).
+      - kind: manipulation
+        text: >-
+          סמנו $s = \sqrt{\sigma^2 + \epsilon}$. גזירת $\hat{x}_i = (x_i - \mu)s^{-1}$ לפי כלל המכפלה נותנת $\frac{\partial \hat{x}_i}{\partial x_j} = \frac{\delta_{ij} - 1/m}{s} - \frac{x_i - \mu}{2 s^3}\cdot \frac{2}{m}(x_j - \mu) = \frac{1}{s}\left(\delta_{ij} - \frac{1}{m} - \frac{(x_i - \mu)(x_j - \mu)}{m s^2}\right) = \frac{1}{s}\left(\delta_{ij} - \frac{1}{m} - \frac{\hat{x}_i\hat{x}_j}{m}\right)$.
+      - kind: manipulation
+        text: >-
+          כיווץ מול $g_i = \partial L/\partial y_i$ ו-$\partial y_i/\partial \hat{x}_i = \gamma$ נותן $\frac{\partial L}{\partial x_j} = \frac{\gamma}{m s}\left(m g_j - \sum_i g_i - \hat{x}_j\sum_i g_i \hat{x}_i\right)$.
+      - kind: manipulation
+        text: >-
+          תחת $x \mapsto a x$ ($a > 0$, $\epsilon = 0$): $\mu \mapsto a\mu$ ו-$\sigma \mapsto a\sigma$, כך ש-$\hat{x}_i = (a x_i - a\mu)/(a\sigma)$ ו-$y_i$ אינם משתנים, ולכן גם $g_i$ אינו משתנה. רק $s = \sigma$ במכנה של $\partial L/\partial x_j$ מוכפל ב-$a$, ולכן $\partial L/\partial (ax) = \frac{1}{a}\,\partial L/\partial x$.
+      - kind: limit
+        text: >-
+          בדיקת גבולות: כש-$a \to \infty$ (משקולות גדולות לפני BN), הגרדיאנט קטן כ-$1/a$ ומייצב אוטומטית את צמיחת המשקולות (וכש-$a \to 1$ הגרדיאנט ללא שינוי).
+      - kind: result
+        text: >-
+          $\frac{\partial \hat{x}_i}{\partial x_j} = \frac{1}{\sqrt{\sigma^2 + \epsilon}}\left(\delta_{ij} - \frac{1}{m} - \frac{\hat{x}_i\hat{x}_j}{m}\right)$, וכפל $x \mapsto a x$ מכפיל את $\partial L/\partial x$ ב-$1/a$ ומונע התבדרות משקולות.
+    source:
+      name: Ioffe & Szegedy, Batch Normalization (ICML)
+      year: 2015
+      problem: Section 3.1 & 3.3, BatchNorm Backpropagation and Scale-Invariant Weight Updates
+      url: https://arxiv.org/abs/1502.03167
+      verified: '2026-12-04'
+      adapted: true

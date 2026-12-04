@@ -1,0 +1,317 @@
+# Module 09 review problems (25 points each, ≥ 13 open points, last part open with limit check).
+# Ids and structure match src/content/questions/he/ch9/bagrut.yaml.
+lang: en
+chapter: 9
+questions:
+  - id: Q-9-bagrut-1
+    type: bagrut
+    title: >-
+      Seq2Seq factorisation, variable-length mapping, and cross-entropy loss
+    prompt: >-
+      An encoder–decoder Seq2Seq LSTM maps an $8$-word English source sentence $x_{1:8}$ to a $4$-token French target sequence $(y_1^*, y_2^*, y_3^*, \langle\mathrm{eos}\rangle)$ via thought vector $v = h_8^{\mathrm{enc}} \in \mathbb{R}^{512}$. During teacher-forced training, the decoder assigns conditional probabilities $P(y_1^* \mid v) = 0.5$, $P(y_2^* \mid v, y_1^*) = 0.5$, $P(y_3^* \mid v, y_{1:2}^*) = 0.25$, and $P(\langle\mathrm{eos}\rangle \mid v, y_{1:3}^*) = 0.5$.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-9.1-1]
+        prompt: >-
+          Compute the joint probability $P(y_1^*, y_2^*, y_3^*, \langle\mathrm{eos}\rangle \mid x_{1:8})$ (as a decimal to four places).
+        answer: 0.03125
+        unit: ''
+        tolerance: 0.005
+        correctFeedback: >-
+          Exact: $0.5 \times 0.5 \times 0.25 \times 0.5 = 2^{-5} = \frac{1}{32} = 0.03125$.
+        wrongFeedback: >-
+          Multiply all four conditional probabilities along the autoregressive chain rule.
+        commonWrong:
+          - value: 0.0625
+            feedback: >-
+              Do not omit the final $\langle\mathrm{eos}\rangle$ probability ($0.5$): $0.0625 \times 0.5 = 0.03125$.
+      - label: b
+        type: mc
+        points: 5
+        objectives: [OBJ-9.1-1]
+        prompt: >-
+          Why can this encoder–decoder output $4$ tokens for an $8$-word input without padding the target to length $8$?
+        choices:
+          - text: >-
+              The encoder runs $8$ steps to compute $v$, and the decoder runs autoregressively until it predicts $\langle\mathrm{eos}\rangle$ at step $4$; source length $T$ and target length $T^\prime$ are completely decoupled.
+            correct: true
+            feedback: >-
+              Correct: $\langle\mathrm{eos}\rangle$ terminates decoding dynamically at any length $T^\prime$.
+          - text: >-
+              Because the model secretly drops $4$ English words before encoding so $T = T^\prime = 4$.
+            feedback: >-
+              The encoder reads all $8$ source words into $v$; $T$ and $T^\prime$ do not need to match.
+            misconception: MC-seq2seq-same-length
+          - text: >-
+              Because the thought vector shrinks from $512$ to $256$ dimensions when $T^\prime = T / 2$.
+            feedback: >-
+              The thought vector always stays fixed at $H = 512$.
+            misconception: MC-thought-vector-grows-with-length
+          - text: >-
+              Because teacher forcing tells the decoder at test time to stop after $4$ words.
+            feedback: >-
+              Teacher forcing exists only during training; at test time the decoder stops when it predicts $\langle\mathrm{eos}\rangle$.
+            misconception: MC-teacher-forcing-at-test
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-9.1-1, OBJ-9.1-2]
+        prompt: >-
+          Write the general Seq2Seq conditional factorisation and cross-entropy loss $\mathcal{L}(\theta)$. Compute the exact total negative log-likelihood (in bits and in nats) and per-token perplexity for the example above, explain why the fixed dimension $H = 512$ creates an information bottleneck as $T$ grows, and perform limit checks for $P(y_t^* \mid v, y_{<t}^*) \to 1$, $P(y_t^* \mid v, y_{<t}^*) \to 0^+$, and $T \to \infty$ at fixed $H$.
+        solution:
+          - kind: law
+            text: >-
+              $P(y_{1:T^\prime} \mid x_{1:T}) = \prod_{t=1}^{T^\prime} P(y_t \mid v, y_{<t})$ with $v = h_T^{\mathrm{enc}}$, and $\mathcal{L}(\theta) = -\sum_{t=1}^{T^\prime} \log P_\theta(y_t^* \mid v, y_{<t}^*)$.
+          - kind: substitution
+            text: >-
+              Since $P(y_{1:4}^* \mid x_{1:8}) = 2^{-5}$, total NLL is $5\text{ bits} = 5 \ln 2 \approx 3.4657\text{ nats}$. Mean loss per token is $1.25\text{ bits/token} \approx 0.8664\text{ nats/token}$, and perplexity is $\mathrm{PPL} = 2^{5/4} = 2^{1.25} \approx 2.378$.
+          - kind: manipulation
+            text: >-
+              Regardless of $T$, the encoder compresses $x_{1:T}$ into the same vector $v \in \mathbb{R}^H$, so per-word representational capacity shrinks as $H / T$. As $T$ grows past $\sim 20$–$30$ words, early details are overwritten or compressed away, degrading BLEU.
+          - kind: limit
+            text: >-
+              Limit check: as every $P(y_t^* \mid v, y_{<t}^*) \to 1$, $\mathcal{L} \to 0$ and $\mathrm{PPL} \to 1$ (perfect prediction); if any step probability $\to 0^+$, $\mathcal{L} \to +\infty$; as $T \to \infty$ at fixed $H$, $H / T \to 0$ so lossless compression into $v$ becomes impossible.
+          - kind: result
+            text: >-
+              $P(y_{1:T^\prime}\mid x_{1:T}) = \prod P(y_t\mid v, y_{<t})$, $\mathcal{L} = 5\text{ bits} \approx 3.466\text{ nats}$, $\mathrm{PPL} \approx 2.378$, and fixed $v \in \mathbb{R}^{512}$ forces capacity per word $H/T \to 0$ on long sentences.
+        rubric:
+          - text: >-
+              Writes the exact Seq2Seq factorisation and cross-entropy loss and computes $5\text{ bits}$ / $3.466\text{ nats}$ and $\mathrm{PPL} \approx 2.378$.
+            weight: 2
+          - text: >-
+              Explains why fixed-width $v \in \mathbb{R}^H$ creates an $H / T$ bottleneck on long sentences.
+            weight: 2
+          - text: >-
+              Provides valid limit checks for $P \to 1$, $P \to 0^+$, and $T \to \infty$.
+
+  - id: Q-9-bagrut-2
+    type: bagrut
+    title: >-
+      Source sentence reversal: exact lag distribution and optimisation benefits
+    prompt: >-
+      Consider a monotonic $1$-to-$1$ translation of a $T$-word source sentence $(x_0, \dots, x_{T-1})$ into target $(y_0, \dots, y_{T-1})$. In Sutskever, Vinyals, and Le (2014), the source is fed to the encoder in reverse order $(x_{T-1}, \dots, x_0)$ while the target remains $(y_0, \dots, y_{T-1})$.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-9.1-3]
+        prompt: >-
+          For $T = 15$, compute the aligned lag $d_{\mathrm{rev}}(0)$ for the first word pair $(x_0, y_0)$ under reversed source order.
+        answer: 1
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $d_{\mathrm{rev}}(0) = 2(0) + 1 = 1$.
+        wrongFeedback: >-
+          Use $d_{\mathrm{rev}}(i) = 2i + 1$ at $i = 0$.
+        commonWrong:
+          - value: 15
+            feedback: >-
+              $15$ is the average lag (and forward lag); reversal cuts $d(0)$ to $1$.
+      - label: b
+        type: numeric
+        points: 5
+        objectives: [OBJ-9.1-3]
+        prompt: >-
+          For the same $T = 15$, compute the maximum aligned lag $d_{\mathrm{rev}}(14)$ (for the last pair $x_{14} \to y_{14}$) under reversed source order.
+        answer: 29
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $d_{\mathrm{rev}}(14) = 2(14) + 1 = 29$.
+        wrongFeedback: >-
+          Evaluate $d_{\mathrm{rev}}(T - 1) = 2(T - 1) + 1 = 2T - 1$ for $T = 15$.
+        commonWrong:
+          - value: 15
+            feedback: >-
+              $15$ is the maximum lag in *forward* order; reversal stretches the last word's lag to $2T - 1 = 29$.
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-9.1-3]
+        prompt: >-
+          Derive $d_{\mathrm{fwd}}(i)$ and $d_{\mathrm{rev}}(i)$ for all $i \in \{0, \dots, T - 1\}$. Prove algebraically that the average distance $\bar{d}_{\mathrm{rev}}$ equals $\bar{d}_{\mathrm{fwd}} = T$ for every $T \ge 1$, explain why reversal still produced a $+4.4$ BLEU gain on WMT'14 (including on long sentences), and perform limit checks for $T = 1$ and $T \to \infty$.
+        solution:
+          - kind: law
+            text: >-
+              In a Seq2Seq encoder–decoder, encoder steps occupy $0 \dots T - 1$ and decoder steps occupy $T \dots 2T - 1$, so target $y_i$ is emitted at global step $T + i$.
+          - kind: manipulation
+            text: >-
+              Forward order feeds $x_i$ at step $i$, giving $d_{\mathrm{fwd}}(i) = (T + i) - i = T$. Reversed order feeds $x_i$ at step $T - 1 - i$, giving $d_{\mathrm{rev}}(i) = (T + i) - (T - 1 - i) = 2i + 1$.
+          - kind: manipulation
+            text: >-
+              Summing the first $T$ odd integers yields $\sum_{i=0}^{T-1}(2i + 1) = T^2$, so $\bar{d}_{\mathrm{rev}} = \frac{T^2}{T} = T = \bar{d}_{\mathrm{fwd}}$. Yet the minimal lag drops from $T$ to $1$ (with early pairs at $1, 3, 5, \dots$), giving SGD crisp short-range gradients that rapidly establish encoder–decoder alignment and reduce early autoregressive errors across long sentences.
+          - kind: limit
+            text: >-
+              Limit check: at $T = 1$, $d_{\mathrm{fwd}}(0) = 1 = d_{\mathrm{rev}}(0)$ (reversing a single word is the identity); as $T \to \infty$, $d_{\mathrm{fwd}}^{\min} = T \to \infty$ (every pair becomes long-range) whereas $d_{\mathrm{rev}}^{\min} = 1$ remains strictly $O(1)$.
+          - kind: result
+            text: >-
+              $d_{\mathrm{fwd}}(i) = T$, $d_{\mathrm{rev}}(i) = 2i + 1$, $\bar{d}_{\mathrm{rev}} = \bar{d}_{\mathrm{fwd}} = T$, and $d_{\mathrm{rev}}^{\min} = 1 \ll T$, explaining the large SGD and BLEU boost.
+        rubric:
+          - text: >-
+              Derives both $d_{\mathrm{fwd}}(i) = T$ and $d_{\mathrm{rev}}(i) = 2i + 1$ from global step indices.
+            weight: 2
+          - text: >-
+              Proves $\bar{d}_{\mathrm{rev}} = T$ and explains why minimal lags $1, 3, 5$ jump-start SGD and improve long sentences.
+            weight: 2
+          - text: >-
+              Completes limit checks at $T = 1$ and $T \to \infty$.
+
+  - id: Q-9-bagrut-3
+    type: bagrut
+    title: >-
+      Teacher forcing, autoregressive decoding, and exposure bias
+    prompt: >-
+      A Seq2Seq decoder is trained with teacher forcing on parallel sentences and deployed autoregressively at test time. Suppose its per-token error rate under clean prefixes is $\varepsilon = 0.05$.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-9.1-4]
+        prompt: >-
+          Assuming independent per-step errors, what is the probability (in $\%$) that a $10$-token translation contains zero errors?
+        answer: 59.87
+        unit: '%'
+        tolerance: 0.02
+        correctFeedback: >-
+          Exact: $(1 - 0.05)^{10} = 0.95^{10} \approx 0.5987 = 59.87\%$.
+        wrongFeedback: >-
+          Compute $(1 - \varepsilon)^{T^\prime} = 0.95^{10}$ and express as a percentage.
+        commonWrong:
+          - value: 50
+            feedback: >-
+              $1 - 10(0.05) = 0.50$ is a linear approximation; independent errors give $0.95^{10} \approx 59.87\%$.
+      - label: b
+        type: mc
+        points: 5
+        objectives: [OBJ-9.1-4]
+        prompt: >-
+          Why is actual test-time translation accuracy on $10$-token sentences often *even lower* than the independent estimate $(1 - \varepsilon)^{10}$?
+        choices:
+          - text: >-
+              Once the decoder makes one mistake $\hat{y}_k \ne y_k^*$, feeding $\hat{y}_k$ back into step $k + 1$ pushes the decoder off its teacher-forced training distribution, raising error rates on all subsequent steps (exposure bias).
+            correct: true
+            feedback: >-
+              Correct: errors are positively correlated over time rather than independent because the decoder never trained on its own wrong prefixes.
+          - text: >-
+              Because teacher forcing is still active at test time and overwrites correct words.
+            feedback: >-
+              Teacher forcing cannot be used at test time because no ground-truth target exists.
+            misconception: MC-teacher-forcing-at-test
+          - text: >-
+              Because the encoder stops reading after $5$ words during inference.
+            feedback: >-
+              The encoder always reads the full source sequence; the issue is autoregressive prefix drift in the decoder.
+          - text: >-
+              Because beam search always gives lower accuracy than greedy decoding.
+            feedback: >-
+              Beam search generally *improves* over greedy decoding by exploring multiple prefixes.
+            misconception: MC-greedy-equals-beam
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-9.1-4]
+        prompt: >-
+          Write the decoder state-update equations under (1) teacher forcing during training and (2) autoregressive decoding at test time. Explain clearly why teacher forcing is used despite causing exposure bias, explain how scheduled sampling addresses the gap, and check the limits $T^\prime = 1$, $\varepsilon \to 0^+$, and $T^\prime \to \infty$ (for $\varepsilon > 0$).
+        solution:
+          - kind: law
+            text: >-
+              Training (teacher forcing): $h_t^{\mathrm{dec}} = \mathrm{LSTM}_{\mathrm{dec}}(h_{t-1}^{\mathrm{dec}}, y_{t-1}^*)$. Inference (autoregressive): $h_t^{\mathrm{dec}} = \mathrm{LSTM}_{\mathrm{dec}}(h_{t-1}^{\mathrm{dec}}, \hat{y}_{t-1})$.
+          - kind: manipulation
+            text: >-
+              Without teacher forcing, early training emits near-random $\hat{y}_1$, corrupting $h_2^{\mathrm{dec}}, h_3^{\mathrm{dec}}, \dots$ and producing noisy gradients that stall convergence. Teacher forcing gives clean ground-truth prefixes so every step receives accurate supervision immediately, at the cost of never exposing the decoder to self-generated errors.
+          - kind: manipulation
+            text: >-
+              Scheduled sampling gradually reduces the teacher-forcing probability $p_{\mathrm{tf}}$ over training epochs, occasionally feeding $\hat{y}_{t-1}$ so the decoder learns to recover from its own mistakes.
+          - kind: limit
+            text: >-
+              Limit check: at $T^\prime = 1$, only `<bos>` is fed in both training and test, so exposure bias is identically $0$; as $\varepsilon \to 0^+$, $\hat{y}_{t-1} = y_{t-1}^*$ with probability $1$ so the train and test distributions coincide; as $T^\prime \to \infty$ with $\varepsilon > 0$, $(1 - \varepsilon)^{T^\prime} \to 0$ so drift becomes nearly certain.
+          - kind: result
+            text: >-
+              Teacher forcing feeds $y_{t-1}^*$ for fast stable training, whereas autoregressive inference feeds $\hat{y}_{t-1}$, causing exposure bias that vanishes at $T^\prime = 1$ or $\varepsilon = 0$ and compounds as $T^\prime$ grows.
+        rubric:
+          - text: >-
+              Writes both teacher-forced and autoregressive decoder update equations accurately.
+            weight: 2
+          - text: >-
+              Explains why teacher forcing is needed during training, how exposure bias arises, and how scheduled sampling mitigates it.
+            weight: 2
+          - text: >-
+              Performs valid limit checks for $T^\prime = 1$, $\varepsilon \to 0^+$, and $T^\prime \to \infty$.
+
+  - id: Q-9-bagrut-4
+    type: bagrut
+    title: >-
+      Greedy decoding versus beam search and length normalisation
+    prompt: >-
+      A Seq2Seq decoder over vocabulary $\{\text{A}, \text{B}, \text{C}, \langle\mathrm{eos}\rangle\}$ has step-1 probabilities $P(\text{A}) = 0.60, P(\text{B}) = 0.40$; step-2 probabilities after `A` are $P(\text{B}\mid\text{A}) = 0.40, P(\text{C}\mid\text{A}) = 0.35$, and after `B` are $P(\text{C}\mid\text{B}) = 0.85, P(\text{A}\mid\text{B}) = 0.15$; step 3 emits $\langle\mathrm{eos}\rangle$ with probability $1$.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-9.1-5]
+        prompt: >-
+          What is the joint probability of the sequence returned by **greedy decoding ($B = 1$)**?
+        answer: 0.24
+        unit: ''
+        tolerance: 0.005
+        correctFeedback: >-
+          Exact: greedy picks `A` ($0.60$) then `B` ($0.40$) then `<eos>` ($1.0$), giving $0.60 \times 0.40 = 0.24$.
+        wrongFeedback: >-
+          Trace $B = 1$: pick the highest-probability token at step 1, then the highest continuation at step 2, and multiply.
+        commonWrong:
+          - value: 0.34
+            feedback: >-
+              $0.34 = 0.40 \times 0.85$ is found by *beam search* ($B \ge 2$), not greedy decoding ($B = 1$)!
+            misconception: MC-greedy-equals-beam
+      - label: b
+        type: numeric
+        points: 5
+        objectives: [OBJ-9.1-5]
+        prompt: >-
+          What is the joint probability of the winning sequence returned by **beam search with width $B = 2$**?
+        answer: 0.34
+        unit: ''
+        tolerance: 0.005
+        correctFeedback: >-
+          Exact: beam $B = 2$ keeps both `A` and `B` at step 1 and discovers `B C <eos>` with $0.40 \times 0.85 = 0.34$.
+        wrongFeedback: >-
+          Keep both `A` and `B` at step 1, expand all 4 two-token continuations, and take the maximum product.
+        commonWrong:
+          - value: 0.24
+            feedback: >-
+              $0.24$ is the greedy trap (`A B`); beam $B = 2$ retains `B` and reaches `B C` at $0.34$.
+            misconception: MC-greedy-equals-beam
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-9.1-5]
+        prompt: >-
+          Trace all candidates at steps 1 and 2 for $B = 2$, state the computational complexity of beam search ($O(B T^\prime V)$) vs greedy ($O(T^\prime V)$) vs exhaustive search ($O(V^{T^\prime})$), derive why unnormalised log-probabilities bias beam search toward short outputs, write the length-normalised score $\mathrm{score}(y_{1:L}) = L^{-\alpha}\sum_{t=1}^L \log P(y_t \mid v, y_{<t})$, and check the limits $B = 1$, $B \to V^{T^\prime}$, $\alpha = 0$, and $\alpha = 1$.
+        solution:
+          - kind: substitution
+            text: >-
+              Step 1 keeps `A` ($0.60$, $\ln = -0.511$) and `B` ($0.40$, $\ln = -0.916$). Step 2 scores `B C` ($0.34$, $\ln = -1.079$), `A B` ($0.24$, $\ln = -1.427$), `A C` ($0.21$, $\ln = -1.561$), and `B A` ($0.06$, $\ln = -2.813$). Top $B = 2$ are `B C` and `A B`; after `<eos>`, `B C <eos>` wins with $0.34$.
+          - kind: law
+            text: >-
+              Complexity: greedy expands $1$ beam across $V$ tokens per step ($O(T^\prime V)$); beam width $B$ expands $B$ beams ($O(B T^\prime V)$); exhaustive search evaluates all $O(V^{T^\prime})$ paths.
+          - kind: manipulation
+            text: >-
+              Because every token satisfies $P(y_t \mid v, y_{<t}) \le 1 \implies \log P \le 0$, appending any extra token adds a non-positive term, so raw sums $\sum_{t=1}^{L} \log P$ systematically favour shorter hypotheses. Dividing by $L^\alpha$ ($\alpha \in [0, 1]$) compensates for length.
+          - kind: limit
+            text: >-
+              Limit check: $B = 1$ collapses identically to greedy decoding; $B \ge V^{T^\prime}$ retains every path and recovers exact global MAP decoding; $\alpha = 0$ gives raw cumulative log-probability (short bias); $\alpha = 1$ gives exact average log-probability per token (geometric-mean probability).
+          - kind: result
+            text: >-
+              Beam $B = 2$ wins with `B C <eos>` ($P = 0.34 > 0.24$) at cost $O(B T^\prime V)$, and length normalisation $L^{-\alpha}\sum \log P$ corrects the short-sequence bias of negative log-probabilities.
+        rubric:
+          - text: >-
+              Correctly traces all 4 step-2 candidates for $B = 2$ and compares $O(T^\prime V)$, $O(B T^\prime V)$, and $O(V^{T^\prime})$.
+            weight: 2
+          - text: >-
+              Explains why $\log P \le 0$ biases raw sums toward short outputs and writes the $L^{-\alpha}$ length-normalised score.
+            weight: 2
+          - text: >-
+              Provides valid limit checks for $B = 1$, $B \ge V^{T^\prime}$, $\alpha = 0$, and $\alpha = 1$.

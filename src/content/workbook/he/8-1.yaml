@@ -1,0 +1,274 @@
+# Lesson 8.1 workbook — Hebrew (10 practice problems + 2 sourced challenge problems).
+# Structure and solution step kinds match src/content/workbook/en/8-1.yaml.
+lang: he
+lesson: '8.1'
+practice:
+  - id: W-8.1-01
+    level: basic
+    qualitative: true
+    objectives: [OBJ-8.1-1]
+    prompt: >-
+      הסבירו מדוע החלת Dropout רגיל של רשת הזנה קדימה ($p = 0.5$, נדגם מחדש בכל צעד) על החיבורים החוזרים האופקיים של LSTM הורסת את קרוסלת השגיאה הקבועה שנבנתה במודול 07.
+    answer: >-
+      דגימת מסכה חדשה על הקשת החוזרת האופקית בכל צעד זמן מאפסת כל קואורדינטת זיכרון בהסתברות $p$ בכל צעד, וגורמת לשרידות לדעוך מעריכית כמו $(1 - p)^{\Delta t} \to 0$ ולשונות האות להתפוצץ כמו $(1 - p)^{-\Delta t} - 1$.
+    solution:
+      - kind: law
+        text: >-
+          קרוסלת השגיאה הקבועה של מודול 07 משמרת מידע ארוך-טווח על ידי העברה נקייה של $c_{t-1}$ אל $c_t$ לאורך צעדים רבים.
+      - kind: reasoning
+        text: >-
+          החלת מסכת ברנולי($1 - p$) בלתי-תלויה לאורך הקשת האופקית בכל צעד פירושה שקואורדינטה מאוחסנת שורדת $\Delta t$ צעדים ללא פגע רק אם שרדה את כל $\Delta t$ הדגימות: $S_{\mathrm{naive}}(\Delta t) = (1 - p)^{\Delta t}$.
+      - kind: reasoning
+        text: >-
+          ב-$p = 0.5$ ו-$\Delta t = 20$, השרידות היא $(0.5)^{20} \approx 10^{-6}$, בעוד סקאלת inverted dropout מנפחת את השונות ל-$2^{20} - 1 > 10^6$.
+      - kind: result
+        text: >-
+          Dropout חוזר נאיבי בכל צעד משחית זיכרון מאוחסן באופן מעריכי בזמן והורס למידת רצפים ארוכי-טווח.
+
+  - id: W-8.1-02
+    level: basic
+    objectives: [OBJ-8.1-1]
+    prompt: >-
+      תחת Dropout חוזר נאיבי בכל צעד עם $p = 0.2$, חשבו את הסתברות שרידות הזיכרון $(1 - p)^{\Delta t}$ לאחר $\Delta t = 10$ צעדים ולאחר $\Delta t = 30$ צעדים (עד ארבע ספרות אחרי הנקודה).
+    answer: >-
+      $S(10) = 0.8^{10} \approx 0.1074$ ($10.74\%$) ו-$S(30) = 0.8^{30} \approx 0.0012$ ($0.12\%$).
+    solution:
+      - kind: formula
+        text: >-
+          $S_{\mathrm{naive}}(\Delta t) = (1 - p)^{\Delta t}$ עם $1 - p = 0.8$.
+      - kind: substitution
+        text: >-
+          ב-$\Delta t = 10$: $0.8^{10} \approx 0.107374 \approx 0.1074$.
+      - kind: substitution
+        text: >-
+          ב-$\Delta t = 30$: $0.8^{30} = (0.8^{10})^3 \approx 0.001238 \approx 0.0012$.
+      - kind: result
+        text: >-
+          אפילו בשיעור מתון $p = 0.2$, השרידות הנאיבית צונחת ל-$10.74\%$ אחרי $10$ צעדים ול-$0.12\%$ אחרי $30$ צעדים.
+
+  - id: W-8.1-03
+    level: basic
+    objectives: [OBJ-8.1-3]
+    prompt: >-
+      רשת LSTM מוערמת דו-שכבתית ($L = 2$) מעבדת חלון BPTT קטום בן $T = 35$ אסימונים. חשבו את מספר מסכות ה-Dropout הבלתי-תלויות שחוצה נתיב מ-$x_0$ אל $\hat{y}_{34}$ תחת (א) Dropout לא-חוזר של זרמבה ו-(ב) Dropout נאיבי בכל צעד על כל הקשתות.
+    answer: >-
+      $N_{\mathrm{Zaremba}} = 3$ מסכות לעומת $N_{\mathrm{Naive}} = 37$ מסכות.
+    solution:
+      - kind: formula
+        text: >-
+          $N_{\mathrm{Zaremba}}(L, T) = L + 1$ ו-$N_{\mathrm{Naive}}(L, T) = L + T$.
+      - kind: substitution
+        text: >-
+          (א) $N_{\mathrm{Zaremba}} = 2 + 1 = 3$ מסכות אנכיות ($x \to h^{(1)} \to h^{(2)} \to y$).
+      - kind: substitution
+        text: >-
+          (ב) $N_{\mathrm{Naive}} = 2 + 35 = 37$ מסכות ($3$ אנכיות ועוד $34$ אופקיות).
+      - kind: result
+        text: >-
+          זרמבה חוצה $3$ מסכות (ללא תלות ב-$T$) ואילו Dropout נאיבי חוצה $37$ מסכות.
+
+  - id: W-8.1-04
+    level: basic
+    qualitative: true
+    objectives: [OBJ-8.1-2]
+    prompt: >-
+      סטודנט טוען: „החלת Dropout של זרמבה ב-$p = 0.5$ על LSTM דו-שכבתי ברוחב $H = 1500$ חותכת את מספר הפרמטרים שלו מ-$66\text{M}$ ל-$33\text{M}$, וזו הסיבה שהוא מפסיק להתאים יתר על המידה.” הסבירו מה שגוי בטענה זו.
+    answer: >-
+      Dropout אינו מסיר אף פרמטר — לרשת עדיין יש כל $66\text{M}$ המשקולות המאומנות. הוא מונע התאמת יתר באמצעות איפוס סטוכסטי של אקטיבציות אנכיות בכל אצווה, המדכא תלות הדדית ומאמן אנסמבל מרומז של תתי-רשתות.
+    solution:
+      - kind: reasoning
+        text: >-
+          כל משקולת ב-$T_{2n, 4n}$ נשארת שמורה בזיכרון, מתעדכנת בכל פעם שהיחידה המחוברת אליה פעילה, ומשתתפת בקיבולת מלאה בזמן הערכה ($\mathbf{D}_{\mathrm{eval}}(u) = u$).
+      - kind: reasoning
+        text: >-
+          התאמת היתר יורדת כי אף יחידה נסתרת אינה יכולה להסתמך על נוכחות שותפה מסוימת בשכבה שמתחתיה, מה שמדכא תלות הדדית תוך שמירה על כל קיבולת הייצוג של $66\text{M}$ משקולות.
+      - kind: result
+        text: >-
+          ה-Dropout של זרמבה משאיר את כל $66\text{M}$ הפרמטרים שלמים; הוא מרגלר דרך מיסוך אקטיבציות סטוכסטי, לא מחיקת משקולות.
+
+  - id: W-8.1-05
+    level: mid
+    objectives: [OBJ-8.1-2, OBJ-8.1-5]
+    prompt: >-
+      בצעד LSTM סקלרי של זרמבה עם $p = 0.5$, הקלט האנכי הוא $h_t^{(l-1)} = 2.0$ עם דגימת מסכה $m = 1$, והמצב האופקי הוא $h_{t-1}^{(l)} = -1.0, c_{t-1}^{(l)} = 1.5$. נניח שלשער השכחה $w_{xf} = 0.5, w_{hf} = -1.0, b_f = 0.0$. חשבו את קדם-האקטיבציה $z_f$ ואת $f_t = \sigma(z_f)$ בזמן אימון, וחזרו על החישוב במצב הערכה.
+    answer: >-
+      אימון ($m = 1$): $z_f = 3.0$, $f_t = \sigma(3.0) \approx 0.953$. הערכה: $z_f = 2.0$, $f_t = \sigma(2.0) \approx 0.881$.
+    solution:
+      - kind: formula
+        text: >-
+          $z_f = w_{xf}\,\mathbf{D}(h_t^{(l-1)}) + w_{hf}\,h_{t-1}^{(l)} + b_f$, כאשר $\mathbf{D}_{\mathrm{train}}(u) = \frac{m}{1 - p} u$ ו-$\mathbf{D}_{\mathrm{eval}}(u) = u$.
+      - kind: substitution
+        text: >-
+          אימון ($m = 1, p = 0.5$): $\mathbf{D}(2.0) = 2(2.0) = 4.0$, בעוד $h_{t-1}^{(l)} = -1.0$ אינו ממוסך, ולכן $z_f = 0.5(4.0) + (-1.0)(-1.0) = 2.0 + 1.0 = 3.0 \implies f_t = \sigma(3.0) \approx 0.953$.
+      - kind: substitution
+        text: >-
+          הערכה: $\mathbf{D}_{\mathrm{eval}}(2.0) = 2.0$, ולכן $z_f = 0.5(2.0) + 1.0 = 2.0 \implies f_t = \sigma(2.0) \approx 0.881$.
+      - kind: result
+        text: >-
+          אימון ($m = 1$): $z_f = 3.0, f_t \approx 0.953$; הערכה: $z_f = 2.0, f_t \approx 0.881$.
+
+  - id: W-8.1-06
+    level: mid
+    objectives: [OBJ-8.1-5]
+    prompt: >-
+      וקטור $u = [-1.0, 2.5, 0.0, 3.0]$ עובר דרך inverted dropout עם $p = 0.4$ ומסכה $m = [1, 0, 1, 1]$. הגרדיאנט הנכנס מלמעלה הוא $g_{\mathrm{out}} = [1.2, 5.0, -0.6, 0.3]$. חשבו את $\mathbf{D}(u)$ ואת $\frac{\partial L}{\partial u}$.
+    answer: >-
+      $\mathbf{D}(u) = [-\frac{5}{3}, 0, 0, 5] \approx [-1.667, 0, 0, 5.0]$ ו-$\frac{\partial L}{\partial u} = [2.0, 0, -1.0, 0.5]$.
+    solution:
+      - kind: formula
+        text: >-
+          סקאלת ה-inverted dropout היא $\frac{1}{1 - p} = \frac{1}{0.6} = \frac{5}{3}$, ולכן $s = [\frac{5}{3}, 0, \frac{5}{3}, \frac{5}{3}]$.
+      - kind: substitution
+        text: >-
+          $\mathbf{D}(u) = s \odot u = [-\frac{5}{3}, 0, 0, 5]$.
+      - kind: substitution
+        text: >-
+          $\frac{\partial L}{\partial u} = s \odot g_{\mathrm{out}} = [\frac{5}{3}(1.2), 0, \frac{5}{3}(-0.6), \frac{5}{3}(0.3)] = [2.0, 0, -1.0, 0.5]$.
+      - kind: result
+        text: >-
+          $\mathbf{D}(u) = [-\frac{5}{3}, 0, 0, 5]$ ו-$\frac{\partial L}{\partial u} = [2.0, 0, -1.0, 0.5]$.
+
+  - id: W-8.1-07
+    level: mid
+    qualitative: true
+    objectives: [OBJ-8.1-4]
+    prompt: >-
+      השוו כיצד מתנהגת שמירת הזיכרון ב-$\Delta t = 1, 10, 100$ תחת (1) Dropout של זרמבה, (2) Dropout וריאציוני של גל וגהרמני, ו-(3) Dropout נאיבי בכל צעד, בכולם עם $p = 0.5$.
+    answer: >-
+      זרמבה נשאר $100\%$ לכל $\Delta t$; וריאציוני יורד פעם אחת ל-$50\%$ ב-$\Delta t = 1$ ונשאר שטוח על $50\%$ ב-$\Delta t = 10$ ו-$100$; נאיבי קורס מ-$50\%$ ב-$\Delta t = 1$ ל-$0.098\%$ ב-$\Delta t = 10$ ול-$7.9 \times 10^{-29}\%$ ב-$\Delta t = 100$.
+    solution:
+      - kind: formula
+        text: >-
+          $S_{\mathrm{Zaremba}}(\Delta t) = 1$, $S_{\mathrm{var}}(\Delta t) = 1 - p = 0.5$ ($\Delta t \ge 1$), ו-$S_{\mathrm{naive}}(\Delta t) = 0.5^{\Delta t}$.
+      - kind: substitution
+        text: >-
+          ב-$\Delta t = 1$: $(100\%, 50\%, 50\%)$. ב-$\Delta t = 10$: $(100\%, 50\%, 0.098\%)$. ב-$\Delta t = 100$: $(100\%, 50\%, 2^{-100} \approx 7.9 \times 10^{-31})$.
+      - kind: result
+        text: >-
+          גם זרמבה וגם וריאציוני נמנעים מדעיכה מעריכית לאורך הזמן (שטוח על $100\%$ ועל $50\%$); רק Dropout נאיבי קורס מעריכית.
+
+  - id: W-8.1-08
+    level: mid
+    objectives: [OBJ-8.1-5]
+    prompt: >-
+      ב-Penn Treebank משיג ה-LSTM הלא-מרוגלר של זרמבה Test PPL של $114.5$, ה-Large Regularised LSTM שלהם משיג $78.4$, וה-Variational LSTM של גל וגהרמני משיג $73.4$. חשבו את האנטרופיה הצולבת $H = \ln \mathrm{PPL}$ (ב-nats למילה, עד שלוש ספרות) לכל מודל ואת הירידה הכוללת בביטים למילה ($\Delta H / \ln 2$) מ-$114.5$ עד $73.4$.
+    answer: >-
+      $H = 4.741, 4.362, 4.296\text{ nats/word}$; הירידה הכוללת היא $0.445\text{ nats/word} \approx 0.642\text{ bits/word}$.
+    solution:
+      - kind: formula
+        text: >-
+          $H = \ln(\mathrm{PPL})$ ב-nats למילה, ו-$H_{\mathrm{bits}} = \log_2(\mathrm{PPL}) = H / \ln 2$.
+      - kind: substitution
+        text: >-
+          $\ln(114.5) \approx 4.7406$, $\ln(78.4) \approx 4.3618$, $\ln(73.4) \approx 4.2959\text{ nats/word}$.
+      - kind: substitution
+        text: >-
+          הירידה: $\Delta H = 4.7406 - 4.2959 = 0.4447\text{ nats/word}$, כלומר $\log_2(114.5 / 73.4) \approx 0.6415\text{ bits/word}$.
+      - kind: result
+        text: >-
+          $H \approx 4.741, 4.362, 4.296\text{ nats/word}$; שיפור כולל $\approx 0.642\text{ bits/word}$.
+
+  - id: W-8.1-09
+    level: bagrut
+    objectives: [OBJ-8.1-1, OBJ-8.1-3]
+    prompt: >-
+      נניח שדורשים שלפחות $50\%$ מקואורדינטות הזיכרון המאוחסנות ישרדו $\Delta t = 35$ צעדים ללא פגע תחת Dropout חוזר נאיבי בכל צעד. מהו שיעור ההשמטה המרבי $p_{\max}$ שאפשר לסבול, וכיצד הדבר מסביר מדוע Dropout נאיבי אינו יכול לרגלר היטב רצפים ארוכים?
+    answer: >-
+      $p_{\max} = 1 - 0.5^{1/35} \approx 0.0196$ (פחות מ-$2\%$), ערך חלש בהרבה מכדי לרגלר את המשקולות האנכיות או החוזרות של LSTM גדול.
+    solution:
+      - kind: law
+        text: >-
+          נדרוש $(1 - p)^{35} \ge 0.5$.
+      - kind: manipulation
+        text: >-
+          הוצאת שורש $35$: $1 - p \ge 0.5^{1/35} = e^{-(\ln 2)/35} \approx e^{-0.01980} \approx 0.98039$.
+      - kind: substitution
+        text: >-
+          לכן $p \le 1 - 0.98039 \approx 0.0196$ ($1.96\%$).
+      - kind: result
+        text: >-
+          $p_{\max} \approx 0.0196$: Dropout נאיבי נאלץ לרדת מתחת ל-$2\%$ רק כדי לשמר חצי מזיכרון בן $35$ צעדים, מה שלא משאיר כמעט רגולריזציה.
+
+  - id: W-8.1-10
+    level: bagrut
+    objectives: [OBJ-8.1-3, OBJ-8.1-5]
+    prompt: >-
+      ב-LSTM מוערם דו-שכבתי עם Dropout של זרמבה בשיעור $p$ על כל $L + 1 = 3$ החצים האנכיים ($x \to h^{(1)} \to h^{(2)} \to y$), נניח שרוצים שההסתברות שנתיב סקלרי ישרוד את כל $3$ המסכות האנכיות בצעד זמן אחד תקיים $(1 - p)^3 \ge 0.125$. מצאו את $p$ המרבי המותר, והשוו את שונות הנתיב $\frac{1}{(1 - p)^3} - 1$ לעומת נתיב נאיבי בן $T = 35$ באותו $p$ בדיוק.
+    answer: >-
+      $p_{\max} = 0.50$; ב-$p = 0.50$ שונות הנתיב של זרמבה היא $2^3 - 1 = 7$, ואילו שונות הנתיב הנאיבי על פני $L + T = 37$ מסכות היא $2^{37} - 1 \approx 1.37 \times 10^{11}$.
+    solution:
+      - kind: law
+        text: >-
+          נדרוש $(1 - p)^3 \ge 0.125 = 0.5^3 \implies 1 - p \ge 0.5 \implies p \le 0.5$.
+      - kind: substitution
+        text: >-
+          ב-$p = 0.5$, $N_{\mathrm{Zaremba}} = 3$ נותן $\mathrm{Var}_{\mathrm{Zaremba}} = 2^3 - 1 = 7$.
+      - kind: substitution
+        text: >-
+          ב-$p = 0.5$ ו-$T = 35$, $N_{\mathrm{Naive}} = 2 + 35 = 37$ נותן $\mathrm{Var}_{\mathrm{Naive}} = 2^{37} - 1 \approx 1.374 \times 10^{11}$.
+      - kind: result
+        text: >-
+          $p_{\max} = 0.5$; זרמבה שומר על שונות נתיב של $7$, בעוד Dropout נאיבי מפוצץ אותה מעבר ל-$10^{11}$.
+
+challenge:
+  - id: W-8.1-c1
+    stars: 2
+    objectives: [OBJ-8.1-2, OBJ-8.1-3]
+    prompt: >-
+      **מדוע ה-Dropout הלא-חוזר של זרמבה מרגלר בלי לשבור זיכרון.** נתון LSTM מוערם בן $L$ שכבות הפרוש ל-$T$ צעדי זמן עם Dropout של זרמבה בשיעור $p$ על כל חץ אנכי. (א) הראו שבעבור *כל* שני אירועים המופרדים ב-$\Delta t$ צעדי זמן ($0 \le \Delta t \le T - 1$), כל נתיב סיבתי המחבר את הקלט $x_{t_0}$ אל הפלט $\hat{y}_{t_0 + \Delta t}$ חוצה בדיוק $L + 1$ אופרטורי Dropout ללא תלות ב-$\Delta t$, בעוד *מספר* נתיבי המרחב-זמן השונים באורך $\Delta t$ דרך $L$ שכבות הוא $\binom{L + \Delta t - 1}{L - 1}$ (כוכבים ומחיצות על פני $L$ השכבות שבהן יכולות להתבצע קפיצות אופקיות). (ב) הסבירו מדוע ריבוי נתיבים מקבילים בעלי עומק רעש אנכי קבוע $L + 1$ פועל כאנסמבל מרומז על אופקי זמן בלי לשחוק זיכרון ארוך-טווח.
+    answer: >-
+      כל נתיב סיבתי חייב לצעוד אנכית $L + 1$ פעמים (ספירת מסכות קבועה $L + 1$) ואופקית $\Delta t$ פעמים על פני $L$ שכבות, מה שנותן $\binom{L + \Delta t - 1}{L - 1}$ תזמוני-שכבות שונים לקפיצות האופקיות, כשכל אחד חווה רגולריזציה בעומק קבוע $L + 1$ ללא תלות ב-$\Delta t$.
+    solution:
+      - kind: law
+        text: >-
+          כל נתיב מ-$(l=0, t_0)$ אל $(l=L+1, t_0+\Delta t)$ חייב לבצע $L + 1$ צעדים אנכיים ($0 \to 1 \to \dots \to L+1$) ו-$\Delta t$ צעדים אופקיים המחולקים בין $L$ השכבות החוזרות $l \in \{1, \dots, L\}$.
+      - kind: manipulation
+        text: >-
+          נסמן ב-$k_l \ge 0$ את מספר הצעדים האופקיים בתוך שכבה $l$, כך ש-$k_1 + k_2 + \dots + k_L = \Delta t$. לפי כוכבים ומחיצות, מספר השלמות האי-שליליות $(k_1, \dots, k_L)$ הוא $\binom{\Delta t + L - 1}{L - 1}$.
+      - kind: reasoning
+        text: >-
+          באופן מכריע, *כל אחד ואחד* מ-$\binom{\Delta t + L - 1}{L - 1}$ הנתיבים הללו חוצה בדיוק אותו מספר $L + 1$ של אופרטורי Dropout של זרמבה, כך שנתיבים ארוכי-טווח ($\Delta t = 50$) אינם מופלים לרעה ביחס לנתיבים קצרים ($\Delta t = 1$) בעוד מסכות אנכיות חדשות מונעות תלות הדדית בין שכבות.
+      - kind: limit
+        text: >-
+          בדיקת גבולות: עבור $L = 1$, $\binom{\Delta t}{0} = 1$ נתיב יחיד (כל $\Delta t$ הקפיצות האופקיות קורות בשכבה $1$); עבור $\Delta t = 0$, $\binom{L - 1}{L - 1} = 1$ נתיב אנכי טהור.
+      - kind: result
+        text: >-
+          כל $\binom{\Delta t + L - 1}{L - 1}$ נתיבי המרחב-זמן חולקים ספירת מסכות קבועה $L + 1$, ונותנים רגולריזציה חזקה דמוית-אנסמבל עם אפס דעיכת זיכרון מעריכית.
+    source:
+      name: Zaremba, Sutskever & Vinyals, Recurrent Neural Network Regularization
+      year: 2014
+      problem: Section 3, Regularization of RNNs (Figure 1 path analysis)
+      url: https://arxiv.org/abs/1409.2329
+      verified: '2026-12-04'
+      adapted: true
+
+  - id: W-8.1-c2
+    stars: 2
+    objectives: [OBJ-8.1-4, OBJ-8.1-5]
+    prompt: >-
+      **גזירה בייסיאנית של ה-RNN הווריאציוני בעל המסכה הנעולה של גל וגהרמני.** בהסקה וריאציונית ל-RNN בייסיאני עם מטריצת משקולות משותפת $\omega = (W_x, W_h)$ לאורך $t = 1, \dots, T$, ממקסמים את החסם התחתון של הראיה $\mathcal{L}_{\mathrm{VI}} = \int q(\omega)\,\log p(y_{1:T} \mid x_{1:T}, \omega)\,d\omega - D_{\mathrm{KL}}(q(\omega)\,\|\,p(\omega))$. (א) הסבירו מדוע אמידת האינטגרל בדגימת מונטה-קרלו יחידה $\hat{\omega} \sim q(\omega)$ מחייבת למחזר את *אותה* מסכת Dropout לעמודות $m_h$ בכל צעד $t = 1, \dots, T$ של הרצף הפרוש. (ב) הראו כיצד איבר העונש $D_{\mathrm{KL}}$ מתמפה ישירות לדעיכת משקולות $L_2$ מהצורה $\lambda \|\Theta\|_2^2$ על ממוצעי המשקולות הדטרמיניסטיים.
+    answer: >-
+      מאחר ש-$\omega$ משותפת לכל צעדי הזמן בתוך הנראות $p(y_{1:T} \mid x_{1:T}, \omega)$, דגימה אפוסטריורית אחת $\hat{\omega} \sim q(\omega)$ דוגמת מסכת עמודות אחת $m_h$ הנשארת קבועה לכל $t = 1 \dots T$; בינתיים, דיברגנץ KL בין האפוסטריורי הווריאציוני (תערובת גאוסיאנים) לפריור גאוסיאני איזוטרופי סביב אפס מצטמצם (עד כדי קבוע) לעונש $L_2$ על מטריצות המשקולות.
+    solution:
+      - kind: law
+        text: >-
+          נראות ה-RNN מתפרקת בזמן בהינתן זוג פרמטרים משותף *יחיד* $\omega = (W_x, W_h)$: $\log p(y_{1:T} \mid x_{1:T}, \omega) = \sum_{t=1}^{T} \log p(y_t \mid h_t(\omega))$.
+      - kind: manipulation
+        text: >-
+          קירוב $\mathbb{E}_{q(\omega)}[\log p(y_{1:T} \mid x_{1:T}, \omega)]$ באמצעות דגימת מונטה-קרלו אחת $\hat{\omega} \sim q(\omega)$ פירושו שכל עמודה $j$ של $\widehat{W}_h$ נשמרת ($m_{h,j} = 1$) או מאופסת ($m_{h,j} = 0$) *פעם אחת* לכל הרצף — שקול לחלוטין לנעילת המסכה $m_h$ לכל $t = 1, \dots, T$.
+      - kind: reasoning
+        text: >-
+          תחת התפלגות הקירוב של גל וגהרמני (כל עמודה היא תערובת של גאוסיאן חד סביב $W_{\cdot j}$ במשקל $1 - p$ ושל גאוסיאן חד סביב $0$ במשקל $p$) מול פריור גאוסיאני $\mathcal{N}(0, \sigma_0^2 I)$, דיברגנץ KL מצטמצם ל-$D_{\mathrm{KL}}(q(\omega)\,\|\,p(\omega)) \approx \frac{1 - p}{2\sigma_0^2} \|W\|_F^2 + \mathrm{const}$, כלומר דעיכת משקולות $L_2$ תקנית.
+      - kind: limit
+        text: >-
+          בדיקת גבולות: כאשר $p \to 0^+$, $q(\omega)$ קורס למסת נקודה ב-$W$ (RNN דטרמיניסטי עם דעיכת משקולות $L_2$); דגימת $\hat{\omega}_t$ חדש בכל צעד $t$ הייתה שקולה להנחה של $T$ מטריצות משקולות *בלתי-תלויות* במקום מטריצת RNN משותפת אחת.
+      - kind: result
+        text: >-
+          שיתוף משקולות בזמן מחייב מסכה נעולה אחת לדגימת מונטה-קרלו $\hat{\omega} \sim q(\omega)$, ואיבר ה-KL מצטמצם לדעיכת משקולות $L_2$ על המשקולות המשותפות.
+    source:
+      name: Gal & Ghahramani, A Theoretically Grounded Application of Dropout in Recurrent Neural Networks (NeurIPS)
+      year: 2016
+      problem: Section 3, Variational Inference in RNNs
+      url: https://arxiv.org/abs/1512.05287
+      verified: '2026-12-04'
+      adapted: true

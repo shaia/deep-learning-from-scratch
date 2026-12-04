@@ -1,0 +1,106 @@
+# Module 02 (Making deep nets trainable) glossary — English and Hebrew side by side.
+- id: relu
+  term:
+    en: ReLU (Rectified Linear Unit)
+    he: ReLU (יחידה לינארית מיושרת)
+  symbol: '$\mathrm{ReLU}(z) = \max(0, z)$'
+  definition:
+    en: >-
+      The piecewise-linear activation $\mathrm{ReLU}(z) = \max(0, z)$. Its derivative is identically $1$ for $z > 0$ and $0$ for $z < 0$, avoiding positive-side saturation so gradients flow cleanly through deep networks.
+    he: >-
+      פונקציית האקטיבציה הלינארית למקוטעין $\mathrm{ReLU}(z) = \max(0, z)$. נגזרתה שווה ל-$1$ עבור $z > 0$ ול-$0$ עבור $z < 0$, כך שהיא אינה רוויה בצד החיובי ומאפשרת לגרדיאנטים לזרום דרך רשתות עמוקות.
+  lesson: '2.1'
+
+- id: vanishing-gradient
+  term:
+    en: Vanishing gradient
+    he: גרדיאנט נעלם
+  definition:
+    en: >-
+      Exponential decay of backpropagated error signals as they traverse many layers. With sigmoid activations ($\sigma'(z) \le 1/4$), multiplying slopes across $L$ layers shrinks early-layer gradients by at least $(1/4)^L$, stalling learning.
+    he: >-
+      דעיכה מעריכית של אותות השגיאה המפועפעים לאחור לאורך שכבות רבות. עם אקטיבציות סיגמואיד ($\sigma'(z) \le 1/4$), כפל השיפועים לאורך $L$ שכבות מכווץ את הגרדיאנטים בשכבות המוקדמות לפחות פי $(1/4)^L$ ותוקע את הלמידה.
+  lesson: '2.1'
+
+- id: xavier-init
+  term:
+    en: Xavier (Glorot) initialization
+    he: אתחול קסבייר (גלורו)
+  symbol: '$\mathrm{Var}(W) = 1 / n_{\mathrm{in}}$'
+  definition:
+    en: >-
+      Fan-in scaled weight initialization $\mathrm{Var}(W) = 1 / n_{\mathrm{in}}$ (or $2 / (n_{\mathrm{in}} + n_{\mathrm{out}})$) designed to preserve activation and gradient variance across deep layers with symmetric linear-near-zero activations such as $\tanh$.
+    he: >-
+      אתחול משקולות לפי מספר הכניסות $\mathrm{Var}(W) = 1 / n_{\mathrm{in}}$ (או $2 / (n_{\mathrm{in}} + n_{\mathrm{out}})$), שנועד לשמר את שונות האקטיבציות והגרדיאנטים לאורך שכבות עמוקות עם אקטיבציות סימטריות כגון $\tanh$.
+  lesson: '2.1'
+
+- id: he-init
+  term:
+    en: He (Kaiming) initialization
+    he: אתחול הי (קאימינג)
+  symbol: '$\mathrm{Var}(W) = 2 / n_{\mathrm{in}}$'
+  definition:
+    en: >-
+      Weight initialization $\mathrm{Var}(W) = 2 / n_{\mathrm{in}}$ tailored to ReLU layers. The extra factor of $2$ compensates for ReLU zeroing out half of its pre-activations, keeping forward and backward second moments constant across depth.
+    he: >-
+      אתחול משקולות $\mathrm{Var}(W) = 2 / n_{\mathrm{in}}$ המותאם לשכבות ReLU. גורם ה-$2$ הנוסף מפצה על כך ש-ReLU מאפסת מחצית מקדמי-האקטיבציה, וכך שומר על המומנט השני קבוע לאורך עומק הרשת.
+  lesson: '2.1'
+
+- id: momentum
+  term:
+    en: Momentum
+    he: תנע (Momentum)
+  symbol: '$v_t = \mu v_{t-1} + g_t$'
+  definition:
+    en: >-
+      A first-order optimizer refinement that accumulates an exponentially weighted velocity $v_t = \mu v_{t-1} + g_t$ and updates $\theta \leftarrow \theta - \eta v_t$. Consistent gradient directions reinforce and accelerate while opposing ravine oscillations cancel.
+    he: >-
+      שדרוג של ירידת גרדיאנט הצובר מהירות משוקללת מעריכית $v_t = \mu v_{t-1} + g_t$ ומעדכן $\theta \leftarrow \theta - \eta v_t$. כיווני גרדיאנט עקביים מצטברים ומאיצים בעוד תנודות מנוגדות לרוחב נקיק מבטלות זו את זו.
+  lesson: '2.1'
+
+- id: rmsprop
+  term:
+    en: RMSProp
+    he: RMSProp
+  symbol: '$s_t = \beta s_{t-1} + (1 - \beta) g_t^2$'
+  definition:
+    en: >-
+      An adaptive per-parameter optimizer that tracks an exponential moving average of squared gradients $s_t = \beta s_{t-1} + (1 - \beta) g_t^2$ and scales each coordinate's update by $1 / (\sqrt{s_t} + \epsilon)$, equalizing step sizes across steep and flat axes.
+    he: >-
+      אופטימיזטור מסתגל פר-פרמטר העוקב אחר ממוצע נע מעריכי של ריבועי הגרדיאנטים $s_t = \beta s_{t-1} + (1 - \beta) g_t^2$ ומחלק כל ציר ב-$(\sqrt{s_t} + \epsilon)$, וכך מאזן את גודל הצעדים בין כיוונים תלולים ושטוחים.
+  lesson: '2.1'
+
+- id: adam
+  term:
+    en: Adam (Adaptive Moment Estimation)
+    he: Adam (אמידת מומנטים מסתגלת)
+  symbol: '$\theta \leftarrow \theta - \eta \hat{m}_t / (\sqrt{\hat{v}_t} + \epsilon)$'
+  definition:
+    en: >-
+      An optimizer that combines first-moment momentum ($m_t$) with second-moment RMSProp scaling ($v_t$) and applies bias correction $\hat{m}_t = m_t / (1 - \beta_1^t)$, $\hat{v}_t = v_t / (1 - \beta_2^t)$ to counteract zero initialization on early steps.
+    he: >-
+      אופטימיזטור המשלב תנע מומנט ראשון ($m_t$) עם נרמול מומנט שני של RMSProp ($v_t$) ומוסיף תיקון הטיה $\hat{m}_t = m_t / (1 - \beta_1^t)$, $\hat{v}_t = v_t / (1 - \beta_2^t)$ כדי לבטל את הטיית האתחול באפס בצעדים הראשונים.
+  lesson: '2.1'
+
+- id: weight-decay
+  term:
+    en: L2 regularization (weight decay)
+    he: דעיכת משקולות (רגולריזציית L2)
+  symbol: '$\tfrac{\lambda}{2} \lVert w \rVert_2^2$'
+  definition:
+    en: >-
+      Adding $\tfrac{\lambda}{2} \lVert w \rVert_2^2$ to the loss contributes $\lambda w$ to each weight gradient, multiplying weights by $(1 - \eta \lambda)$ on every SGD step. Shrinking weights discourages sharp memorization and improves generalization.
+    he: >-
+      הוספת $\tfrac{\lambda}{2} \lVert w \rVert_2^2$ להפסד מוסיפה $\lambda w$ לגרדיאנט של כל משקולת ומכפילה את המשקולות ב-$(1 - \eta \lambda)$ בכל צעד SGD. הקטנת המשקולות מרסנת שינון חד ומשפרת הכללה.
+  lesson: '2.1'
+
+- id: early-stopping
+  term:
+    en: Early stopping
+    he: עצירה מוקדמת
+  definition:
+    en: >-
+      Halting training (or restoring the checkpoint) at the epoch where validation loss reaches its minimum, before continued fitting of training noise degrades generalization. Never uses the held-out test set.
+    he: >-
+      עצירת האימון (או שחזור נקודת השמירה) באפוק שבו הפסד האימות מגיע למינימום, לפני שהתאמה מתמשכת לרעש האימון פוגעת בהכללה. לעולם אינה משתמשת בערכת המבחן השמורה.
+  lesson: '2.1'

@@ -1,0 +1,278 @@
+# חוברת תרגול לשיעור 7.1 — עברית (10 שאלות תרגול + 2 שאלות אתגר ממקורות מאומתים).
+# המבנה וסוגי שלבי הפתרון זהים לקובץ src/content/workbook/en/7-1.yaml.
+lang: he
+lesson: '7.1'
+practice:
+  - id: W-7.1-01
+    level: basic
+    qualitative: true
+    objectives: [OBJ-7.1-1]
+    prompt: >-
+      הסבירו באמצעות אנלוגיית הפנקס-מול-השכתוב מדוע המצב הנסתר של RNN של אלמן $h_t = \tanh(x_t W_{xh} + h_{t-1} W_{hh} + b)$ מתקשה לשמור זיכרון ללא שינוי לאורך $100$ צעדים רועשים, בעוד תא LSTM $c_t = f_t \odot c_{t-1} + i_t \odot g_t$ מסוגל לשמור אותו כלשונו.
+    answer: >-
+      RNN משכתב את כל מצבו דרך $W_{hh}$ ו-$\tanh$ בכל צעד, בעוד LSTM מעדכן את $c_t$ בחיבור כך שקביעת $f_t \approx 1$ ו-$i_t \approx 0$ משאירה את $c_t = c_{t-1}$ ללא פגע.
+    solution:
+      - kind: law
+        text: >-
+          ב-RNN של אלמן, כל צעד ממיר את הזיכרון כולו באמצעות כפל ב-$W_{hh}$ ודחיסה דרך $\tanh$.
+      - kind: reasoning
+        text: >-
+          ב-LSTM, מצב התא $c_t = f_t \odot c_{t-1} + i_t \odot g_t$ מתעדכן חיבורית בלי להכפיל את $c_{t-1}$ במטריצת משקולות ובלי להפעיל עליו $\tanh$ במקום.
+      - kind: reasoning
+        text: >-
+          כאשר $f_t \approx 1$ ו-$i_t \approx 0$, הרשומה הקודמת שורדת כלשונה ($c_t \approx c_{t-1}$) בלי תלות במסיחים הנכנסים, בעוד $h_t = o_t \odot \tanh(c_t)$ שולט במה שנקרא החוצה.
+      - kind: result
+        text: >-
+          עדכוני תא חיבוריים מאפשרים ל-LSTM לשמר זיכרון ללא פגע כאשר $f_t \approx 1, i_t \approx 0$, ואילו RNN מוכרח לשכתב את מצבו בכל צעד.
+
+  - id: W-7.1-02
+    level: basic
+    objectives: [OBJ-7.1-1]
+    prompt: >-
+      לתא LSTM סקלרי יש $c_{t-1} = -1.2$, $f_t = 0.9$, $i_t = 0.25$, $g_t = 0.8$ ו-$o_t = 0.6$. חשבו את $c_t$ ואת $h_t$ (עד שלוש ספרות אחרי הנקודה).
+    answer: >-
+      $c_t = -0.88$, $h_t = 0.6\tanh(-0.88) \approx -0.424$.
+    solution:
+      - kind: formula
+        text: >-
+          $c_t = f_t c_{t-1} + i_t g_t$ ו-$h_t = o_t \tanh(c_t)$.
+      - kind: substitution
+        text: >-
+          $c_t = 0.9(-1.2) + 0.25(0.8) = -1.08 + 0.20 = -0.88$.
+      - kind: substitution
+        text: >-
+          $\tanh(-0.88) \approx -0.7064$, ולכן $h_t = 0.6(-0.7064) \approx -0.424$.
+      - kind: result
+        text: >-
+          $c_t = -0.88$ ו-$h_t \approx -0.424$.
+
+  - id: W-7.1-03
+    level: basic
+    objectives: [OBJ-7.1-5]
+    prompt: >-
+      חשבו את מספר הפרמטרים הנלמדים בשכבת LSTM חוזרת בודדת (ללא ראש פלט) עם ממד קלט $D = 16$ ורוחב נסתר $H = 32$, והשוו אותו ל-RNN של אלמן באותם $(D, H)$.
+    answer: >-
+      $P_{\mathrm{LSTM}} = 6\,272$ פרמטרים מול $P_{\mathrm{RNN}} = 1\,568$ פרמטרים (יחס מדויק של $4$).
+    solution:
+      - kind: formula
+        text: >-
+          $P_{\mathrm{RNN}} = H(D + H + 1)$ ו-$P_{\mathrm{LSTM}} = 4H(D + H + 1)$.
+      - kind: substitution
+        text: >-
+          $P_{\mathrm{RNN}} = 32(16 + 32 + 1) = 32 \times 49 = 1\,568$.
+      - kind: substitution
+        text: >-
+          $P_{\mathrm{LSTM}} = 4 \times 1\,568 = 6\,272$.
+      - kind: result
+        text: >-
+          $P_{\mathrm{LSTM}} = 6\,272$, בדיוק פי $4$ מ-$1\,568$ של ה-RNN.
+
+  - id: W-7.1-04
+    level: mid
+    qualitative: true
+    objectives: [OBJ-7.1-2, OBJ-7.1-4]
+    prompt: >-
+      עמית טוען: „מאחר של-LSTM יש קרוסלת שגיאה קבועה, קביעת $b_f = 0$ נותנת אפס שכחה ומונעת גרדיאנטים נעלמים בכל השהיה $T$.” זהו את שתי השגיאות בטענה זו.
+    answer: >-
+      ראשית, $b_f = 0$ קובע $f_t \approx \sigma(0) = 0.5$ (לא $1$), ומאבד מחצית מהתא בכל צעד ($\tau = 2$ צעדים). שנית, גרדיאנט הקרוסלה מוכפל ב-$\prod f_k$, שעדיין נעלם מעריכית בכל פעם ש-$f_k < 1$ לאורך השהיות ארוכות בהרבה מ-$\tau(b_f)$.
+    solution:
+      - kind: reasoning
+        text: >-
+          שגיאה 1 (משמעות השער): $f_t = \sigma(z_f)$ מכפיל ישירות את $c_{t-1}$, כך ש-$f_t = 1$ שומר $100\%$ בעוד $b_f = 0$ נותן $f_t \approx \sigma(0) = 0.5$ — שמשליך מחצית מהזיכרון בכל צעד ($\tau = 1 + e^0 = 2$).
+      - kind: reasoning
+        text: >-
+          שגיאה 2 (דעיכה עדיין אפשרית): לאורך הקרוסלה $\partial c_t / \partial c_{t-k} = \prod_{j=0}^{k-1} f_{t-j}$. ב-$b_f = 0$ מתקבל $0.5^{50} \approx 8.9 \times 10^{-16}$, כך שהגרדיאנט נעלם לחלוטין הרבה לפני $T = 80$.
+      - kind: result
+        text: >-
+          שתי הטענות שגויות: $b_f = 0$ נותן $f_t \approx 0.5$ ($\tau = 2$ צעדים), והקרוסלה עדיין דועכת מעריכית אלא אם $b_f$ מאותחל חיובי מספיק עבור השהיית המשימה.
+
+  - id: W-7.1-05
+    level: mid
+    objectives: [OBJ-7.1-2]
+    prompt: >-
+      בצעד LSTM סקלרי נשמרו הערכים $c_{t-1} = 1.0$, $i_t = 0.4$, $f_t = 0.9$, $g_t = -0.5$, $o_t = 0.5$ ו-$\tanh(c_t) = 0.6$. הגרדיאנטים הנכנסים הם $dh_t = 2.0$ ו-$dc_{\mathrm{next}} = 1.0$. חשבו את $dc_t$, את $dz_f$, ואת הגרדיאנט המועבר אחורה אל $c_{t-1}$ לאורך הקרוסלה.
+    answer: >-
+      $dc_t = 1.64$, $dz_f = 0.1476$, ו-$dc_{t-1} \supset 1.476$.
+    solution:
+      - kind: formula
+        text: >-
+          $dc_t = dc_{\mathrm{next}} + dh_t \cdot o_t (1 - \tanh^2 c_t)$, $dz_f = dc_t \cdot c_{t-1} \cdot f_t(1 - f_t)$, ו-$dc_{t-1} \supset dc_t \cdot f_t$.
+      - kind: substitution
+        text: >-
+          $dc_t = 1.0 + 2.0(0.5)(1 - 0.6^2) = 1.0 + 1.0(0.64) = 1.64$.
+      - kind: substitution
+        text: >-
+          $dz_f = 1.64(1.0)(0.9)(0.1) = 0.1476$, ו-$dc_{t-1} \supset 1.64 \times 0.9 = 1.476$.
+      - kind: result
+        text: >-
+          $dc_t = 1.64$, $dz_f = 0.1476$, ו-$dc_{t-1} \supset 1.476$.
+
+  - id: W-7.1-06
+    level: mid
+    qualitative: true
+    objectives: [OBJ-7.1-3]
+    prompt: >-
+      במשימת הבריח ב-$T = 80$, BPTT מלא מפעיל $11$–$27$ קטימות גרדיאנט לזרע (שיא $\lVert g \rVert = 46.3$) בעוד `cell_only=True` אינו נקטם כמעט בכלל (שיא $\lVert g \rVert = 1.5$), ובכל זאת שניהם פותרים את המשימה בממוצע בתוך $119$ עדכונים. הסבירו מדוע לשניהם מהירות למידה כמעט זהה אך נורמות גרדיאנט שונות באופן דרמטי.
+    answer: >-
+      האות ארוך-הטווח הדרוש לפתרון הבריח נוסע לאורך קרוסלת התא $\prod f_k$, הזהה בשני המצבים; הקפיצות מגיעות אך ורק מהנתיב העקיף $dz^{\langle t+1\rangle} W_h^{\top}$, ש-`cell_only=True` מסיר.
+    solution:
+      - kind: reasoning
+        text: >-
+          בהשהיה $T = 80$, השגיאה שמלמדת את צעד $0$ לכתוב את האות זורמת לאחור לאורך קרוסלת השגיאה הקבועה $\prod_{k=1}^{79} f_k$, הזהה לחלוטין ב-BPTT מלא וב-`cell_only=True`.
+      - kind: reasoning
+        text: >-
+          BPTT מלא מעביר בנוסף גם $dh_{\mathrm{next}} = dz^{\langle t+1\rangle} W_h^{\top}$ דרך כפלי מטריצות חוזרים ב-$W_h^{\top}$. נתיב זה תורם מעט מאוד אות ארוך-טווח בבריח, אך מדי פעם מתגבר לצוקים חדים ($\lVert g \rVert = 46.3$).
+      - kind: result
+        text: >-
+          שני המצבים חולקים את אותה אוטוסטרדת קרוסלה שמניעה את הלמידה, בעוד `cell_only=True` מקלף את נתיב ה-$W_h^{\top}$ האחראי לקפיצות הגרדיאנט.
+
+  - id: W-7.1-07
+    level: mid
+    objectives: [OBJ-7.1-4]
+    prompt: >-
+      בעזרת $\tau(b_f) = 1 + e^{b_f}$, חשבו את הטיית שער השכחה $b_f$ הנדרשת לסקאלת זמן זיכרון התחלתית אופיינית של $\tau = 50$ צעדים, ומצאו את ערך שער השכחה ההתחלתי המתאים $\sigma(b_f)$.
+    answer: >-
+      $b_f = \ln(49) \approx 3.892$, מה שנותן $\sigma(b_f) = 49/50 = 0.98$.
+    solution:
+      - kind: formula
+        text: >-
+          $\tau(b_f) = 1 + e^{b_f} = 50$ ו-$\sigma(b_f) = 1 - \frac{1}{\tau}$.
+      - kind: manipulation
+        text: >-
+          $e^{b_f} = 49 \Rightarrow b_f = \ln(49) \approx 3.892$.
+      - kind: substitution
+        text: >-
+          $\sigma(b_f) = 1 - \frac{1}{50} = 0.98$.
+      - kind: result
+        text: >-
+          $b_f = \ln(49) \approx 3.892$ ו-$\sigma(b_f) = 0.98$.
+
+  - id: W-7.1-08
+    level: bagrut
+    objectives: [OBJ-7.1-4]
+    prompt: >-
+      ב*אתחול כרונו* של טאלק ואוליבייה (2018) למשימות עם השהיה מרבית $T_{\max} = 320$, הטיית השכחה של כל יחידה מוגרלת באופן בלתי-תלוי כ-$b_f = \ln u$ עם $u \sim \operatorname{Uniform}[1, T_{\max} - 1]$ ו-$b_i = -b_f$. הראו מהי ההתפלגות של סקאלת הזמן ההתחלתית $\tau(b_f) = 1 + e^{b_f}$, מצאו את ערכי המינימום והמקסימום שלה, והסבירו מדוע הצימוד $b_i = -b_f$ שומר שיעור כתיבה התחלתי פרופורציוני ל-$1/\tau$.
+    answer: >-
+      $\tau = 1 + u$ מתפלג אחידה על $[2, 320]$ צעדים; הצימוד $b_i = -b_f$ קובע $i_t \approx \sigma(-b_f) = 1 - \sigma(b_f) = 1/\tau$, ומאזן בין קצב השמירה לקצב הכתיבה בכל סקאלת זמן.
+    solution:
+      - kind: formula
+        text: >-
+          נציב $b_f = \ln u$ בתוך $\tau(b_f) = 1 + e^{b_f}$ ונשתמש בסימטריית הסיגמואיד $\sigma(-z) = 1 - \sigma(z)$.
+      - kind: manipulation
+        text: >-
+          $\tau = 1 + e^{\ln u} = 1 + u$. מאחר ש-$u \sim \operatorname{Uniform}[1, 319]$, $\tau$ מתפלג אחידה על $[2, 320]$ צעדים (מינימום $2$, מקסימום $320$).
+      - kind: manipulation
+        text: >-
+          עם $b_i = -b_f$, שער הקלט ההתחלתי הוא $\sigma(b_i) = \sigma(-b_f) = 1 - \sigma(b_f) = \frac{1}{\tau} = 1 - f$. לכן $c_t \approx (1 - \tfrac{1}{\tau}) c_{t-1} + \tfrac{1}{\tau} g_t$ הוא ממוצע נע מעריכי מנורמל עם קבוע זמן $\tau$, המונע סחף בתאים ארוכי-זיכרון!
+      - kind: result
+        text: >-
+          $\tau \sim \operatorname{Uniform}[2, 320]$, ו-$b_i = -b_f$ קובע $i_t \approx 1 - f_t = 1/\tau$, והופך כל תא לממוצע נע יציב בסקאלת הזמן שלו.
+
+  - id: W-7.1-09
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-7.1-5]
+    prompt: >-
+      ב-LSTM ברמת תו על Tiny Shakespeare ($H = 122$), תא מספר 11 עוקב אחרי מיקום התו לאורך שורת שיר במתאם יחידני של $+0.79$, שומר $f_t \approx 0.93$ בתוך שורה וצונח ל-$f_t \approx 0.75$ בירידות שורה. הסבירו גאומטרית מדוע תא LSTM חיבורי יכול לממש בקלות מונה שן-מסור של אורך שורה בעוד יחידת RNN של אלמן מתקשה ($R^2 = 0.36$ מול $0.81$).
+    answer: >-
+      שמירת $f_t \approx 1$ והוספת $i_t g_t$ כמעט קבוע מקדמות את $c_t$ לינארית מתו לתו עד שירידת שורה מפעילה איפוס דרך $f_t$ נמוך; RNN של אלמן דוחס את מצבו ב-$\tanh$ בכל צעד ומעוות צבירה לינארית לרוויה.
+    solution:
+      - kind: reasoning
+        text: >-
+          מניית תווים לאורך שורה דורשת אינטגרציה של קבוע $+1$ (או $+\delta$) בכל צעד בתוך השורה ואיפוס חזרה לקו בסיס כשמגיע תו `\n`.
+      - kind: reasoning
+        text: >-
+          בתא LSTM $c_t = f_t c_{t-1} + i_t g_t$, שמירת $f_t \approx 1$ ו-$i_t g_t \approx \delta$ יוצרת צבירת שיפוע לינארית $c_t \approx c_0 + t\delta$ על פני עשרות תווים, והורדת $f_t$ (או כתיבת פולס שלילי) ב-`\n` מאפסת בצורה נקייה את שן-המסור.
+      - kind: reasoning
+        text: >-
+          RNN של אלמן מעביר את $h_t = \tanh(W_{hh} h_{t-1} + \dots)$ דרך אי-לינאריות רוויה בכל צעד בודד, מכופף תוספות לינאריות לעקומת S ומאבד רזולוציה אחרי קומץ תווים.
+      - kind: result
+        text: >-
+          אינטגרציה חיבורית לינארית ב-$c_t$ הופכת מנייה לטבעית עבור LSTM, בעוד דחיסת $\tanh$ חוזרת מונעת מ-RNN רגיל לצבור בצורה נקייה.
+
+  - id: W-7.1-10
+    level: bagrut
+    objectives: [OBJ-7.1-3, OBJ-7.1-5]
+    prompt: >-
+      נניח ש-LSTM דו-שכבתי מוערם מקבל קלט one-hot בממד $D = 65$, יש לו רוחב נסתר $H = 128$ ב*שתי* השכבות, והוא מסתיים בראש לינארי הממפה $H \to V = 65$. חשבו את מספר הפרמטרים הכולל, והסבירו כיצד קיטום התא-בלבד מ-1997 (`cell_only=True`) משפיע על גרדיאנטים העוברים בין שכבה 2 לשכבה 1 לעומת גרדיאנטים העוברים בזמן בתוך כל שכבה.
+    answer: >-
+      סך הפרמטרים: $239\,297$ ($99\,328$ בשכבה 1 + $131\,584$ בשכבה 2 + $8\,385$ בראש הפלט). מצב תא-בלבד חותך את נתיבי החזרה של $h$ *בתוך* כל שכבה לאורך הזמן, בעוד הגרדיאנטים האנכיים $\partial L / \partial x^{(2)}_t = dz^{(2)}_t W_{x}^{(2)\top}$ עדיין זורמים משכבה 2 מטה אל שכבה 1 באותו צעד $t$.
+    solution:
+      - kind: formula
+        text: >-
+          לשכבה 1 ממד קלט $D_1 = 65$ ורוחב $H = 128$: $P_1 = 4H(D_1 + H + 1)$. לשכבה 2 ממד קלט $D_2 = H = 128$ ורוחב $H = 128$: $P_2 = 4H(H + H + 1)$. ראש פלט: $P_{\mathrm{head}} = HV + V$.
+      - kind: substitution
+        text: >-
+          $P_1 = 4(128)(65 + 128 + 1) = 512 \times 194 = 99\,328$. $P_2 = 4(128)(128 + 128 + 1) = 512 \times 257 = 131\,584$. $P_{\mathrm{head}} = 128(65) + 65 = 8\,320 + 65 = 8\,385$.
+      - kind: manipulation
+        text: >-
+          סכימה נותנת $P_{\mathrm{total}} = 99\,328 + 131\,584 + 8\,385 = 239\,297$ פרמטרים.
+      - kind: reasoning
+        text: >-
+          במצב `cell_only=True`, כל שכבה מאפסת את $dh_{\mathrm{next}}$ בין צעדי זמן ($t+1 \to t$), וכך שומרת על יעקוביאן הזמן של כל שכבה חסום ב-$\prod f_k \le 1$, בעוד היא עדיין מחזירה $dX^{(2)}_t = dz^{(2)}_t W_x^{(2)\top}$ אנכית אל $dH^{(1)}_t$ של שכבה 1 באותו צעד $t$.
+      - kind: result
+        text: >-
+          $P_{\mathrm{total}} = 239\,297$ פרמטרים; תא-בלבד קוטם חזרת $h$ אופקית בתוך כל שכבה תוך שימור פיעפוע לאחור אנכי בין שכבות.
+
+challenge:
+  - id: W-7.1-c1
+    stars: 1
+    objectives: [OBJ-7.1-2, OBJ-7.1-3]
+    prompt: >-
+      **גזירת תנאי קרוסלת השגיאה הקבועה.** התבוננו ביחידת זיכרון סקלרית כללית בעלת חיבור עצמי $c_t = \phi(w_{cc} c_{t-1} + u_t)$, כאשר $\phi$ היא פונקציית אקטיבציה גזירה ו-$w_{cc}$ היא משקולת עצמית קבועה. הראו שדרישה לזרימת שגיאה קבועה $\frac{\partial c_t}{\partial c_{t-1}} = 1$ זהותית לכל $c_{t-1}$ מאלצת באופן יחיד כי $\phi$ תהיה לינארית עם משקולת עצמית אפקטיבית $1$ ($\phi(z) = a z + d$ עם $a\,w_{cc} = 1$, כלומר $\phi(z) = z$ ו-$w_{cc} = 1$), והסבירו מדוע שערי קלט ופלט כפליים הכרחיים אז למניעת קונפליקטי משקולות.
+    answer: >-
+      דרישת $\phi'(w_{cc} c_{t-1} + u_t) w_{cc} \equiv 1$ לכל $c_{t-1}$ מאלצת $\phi'$ להיות קבוע $1/w_{cc}$, ומכאן לינארית; עם $\phi = \mathrm{id}$ ו-$w_{cc} = 1$, שערי קלט ופלט מפרידים *מתי* לכתוב ולקרוא מתוך הלולאה העצמית הקבועה.
+    solution:
+      - kind: law
+        text: >-
+          נגזור את $c_t = \phi(w_{cc} c_{t-1} + u_t)$ לפי $c_{t-1}$: $\frac{\partial c_t}{\partial c_{t-1}} = \phi'(w_{cc} c_{t-1} + u_t)\,w_{cc}$.
+      - kind: manipulation
+        text: >-
+          אכיפת זרימת שגיאה קבועה $\phi'(w_{cc} c_{t-1} + u_t)\,w_{cc} = 1$ לכל מצב $c_{t-1}$ מחייבת $w_{cc} \ne 0$ ו-$\phi'(z) = 1/w_{cc}$ זהותית לכל $z$. אינטגרציה נותנת $\phi(z) = (1/w_{cc})z + d$, כך שהיחידה חייבת להיות אפינית עם שיפוע עצמי אפקטיבי $1$. נרמול קנה מידה ($a = 1, d = 0$) נותן את אקטיבציית הזהות $\phi(z) = z$ ומשקולת עצמית $w_{cc} = 1$: $c_t = c_{t-1} + u_t$.
+      - kind: reasoning
+        text: >-
+          ללא שערים, משקולת קלט בודדת $w_{cx}$ צריכה בו-זמנית להכניס אותות רלוונטיים ולחסום רעש לא רלוונטי (קונפליקט משקולות קלט), ומשקולת פלט בודדת צריכה בו-זמנית לחשוף תוכן שמור בזמן קריאה ולהסתיר אותו בזמן מסיחים (קונפליקט משקולות פלט). שערי סיגמואיד כפליים $i_t$ ו-$o_t$ פותרים את שני הקונפליקטים תוך שמירה על $\partial c_t / \partial c_{t-1} = 1$.
+      - kind: limit
+        text: >-
+          בדיקת גבולות: החלפת $\phi$ ב-$\tanh$ נותנת $\phi'(z) = 1 - \tanh^2 z < 1$ לכל $z \ne 0$, מה שהופך זרימת שגיאה קבועה של יחידה לבלתי אפשרית בכל נקודה מלבד $z = 0$.
+      - kind: result
+        text: >-
+          זרימת שגיאה קבועה מחייבת באופן יחיד תא לינארי בעל משקולת עצמית אפקטיבית $1$ ($c_t = c_{t-1} + i_t g_t$ ב-1997), ושערים כפליים פותרים קונפליקטי קלט ופלט מבלי לשבור את הקרוסלה.
+    source:
+      name: Hochreiter & Schmidhuber, Long Short-Term Memory (Neural Computation 9(8))
+      year: 1997
+      problem: Section 3.1–3.2, Constant Error Flow and Input/Output Weight Conflicts
+      url: https://doi.org/10.1162/neco.1997.9.8.1735
+      verified: '2026-12-04'
+      adapted: true
+
+  - id: W-7.1-c2
+    stars: 2
+    objectives: [OBJ-7.1-1, OBJ-7.1-4]
+    prompt: >-
+      **מדוע זרמים מתמשכים מחייבים שער שכחה.** בתא ה-LSTM של הוכרייטר ושמידהובר מ-1997 ($f_t \equiv 1$), נניח שתא רץ על זרם מתמשך שאינו מחולק לאפיזודות (ללא איפוסי מצב), שבו כל כתיבה מקיימת $i_t g_t \ge \mu > 0$ (או בעלת תוחלת אפס ושונות $\sigma_w^2 > 0$). הוכיחו כי $|c_t| \to \infty$ כאשר $t \to \infty$ ולכן נגזרת הקריאה $\frac{\partial h_t}{\partial c_t} = o_t (1 - \tanh^2 c_t) \to 0$. לאחר מכן הראו שהוספת שער שכחה החסום מלמעלה על ידי $f_{\max} < 1$ עם כתיבות חסומות $|i_t g_t| \le M$ מבטיחה $|c_t| \le \frac{M}{1 - f_{\max}}$ לכל $t \ge 0$ (החל מ-$c_0 = 0$).
+    answer: >-
+      בלי שער שכחה ($f_t \equiv 1$), מתקיים $c_t \ge t\mu \to \infty$ (או $\operatorname{RMS}(c_t) = \sigma_w\sqrt{t} \to \infty$), מה שמרווה את $\tanh(c_t)$ לצמיתות; עם $0 \le f_t \le f_{\max} < 1$, הטור ההנדסי חוסם $|c_t| \le \frac{M}{1 - f_{\max}}$ באופן אחיד לכל $t$.
+    solution:
+      - kind: law
+        text: >-
+          בתא מ-1997 ($f_t \equiv 1$, $c_0 = 0$), מתקיים $c_t = \sum_{k=1}^{t} i_k g_k$.
+      - kind: manipulation
+        text: >-
+          אם $i_k g_k \ge \mu > 0$, אז $c_t \ge t\mu \to +\infty$; אם $i_k g_k$ בלתי-תלויים בעלי תוחלת אפס ושונות $\sigma_w^2$, אז $\operatorname{Var}(c_t) = t\sigma_w^2 \to \infty$, כך ש-$|c_t|$ בורח מכל קטע חסום. בשני המקרים $|\tanh(c_t)| \to 1$ ו-$1 - \tanh^2(c_t) \le 4 e^{-2|c_t|} \to 0$, מה שהורג את רגישות הקריאה והופך את $h_t \approx \pm o_t$ ליחידה חסרת זיכרון.
+      - kind: manipulation
+        text: >-
+          עם שער שכחה $0 \le f_k \le f_{\max} < 1$ ו-$|i_k g_k| \le M$, אינדוקציה על $t$ נותנת $|c_t| \le f_{\max}|c_{t-1}| + M \le M \sum_{j=0}^{t-1} f_{\max}^j = M \frac{1 - f_{\max}^t}{1 - f_{\max}} < \frac{M}{1 - f_{\max}}$ לכל $t \ge 0$.
+      - kind: limit
+        text: >-
+          בדיקת גבולות: כאשר $f_{\max} \to 1^-$, התקרה $\frac{M}{1 - f_{\max}} \to \infty$ ומשחזרת את הגידול הבלתי-חסום של תא 1997 ללא שער שכחה; כאשר $f_{\max} \to 0^+$, $|c_t| \le M$ (איפוס בכל צעד).
+      - kind: result
+        text: >-
+          ללא שער שכחה, זרמים מתמשכים דוחפים את $|c_t| \to \infty$ ומרווים את $\tanh(c_t)$; שער שכחה $f_t \le f_{\max} < 1$ חוסם אחידה $|c_t| < \frac{M}{1 - f_{\max}}$ ומאפשר חיזוי מתמשך עם איפוס עצמי.
+    source:
+      name: Gers, Schmidhuber & Cummins, Learning to Forget (Neural Computation 12(10))
+      year: 2000
+      problem: Section 2, Continual Prediction and Unbounded Cell Growth
+      url: https://doi.org/10.1162/089976600300015015
+      verified: '2026-12-04'
+      adapted: true

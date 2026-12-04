@@ -1,0 +1,308 @@
+# Module 03 review problems (25 points each, ≥ 13 open points, last part open with limit check).
+# Ids and structure match src/content/questions/he/ch3/bagrut.yaml.
+lang: en
+chapter: 3
+questions:
+  - id: Q-3-bagrut-1
+    type: bagrut
+    title: >-
+      Multi-channel convolution geometry, parameter savings, and equivariance
+    prompt: >-
+      An RGB image of shape $(3, 64, 64)$ enters a 2D convolutional layer with $F = 32$ filters of spatial size $5 \times 5$ (with one bias per filter), zero-padding $P = 2$, and stride $S = 2$.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-3.1-2]
+        prompt: >-
+          Compute the output spatial height $H_{\mathrm{out}}$ (and width $W_{\mathrm{out}}$) of the feature maps produced by this layer.
+        answer: 32
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $H_{\mathrm{out}} = \lfloor (64 + 2(2) - 5) / 2 \rfloor + 1 = \lfloor 63 / 2 \rfloor + 1 = 31 + 1 = 32$.
+        wrongFeedback: >-
+          Apply $H_{\mathrm{out}} = \lfloor (H + 2P - K) / S \rfloor + 1$ with $H = 64, P = 2, K = 5, S = 2$.
+        commonWrong:
+          - value: 31
+            feedback: >-
+              Do not forget the $+1$ in $\lfloor (H + 2P - K)/S \rfloor + 1$.
+      - label: b
+        type: numeric
+        points: 5
+        objectives: [OBJ-3.1-2]
+        prompt: >-
+          Compute the total number of learnable parameters (weights plus biases) in this convolutional layer.
+        answer: 2432
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $N_{\mathrm{params}} = F(C \cdot K_H \cdot K_W + 1) = 32 \times (3 \times 25 + 1) = 32 \times 76 = 2{,}432$.
+        wrongFeedback: >-
+          Each of the $32$ filters is a $3 \times 5 \times 5$ volume plus $1$ bias.
+        commonWrong:
+          - value: 832
+            feedback: >-
+              $32 \times (25 + 1) = 832$ ignores the $C = 3$ input channels! Every filter spans all $3$ RGB channels.
+            misconception: MC-conv-ignores-channels
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-3.1-1, OBJ-3.1-2]
+        prompt: >-
+          (1) Compare this convolutional layer's parameter count to a dense layer producing the same $(32, 32, 32)$ output tensor from a flattened $(3, 64, 64)$ input. (2) Explain why the conv parameter count is independent of $H$ and $W$ and prove translation equivariance $f(T_\delta X) = T_\delta f(X)$ for interior patches when $S = 1$. (3) Check the two extreme kernel-size limits $K = 1$ and $K = H$ (with $P = 0, S = 1$).
+        solution:
+          - kind: formula
+            text: >-
+              A dense layer maps $3 \times 64 \times 64 = 12{,}288$ inputs to $32 \times 32 \times 32 = 32{,}768$ outputs, requiring $12{,}288 \times 32{,}768 + 32{,}768 = 402{,}685{,}952$ parameters — over $165{,}000\times$ more than the convolutional layer's $2{,}432$.
+          - kind: law
+            text: >-
+              Locality restricts each output unit to a $C \times K_H \times K_W$ patch, and weight sharing reuses the same $F$ filter volumes at every spatial location, so $N_{\mathrm{params}} = F(C K_H K_W + 1)$ does not depend on $H$ or $W$.
+          - kind: manipulation
+            text: >-
+              For $S = 1$ and an interior shift $(T_\delta X)[c, h, w] = X[c, h - \Delta r, w - \Delta c]$, evaluating $f(T_\delta X)$ at $(u, v)$ gives $b_f + \sum_{c,p,q} K[f,c,p,q]\, X[c, u - \Delta r + p, v - \Delta c + q] = f(X)[f, u - \Delta r, v - \Delta c] = (T_\delta f(X))[f, u, v]$.
+          - kind: limit
+            text: >-
+              Limit check: when $K = 1, P = 0, S = 1$, each unit sees a single pixel across all $C$ channels ($N_{\mathrm{params}} = F(C+1)$, $H_{\mathrm{out}} = H$); when $K = H = W, P = 0$, the output shrinks to $1 \times 1$ ($F$ scalars) and locality/sharing vanish completely, reducing convolution to a single dense layer of $F(C H W + 1)$ parameters.
+          - kind: result
+            text: >-
+              Dense needs $402{,}685{,}952$ parameters vs $2{,}432$ for conv; weight sharing makes parameters independent of $H, W$ and enforces $f(T_\delta X) = T_\delta f(X)$.
+        rubric:
+          - text: >-
+              Computes the dense parameter count ($402{,}685{,}952$) and explains locality + weight sharing.
+            weight: 2
+          - text: >-
+              Proves $f(T_\delta X) = T_\delta f(X)$ directly from the cross-correlation sum.
+            weight: 2
+          - text: >-
+              Checks both limits $K = 1$ and $K = H$ accurately.
+
+  - id: Q-3-bagrut-2
+    type: bagrut
+    title: >-
+      All three backward gradients of a 2D convolutional layer
+    prompt: >-
+      A single-channel $3 \times 3$ input $X$ passes through a valid stride-$1$ $2 \times 2$ cross-correlation with kernel $K$ and bias $b$, receiving the $2 \times 2$ upstream gradient $dY$:
+      $$X = \begin{pmatrix} 2 & 1 & 0 \\ 1 & 3 & 2 \\ 0 & 1 & 1 \end{pmatrix}, \qquad K = \begin{pmatrix} 1 & 0 \\ -1 & 2 \end{pmatrix}, \qquad dY = \begin{pmatrix} 1 & -2 \\ 3 & 1 \end{pmatrix}$$
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-3.1-3]
+        prompt: >-
+          Compute the bias gradient $\partial L / \partial b$.
+        answer: 3
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $db = \sum_{u,v} dY[u, v] = 1 + (-2) + 3 + 1 = 3$.
+        wrongFeedback: >-
+          Sum every element of the $2 \times 2$ upstream gradient matrix $dY$.
+      - label: b
+        type: numeric
+        points: 5
+        objectives: [OBJ-3.1-3]
+        prompt: >-
+          Compute the top-left kernel weight gradient $dK[0, 0] = \partial L / \partial K[0, 0]$.
+        answer: 6
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $dK[0, 0] = \sum_{u=0}^{1}\sum_{v=0}^{1} dY[u, v]\,X[u, v] = 1(2) + (-2)(1) + 3(1) + 1(3) = 2 - 2 + 3 + 3 = 6$.
+        wrongFeedback: >-
+          Correlate $dY$ with the top-left $2 \times 2$ submatrix of $X$: $dY[0,0]X[0,0] + dY[0,1]X[0,1] + dY[1,0]X[1,0] + dY[1,1]X[1,1]$.
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-3.1-3]
+        prompt: >-
+          Derive the general multi-channel backward equations for $\partial L / \partial b_f$, $\partial L / \partial K[f, c, p, q]$, and $\partial L / \partial X[i, c, h, w]$ from the forward sum, explain how weight sharing produces the spatial sum in $dK$ and why $dX$ flips $K$ by $180^\circ$, compute the center input gradient $dX[1, 1]$ for the matrices above, and perform a $K_H = K_W = 1$ limit check.
+        solution:
+          - kind: law
+            text: >-
+              Forward: $Y[i, f, u, v] = b_f + \sum_{c,p,q} K[f,c,p,q]\, X[i, c, u+p, v+q]$. By the multivariable chain rule, sum $\partial L / \partial Y \cdot \partial Y / \partial \theta$ over every output cell $(i, f, u, v)$ that depends on $\theta$.
+          - kind: manipulation
+            text: >-
+              For $b_f$: $\partial Y / \partial b_f = 1$ at every $(i, u, v)$, so $db_f = \sum_{i,u,v} dY[i,f,u,v]$. For $K[f,c,p,q]$: the same shared weight multiplies $X[i,c,u+p,v+q]$ at every $(i, u, v)$, so $dK[f,c,p,q] = \sum_{i,u,v} dY[i,f,u,v]\, X[i,c,u+p,v+q]$.
+          - kind: manipulation
+            text: >-
+              For $X[i,c,h,w]$: it enters cell $(u, v)$ via tap $(p, q)$ iff $u + p = h$ and $v + q = w$, i.e. $u = h - p, v = w - q$. Thus $dX[i,c,h,w] = \sum_{f,p,q} dY[i,f,h-p,w-q]\, K[f,c,p,q]$ (terms outside $dY$ are zero). Because $h - p, w - q$ decrease as $p, q$ increase, this is a full convolution with $K$ flipped by $180^\circ$.
+          - kind: substitution
+            text: >-
+              At $(h, w) = (1, 1)$: $dX[1, 1] = dY[0,0]K[1,1] + dY[0,1]K[1,0] + dY[1,0]K[0,1] + dY[1,1]K[0,0] = 1(2) + (-2)(-1) + 3(0) + 1(1) = 2 + 2 + 0 + 1 = 5$.
+          - kind: limit
+            text: >-
+              Limit check: when $K_H = K_W = 1$, $p = q = 0$ is the only tap, so the $180^\circ$ flip is trivial and the equations reduce to pointwise linear-layer backprop: $dK[f,c] = \sum_{i,u,v} dY[i,f,u,v] X[i,c,u,v]$ and $dX[i,c,h,w] = \sum_f dY[i,f,h,w] K[f,c]$.
+          - kind: result
+            text: >-
+              $db = 3$, $dK[0,0] = 6$, $dX[1,1] = 5$, with $dK$ a spatial cross-correlation and $dX$ a $180^\circ$-flipped full convolution.
+        rubric:
+          - text: >-
+              Derives all three backward sums ($db$, $dK$, $dX$) cleanly from the chain rule.
+            weight: 2
+          - text: >-
+              Explains spatial summing from weight sharing and the $u = h - p, v = w - q$ index flip in $dX$.
+            weight: 2
+          - text: >-
+              Computes $dX[1, 1] = 5$ accurately and checks the $K = 1$ limit.
+
+  - id: Q-3-bagrut-3
+    type: bagrut
+    title: >-
+      Pooling, receptive-field recurrence, and im2col matrix equivalence
+    prompt: >-
+      Consider a three-layer spatial stack: `conv1` ($K_1 = 3, S_1 = 1$), followed by `pool1` (non-overlapping $2 \times 2$ max pooling, $K_2 = 2, S_2 = 2$), followed by `conv2` ($K_3 = 3, S_3 = 1$).
+    parts:
+      - label: a
+        type: mc
+        points: 5
+        objectives: [OBJ-3.1-4]
+        prompt: >-
+          If `pool1` operates on $32$ feature maps, how many learnable parameters does `pool1` contain and how does it pass gradients backward?
+        choices:
+          - text: >-
+              $0$ parameters; each $2 \times 2$ window routes $100\%$ of $dY$ exclusively to its winning maximum element.
+            correct: true
+            feedback: >-
+              Correct. Standard max pooling has no weights and uses the saved `argmax` index to route $dY$ to the winning activation.
+          - text: >-
+              $32 \times 4 = 128$ parameters; each window multiplies $dY$ by its $4$ learned pooling weights.
+            feedback: >-
+              Standard max pooling is completely parameter-free.
+            misconception: MC-pool-has-weights
+          - text: >-
+              $0$ parameters; each $2 \times 2$ window divides $dY$ equally into $dY / 4$ for all four cells.
+            feedback: >-
+              Dividing $dY$ equally by $4$ is *average* pooling's backward pass, not max pooling's.
+          - text: >-
+              $32$ parameters (one threshold per channel) that zero out gradients below the mean.
+            feedback: >-
+              Max pooling has zero parameters; it selects the largest value in each window directly.
+            misconception: MC-pool-has-weights
+      - label: b
+        type: numeric
+        points: 5
+        objectives: [OBJ-3.1-4]
+        prompt: >-
+          What is the receptive field width $\mathrm{RF}_3$ (in original input pixels) of a single output cell of `conv2`?
+        answer: 8
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $\mathrm{RF}_1 = 3, J_1 = 1 \to \mathrm{RF}_2 = 3 + (2-1)\cdot 1 = 4, J_2 = 2 \to \mathrm{RF}_3 = 4 + (3-1)\cdot 2 = 8$.
+        wrongFeedback: >-
+          Apply $\mathrm{RF}_\ell = \mathrm{RF}_{\ell-1} + (K_\ell - 1)J_{\ell-1}$ and $J_\ell = J_{\ell-1} S_\ell$ step by step.
+        commonWrong:
+          - value: 3
+            feedback: >-
+              $3$ is only `conv2`'s kernel size on the pooled map, not its effective receptive field on the original input!
+            misconception: MC-rf-equals-kernel
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-3.1-4]
+        prompt: >-
+          (1) Derive the receptive-field recurrence $\mathrm{RF}_\ell = \mathrm{RF}_{\ell-1} + (K_\ell - 1)\,J_{\ell-1}$ and $J_\ell = J_{\ell-1}\,S_\ell$ by tracking the spacing between adjacent feature-map centers. (2) Write down the matrix shapes of `im2col` and $K_{\mathrm{mat}}$ for a general $(n, C, H, W)$ conv layer and state the memory-vs-speed trade-off. (3) Perform limit checks for $K_\ell = 1, S_\ell = 1$ (on both $\mathrm{RF}$ and `im2col`) and for removing stride-$2$ pooling ($S_2 = 1$).
+        solution:
+          - kind: law
+            text: >-
+              Let $\mathrm{RF}_{\ell-1}$ be the input span seen by one cell of layer $\ell - 1$, and let $J_{\ell-1}$ be the distance in input pixels between the centers of two adjacent cells in layer $\ell - 1$.
+          - kind: manipulation
+            text: >-
+              A kernel of width $K_\ell$ in layer $\ell$ spans $K_\ell$ consecutive cells of layer $\ell - 1$, whose first and last centers are separated by $(K_\ell - 1)\,J_{\ell-1}$ input pixels. Adding the left and right half-spans of those endpoint cells contributes another $\mathrm{RF}_{\ell-1}$ pixels, yielding $\mathrm{RF}_\ell = \mathrm{RF}_{\ell-1} + (K_\ell - 1)\,J_{\ell-1}$. Advancing by $1$ cell in layer $\ell$ advances by $S_\ell$ cells in layer $\ell - 1$, so $J_\ell = J_{\ell-1}\,S_\ell$.
+          - kind: formula
+            text: >-
+              In `im2col`, $M_{\mathrm{col}}$ has shape $(n H_{\mathrm{out}} W_{\mathrm{out}},\, C K_H K_W)$ and $K_{\mathrm{mat}}$ has shape $(F,\, C K_H K_W)$, so $Y_{\mathrm{mat}} = M_{\mathrm{col}} K_{\mathrm{mat}}^{\top} + b$ computes the exact multi-channel cross-correlation as one BLAS GEMM at the cost of duplicating interior input pixels up to $K_H K_W$ times.
+          - kind: limit
+            text: >-
+              Limit check: for $K_\ell = 1, S_\ell = 1$, $(K_\ell - 1)J_{\ell-1} = 0$ so $\mathrm{RF}_\ell = \mathrm{RF}_{\ell-1}$ and $J_\ell = J_{\ell-1}$, while `im2col` has duplication factor $1\times$ (zero extra copies). If `pool1` used $S_2 = 1$ instead of $2$, then $J_2 = 1$ and $\mathrm{RF}_3 = 4 + 2 \cdot 1 = 6 < 8$, showing how strided downsampling accelerates receptive-field growth.
+          - kind: result
+            text: >-
+              $\mathrm{RF}_\ell = \mathrm{RF}_{\ell-1} + (K_\ell - 1)J_{\ell-1}$, $J_\ell = J_{\ell-1} S_\ell$ (giving $\mathrm{RF}_3 = 8$), and `im2col` maps $(n H_{\mathrm{out}} W_{\mathrm{out}}, C K_H K_W) \times (C K_H K_W, F)$ in one GEMM.
+        rubric:
+          - text: >-
+              Derives both $\mathrm{RF}_\ell$ and $J_\ell$ geometrically from center spacing.
+            weight: 2
+          - text: >-
+              Gives exact `im2col` matrix shapes and identifies the memory-duplication vs BLAS-GEMM trade-off.
+            weight: 2
+          - text: >-
+              Checks both the $K=1, S=1$ limit and the $S_2=1$ stride limit.
+
+  - id: Q-3-bagrut-4
+    type: bagrut
+    title: >-
+      Dissecting LeNet-5: tensor shapes, parameter budget, and the 1998 original
+    prompt: >-
+      Our modernized LeNet-5 processes $28 \times 28$ grayscale MNIST digits through `conv1` ($6@5\times 5$, valid) $\to$ ReLU $\to$ `maxpool` ($2 \times 2, S=2$) $\to$ `conv2` ($16@5\times 5$, valid) $\to$ ReLU $\to$ `maxpool` ($2 \times 2, S=2$) $\to$ `flatten` $\to$ `fc1` ($120$) $\to$ ReLU $\to$ `fc2` ($84$) $\to$ ReLU $\to$ `fc3` ($10$).
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-3.1-5]
+        prompt: >-
+          How many flattened scalar features enter `fc1` for each $28 \times 28$ input digit?
+        answer: 256
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $28 \xrightarrow{\text{conv1}} 24 \xrightarrow{\text{pool1}} 12 \xrightarrow{\text{conv2}} 8 \xrightarrow{\text{pool2}} 4$, so $16 \times 4 \times 4 = 256$ features enter `fc1`.
+        wrongFeedback: >-
+          Track spatial size through valid $5 \times 5$ conv ($-4$) and $2 \times 2$ pool ($\div 2$) twice, then multiply by $16$ channels.
+      - label: b
+        type: mc
+        points: 5
+        objectives: [OBJ-3.1-5, OBJ-3.1-2]
+        prompt: >-
+          Suppose we zero-pad the $28 \times 28$ digits to $32 \times 32$ (as in LeCun et al.'s 1998 paper) while keeping all filter counts, kernel sizes, and `fc1` width ($120$) unchanged. How do the parameter counts of `conv1`, `conv2`, and `fc1` change?
+        choices:
+          - text: >-
+              `conv1` ($156$) and `conv2` ($2{,}416$) stay completely unchanged, while `fc1` grows from $30{,}840$ to $48{,}120$ because the flattened vector grows from $16 \times 4 \times 4 = 256$ to $16 \times 5 \times 5 = 400$.
+            correct: true
+            feedback: >-
+              Spot on! Convolutional layers are immune to input resolution, whereas the first *dense* layer after flattening (`fc1`) couples directly to the final spatial size ($5 \times 5$ vs $4 \times 4$).
+          - text: >-
+              `conv1`, `conv2`, and `fc1` all grow proportionally to $(32/28)^2$.
+            feedback: >-
+              `conv1` and `conv2` share weights spatially, so their parameter counts never depend on $H$ or $W$.
+            misconception: MC-conv-params-grow-with-hw
+          - text: >-
+              None of the layers change parameter count, because zero padding adds only zeros.
+            feedback: >-
+              Padding increases the spatial size reaching `flatten` ($32 \to 28 \to 14 \to 10 \to 5$), which changes `fc1`'s input dimension from $256$ to $400$.
+          - text: >-
+              `conv1` grows while `fc1` stays fixed at $30{,}840$.
+            feedback: >-
+              The exact opposite happens: `conv1` stays fixed at $156$ and `fc1` grows to $400 \times 120 + 120 = 48{,}120$.
+            misconception: MC-conv-params-grow-with-hw
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-3.1-5, OBJ-3.1-4]
+        prompt: >-
+          (1) Account for all $44{,}426$ parameters of modernized LeNet-5 layer by layer and compute the final `pool2` receptive field. (2) Explain why this $44{,}426$-parameter CNN reaches $98.46\%$ on MNIST while Module 01's $101{,}770$-parameter MLP stalls near $97\%$, and contrast two design choices between the 1998 paper and our modern build. (3) Perform a limit check on replacing the `flatten → fc1 → fc2` head with global average pooling over the $16$ channels directly into `fc3` ($16 \to 10$).
+        solution:
+          - kind: substitution
+            text: >-
+              Parameters: `conv1` $= 6(1\cdot 25 + 1) = 156$; `conv2` $= 16(6\cdot 25 + 1) = 2{,}416$; `fc1` $= 256\cdot 120 + 120 = 30{,}840$; `fc2` $= 120\cdot 84 + 84 = 10{,}164$; `fc3` $= 84\cdot 10 + 10 = 850$. Total $= 44{,}426$. Receptive field: `conv1` $5$ ($J=1$) $\to$ `pool1` $6$ ($J=2$) $\to$ `conv2` $14$ ($J=2$) $\to$ `pool2` $16$ ($J=4$).
+          - kind: law
+            text: >-
+              LeNet-5 beats the larger MLP because locality and weight sharing encode 2D spatial structure directly into the architecture: every kernel pools gradients from every position in every image, whereas the MLP must relearn strokes independently at each of $784$ pixel coordinates.
+          - kind: manipulation
+            text: >-
+              1998 vs modern: (i) LeNet-5 used scaled $\tanh$ ($1.7159\tanh(\frac{2}{3}a)$) and trainable average subsampling with a sparse `C3` connection table and RBF output prototypes; (ii) our modern build uses ReLU + He init, parameter-free max pooling, full `conv2` connectivity, Adam, and softmax cross-entropy — general solutions that train faster and cleaner.
+          - kind: limit
+            text: >-
+              Limit check: replacing `flatten → fc1 → fc2 → fc3` ($41{,}854$ params) with global average pooling over the $4 \times 4$ maps followed by a $16 \to 10$ linear head ($170$ params) collapses the total parameter count to just $2{,}572 + 170 = 2{,}742$ (a $16\times$ drop) and makes the entire network work on *any* input resolution $H \times W$ without resizing `fc1` — foreshadowing ResNet (Module 05).
+          - kind: result
+            text: >-
+              Total $= 44{,}426$ parameters ($94\%$ in the dense head), $\mathrm{RF}_{\mathrm{pool2}} = 16$, beating the $101{,}770$-param MLP via spatial inductive bias; global average pooling eliminates the resolution-locked dense head.
+        rubric:
+          - text: >-
+              Computes all five layer parameter counts summing to $44{,}426$ and $\mathrm{RF}_{\mathrm{pool2}} = 16$.
+            weight: 2
+          - text: >-
+              Explains the inductive-bias advantage over the MLP and contrasts at least two 1998-vs-modern design choices.
+            weight: 2
+          - text: >-
+              Computes and interprets the global-average-pooling limit ($2{,}742$ params, resolution independence).

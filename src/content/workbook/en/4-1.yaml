@@ -1,0 +1,279 @@
+# Lesson 4.1 workbook — English (10 practice problems + 2 sourced challenge problems).
+# Structure and solution step kinds match src/content/workbook/he/4-1.yaml.
+lang: en
+lesson: '4.1'
+practice:
+  - id: W-4.1-01
+    level: basic
+    objectives: [OBJ-4.1-1]
+    prompt: >-
+      Find every integer input size $H$ between $220$ and $230$ for which AlexNet's `conv1` ($K = 11$, $S = 4$, $P = 0$) produces an output map of size $55\times 55$, and identify which one has zero wasted border pixels (exact divisibility).
+    answer: >-
+      $H \in \{227, 228, 229, 230\}$ all floor to $55$, and only $H = 227$ divides cleanly with zero unused border pixels.
+    solution:
+      - kind: formula
+        text: >-
+          Set $H_{\mathrm{out}} = \lfloor (H - 11) / 4 \rfloor + 1 = 55$, which requires $\lfloor (H - 11) / 4 \rfloor = 54$.
+      - kind: manipulation
+        text: >-
+          The floor equals $54$ iff $54 \le (H - 11)/4 < 55$, i.e. $216 \le H - 11 < 220 \Rightarrow 227 \le H \le 230$.
+      - kind: substitution
+        text: >-
+          At $H = 227$, $(227 - 11)/4 = 216/4 = 54$ exactly, so the final window lands flush on the right/bottom edge. Larger $H \in \{228, 229, 230\}$ leave $1$–$3$ border pixels unread.
+      - kind: result
+        text: >-
+          $H \in \{227, 228, 229, 230\}$ give $55\times 55$; $H = 227$ is the exact non-wasting size.
+
+  - id: W-4.1-02
+    level: basic
+    objectives: [OBJ-4.1-1]
+    prompt: >-
+      In `topics/04-alexnet/c/alexnet.c`, a $10\times 10\times 3$ crop enters `conv1` ($6$ filters of size $5\times 5$, stride $2$, padding $2$), followed by ReLU and overlapping max-pooling ($3\times 3$, stride $2$). Compute the feature-map shape after `conv1`, the shape after pooling, and the flattened vector length entering the first dense layer.
+    answer: >-
+      After `conv1`: $6 \times 5 \times 5$; after pooling: $6 \times 2 \times 2$; flattened length: $24$.
+    solution:
+      - kind: formula
+        text: >-
+          Use $H_{\mathrm{out}} = \lfloor (H + 2P - K)/S \rfloor + 1$ for both layers.
+      - kind: substitution
+        text: >-
+          After `conv1` ($H=10, K=5, S=2, P=2$): $\lfloor (10 + 4 - 5)/2 \rfloor + 1 = \lfloor 9/2 \rfloor + 1 = 4 + 1 = 5$, so shape is $6\times 5\times 5$.
+      - kind: substitution
+        text: >-
+          After overlapping max-pool ($H=5, K=3, S=2, P=0$): $\lfloor (5 - 3)/2 \rfloor + 1 = 1 + 1 = 2$, so shape is $6\times 2\times 2$ and flattened length is $6 \times 2 \times 2 = 24$.
+      - kind: result
+        text: >-
+          `conv1` outputs $6\times 5\times 5$, pooling outputs $6\times 2\times 2$, and the dense head receives $24$ features.
+
+  - id: W-4.1-03
+    level: basic
+    qualitative: true
+    objectives: [OBJ-4.1-2]
+    prompt: >-
+      Suppose a student implements dropout during training by zeroing each unit with probability $p = 0.5$ *without* multiplying surviving units by $2$, and then forgets to scale by $0.5$ at test time. What happens to the expected pre-activation entering the next layer when switching from training to evaluation?
+    answer: >-
+      Every expected activation doubles at test time ($\mathbb{E}[\tilde{h}_{\mathrm{train}}] = 0.5h$ versus $\tilde{h}_{\mathrm{eval}} = h$), shifting all downstream pre-activations and logits off scale.
+    solution:
+      - kind: reasoning
+        text: >-
+          Without inverted scaling, each unit outputs $h_j$ with probability $0.5$ and $0$ with probability $0.5$, so $\mathbb{E}[\tilde{h}_j] = 0.5 h_j$ during training.
+      - kind: reasoning
+        text: >-
+          At test time all units remain active without rescaling, outputting $h_j = 2\,\mathbb{E}[\tilde{h}_j]$. Every downstream weighted sum $w \cdot h$ suddenly doubles relative to the bias $b$ trained for half-sized inputs.
+      - kind: result
+        text: >-
+          Expected activations jump by $2\times$ at test time; inverted dropout prevents this by scaling survivors by $\frac{1}{1-p} = 2$ during training.
+
+  - id: W-4.1-04
+    level: mid
+    objectives: [OBJ-4.1-2]
+    prompt: >-
+      A hidden layer has activations $h = (1.0, 2.0, 0.5, 4.0)$ and uses inverted dropout with $p = 0.5$. In one training step, units $1$ and $4$ survive while units $2$ and $3$ are dropped, and the upstream gradient is $d\tilde{h} = (-0.5, 1.0, 3.0, 0.25)$. Compute the mask $m$, the forward output $\tilde{h}$, and the backward gradient $dh$.
+    answer: >-
+      $m = (2, 0, 0, 2)$, $\tilde{h} = (2.0, 0, 0, 8.0)$, and $dh = (-1.0, 0, 0, 0.5)$.
+    solution:
+      - kind: formula
+        text: >-
+          Keep probability is $1 - p = 0.5$, so surviving mask entries equal $\frac{1}{1 - p} = 2$ and dropped entries equal $0$.
+      - kind: substitution
+        text: >-
+          $m = (2, 0, 0, 2)$, giving $\tilde{h} = h \odot m = (1.0\cdot 2,\; 0,\; 0,\; 4.0\cdot 2) = (2.0, 0, 0, 8.0)$.
+      - kind: substitution
+        text: >-
+          Backward: $dh = d\tilde{h} \odot m = (-0.5\cdot 2,\; 1.0\cdot 0,\; 3.0\cdot 0,\; 0.25\cdot 2) = (-1.0, 0, 0, 0.5)$.
+      - kind: result
+        text: >-
+          $m = (2, 0, 0, 2)$, $\tilde{h} = (2.0, 0, 0, 8.0)$, and $dh = (-1.0, 0, 0, 0.5)$.
+
+  - id: W-4.1-05
+    level: mid
+    objectives: [OBJ-4.1-3]
+    prompt: >-
+      In a deep network of depth $L$, every unit in a $\tanh$ network operates at pre-activation $|z| = 1.5$ where $\tanh(1.5) \approx 0.9051$. Compute $\tanh'(1.5)$ and find the smallest depth $L$ at which the cumulative activation factor $(\tanh'(1.5))^L$ drops below $10^{-4}$ (compared to $1.0$ for active ReLU units).
+    answer: >-
+      $\tanh'(1.5) \approx 0.1807$, and the product drops below $10^{-4}$ by depth $L = 6$ ($0.1807^6 \approx 3.48 \times 10^{-5}$).
+    solution:
+      - kind: formula
+        text: >-
+          $\tanh'(z) = 1 - \tanh^2(z)$.
+      - kind: substitution
+        text: >-
+          $\tanh'(1.5) = 1 - 0.9051^2 \approx 1 - 0.8192 = 0.1808$.
+      - kind: manipulation
+        text: >-
+          Solve $0.1808^L < 10^{-4}$: $L > \frac{\ln(10^{-4})}{\ln(0.1808)} = \frac{-9.2103}{-1.7104} \approx 5.38$. Check $L = 5$: $0.1808^5 \approx 1.93 \times 10^{-4} > 10^{-4}$; $L = 6$: $0.1808^6 \approx 3.49 \times 10^{-5} < 10^{-4}$.
+      - kind: result
+        text: >-
+          $\tanh'(1.5) \approx 0.181$, and by $L = 6$ layers the gradient factor has already collapsed below $10^{-4}$.
+
+  - id: W-4.1-06
+    level: mid
+    qualitative: true
+    objectives: [OBJ-4.1-3]
+    prompt: >-
+      A classmate argues that because $\mathrm{ReLU}'(z) = 1$ for $z > 0$, replacing $\tanh$ with ReLU makes weight initialization completely irrelevant in deep networks. Explain why that claim is false using both the $z \le 0$ half-line ("dying ReLU") and variance scaling across layers.
+    answer: >-
+      False: overly small or negative weights push pre-activations into $z \le 0$ where $\mathrm{ReLU}'(z) = 0$ permanently ("dying ReLU"), while overly large weights still cause forward activations and backward gradients to explode exponentially with depth.
+    solution:
+      - kind: reasoning
+        text: >-
+          Although active ReLU units have slope $1$, half of all symmetric zero-mean pre-activations fall in $z \le 0$ where $\mathrm{ReLU}'(z) = 0$. If a bias or large update pushes a unit negative for all training samples, its gradient stays permanently $0$.
+      - kind: reasoning
+        text: >-
+          Moreover, the full backward pass multiplies by weight matrices $W^{(\ell)\top}$ as well as activation slopes; without He initialization ($\mathrm{Var}(W) = 2/n_{\mathrm{in}}$), forward signal variance either shrinks by $(1/2)^L$ or explodes exponentially.
+      - kind: result
+        text: >-
+          ReLU removes saturation on $z > 0$, but proper initialization (He init, and positive biases in AlexNet) remains essential to keep activations neither exploding nor dying.
+
+  - id: W-4.1-07
+    level: mid
+    objectives: [OBJ-4.1-4]
+    prompt: >-
+      Our scaled-down CIFAR-10 AlexNet has $256$ hidden units in `fc6` and $256$ hidden units in `fc7`, both using dropout $p = 0.5$. How many distinct thinned sub-networks share this model's weights? If training runs for $15$ epochs over $50{,}000$ images with batch size $128$ (drawing one mask per example per epoch), what tiny fraction of all thinned sub-networks does training ever visit?
+    answer: >-
+      $2^{512} \approx 1.34 \times 10^{154}$ thinned sub-networks; training visits at most $7.5 \times 10^5$ masks, a fraction of $\sim 10^{-148}$.
+    solution:
+      - kind: formula
+        text: >-
+          With $n = 256 + 256 = 512$ binary droppable units, each unit is independently on or off, giving $2^n = 2^{512}$ thinned sub-networks.
+      - kind: substitution
+        text: >-
+          $2^{512} = (2^{10})^{51.2} \approx (10^3)^{51.2} \approx 1.34 \times 10^{154}$. Over $15$ epochs $\times 50{,}000$ examples $= 750{,}000 = 7.5 \times 10^5$ masks are drawn.
+      - kind: reasoning
+        text: >-
+          Even though training visits a vanishingly tiny fraction ($\approx 5.6 \times 10^{-149}$) of all sub-networks, weight sharing couples every update across all $2^{512}$ sub-networks so the full evaluation network works cleanly.
+      - kind: result
+        text: >-
+          $2^{512} \approx 1.34 \times 10^{154}$ sub-networks, of which training visits only $7.5 \times 10^5$ ($\sim 10^{-148}$).
+
+  - id: W-4.1-08
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-4.1-4]
+    prompt: >-
+      For each of the following vision tasks, state whether horizontal-flip augmentation is label-preserving or label-breaking, and justify your answer: (i) classifying natural photographs of dogs, cats, and ships (CIFAR-10 / ImageNet); (ii) classifying handwritten digits $0$–$9$ (MNIST); (iii) classifying street signs indicating "turn left" versus "turn right".
+    answer: >-
+      (i) Label-preserving; (ii) label-breaking (mirrored $2, 3, 5, 7$ are not valid digits); (iii) label-breaking (mirroring flips "turn left" into "turn right").
+    solution:
+      - kind: reasoning
+        text: >-
+          (i) A horizontally mirrored photograph of a dog, cat, or ship depicts the exact same object category, so horizontal flips encode a true symmetry of natural photos.
+      - kind: reasoning
+        text: >-
+          (ii) Handwritten digits are asymmetric characters: mirroring a $2$, $3$, $5$, or $7$ creates a backwards glyph that never appears in standard writing (and changes stroke orientation).
+      - kind: reasoning
+        text: >-
+          (iii) Directional street signs carry semantics encoded directly in left-vs-right orientation: mirroring a "turn left" sign literally turns it into a "turn right" sign, corrupting the ground-truth label.
+      - kind: result
+        text: >-
+          Only (i) is label-preserving; (ii) and (iii) break domain semantics and degrade accuracy under horizontal flips.
+
+  - id: W-4.1-09
+    level: bagrut
+    objectives: [OBJ-4.1-5]
+    prompt: >-
+      In figure 4.1a (wide $2 \to 48 \to 48 \to 2$ ReLU MLP on $40$ noisy two-moons points), count the exact total number of learnable parameters (weights plus biases). Compare the parameters-per-training-example ratio here against AlexNet on ImageNet ($60\text{M}$ parameters / $1.2\text{M}$ images), and explain why $p = 0$ overfits so rapidly in figure 4.1a.
+    answer: >-
+      $2{,}594$ parameters ($64.85$ parameters per training point), even higher than AlexNet's $50$ parameters per image, allowing $p = 0$ to memorize all $40$ points including flipped labels.
+    solution:
+      - kind: formula
+        text: >-
+          For dense layer $n_{\mathrm{in}} \to n_{\mathrm{out}}$, parameter count is $n_{\mathrm{in}} n_{\mathrm{out}} + n_{\mathrm{out}}$.
+      - kind: substitution
+        text: >-
+          Layer 1 ($2\to 48$): $96 + 48 = 144$. Layer 2 ($48\to 48$): $2{,}304 + 48 = 2{,}352$. Layer 3 ($48\to 2$): $96 + 2 = 98$. Total: $144 + 2{,}352 + 98 = 2{,}594$.
+      - kind: manipulation
+        text: >-
+          Ratio per training example: $2{,}594 / 40 = 64.85$ parameters per point, exceeding AlexNet's $60\text{M} / 1.2\text{M} = 50$ parameters per image.
+      - kind: result
+        text: >-
+          $2{,}594$ parameters ($64.85$ per training example) — severe overparameterization explaining why $p = 0$ drives training loss below $0.10$ while validation loss surges near $1.00$.
+
+  - id: W-4.1-10
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-4.1-5]
+    prompt: >-
+      When evaluating our CIFAR-10 AlexNet, averaging softmax probabilities over $10$ fixed test-time crops (four corners and centre, plain and horizontally mirrored) lifted test accuracy from $72.3\%$ to $75.5\%$ without retraining a single weight. Explain why test-time ten-crop averaging improves accuracy and what computational cost it pays at inference.
+    answer: >-
+      Averaging predictions across ten shifted and mirrored views cancels view-specific framing errors (like an ensemble over input crops) at the price of $10\times$ inference compute and latency.
+    solution:
+      - kind: reasoning
+        text: >-
+          A single centre crop can clip part of an off-centre object or place an edge in an awkward pooling alignment. Evaluating five spatial offsets times two horizontal orientations gives the network ten distinct looks at the same object.
+      - kind: reasoning
+        text: >-
+          Averaging the resulting probability vectors reduces prediction variance whenever errors across crops are not perfectly correlated, mirroring how AlexNet gained extra ImageNet accuracy from ten-crop evaluation.
+      - kind: reasoning
+        text: >-
+          The trade-off is strictly at inference: running ten forward passes per image multiplies test-time FLOPs and latency by $10\times$ (though all ten crops can be batched together on a GPU).
+      - kind: result
+        text: >-
+          Ten-crop averaging acts as a test-time ensemble over framing/mirror variance, gaining $+3.2$ points on CIFAR-10 for $10\times$ inference compute.
+
+challenge:
+  - id: W-4.1-c1
+    stars: 1
+    objectives: [OBJ-4.1-1]
+    prompt: >-
+      **Grouped convolutions from AlexNet's two-GPU split.** AlexNet split `conv2`, `conv4`, and `conv5` across two GPUs with no cross-GPU connections — equivalent to a grouped convolution with $g = 2$ groups. Derive the parameter count and multiply–add count of a $g$-group convolution mapping $C_{\mathrm{in}}$ channels to $C_{\mathrm{out}}$ channels with $K\times K$ kernels (ignoring biases), and show how much `conv2` ($C_{\mathrm{in}} = 96, C_{\mathrm{out}} = 256, K = 5$) saved relative to an ungrouped ($g = 1$) layer.
+    answer: >-
+      Splitting into $g$ groups divides both weights and FLOPs by exactly $g$: for `conv2` ($g = 2$), parameters drop by half from $614{,}400$ to $307{,}200$.
+    solution:
+      - kind: law
+        text: >-
+          In a $g$-group convolution, input channels split into $g$ blocks of $C_{\mathrm{in}}/g$ channels and output channels split into $g$ blocks of $C_{\mathrm{out}}/g$ filters, each group convolving independently.
+      - kind: manipulation
+        text: >-
+          Each group has $(C_{\mathrm{out}}/g)(C_{\mathrm{in}}/g) K^2$ weights. Summing across all $g$ groups yields $g \cdot \frac{C_{\mathrm{out}} C_{\mathrm{in}}}{g^2} K^2 = \frac{1}{g} C_{\mathrm{out}} C_{\mathrm{in}} K^2$ — an exact factor-of-$g$ reduction in both parameters and FLOPs.
+      - kind: substitution
+        text: >-
+          For AlexNet's `conv2` ($C_{\mathrm{in}} = 96, C_{\mathrm{out}} = 256, K = 5$): ungrouped ($g = 1$) needs $256 \times 96 \times 25 = 614{,}400$ weights; with $g = 2$ GPUs it uses $307{,}200$ weights ($50\%$ saved), while `conv3` uses $g = 1$ so the two streams can exchange information.
+      - kind: limit
+        text: >-
+          Limit check: $g = 1$ recovers standard convolution; $g = C_{\mathrm{in}} = C_{\mathrm{out}}$ gives modern depthwise convolution (one $K\times K$ filter per channel), reducing cost by $C_{\mathrm{in}}\times$.
+      - kind: result
+        text: >-
+          A $g$-group convolution cuts parameters and FLOPs by $1/g$; AlexNet's $g = 2$ split cut `conv2` weights from $614{,}400$ to $307{,}200$.
+    source:
+      name: Krizhevsky, Sutskever & Hinton, ImageNet Classification with Deep Convolutional Neural Networks (NIPS 25 / CACM 2017)
+      year: 2012
+      problem: Section 3.2 & Section 3.5 — Two-GPU architecture and grouped connectivity
+      url: https://doi.org/10.1145/3065386
+      verified: '2026-12-04'
+      adapted: true
+
+  - id: W-4.1-c2
+    stars: 2
+    objectives: [OBJ-4.1-2]
+    prompt: >-
+      **Inverted dropout as adaptive L2 weight decay in linear regression.** Consider a linear model $f(x) = w \cdot (m \odot x)$ trained with squared-error loss over a dataset $(X, y)$ where $X \in \R^{N\times d}$ and each feature $x_{ij}$ is independently multiplied by an inverted dropout mask $m_{ij} \in \{0, \frac{1}{1-p}\}$ with survival probability $1 - p$. Prove that minimizing the expected training loss over the dropout masks equals ordinary least squares plus an adaptive L2 penalty:
+      $$\mathbb{E}_m\!\left[\sum_{i=1}^N \left(y_i - \sum_{j=1}^d w_j m_{ij} x_{ij}\right)^2\right] = \lVert y - Xw \rVert_2^2 + \frac{p}{1 - p}\sum_{j=1}^d \lVert X_{:,j} \rVert_2^2\, w_j^2.$$
+    answer: >-
+      Expanding the square using $\mathbb{E}[m_{ij}] = 1$, $\mathrm{Var}(m_{ij}) = \frac{p}{1-p}$, and independence across $j$ isolates the exact adaptive L2 penalty $\frac{p}{1-p}\sum_j \lVert X_{:,j}\rVert_2^2 w_j^2$.
+    solution:
+      - kind: law
+        text: >-
+          For any random variable $Z$, $\mathbb{E}[(y_i - Z)^2] = (y_i - \mathbb{E}[Z])^2 + \mathrm{Var}(Z)$.
+      - kind: manipulation
+        text: >-
+          Set $Z_i = \sum_{j=1}^d w_j m_{ij} x_{ij}$. Since $\mathbb{E}[m_{ij}] = (1-p)\frac{1}{1-p} = 1$, we have $\mathbb{E}[Z_i] = \sum_j w_j x_{ij} = (Xw)_i$.
+      - kind: manipulation
+        text: >-
+          Because the mask entries $m_{i1}, \dots, m_{id}$ are independent, $\mathrm{Var}(Z_i) = \sum_{j=1}^d w_j^2 x_{ij}^2 \mathrm{Var}(m_{ij})$. Since $\mathbb{E}[m_{ij}^2] = \frac{1}{1-p}$, $\mathrm{Var}(m_{ij}) = \frac{1}{1-p} - 1 = \frac{p}{1-p}$.
+      - kind: manipulation
+        text: >-
+          Summing over $i = 1, \dots, N$ yields $\sum_{i=1}^N (y_i - (Xw)_i)^2 + \frac{p}{1-p}\sum_{j=1}^d \left(\sum_{i=1}^N x_{ij}^2\right) w_j^2 = \lVert y - Xw \rVert_2^2 + \frac{p}{1-p}\sum_{j=1}^d \lVert X_{:,j} \rVert_2^2 w_j^2$.
+      - kind: limit
+        text: >-
+          Limit check: at $p = 0$ the penalty $\frac{p}{1-p} = 0$ vanishes (ordinary least squares); as $p \to 1^-$ the penalty strength $\frac{p}{1-p} \to +\infty$, forcing $w \to 0$.
+      - kind: result
+        text: >-
+          In linear regression, inverted dropout is mathematically identical to L2 weight decay with effective strength $\lambda_j = \frac{p}{1-p}\lVert X_{:,j}\rVert_2^2$ scaled to each feature's energy.
+    source:
+      name: Srivastava, Hinton, Krizhevsky, Sutskever & Salakhutdinov, Dropout — A Simple Way to Prevent Neural Networks from Overfitting (JMLR 15)
+      year: 2014
+      problem: Section 9 — Marginalizing Dropout in Linear Regression
+      url: https://jmlr.org/papers/v15/srivastava14a.html
+      verified: '2026-12-04'
+      adapted: true

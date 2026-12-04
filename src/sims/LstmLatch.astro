@@ -1,0 +1,7 @@
+---
+/** LSTM Latch & Constant Error Carousel live figure: <Spread figure={LstmLatch} figureProps={{ lag: 50, bf: 3, mode: 'full', tasks: […] }}>. */
+import LstmLatch, { type LstmLatchProps } from './LstmLatch';
+type Props = LstmLatchProps;
+---
+
+<LstmLatch client:visible {...Astro.props} />

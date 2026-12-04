@@ -1,0 +1,47 @@
+---
+lang: en
+chapter: 1
+title: 'Module 01 in one page: MLP and backpropagation'
+---
+
+## The big idea
+
+A single perceptron can only slice space with one flat hyperplane; stacking a nonlinear hidden layer turns raw inputs into learned coordinates where XOR, two moons, and handwritten digits become separable. Replacing the zero-derivative step threshold with a smooth sigmoid, pairing it with binary cross-entropy so the output error simplifies to $\delta^{(L)} = \hat{y} - y$, breaking hidden-unit symmetry with random weights, and reusing upstream error signals backward via the chain rule computes every gradient in one sweep — verified to $< 10^{-7}$ against central finite differences.
+
+## What to remember
+
+<Formula tex="\sigma(z) = \frac{1}{1 + e^{-z}}, \qquad \sigma'(z) = \sigma(z)\,\bigl(1 - \sigma(z)\bigr)" label="Sigmoid activation and derivative (peak 1/4 at z = 0)" />
+
+<Formula tex="\delta^{(L)} = \frac{\partial L}{\partial z^{(L)}} = \yhat - y" label="Output error signal (BCE through sigmoid, or softmax + CE)" />
+
+<Formula tex="\delta^{(\ell)} = \bigl(W^{(\ell+1)\top}\,\delta^{(\ell+1)}\bigr) \odot \sigma'\!\bigl(z^{(\ell)}\bigr), \qquad \frac{\partial L}{\partial W^{(\ell)}} = \delta^{(\ell)}\,a^{(\ell-1)\top}, \qquad \frac{\partial L}{\partial b^{(\ell)}} = \delta^{(\ell)}" label="L-layer backpropagation recursion" />
+
+<Formula tex="\frac{\partial L}{\partial \theta} \approx \frac{L(\theta + \varepsilon) - L(\theta - \varepsilon)}{2\varepsilon}" label="Central finite-difference gradient check (O(ε²) accuracy)" />
+
+- **Smooth activations & loss:** step neurons have zero slope everywhere away from $0$; sigmoid restores gradients, and cross-entropy cancels $\sigma'(z^{(L)})$ so confident mistakes get full corrective push. See <LessonLink id="1.1" anchor="cross-entropy-cancel">why cross-entropy cancels saturation</LessonLink>.
+- **Learned hidden geometry:** each hidden unit draws a soft hyperplane; $x \mapsto a^{(1)}$ folds nonlinear datasets into a hidden space where the output layer separates classes with one straight line. See <LessonLink id="1.1" anchor="hidden-geometry">hidden-space geometry</LessonLink>.
+- **Reverse-mode efficiency:** one forward pass caches $a^{(\ell)}$, and one backward sweep computes all $P$ gradients in $O(1)$ forward-pass cost. See <LessonLink id="1.1" anchor="backprop-derivation">the L-layer derivation</LessonLink>.
+
+## Common mistakes
+
+- **"Initialising all MLP weights to zero works just like a perceptron."** False: every hidden unit stays an identical clone forever, collapsing an $H$-unit layer to $H = 1$. See <LessonLink id="1.1" anchor="symmetry-breaking">symmetry breaking</LessonLink>.
+- **"Backpropagation works on hard step neurons."** False: $H'(z) = 0$ almost everywhere kills every hidden gradient. See <LessonLink id="1.1" anchor="smooth-activations">why the step function had to go</LessonLink>.
+- **"MSE learns faster than cross-entropy on confident errors."** False: MSE keeps $\sigma'(z^{(L)}) \approx 0$ on saturated tails, stalling learning by $100\times$ or more.
+- **"Stacking linear hidden layers can solve XOR."** False: $W_2(W_1 x + b_1) + b_2$ collapses algebraically into a single hyperplane.
+- **"Backprop recomputes each weight's derivative separately in $O(P)$ passes."** False: that is finite differences (verification only); backprop shares $\delta^{(\ell)}$ in one sweep. See <LessonLink id="1.1" anchor="grad-check">finite-difference verification</LessonLink>.
+
+## How to solve
+
+1. **Forward pass first and cache every $a^{(\ell)}$:** never discard hidden activations before computing backward gradients.
+2. **Start at the output with $\delta^{(L)} = \hat{y} - y$:** check the sign — when $y = 1$ and $\hat{y} < 1$, $\delta^{(L)} < 0$, so $\theta \leftarrow \theta - \eta\,\nabla L$ pushes $\hat{y}$ *up*.
+3. **Propagate $\delta^{(\ell)}$ layer by layer:** multiply by $W^{(\ell+1)\top}$, then elementwise by $\sigma'(z^{(\ell)}) = a^{(\ell)}(1 - a^{(\ell)})$, then form outer products $\delta^{(\ell)} a^{(\ell-1)\top}$.
+4. **Always run a limit check:** check $a^{(L)} = y$ ($\delta = 0$), $W^{(\ell+1)} = 0$ (upstream $\delta = 0$), $z \to \pm\infty$ (saturation), and linear-hidden collapse.
+5. **Audit every new layer with central finite differences** at $\varepsilon = 10^{-5}$ in double precision: relative error must fall below $10^{-6}$ (typically $\lesssim 10^{-7}$).
+
+## Checklist before an exam
+
+- I can derive $\sigma'(z) = \sigma(z)(1 - \sigma(z))$ from $(1 + e^{-z})^{-1}$ and prove its peak is $\frac{1}{4}$ at $z = 0$.
+- I can derive $\delta_2 = \hat{y} - y$ for binary cross-entropy with sigmoid and contrast it quantitatively with squared error on a saturated mistake.
+- I can write the general $L$-layer backpropagation equations and trace a full forward + backward + SGD step by hand.
+- I can prove by induction why zero (or constant) initialisation traps hidden units in symmetry, and explain geometrically how $2$ nonlinear hidden units untangle XOR.
+- I can prove via Taylor expansion that central finite differences have $O(\varepsilon^2)$ truncation error and diagnose a missing $\sigma'$ bug from a relative error around $0.6$.

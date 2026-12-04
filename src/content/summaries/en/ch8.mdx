@@ -1,0 +1,49 @@
+---
+lang: en
+chapter: 8
+title: 'Module 08 in one page: RNN Regularization (Zaremba & Variational Dropout)'
+---
+
+## The big idea
+
+Standard feedforward dropout fails when applied naively to every edge of an RNN or LSTM because resampling a fresh mask on horizontal recurrent edges erases memory exponentially as $(1 - p)^{\Delta t}$. **Zaremba, Sutskever, and Vinyals (2014)** solved this by applying dropout **strictly to vertical non-recurrent connections** between layers, keeping the horizontal memory highway $100\%$ clean so every space-time path crosses only $L + 1$ masks regardless of sequence length $T$. **Gal and Ghahramani (2016)** showed how to regularise recurrent edges too by **locking a single binary mask per sequence** across every time step.
+
+## What to remember
+
+<Formula tex="S_{\mathrm{naive}}(\Delta t) = (1 - p)^{\Delta t}, \qquad \mathrm{Var}_{\mathrm{Naive}} = \frac{1}{(1 - p)^{\Delta t}} - 1" label="Exponential memory corruption under naive per-step recurrent dropout" />
+
+<Formula tex="\begin{pmatrix} i_t^{(l)} \\ f_t^{(l)} \\ o_t^{(l)} \\ g_t^{(l)} \end{pmatrix} = \begin{pmatrix} \sigma \\ \sigma \\ \sigma \\ \tanh \end{pmatrix} T_{2n, 4n} \begin{pmatrix} \mathbf{D}\!\big(h_t^{(l-1)}\big) \\ h_{t-1}^{(l)} \end{pmatrix}" label="Zaremba et al. (2014) non-recurrent dropout in a stacked LSTM" />
+
+<Formula tex="N_{\mathrm{Zaremba}}(L, T) = L + 1, \qquad N_{\mathrm{Naive}}(L, T) = L + T" label="Masks crossed along a path of depth L and length T = Δt + 1" />
+
+<Formula tex="m_{h,t}^{(l)} = m_h^{(l)} \sim \mathrm{Bern}(1 - p)\;\forall t \implies S_{\mathrm{var}}(\Delta t) = 1 - p" label="Gal & Ghahramani (2016) locked-mask variational dropout" />
+
+<Formula tex="\mathbf{D}_{\mathrm{train}}(u) = \frac{m}{1 - p} \odot u, \qquad \mathbf{D}_{\mathrm{eval}}(u) = u, \qquad \frac{\partial L}{\partial u} = \frac{m}{1 - p} \odot \frac{\partial L}{\partial \mathbf{D}(u)}" label="Inverted dropout forward, evaluation, and backward rules" />
+
+- **Vertical vs horizontal geometry:** vertical arrows connect layer $l - 1$ to layer $l$ at fixed $t$; horizontal arrows carry $(h_{t-1}^{(l)}, c_{t-1}^{(l)})$ forward in time. See <LessonLink id="8.1" anchor="zaremba-equations">Zaremba's stacked LSTM equations</LessonLink>.
+- **Time-independent mask count:** Zaremba's $L + 1$ masks depend only on depth $L$, never on lag $\Delta t = T - 1$. See <LessonLink id="8.1" anchor="mask-counting">counting masks along a path</LessonLink>.
+- **Locked masks regularise $W_{hh}$:** variational dropout silences the same subset of recurrent units across all $t$, turning exponential decay $(1 - p)^{\Delta t}$ into a flat plateau $1 - p$. See <LessonLink id="8.1" anchor="variational-locked">variational recurrent dropout</LessonLink>.
+
+## Common mistakes
+
+- **"Apply fresh dropout to recurrent edges just like feedforward layers."** False: every recurrent step multiplies survival by $1 - p$, collapsing to $(1 - p)^{\Delta t} \to 0$ and exploding variance. See <LessonLink id="8.1" anchor="memory-corruption-law">exponential memory corruption</LessonLink>.
+- **"A token held for $T = 50$ steps under Zaremba dropout passes through $50$ masks."** False: it passes through only $L + 1$ vertical masks, completely independent of $T$. See <LessonLink id="8.1" anchor="mask-counting">mask counting</LessonLink>.
+- **"Variational dropout resamples a fresh recurrent mask at every step."** False: its defining feature is **locking** one mask per sequence across all $t = 1 \dots T$. See <LessonLink id="8.1" anchor="variational-locked">variational dropout</LessonLink>.
+- **"Keep dropout on at test time or omit $1/(1 - p)$ during training."** Inverted dropout scales kept units by $1/(1 - p)$ in training and turns off completely ($\mathbf{D}(u) = u$) at evaluation. See <LessonLink id="8.1" anchor="inverted-dropout-rnn">inverted dropout</LessonLink>.
+- **"Dropout cuts a model's parameter count in half."** False: all weights remain in the network; dropout zeroes activations transiently during training so *larger* models can generalise without overfitting.
+
+## How to solve
+
+1. **Identify the edge orientation first:** mark vertical edges ($x_t \to h_t^{(1)} \to \dots \to y_t$) versus horizontal recurrent edges ($h_{t-1}^{(l)} \to h_t^{(l)}$).
+2. **Match the survival formula to the regime:** Zaremba $\to 1$; Variational $\to 1 - p$ (for $\Delta t \ge 1$); Naive $\to (1 - p)^{\Delta t}$.
+3. **Count masks carefully:** convert sequence length $T$ to horizontal transitions $\Delta t = T - 1$, giving $N_{\mathrm{Zaremba}} = L + 1$ and $N_{\mathrm{Naive}} = L + 1 + \Delta t = L + T$.
+4. **Apply inverted dropout symmetrically:** cache $s = m/(1 - p)$ in the forward pass, reuse the exact same $s$ in the backward pass (and across $\pm\varepsilon$ in finite-difference checks), and set $s = 1$ at evaluation.
+5. **Diagnose PPL curves from both numbers:** low train + high val = overfitting (increase $p$); high train + high val = underfitting (decrease $p$); use $H = \ln \mathrm{PPL}$.
+
+## Checklist before an exam
+
+- I can prove why naive per-step recurrent dropout yields survival $(1 - p)^{\Delta t}$ and variance $(1 - p)^{-\Delta t} - 1$.
+- I can write Zaremba et al.'s (2014) stacked LSTM equations showing exactly where $\mathbf{D}$ acts and where it does not.
+- I can compute $N_{\mathrm{Zaremba}} = L + 1$ vs $N_{\mathrm{Naive}} = L + T$ for any depth $L$ and sequence length $T$, and check the $T = 1$ limit.
+- I can contrast Zaremba non-recurrent dropout with Gal & Ghahramani's locked-mask variational dropout ($1$ vs $1 - p$ vs $(1 - p)^{\Delta t}$).
+- I can trace inverted dropout forward, backward, evaluation mode, and frozen-mask finite-difference checks, and diagnose overfitting vs underfitting from train/val perplexity.

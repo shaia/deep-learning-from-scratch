@@ -1,0 +1,456 @@
+---
+lang: en
+id: '3.1'
+chapter: 3
+order: 1
+title: 'Convolutions & LeNet-5: locality, weight sharing, and im2col'
+subtitle: 'How locality and weight sharing turn a flat MLP into a machine that sees — from cat visual cortex and the Neocognitron to check-reading LeNet-5, all three conv gradients, receptive fields, and im2col'
+minutes: 85
+objectives:
+  - id: OBJ-3.1-1
+    text: 'Explain why flattening images into dense MLPs wastes parameters and breaks spatial structure, and how locality, weight sharing, and translation equivariance fix both.'
+  - id: OBJ-3.1-2
+    text: 'Compute 2D multi-channel cross-correlation outputs, output spatial dimensions H_out = (H + 2P − K)/S + 1, and parameter counts for convolutional layers.'
+  - id: OBJ-3.1-3
+    text: 'Derive all three backward gradients of a convolutional layer (with respect to kernel weights, bias, and input activations) and explain how weight sharing sums gradients across spatial positions.'
+  - id: OBJ-3.1-4
+    text: 'Explain pooling (average and max), receptive-field growth across stacked layers, and how im2col turns convolution into a single matrix multiplication.'
+  - id: OBJ-3.1-5
+    text: 'Describe the LeNet-5 architecture and explain why a convolutional network outperforms a larger MLP on MNIST with fewer than half the parameters.'
+prerequisites: ['2.1']
+figures: [fig-3-1a]
+---
+
+import ConvKernel from '~/sims/ConvKernel.astro';
+
+<Spread
+  fig="fig-3-1a"
+  n="3.1a"
+  caption="A $5 \times 5$ kernel sliding over a $28 \times 28$ image to build a $24 \times 24$ feature map one dot product at a time. Warm cells are positive responses, cool cells are negative, and the kernel prints every weight explicitly. Compare hand-crafted edge filters with the six real first-layer filters LeNet-5 learned on MNIST, or click anywhere on the input or feature map to inspect a single patch."
+  figure={ConvKernel}
+  figureProps={{ kernel: 'vertical', image: 'digit7', pos: 257, tasks: ['edge', 'learned', 'inspect'] }}
+>
+
+<Hook title="The machine that read America's checks">
+
+In **1998**, if you deposited a handwritten check in the United States, there was a strong chance no human being ever keyed in the amount. A neural network did. AT&T's check-reading system, built at Bell Labs around **LeNet-5** and deployed commercially through NCR, processed millions of checks a day — by Yann LeCun's estimate, somewhere between $10\%$ and $20\%$ of all checks written in America at its peak, a full decade before "deep learning" became a household phrase.
+
+Modules 01 and 02 gave us backpropagation and the modern training toolkit (ReLU, He initialization, Adam). Yet when we fed MNIST digits into Module 01's MLP, we flattened every $28 \times 28$ image into $784$ loose, unrelated numbers — throwing away the single most basic fact about pictures: *nearby pixels belong together*. Scramble all $784$ pixels with a fixed random permutation and an MLP trains to the exact same accuracy, because to a dense layer an image is already confetti.
+
+<Term id="convolution">Convolution</Term> is what you get when you stop shredding the picture. Its lineage runs straight from biology to bank vaults:
+
+| Year | Milestone | What it added |
+|---|---|---|
+| 1962 | Hubel & Wiesel | Simple and complex cells in cat visual cortex: local oriented detectors plus position tolerance |
+| 1980 | Fukushima, *Neocognitron* | The CNN blueprint: replicated local S-cells, pooling C-cells, and hierarchy — without backprop |
+| 1989 | LeCun et al., zip codes | Backpropagation meets shared-weight feature maps, trained end-to-end on U.S. Mail digits |
+| 1998 | LeCun, Bottou, Bengio & Haffner | **LeNet-5**, the clean **MNIST** split ($60{,}000 / 10{,}000$), and end-to-end check reading |
+
+</Hook>
+
+<Predict
+  id="pred-3-1"
+  prompt="A convolutional layer has 6 filters of size 5×5 reading a single-channel 28×28 image (stride 1, no padding). If you now feed the exact same layer a 256×256 single-channel image instead, what happens to the number of learnable parameters in this layer?"
+  choices={[
+    'It grows by roughly 84×, because the image has (256/28)² ≈ 84 times as many pixels.',
+    'It stays identical at 156 parameters: the same 6 kernels simply slide over more spatial positions.',
+    'It doubles, because larger images require twice as many filters.',
+    'It cannot run at all: a convolutional layer is permanently locked to 28×28 inputs.',
+  ]}
+  answer={1}
+>
+
+Hold onto your prediction as you slide a single $5 \times 5$ kernel across different digits and bars in figure 3.1a, then check the parameter formula in the explanation below.
+
+</Predict>
+
+<Explore title="Watch one kernel sweep an image — then inspect what LeNet-5 actually learned">
+
+<Step fig="fig-3-1a" set={{ image: 'digit7', kernel: 'vertical', pos: 257 }} id="step-vertical">
+
+Start with a hand-designed **vertical edge** <Term id="kernel">kernel</Term> on a handwritten **7**. The left half of the $5 \times 5$ kernel is negative and the right half is positive. As it slides across the down-stroke of the 7, the <Term id="feature-map">feature map</Term> lights up warm ($+$) on the left edge of the stroke (bright pixels on the right), drops through zero on the stroke's interior, and flashes cool ($-$) on the right edge.
+
+</Step>
+
+<Step fig="fig-3-1a" set={{ image: 'digit7', kernel: 'horizontal', pos: 152 }} id="step-horizontal">
+
+Switch to the **horizontal edge** kernel on the exact same **7**. Now the diagonal stem barely registers while the top horizontal bar ignites with a crisp warm-above / cool-below pair. One kernel asks one local question everywhere; changing the kernel changes the question.
+
+</Step>
+
+<Step fig="fig-3-1a" set={{ image: 'bars', kernel: 'vertical', pos: 196 }} id="step-bars">
+
+Switch the input to **Bars** (one vertical bar and one horizontal bar). Notice that the vertical-edge kernel responds strongly along the entire vertical bar while staying nearly silent along the body of the horizontal bar — and shifting the bar sideways simply shifts its warm/cool response stripes by the exact same offset.
+
+</Step>
+
+<Step fig="fig-3-1a" set={{ image: 'digit4', kernel: 'blur', pos: 374 }} id="step-blur">
+
+Try **Box blur** on digit **4**: every entry is $+1/25$, so there is no sign contrast at all. Each output cell merely averages its $5 \times 5$ <Term id="receptive-field">receptive field</Term>, softening sharp strokes without detecting orientation.
+
+</Step>
+
+<Step fig="fig-3-1a" set={{ image: 'digit0', kernel: 'learned1', pos: 295 }} id="step-learned">
+
+Now inspect **Learned #1** on digit **0**. This is not a textbook illustration — it is the actual $5 \times 5$ weight matrix exported from our trained LeNet-5's first layer on MNIST. Gradient descent discovered an oriented stroke detector from pixels and labels alone, echoing Hubel and Wiesel's simple cells.
+
+</Step>
+
+<Step fig="fig-3-1a" set={{ image: 'digit7', kernel: 'learned3', pos: 328 }} id="step-learned3">
+
+Switch to **Learned #3** on digit **7** and notice how a different learned filter highlights diagonal transitions that **Learned #1** leaves quiet. Six such kernels produce a six-channel map of pattern evidence for the next layer to combine.
+
+</Step>
+
+<Lab topic="03-lenet" cFile="lenet.c" pyFile="lenet.py" />
+
+</Explore>
+
+<Explain title="From locality and weight sharing to gradients, pooling, im2col, and LeNet-5" id="conv-explain">
+
+<h3 id="locality-sharing">1. Locality, weight sharing, and translation equivariance</h3>
+
+Suppose a dense layer tried to map a $28 \times 28$ image to six $24 \times 24$ feature maps ($6 \times 576 = 3{,}456$ outputs). Connecting every input pixel to every output unit would demand $784 \times 3{,}456 + 3{,}456 \approx 2.71$ million parameters in a single layer. Our convolutional layer produces the exact same $(6, 24, 24)$ output tensor with **156 parameters** — a reduction of more than $17{,}000\times$ — using two structural priors about images:
+
+1. **Locality:** An edge, corner, or stroke ending lives inside a small $K_H \times K_W$ neighborhood (such as $5 \times 5$). Each output unit reads only its local patch rather than all $784$ pixels.
+2. **<Term id="weight-sharing">Weight sharing</Term>:** An edge detector useful in the top-left corner is just as useful anywhere else in the frame. Rather than learning $576$ private $5 \times 5$ detectors, the layer learns **one** kernel per filter and slides it across all $576$ positions.
+
+Weight sharing gives a convolutional layer <Term id="translation-equivariance">translation equivariance</Term>: let $T_\delta$ shift an image by $\delta = (\Delta r, \Delta c)$. Ignoring border truncation, shifting the input shifts the feature map by the exact same displacement:
+
+<Formula tex="f(T_\delta X) = T_\delta f(X)" label="Translation equivariance of convolution" />
+
+<Note kind="warn">
+
+Equivariance is **not** invariance. Shifting a digit $3$ pixels to the right does *not* leave a conv feature map unchanged — it shifts the activations $3$ pixels to the right too. Approximate translation *invariance* (so the final class label stays stable under small shifts) arrives only after <Term id="pooling">pooling</Term> and deeper spatial summarization.
+
+</Note>
+
+<h3 id="conv-math">2. 2D multi-channel cross-correlation and output dimensions</h3>
+
+An image mini-batch $X$ has shape $(n, C, H, W)$ — $n$ examples, $C$ input channels, height $H$, width $W$. A kernel bank $K$ has shape $(F, C, K_H, K_W)$ — $F$ output filters, each a **3D volume** spanning *all* $C$ input channels — paired with one scalar <Term id="bias">bias</Term> $b_f$ per filter. With stride $S$ and zero-padding $P$, output cell $(u, v)$ of filter $f$ on image $i$ is
+
+<Formula tex="Y[i, f, u, v] = b_f + \sum_{c=0}^{C-1} \sum_{p=0}^{K_H-1} \sum_{q=0}^{K_W-1} K[f, c, p, q]\, X_{\mathrm{pad}}[i, c, uS + p, vS + q]" label="2D multi-channel cross-correlation (conv2d forward)" />
+
+Notice the sum over $c = 0, \dots, C-1$: a second-layer filter over $6$ first-layer feature maps has $6 \times 5 \times 5 = 150$ weights, combining *all six* incoming maps at once so it can detect corners and stroke junctions ("vertical edge here next to horizontal edge there").
+
+Technically, sliding $K$ without flipping it is **cross-correlation**; mathematical convolution flips $K$ along both spatial axes first. Because the weights are learned, a flipped and unflipped parameterization span the exact same family of functions — so every modern framework computes cross-correlation in the forward pass and calls it `conv2d`. The flip is not gone; it reappears automatically in the backward pass with respect to $X$.
+
+How large is the output grid? Padding adds $2P$ pixels along each axis, the kernel consumes $K$ pixels for its first placement, and each subsequent step advances by $S$:
+
+<Formula tex="H_{\mathrm{out}} = \left\lfloor \frac{H + 2P - K_H}{S} \right\rfloor + 1, \qquad W_{\mathrm{out}} = \left\lfloor \frac{W + 2P - K_W}{S} \right\rfloor + 1" label="Output spatial dimensions of convolution and pooling" />
+
+With valid placement ($P = 0, S = 1$), a $5 \times 5$ kernel maps $28 \times 28 \to 24 \times 24$. Setting $P = (K - 1)/2$ with odd $K$ and $S = 1$ ("same" padding) preserves $H_{\mathrm{out}} = H$.
+
+<h3 id="param-counts">3. Parameter counts and He fan-in</h3>
+
+Because every spatial position shares the same $F$ filter volumes, the parameter count of a convolutional layer depends on $F, C, K_H, K_W$ — and **never** on input height $H$ or width $W$:
+
+<Formula tex="N_{\mathrm{params}} = F \cdot \left(C \cdot K_H \cdot K_W + 1\right)" label="Parameter count of a 2D convolutional layer" />
+
+For LeNet-5's first layer ($C=1, F=6, K=5$), $N_{\mathrm{params}} = 6(1 \cdot 25 + 1) = 156$. For the second layer ($C=6, F=16, K=5$), $N_{\mathrm{params}} = 16(6 \cdot 25 + 1) = 2{,}416$. And for Module 02's He initialization ($\mathrm{Var}(K) = 2 / n_{\mathrm{in}}$), the fan-in of one output unit is everything inside one dot product: $n_{\mathrm{in}} = C \cdot K_H \cdot K_W$ ($25$ for `conv1`, $150$ for `conv2`).
+
+<h3 id="conv-backward">4. Backpropagation: all three convolutional gradients</h3>
+
+Given upstream gradients $dY[i, f, u, v] = \partial L / \partial Y[i, f, u, v]$, the forward equation is a linear sum of products, so the chain rule produces three clean gradients (written here for $S = 1, P = 0$; strided/padded indexing simply replaces $u+p$ with $uS+p-P$):
+
+**Bias gradient.** Bias $b_f$ adds into every spatial cell $(u, v)$ and every batch example $i$ of filter $f$:
+
+$$
+\frac{\partial L}{\partial b_f} = \sum_{i=0}^{n-1} \sum_{u=0}^{H_{\mathrm{out}}-1} \sum_{v=0}^{W_{\mathrm{out}}-1} dY[i, f, u, v]
+$$
+
+**Kernel gradient.** Weight $K[f, c, p, q]$ multiplies $X[i, c, u+p, v+q]$ at *every* output cell $(u, v)$. By the multivariable chain rule, **weight sharing sums the local gradients across all spatial positions and batch items**:
+
+<Formula tex="\frac{\partial L}{\partial K[f, c, p, q]} = \sum_{i, u, v} dY[i, f, u, v]\, X[i, c, u + p, v + q]" label="Convolutional kernel gradient (correlation of X and dY)" />
+
+Look closely: $\partial L / \partial K$ is itself a cross-correlation between $X$ and $dY$, and every single sliding position contributes evidence to the shared $K[f,c,p,q]$ — which is also why CNNs are far more data-efficient than MLPs.
+
+**Input gradient.** Input pixel $X[i, c, h, w]$ feeds output cell $(u, v)$ through tap $(p, q)$ whenever $u + p = h$ and $v + q = w$, i.e. $u = h - p$ and $v = w - q$:
+
+<Formula tex="\frac{\partial L}{\partial X[i, c, h, w]} = \sum_{f, p, q} dY[i, f, h - p, w - q]\, K[f, c, p, q]" label="Convolutional input gradient (full convolution with flipped K)" />
+
+As $p$ and $q$ increase, the indices $h - p$ and $w - q$ in $dY$ *decrease*: that is a true mathematical convolution (a cross-correlation with $K$ flipped by $180^\circ$) over zero-padded $dY$. The kernel flip we skipped in the forward pass returned on its own in the backward pass.
+
+<h3 id="pooling-rf">5. Pooling and receptive-field growth</h3>
+
+After convolution detects *where* features appear, <Term id="pooling">pooling</Term> summarizes each $P \times P$ window (typically $P = 2$, stride $2$) to halve spatial resolution and gain tolerance to small shifts — playing the role of Hubel and Wiesel's complex cells:
+
+$$
+Y_{\mathrm{max}}[i, c, u, v] = \max_{0 \le p, q < P} X[i, c, uP + p, vP + q], \qquad Y_{\mathrm{avg}}[i, c, u, v] = \frac{1}{P^2} \sum_{p=0}^{P-1} \sum_{q=0}^{P-1} X[i, c, uP + p, vP + q]
+$$
+
+Standard max and average pooling have **zero learnable parameters** — they only route gradients during backpropagation. Max pooling records the winning index in each window during the forward pass and routes $100\%$ of $dY$ back to that winner ($0$ to the other $P^2 - 1$ cells); average pooling splits $dY$ equally as $dY / P^2$ across all $P^2$ cells in the window.
+
+Stacking convolutions and pooling makes each unit's effective <Term id="receptive-field">receptive field</Term> ($\mathrm{RF}$) on the original input grow much faster than the single-layer kernel size $K$. Starting from $\mathrm{RF}_0 = 1$ and effective input stride (jump) $J_0 = 1$:
+
+<Formula tex="\mathrm{RF}_\ell = \mathrm{RF}_{\ell-1} + (K_\ell - 1)\,J_{\ell-1}, \qquad J_\ell = J_{\ell-1}\,S_\ell" label="Receptive-field recurrence across stacked layers" />
+
+Trace LeNet-5's backbone: `conv1` ($K=5, S=1$) gives $\mathrm{RF}_1 = 5, J_1 = 1$; `pool1` ($K=2, S=2$) gives $\mathrm{RF}_2 = 6, J_2 = 2$; `conv2` ($K=5, S=1$) gives $\mathrm{RF}_3 = 6 + 4 \cdot 2 = 14, J_3 = 2$; `pool2` ($K=2, S=2$) gives $\mathrm{RF}_4 = 14 + 1 \cdot 2 = 16, J_4 = 4$. A single `pool2` cell already sees a $16 \times 16$ swath of the $28 \times 28$ digit — over half the image in each direction.
+
+<h3 id="im2col-section">6. im2col: turning convolution into one GEMM</h3>
+
+The seven nested loops directly implement the definition of `conv2d`, and in compiled C they run briskly. In Python or on GPUs, looping pixel-by-pixel is painfully slow compared to dense matrix multiplication (BLAS GEMM). <Term id="im2col">im2col</Term> bridges the gap by unrolling every $C \times K_H \times K_W$ input patch into a row of a matrix $M_{\mathrm{col}}$ of shape $(n H_{\mathrm{out}} W_{\mathrm{out}},\, C K_H K_W)$ and flattening the kernel bank into $K_{\mathrm{mat}}$ of shape $(F,\, C K_H K_W)$:
+
+<Formula tex="Y_{\mathrm{mat}} = M_{\mathrm{col}}\, K_{\mathrm{mat}}^{\top} + b" label="im2col matrix-multiplication formulation of conv2d" />
+
+Each interior pixel is duplicated up to $K_H K_W$ times in $M_{\mathrm{col}}$, trading modest extra memory for a ~270× speedup in NumPy while matching the 7-loop definition to $10^{-15}$. The backward pass is equally clean: $dK_{\mathrm{mat}} = dY_{\mathrm{mat}}^{\top} M_{\mathrm{col}}$, $dM_{\mathrm{col}} = dY_{\mathrm{mat}} K_{\mathrm{mat}}$, and `col2im` scatter-adds overlapping rows back into $dX$.
+
+```c
+/* lib/c/nanograd/conv.c & topics/03-lenet/c/lenet.c: seven-loop ground truth */
+for (int i = 0; i < n; i++)
+    for (int f = 0; f < F; f++)
+        for (int u = 0; u < OH; u++)
+            for (int v = 0; v < OW; v++) {
+                double acc = b[f];
+                for (int c = 0; c < C; c++)
+                    for (int p = 0; p < KH; p++)
+                        for (int q = 0; q < KW; q++)
+                            acc += K[((f * C + c) * KH + p) * KW + q]
+                                 * X[((i * C + c) * H + (u + p)) * W + (v + q)];
+                Y[((i * F + f) * OH + u) * OW + v] = acc;
+            }
+```
+
+```python
+# lib/python/nanograd/conv.py & topics/03-lenet/python/lenet.py: im2col fast path
+cols = im2col(X, KH, KW)                # (n * OH * OW, C * KH * KW)
+Kmat = K.reshape(F, C * KH * KW)        # (F, C * KH * KW)
+out = cols @ Kmat.T + b                 # single GEMM = entire multi-channel conv
+Y = out.reshape(n, OH, OW, F).transpose(0, 3, 1, 2)
+```
+
+Notice a memorable C detail in `topics/03-lenet/c/lenet.c`: after pooling produces a row-major `NCHW` buffer of shape $(n, 16, 4, 4)$, sample $i$'s $256$ values already sit contiguously in memory — so **flattening is a literal no-op** in C. On the 16-image `bars` toy ($8 \times 8$ vertical vs horizontal bars, `conv 4@3×3 → ReLU → maxpool 2×2 → linear 36→2`), our C and Python implementations agree to ~$10^{-15}$ across $300$ Adam steps and hit $100\%$ accuracy within $30$ steps.
+
+<h3 id="lenet-arch">7. LeNet-5 on MNIST: beating an MLP with fewer than half the parameters</h3>
+
+Our modernized LeNet-5 keeps the 1998 topology (`6@5×5`, `16@5×5`, `120 → 84 → 10`) while swapping in Module 02's general toolkit (ReLU for scaled $\tanh$, parameter-free $2 \times 2$ max pooling for trainable subsampling, He init, Adam, and softmax cross-entropy instead of RBF prototypes):
+
+| Layer | Output shape | Parameters | Notes |
+|---|---|---|---|
+| Input | $1 \times 28 \times 28$ | $0$ | Grayscale MNIST digit (1998 paper padded to $32 \times 32$) |
+| `conv1` ($6@5\times 5$) + ReLU + `maxpool` $2\times 2$ | $6 \times 12 \times 12$ | $156$ | $6 \cdot (1 \cdot 25 + 1)$, $\mathrm{RF} = 6$ |
+| `conv2` ($16@5\times 5$) + ReLU + `maxpool` $2\times 2$ | $16 \times 4 \times 4$ | $2{,}416$ | $16 \cdot (6 \cdot 25 + 1)$, $\mathrm{RF} = 16$ |
+| `flatten` $\to$ `fc1` ($256 \to 120$) + ReLU | $120$ | $30{,}840$ | $256 \cdot 120 + 120$ |
+| `fc2` ($120 \to 84$) + ReLU | $84$ | $10{,}164$ | $120 \cdot 84 + 84$ |
+| `fc3` ($84 \to 10$) | $10$ | $850$ | $84 \cdot 10 + 10$; **total = $44{,}426$** |
+
+Trained from scratch in pure NumPy for just **3 <Term id="epoch">epochs</Term>** with Adam (<Term id="learning-rate">learning rate</Term> $10^{-3}$, batch $128$), this $44{,}426$-parameter CNN climbs from $97.00\%$ (epoch 0) to $98.30\%$ (epoch 1) to **$98.46\%$** test accuracy (only $154$ errors out of $10{,}000$ digits) — cutting Module 01's $101{,}770$-parameter MLP error rate in half using **fewer than half the <Term id="weight">weights</Term>**. Nearly $94\%$ of LeNet-5's parameters sit in the dense head, while just $2{,}572$ convolutional weights do the entire visual heavy lifting.
+
+<Video src="media/03-lenet.mp4" caption="Manim animation of Module 03: what flattening wastes, a 5×5 kernel sweeping a digit cell by cell, pooling collapsing the map, the full LeNet-5 stack, and the six real conv1 filters gradient descent learned." />
+
+</Explain>
+
+</Spread>
+
+<Page>
+
+<Example id="ex-3-1-1" title="Hand-computing a 2D cross-correlation on a vertical bar">
+
+Slide the $3 \times 3$ vertical-edge kernel
+
+$$
+K = \begin{pmatrix} -1 & 0 & 1 \\ -1 & 0 & 1 \\ -1 & 0 & 1 \end{pmatrix}
+$$
+
+(with $b = 0$, $S = 1$, $P = 0$) across the $3 \times 5$ input image containing a single bright vertical bar in column $2$:
+
+$$
+X = \begin{pmatrix} 0 & 0 & 1 & 0 & 0 \\ 0 & 0 & 1 & 0 & 0 \\ 0 & 0 & 1 & 0 & 0 \end{pmatrix}
+$$
+
+Compute the entire output feature map $Y$ and interpret its sign pattern.
+
+<Solution>
+
+First check the output dimensions: $H_{\mathrm{out}} = 3 - 3 + 1 = 1$ and $W_{\mathrm{out}} = 5 - 3 + 1 = 3$, so $Y$ is a $1 \times 3$ row vector.
+
+- At $v = 0$ (columns $0, 1, 2$): the $+1$ column of $K$ lands on the bright bar (column $2$), giving $Y[0, 0] = 1 + 1 + 1 = +3$.
+- At $v = 1$ (columns $1, 2, 3$): the $0$ column of $K$ lands on the bright bar, while both $-1$ and $+1$ sit on zeros, giving $Y[0, 1] = 0$.
+- At $v = 2$ (columns $2, 3, 4$): the $-1$ column of $K$ lands on the bright bar, giving $Y[0, 2] = -1 - 1 - 1 = -3$.
+
+Thus $Y = \begin{pmatrix} +3 & 0 & -3 \end{pmatrix}$: positive on the left edge (dark-to-bright transition), zero on the bar's center, and negative on the right edge (bright-to-dark transition).
+
+**Limit check:** On a completely uniform image $X[r, c] = c_0$ everywhere, every dot product equals $c_0 \sum_{p,q} K[p, q] = c_0 \cdot 0 = 0$ — an edge detector must stay completely silent where there are no transitions.
+
+</Solution>
+
+</Example>
+
+<Example id="ex-3-1-2" title="Output dimensions and parameter count for a multi-channel conv layer">
+
+An RGB image of size $32 \times 32$ ($C = 3$) enters a convolutional layer with $F = 16$ filters of size $5 \times 5$.
+
+(a) Compute the output shape and total parameter count when $P = 0, S = 1$.
+
+(b) What padding $P$ gives "same" spatial dimensions ($32 \times 32$) at $S = 1$, and how does that change the parameter count?
+
+(c) What is the output shape if instead $P = 2, S = 2$?
+
+<Solution>
+
+(a) With $H = W = 32$, $K = 5$, $P = 0$, $S = 1$:
+
+$$
+H_{\mathrm{out}} = W_{\mathrm{out}} = \frac{32 + 0 - 5}{1} + 1 = 28
+$$
+
+So the output shape is $(16, 28, 28)$. Each filter is a $3 \times 5 \times 5$ volume plus $1$ bias, giving
+
+$$
+N_{\mathrm{params}} = 16 \times (3 \times 5 \times 5 + 1) = 16 \times 76 = 1{,}216
+$$
+
+(b) Setting $(32 + 2P - 5)/1 + 1 = 32$ gives $2P = 4 \Rightarrow P = 2$. Padding adds zero borders to the *activation tensor*, never weights to the kernel, so $N_{\mathrm{params}}$ remains **identical at $1{,}216$**.
+
+(c) With $P = 2, S = 2$:
+
+$$
+H_{\mathrm{out}} = W_{\mathrm{out}} = \left\lfloor \frac{32 + 4 - 5}{2} \right\rfloor + 1 = \lfloor 15.5 \rfloor + 1 = 16
+$$
+
+So the output shape is $(16, 16, 16)$.
+
+**Limit check:** Setting $K = 1, P = 0, S = 1$ gives $H_{\mathrm{out}} = H$ and $N_{\mathrm{params}} = F(C + 1)$ — a $1 \times 1$ convolution mixes channels at each pixel independently with no spatial shrinking.
+
+</Solution>
+
+</Example>
+
+<Example id="ex-3-1-3" title="Computing all three conv backward gradients by hand">
+
+Consider a single-channel $3 \times 3$ input $X$, a $2 \times 2$ kernel $K$, and upstream gradient $dY$ ($2 \times 2$, valid stride $1$):
+
+$$
+X = \begin{pmatrix} 1 & 2 & 0 \\ 0 & 1 & 3 \\ 2 & 0 & 1 \end{pmatrix}, \qquad
+K = \begin{pmatrix} 1 & -1 \\ 2 & 0 \end{pmatrix}, \qquad
+dY = \begin{pmatrix} 1 & 2 \\ -1 & 3 \end{pmatrix}
+$$
+
+Compute $db$, $dK$, and the center entry $dX[1, 1]$.
+
+<Solution>
+
+**Bias gradient:** sum every entry of $dY$:
+
+$$
+db = 1 + 2 + (-1) + 3 = 5
+$$
+
+**Kernel gradient:** correlate $X$ with $dY$ ($dK[p, q] = \sum_{u=0}^{1} \sum_{v=0}^{1} dY[u, v]\, X[u+p, v+q]$):
+
+- $dK[0, 0] = 1(1) + 2(2) + (-1)(0) + 3(1) = 8$
+- $dK[0, 1] = 1(2) + 2(0) + (-1)(1) + 3(3) = 10$
+- $dK[1, 0] = 1(0) + 2(1) + (-1)(2) + 3(0) = 0$
+- $dK[1, 1] = 1(1) + 2(3) + (-1)(0) + 3(1) = 10$
+
+So $dK = \begin{pmatrix} 8 & 10 \\ 0 & 10 \end{pmatrix}$.
+
+**Input gradient at $(1, 1)$:** pixel $X[1, 1]$ was touched by every single output cell $(u, v)$ via $p = 1 - u, q = 1 - v$:
+
+$$
+dX[1, 1] = dY[0, 0]\,K[1, 1] + dY[0, 1]\,K[1, 0] + dY[1, 0]\,K[0, 1] + dY[1, 1]\,K[0, 0]
+$$
+
+Substituting the numbers: $dX[1, 1] = 1(0) + 2(2) + (-1)(-1) + 3(1) = 0 + 4 + 1 + 3 = 8$. Notice the indices of $K$ ran in reverse order $(1,1), (1,0), (0,1), (0,0)$ — the $180^\circ$ kernel flip!
+
+**Limit check:** If $dY = 0$ everywhere, then $db = 0$, $dK = 0$, and $dX = 0$; and by linearity, doubling $dY$ doubles all three gradients identically.
+
+</Solution>
+
+</Example>
+
+<Example id="ex-3-1-4" title="Max pooling vs average pooling — forward and backward">
+
+A single-channel $4 \times 4$ feature map passes through a non-overlapping $2 \times 2$ pooling layer (stride $2$):
+
+$$
+X = \begin{pmatrix} 1 & 4 & 2 & 0 \\ 3 & 2 & 1 & 5 \\ 0 & 2 & 6 & 2 \\ 1 & 1 & 4 & 0 \end{pmatrix}, \qquad
+dY = \begin{pmatrix} 8 & -4 \\ 2 & 12 \end{pmatrix}
+$$
+
+Compare the forward output $Y$ and backward input gradient $dX$ for (a) max pooling and (b) average pooling.
+
+<Solution>
+
+Partition $X$ into its four $2 \times 2$ blocks: top-left $\{1, 4; 3, 2\}$, top-right $\{2, 0; 1, 5\}$, bottom-left $\{0, 2; 1, 1\}$, bottom-right $\{6, 2; 4, 0\}$.
+
+(a) **Max pooling:** keep each block's maximum ($4, 5, 2, 6$) and route the entire upstream gradient exclusively to the winning cell:
+
+$$
+Y_{\mathrm{max}} = \begin{pmatrix} 4 & 5 \\ 2 & 6 \end{pmatrix}, \qquad
+dX_{\mathrm{max}} = \begin{pmatrix} 0 & 8 & 0 & 0 \\ 0 & 0 & 0 & -4 \\ 0 & 2 & 12 & 0 \\ 0 & 0 & 0 & 0 \end{pmatrix}
+$$
+
+(b) **Average pooling:** take each block's mean ($10/4, 8/4, 4/4, 12/4$) and divide each upstream gradient equally by $P^2 = 4$:
+
+$$
+Y_{\mathrm{avg}} = \begin{pmatrix} 2.5 & 2.0 \\ 1.0 & 3.0 \end{pmatrix}, \qquad
+dX_{\mathrm{avg}} = \begin{pmatrix} 2 & 2 & -1 & -1 \\ 2 & 2 & -1 & -1 \\ 0.5 & 0.5 & 3 & 3 \\ 0.5 & 0.5 & 3 & 3 \end{pmatrix}
+$$
+
+Notice that in both cases, the sum of gradients entering each $2 \times 2$ block equals its upstream gradient ($8, -4, 2, 12$) — pooling neither creates nor destroys total gradient mass; it only routes it.
+
+**Limit check:** When $P = 1, S = 1$, both max pooling and average pooling collapse to the identity map $Y = X$ and $dX = dY$.
+
+</Solution>
+
+</Example>
+
+<Example id="ex-3-1-5" title="Tracking receptive-field growth through LeNet-5">
+
+Compute the receptive field $\mathrm{RF}_\ell$ and effective stride (jump) $J_\ell$ after each of the four spatial layers of LeNet-5:
+
+- Layer 1: `conv1` ($K_1 = 5, S_1 = 1$)
+- Layer 2: `pool1` ($K_2 = 2, S_2 = 2$)
+- Layer 3: `conv2` ($K_3 = 5, S_3 = 1$)
+- Layer 4: `pool2` ($K_4 = 2, S_4 = 2$)
+
+<Solution>
+
+Start at the input pixel grid with $\mathrm{RF}_0 = 1$ and $J_0 = 1$, and apply $\mathrm{RF}_\ell = \mathrm{RF}_{\ell-1} + (K_\ell - 1)\,J_{\ell-1}$ and $J_\ell = J_{\ell-1}\,S_\ell$:
+
+- **After `conv1`** ($K_1 = 5, S_1 = 1$): $\mathrm{RF}_1 = 1 + (5 - 1)\cdot 1 = 5$, $J_1 = 1 \cdot 1 = 1$.
+- **After `pool1`** ($K_2 = 2, S_2 = 2$): $\mathrm{RF}_2 = 5 + (2 - 1)\cdot 1 = 6$, $J_2 = 1 \cdot 2 = 2$.
+- **After `conv2`** ($K_3 = 5, S_3 = 1$): $\mathrm{RF}_3 = 6 + (5 - 1)\cdot 2 = 14$, $J_3 = 2 \cdot 1 = 2$.
+- **After `pool2`** ($K_4 = 2, S_4 = 2$): $\mathrm{RF}_4 = 14 + (2 - 1)\cdot 2 = 16$, $J_4 = 2 \cdot 2 = 4$.
+
+Verify `conv2` directly without the formula: $1$ `conv2` cell reads $5$ consecutive `pool1` cells ($0\dots 4$), which span $5 \times 2 = 10$ consecutive `conv1` cells ($0\dots 9$), which read input pixels $0$ through $9 + 4 = 13$ — exactly $14$ pixels wide!
+
+**Limit check:** If you replace every stride-$2$ pooling layer with stride-$1$ ($S_\ell = 1$ everywhere), then $J_\ell = 1$ stays constant and $\mathrm{RF}$ grows only additively: $1 + 4 + 1 + 4 + 1 = 11$ instead of $16$. Downsampling multiplies the pace at which deeper kernels see the whole image.
+
+</Solution>
+
+</Example>
+
+<Example id="ex-3-1-6" title="Sizing the im2col matrix and comparing memory to GEMM flops">
+
+A mini-batch of $n = 128$ MNIST images $(128, 1, 28, 28)$ enters `conv1` ($F = 6, K = 5, P = 0, S = 1$), and its pooled output $(128, 6, 12, 12)$ enters `conv2` ($F = 16, K = 5, P = 0, S = 1$). Find the shape of the `im2col` matrix $M_{\mathrm{col}}$ and the memory duplication factor for both layers.
+
+<Solution>
+
+`im2col` forms one row per $(i, u, v)$ output location and one column per $(c, p, q)$ kernel tap, so its shape is $(n \cdot H_{\mathrm{out}} \cdot W_{\mathrm{out}},\, C \cdot K_H \cdot K_W)$:
+
+- **`conv1`:** $H_{\mathrm{out}} = W_{\mathrm{out}} = 24$, $C K_H K_W = 1 \times 5 \times 5 = 25$. Thus $M_{\mathrm{col}}$ has shape $(128 \times 576,\, 25) = (73{,}728,\, 25)$ ($1{,}843{,}200$ floats). Compared to the raw batch of $128 \times 784 = 100{,}352$ floats, `im2col` duplicates input data by a factor of $18.4\times$ (approaching $K^2 = 25\times$ for large images).
+- **`conv2`:** $H_{\mathrm{out}} = W_{\mathrm{out}} = 8$, $C K_H K_W = 6 \times 5 \times 5 = 150$. Thus $M_{\mathrm{col}}$ has shape $(128 \times 64,\, 150) = (8{,}192,\, 150)$ ($1{,}228{,}800$ floats), compared to $128 \times 6 \times 144 = 110{,}592$ floats — a duplication factor of $11.1\times$.
+
+In both layers, the entire forward pass becomes one BLAS GEMM: $(73{,}728 \times 25) \cdot (25 \times 6)$ for `conv1` and $(8{,}192 \times 150) \cdot (150 \times 16)$ for `conv2`.
+
+**Limit check:** When $K_H = K_W = 1$ and $S = 1$, patches do not overlap at all, so $M_{\mathrm{col}}$ has exact duplication factor $1.0\times$ — zero extra copies.
+
+</Solution>
+
+</Example>
+
+<Check ids={['Q-3.1-equivariance', 'Q-3.1-out-size', 'Q-3.1-param-hw', 'Q-3.1-backward-flip', 'Q-3.1-rf-lenet', 'Q-3.1-lenet-vs-mlp']} />
+
+<Summary title="What we built — and what comes next">
+
+<Revisit id="pred-3-1" />
+
+Replacing dense image flattening with local, weight-shared **convolutions** cuts parameter counts by orders of magnitude, enforces translation equivariance $f(T_\delta X) = T_\delta f(X)$, and pools gradients across every spatial position so a small bank of filters learns oriented edge detectors from data alone. Paired with parameter-free **pooling** (expanding receptive fields rapidly across depth) and **im2col** (turning sliding windows into fast matrix multiplications), LeNet-5 reaches $98.46\%$ on MNIST with $44{,}426$ parameters — beating a $101{,}770$-parameter MLP by cutting its errors in half.
+
+Yet LeNet-5 stayed mostly inside digits and checks for over a decade: scaling from $28 \times 28$ grayscale digits to $1.2$ million natural photographs across $1{,}000$ classes demanded GPU compute, deep ReLU stacks, dropout, and data augmentation. That 2012 breakthrough — **AlexNet** — is Module 04.
+
+</Summary>
+
+</Page>
