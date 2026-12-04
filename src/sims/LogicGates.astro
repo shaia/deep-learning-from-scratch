@@ -1,0 +1,7 @@
+---
+/** Logic-gates figure for lesson MDX: <Spread figure={LogicGates} figureProps={{ gate: 'and', tasks: […] }}>. */
+import LogicGates, { type LogicGatesProps } from './LogicGates';
+type Props = LogicGatesProps;
+---
+
+<LogicGates client:visible {...Astro.props} />

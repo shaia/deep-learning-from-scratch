@@ -1,0 +1,308 @@
+# Module 00 review problems (25 points each, ≥ 13 open points, last part open with limit check).
+# Ids and structure match src/content/questions/he/ch0/bagrut.yaml.
+lang: en
+chapter: 0
+questions:
+  - id: Q-0-bagrut-1
+    type: bagrut
+    title: >-
+      Geometry of a threshold classifier
+    prompt: >-
+      A single perceptron in $\R^2$ has weights $w = (6, 8)$ and bias $b = -20$.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-0.1-2]
+        prompt: >-
+          Compute the signed perpendicular distance from the point $x = (4, 2)$ to the decision boundary $w \cdot x + b = 0$.
+        answer: 2
+        unit: ''
+        tolerance: 0.02
+        correctFeedback: >-
+          $z = 6(4) + 8(2) - 20 = 20$ and $\lVert w \rVert = \sqrt{6^2 + 8^2} = 10$, so $d = z/\lVert w \rVert = 20/10 = 2.0$.
+        wrongFeedback: >-
+          Divide $z = w \cdot x + b$ by $\lVert w \rVert = 10$.
+        commonWrong:
+          - value: 20
+            feedback: >-
+              $20$ is the pre-activation $z$. Divide by $\lVert w \rVert = 10$ to get the Euclidean distance $2.0$.
+            misconception: MC-z-equals-distance
+      - label: b
+        type: mc
+        points: 5
+        objectives: [OBJ-0.1-2]
+        prompt: >-
+          Keeping $w = (6, 8)$ fixed, we change the bias from $b = -20$ to $b = -30$. How does the decision boundary move?
+        choices:
+          - text: >-
+              It translates $1.0$ unit parallel to itself in the direction of $+w$ without rotating.
+            correct: true
+            feedback: >-
+              Right: $|\Delta b| / \lVert w \rVert = 10 / 10 = 1.0$, and making $b$ more negative moves the boundary along $+w$.
+          - text: >-
+              It translates $1.0$ unit in the direction of $-w$ without rotating.
+            feedback: >-
+              Check $x_0 = -(b / \lVert w \rVert^2)w$: decreasing $b$ increases $-b$, shifting the line along $+w$.
+          - text: >-
+              It rotates counterclockwise while passing through the same intercept.
+            feedback: >-
+              Changing $b$ never changes the normal vector $w$, so the boundary cannot rotate.
+            misconception: MC-bias-rotates-boundary
+          - text: >-
+              It translates $10$ units in the direction of $+w$.
+            feedback: >-
+              Remember to divide $|\Delta b| = 10$ by $\lVert w \rVert = 10$.
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-0.1-2]
+        prompt: >-
+          Derive the formula $x_\perp = x - \frac{w \cdot x + b}{\lVert w \rVert^2}w$ for the foot of the perpendicular dropped from any point $x$ to the boundary $w \cdot x + b = 0$, compute $x_\perp$ for $x = (4, 2)$ with $w = (6, 8), b = -20$, and verify a limit check.
+        solution:
+          - kind: law
+            text: >-
+              Since $w$ is normal to the boundary, the shortest path from $x$ to the boundary runs along $w$: $x_\perp = x - \alpha w$ for some scalar $\alpha$.
+          - kind: manipulation
+            text: >-
+              Enforce that $x_\perp$ lies on the boundary: $w \cdot (x - \alpha w) + b = 0 \Rightarrow \alpha \lVert w \rVert^2 = w \cdot x + b$, so $\alpha = (w \cdot x + b)/\lVert w \rVert^2$ and $x_\perp = x - \frac{w \cdot x + b}{\lVert w \rVert^2}w$.
+          - kind: substitution
+            text: >-
+              With $x = (4, 2)$, $w = (6, 8)$, $b = -20$: $w \cdot x + b = 20$ and $\lVert w \rVert^2 = 100$, so $\alpha = 0.2$ and $x_\perp = (4, 2) - 0.2(6, 8) = (2.8, 0.4)$. Check: $6(2.8) + 8(0.4) - 20 = 16.8 + 3.2 - 20 = 0$.
+          - kind: limit
+            text: >-
+              Limit check: if $x$ already lies on the boundary ($w \cdot x + b = 0$), then $\alpha = 0$ and $x_\perp = x$; if we rescale $(w, b) \to (cw, cb)$, both numerator and denominator scale by $c^2$ (via $c \cdot c / c^2$), leaving $x_\perp$ invariant.
+          - kind: result
+            text: >-
+              $x_\perp = x - \frac{w \cdot x + b}{\lVert w \rVert^2}w$, giving $x_\perp = (2.8, 0.4)$ at distance $\lVert x - x_\perp \rVert = 2.0$.
+        rubric:
+          - text: >-
+              Writes $x_\perp = x - \alpha w$ along the normal and solves $w \cdot x_\perp + b = 0$ for $\alpha = (w \cdot x + b)/\lVert w \rVert^2$.
+            weight: 2
+          - text: >-
+              Computes $x_\perp = (2.8, 0.4)$ and checks $w \cdot x_\perp + b = 0$.
+          - text: >-
+              Checks a valid limit (point on the boundary or positive rescaling of $(w, b)$).
+
+  - id: Q-0-bagrut-2
+    type: bagrut
+    title: >-
+      Tracing Rosenblatt's rule and local progress
+    prompt: >-
+      A perceptron starts at $w = (0, 0), b = 0$ with learning rate $\eta = 0.5$ and sees two labelled examples in order: $x^{(1)} = (1, 2),\; y^{(1)} = 0$, followed by $x^{(2)} = (-1, 1),\; y^{(2)} = 1$.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-0.1-3]
+        prompt: >-
+          After updating on $x^{(1)} = (1, 2)$ with $y^{(1)} = 0$, what is the new bias $b_1$?
+        answer: -0.5
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          At $(0,0,0)$ we have $z = 0 \ge 0$, so $\hat{y} = 1$, error $y - \hat{y} = -1$, and $b_1 = 0 + 0.5(-1) = -0.5$.
+        wrongFeedback: >-
+          Remember the firing rule is $z \ge 0 \Rightarrow \hat{y} = 1$, so $x^{(1)}$ is misclassified at the start!
+      - label: b
+        type: numeric
+        points: 5
+        objectives: [OBJ-0.1-3]
+        prompt: >-
+          Using the parameters after step 1, compute the pre-activation $z$ evaluated at $x^{(2)} = (-1, 1)$ *before* updating on $x^{(2)}$.
+        answer: -1
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          After step 1, $w_1 = (-0.5, -1.0)$ and $b_1 = -0.5$. At $x^{(2)} = (-1, 1)$, $z = (-0.5)(-1) + (-1.0)(1) - 0.5 = 0.5 - 1.0 - 0.5 = -1.0$.
+        wrongFeedback: >-
+          First compute $w_1 = w_0 + 0.5(-1)(1, 2) = (-0.5, -1.0)$ and $b_1 = -0.5$, then evaluate $w_1 \cdot (-1, 1) + b_1$.
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-0.1-3]
+        prompt: >-
+          Complete the update on $x^{(2)} = (-1, 1),\; y^{(2)} = 1$, prove in general that every mistake update satisfies $z' - z = \eta(y - \hat{y})(\lVert x \rVert^2 + 1)$, verify this identity numerically on step 2, and perform a limit check.
+        solution:
+          - kind: law
+            text: >-
+              Rosenblatt's rule: $w' = w + \eta(y - \hat{y})x$ and $b' = b + \eta(y - \hat{y})$.
+          - kind: manipulation
+            text: >-
+              Evaluate $z' = w' \cdot x + b' = (w + \eta e x) \cdot x + (b + \eta e) = (w \cdot x + b) + \eta e (\lVert x \rVert^2 + 1) = z + \eta(y - \hat{y})(\lVert x \rVert^2 + 1)$, where $e = y - \hat{y}$.
+          - kind: substitution
+            text: >-
+              At step 2, $z = -1.0 < 0 \Rightarrow \hat{y} = 0$, so $e = +1$. Thus $w_2 = (-0.5, -1.0) + 0.5(-1, 1) = (-1.0, -0.5)$ and $b_2 = -0.5 + 0.5 = 0.0$. At $x^{(2)}$, $z' = (-1.0)(-1) + (-0.5)(1) + 0 = +0.5$, so $z' - z = 1.5$. The identity gives $0.5(+1)((-1)^2 + 1^2 + 1) = 0.5 \times 3 = 1.5$.
+          - kind: limit
+            text: >-
+              Limit check: at $x = 0$, $\lVert x \rVert^2 + 1 = 1 > 0$, so even the origin moves by $\eta(y - \hat{y})$ purely via the bias; and when $\eta \to 0$, $z' \to z$.
+          - kind: result
+            text: >-
+              $w_2 = (-1.0, -0.5)$, $b_2 = 0.0$, $z' = +0.5$, and $z' - z = \eta(y - \hat{y})(\lVert x \rVert^2 + 1) = 1.5$.
+        rubric:
+          - text: >-
+              Derives $z' - z = \eta(y - \hat{y})(\lVert x \rVert^2 + 1)$ cleanly from the update equations.
+            weight: 2
+          - text: >-
+              Computes $w_2 = (-1.0, -0.5)$, $b_2 = 0.0$, and checks $z' - z = 1.5$ both ways.
+          - text: >-
+              Includes a valid limit check ($x = 0$ or $\eta \to 0$).
+
+  - id: Q-0-bagrut-3
+    type: bagrut
+    title: >-
+      Novikoff's convergence bound in action
+    prompt: >-
+      Consider the four-point OR truth table with augmented inputs $\tilde{x} = (x_0, x_1, 1)$, $\pm 1$ labels ($\tilde{y} = -1$ at $(0,0)$ and $+1$ on the other three corners), and the separating vector $w = (1, 1, -0.5)$.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-0.1-4]
+        prompt: >-
+          What is the squared maximum augmented radius $R^2 = \max_n \lVert \tilde{x}_n \rVert^2$ for these four inputs?
+        answer: 3
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          The corner $(1, 1, 1)$ has the largest norm: $R^2 = 1^2 + 1^2 + 1^2 = 3$.
+        wrongFeedback: >-
+          Evaluate $x_0^2 + x_1^2 + 1^2$ at each of the four corners and take the maximum.
+      - label: b
+        type: numeric
+        points: 5
+        objectives: [OBJ-0.1-4]
+        prompt: >-
+          Compute Novikoff's exact mistake ceiling $(R / \gamma)^2$ using the normalised direction $w^* = w / \lVert w \rVert$ of $w = (1, 1, -0.5)$.
+        answer: 27
+        unit: ''
+        tolerance: 0.05
+        correctFeedback: >-
+          $\lVert w \rVert^2 = 1 + 1 + 0.25 = 2.25 = 9/4$, so $\lVert w \rVert = 1.5$. The minimum raw margin $\tilde{y}(w \cdot \tilde{x})$ is $0.5$, giving $\gamma = 0.5 / 1.5 = 1/3$ and $(R/\gamma)^2 = 3 / (1/9) = 27$.
+        wrongFeedback: >-
+          Normalise $w$ first: $\lVert w \rVert = \sqrt{1 + 1 + 0.25} = 1.5$, find the smallest $\tilde{y}(w^* \cdot \tilde{x})$, then compute $R^2 / \gamma^2$.
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-0.1-4]
+        prompt: >-
+          Prove Novikoff's bound $k \le (R / \gamma)^2$ from scratch starting at $w_0 = 0$, explain why neither $N$ nor the dimension $d$ appears in the bound, and check the two limits $\gamma \to 0^+$ and $\gamma \to R$.
+        solution:
+          - kind: law
+            text: >-
+              On each mistake $m = 1, \dots, k$, $\tilde{y}(w_{m-1} \cdot \tilde{x}) \le 0$ and $w_m = w_{m-1} + \tilde{y}\,\tilde{x}$, while $\lVert \tilde{x} \rVert \le R$ and $\tilde{y}(w^* \cdot \tilde{x}) \ge \gamma > 0$ for unit $w^*$.
+          - kind: manipulation
+            text: >-
+              Lower bound: $w^* \cdot w_k = w^* \cdot w_{k-1} + \tilde{y}(w^* \cdot \tilde{x}) \ge w^* \cdot w_{k-1} + \gamma \Rightarrow w^* \cdot w_k \ge k\gamma$.
+          - kind: manipulation
+            text: >-
+              Upper bound: $\lVert w_k \rVert^2 = \lVert w_{k-1} \rVert^2 + 2\tilde{y}(w_{k-1} \cdot \tilde{x}) + \lVert \tilde{x} \rVert^2 \le \lVert w_{k-1} \rVert^2 + R^2 \Rightarrow \lVert w_k \rVert^2 \le kR^2$.
+          - kind: manipulation
+            text: >-
+              Squeeze via Cauchy–Schwarz: $k\gamma \le w^* \cdot w_k \le \lVert w_k \rVert \le \sqrt{k}\,R \Rightarrow k \le (R/\gamma)^2$. Every step uses inner products and Euclidean norms only, so neither sample count $N$ nor dimension $d$ enters.
+          - kind: limit
+            text: >-
+              Limit check: as $\gamma \to 0^+$, $(R/\gamma)^2 \to \infty$ (the classes nearly touch, so convergence can take arbitrarily many mistakes); at the maximum possible margin $\gamma = R$ (all points aligned with $\pm w^*$ at radius $R$), $(R/\gamma)^2 = 1$, so a single mistake aligns $w_1$ directly with $w^*$.
+          - kind: result
+            text: >-
+              $k \le (R/\gamma)^2$, independent of $N$ and $d$; for OR with $w = (1,1,-0.5)$ the ceiling is $27$.
+        rubric:
+          - text: >-
+              Proves both bounds ($w^* \cdot w_k \ge k\gamma$ and $\lVert w_k \rVert^2 \le kR^2$) and combines them with Cauchy–Schwarz.
+            weight: 2
+          - text: >-
+              Explains why $N$ and $d$ do not enter the proof.
+          - text: >-
+              Checks both limits $\gamma \to 0^+$ and $\gamma \to R$.
+
+  - id: Q-0-bagrut-4
+    type: bagrut
+    title: >-
+      Breaking the XOR wall — and why linearity collapses
+    prompt: >-
+      A student wants to classify the four corners of $\{0, 1\}^2$ according to $\text{XNOR}(x_0, x_1)$ — the complement of XOR, which outputs $1$ at $(0,0)$ and $(1,1)$ and $0$ at $(0,1)$ and $(1,0)$.
+    parts:
+      - label: a
+        type: mc
+        points: 5
+        objectives: [OBJ-0.1-5]
+        prompt: >-
+          Can a single perceptron compute $\text{XNOR}(x_0, x_1)$?
+        choices:
+          - text: >-
+              No: XNOR is the exact complement of XOR, so the same diagonal contradiction forbids any single straight separating line.
+            correct: true
+            feedback: >-
+              Correct. Negating $(w, b)$ turns any XNOR separator into an XOR separator; since XOR has none, XNOR has none either.
+          - text: >-
+              Yes, because $(0,0)$ fires, so choosing $b > 0$ makes it linearly separable.
+            feedback: >-
+              Choosing $b > 0$ satisfies $(0,0)$, but the two off-diagonal corners still sit between $(0,0)$ and $(1,1)$ on opposite sides of any line.
+          - text: >-
+              Yes, if trained with a sufficiently small learning rate $\eta$.
+            feedback: >-
+              Linear separability is a geometric property; no learning rate can separate XNOR with one hyperplane.
+            misconception: MC-xor-needs-more-epochs
+          - text: >-
+              Only if we use $\pm 1$ labels instead of $0/1$ labels.
+            feedback: >-
+              Relabelling $0 \to -1$ does not change which points lie on which side of $w \cdot x + b = 0$.
+      - label: b
+        type: mc
+        points: 5
+        objectives: [OBJ-0.1-6]
+        prompt: >-
+          Suppose you train Rosenblatt's rule on XNOR in C and Python from $w = 0, b = 0$ using the exact same sample order. What will the agreement test observe after $100$ epochs?
+        choices:
+          - text: >-
+              Both languages produce the exact same oscillating weights and stuck accuracy ($< 100\%$), agreeing to machine precision.
+            correct: true
+            feedback: >-
+              Right! Failure to converge is deterministic: C and Python follow the exact same mistake cycle and stay identical bit-for-bit.
+          - text: >-
+              C converges while Python oscillates because of NumPy floating-point differences.
+            feedback: >-
+              Neither language can converge on a non-separable problem, and on integer corners $(0,0)\dots(1,1)$ with fixed order they track each other identically.
+          - text: >-
+              Both converge to $100\%$ accuracy by epoch $100$.
+            feedback: >-
+              XNOR is not linearly separable, so accuracy cannot reach $100\%$.
+            misconception: MC-xor-needs-more-epochs
+          - text: >-
+              Both diverge to infinite weight norms after a few epochs.
+            feedback: >-
+              On bounded cyclic patterns like XOR/XNOR, the weights oscillate in a bounded cycle rather than blowing up to infinity.
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-0.1-5]
+        prompt: >-
+          Prove algebraically that no single perceptron $(w_0, w_1, b)$ computes XNOR, then construct a two-layer network of threshold units that computes XNOR exactly on all four corners, and check the linear-hidden-layer limit.
+        solution:
+          - kind: law
+            text: >-
+              A threshold unit computes XNOR iff $b \ge 0$, $w_0 + b < 0$, $w_1 + b < 0$, and $w_0 + w_1 + b \ge 0$.
+          - kind: manipulation
+            text: >-
+              Add the middle two strict inequalities: $w_0 + w_1 + 2b < 0 \Rightarrow w_0 + w_1 + b < -b$. Since $b \ge 0$ gives $-b \le 0$, we obtain $w_0 + w_1 + b < 0$, contradicting the fourth condition $w_0 + w_1 + b \ge 0$. Hence no single perceptron computes XNOR.
+          - kind: manipulation
+            text: >-
+              Two-layer construction: let $h_1 = \text{AND}(x_0, x_1)$ ($z_1 = x_0 + x_1 - 1.5$) and $h_2 = \text{NOR}(x_0, x_1)$ ($z_2 = -x_0 - x_1 + 0.5$), then output $\hat{y} = \text{OR}(h_1, h_2)$ ($z_{\text{out}} = h_1 + h_2 - 0.5$).
+          - kind: substitution
+            text: >-
+              Check all four corners: $(0,0) \mapsto (0,1) \Rightarrow 1$; $(0,1) \mapsto (0,0) \Rightarrow 0$; $(1,0) \mapsto (0,0) \Rightarrow 0$; $(1,1) \mapsto (1,0) \Rightarrow 1$.
+          - kind: limit
+            text: >-
+              Limit check: replacing the hidden step activations by linear maps reduces $z_{\text{out}}$ to a single affine function $a_0 x_0 + a_1 x_1 + c$, which immediately triggers the four-inequality contradiction again.
+          - kind: result
+            text: >-
+              No single perceptron computes XNOR; the two-layer network $\text{OR}(\text{AND}(x_0, x_1), \text{NOR}(x_0, x_1))$ computes it exactly.
+        rubric:
+          - text: >-
+              Derives the contradiction $w_0 + w_1 + b < 0$ vs $\ge 0$ from the four XNOR inequalities.
+            weight: 2
+          - text: >-
+              Gives explicit weights/biases for two hidden units and an output unit, and verifies all four corners.
+            weight: 2
+          - text: >-
+              Explains the linear-hidden-layer limit (collapsing back to a single hyperplane).

@@ -1,0 +1,47 @@
+---
+lang: en
+chapter: 0
+title: 'Module 00 in one page: the perceptron and the XOR wall'
+---
+
+## The big idea
+
+A single perceptron splits input space with one straight hyperplane $w \cdot x + b = 0$. Whenever two classes can be separated by such a hyperplane, Rosenblatt's mistake-driven update rule is guaranteed by Novikoff's theorem to find one in at most $(R/\gamma)^2$ mistakes — no matter the dimension or dataset size. Whenever no single hyperplane can separate them — as on XOR — training oscillates forever, proving that deep learning needs stacked nonlinear layers and a rule for training hidden weights.
+
+## What to remember
+
+<Formula tex="z = w \cdot x + b, \qquad \yhat = \begin{cases} 1 & z \ge 0 \\ 0 & z < 0 \end{cases}" label="McCulloch–Pitts threshold unit" />
+
+<Formula tex="d(x) = \frac{z}{\lVert w \rVert} = \frac{w \cdot x + b}{\lVert w \rVert}" label="Signed perpendicular distance to the boundary" />
+
+<Formula tex="w \leftarrow w + \eta\,(y - \yhat)\,x, \qquad b \leftarrow b + \eta\,(y - \yhat)" label="Rosenblatt's mistake-driven update rule" />
+
+<Formula tex="k \le \left(\frac{R}{\gamma}\right)^{2}" label="Novikoff's Perceptron Convergence Theorem" />
+
+- **Geometry:** $w$ is normal to the boundary and points into the firing half-space; $b$ slides the line parallel to itself without rotating it. See <LessonLink id="0.1" anchor="geometry">the geometry section</LessonLink>.
+- **Local progress:** every mistake moves $z$ at that point strictly toward the right side by $\Delta z = \eta (y - \hat{y})(\lVert x \rVert^2 + 1)$.
+- **Two-layer escape:** XOR is $\text{AND}(\text{OR}(x_0, x_1), \text{NAND}(x_0, x_1))$ — two layers with a nonlinearity solve it cleanly.
+
+## Common mistakes
+
+- **"XOR just needs more epochs or a smaller learning rate."** False: four lines of inequalities prove no single hyperplane separates XOR. See <LessonLink id="0.1" anchor="xor-wall">the XOR wall proof</LessonLink>.
+- **"Changing $b$ rotates the line."** Only $w$ sets the slope; $b$ slides the boundary parallel to itself.
+- **"$z$ is the distance to the boundary."** Always divide by $\lVert w \rVert$: rescaling $(w, b)$ by $10$ multiplies $z$ by $10$ without moving the line.
+- **"Novikoff's bound grows with $N$ or dimension $d$."** Neither appears in $(R/\gamma)^2$; only the geometric ratio $R/\gamma$ matters. See <LessonLink id="0.1" anchor="novikoff">Novikoff's theorem</LessonLink>.
+- **"Rosenblatt's rule updates on every point."** When $\hat{y} = y$, $y - \hat{y} = 0$ and the weights do not move at all. See <LessonLink id="0.1" anchor="rosenblatt">Rosenblatt's rule</LessonLink>.
+
+## How to solve
+
+1. **Write the inequalities first** for any logic-gate or separability problem: $z \ge 0$ for class $1$, $z < 0$ for class $0$.
+2. **Normalise before measuring distance or margin:** divide $z$ by $\lVert w \rVert$ for Euclidean distance, and normalise augmented $w^*$ before computing $\gamma$.
+3. **Check whether $w_0 = 0$:** from zero initialisation, rescaling $\eta > 0$ does not change which mistakes occur.
+4. **Always test limits:** check $(w, b) \to (cw, cb)$ invariance, $\gamma \to 0^+$, and linear-hidden-layer collapse.
+5. **Verify numerically:** compare hand calculations against the C, Python, and TypeScript implementations on the same deterministic seed.
+
+## Checklist before an exam
+
+- I can wire AND, OR, NOT, and NAND by hand and verify every truth-table corner.
+- I can compute the signed distance $z/\lVert w \rVert$, the perpendicular foot $x_\perp$, and the parallel shift caused by changing $b$.
+- I can trace Rosenblatt's update by hand and prove $z' - z = \eta (y - \hat{y})(\lVert x \rVert^2 + 1)$.
+- I can prove Novikoff's bound $k \le (R/\gamma)^2$ from scratch and state what it does and does not depend on.
+- I can prove the impossibility of single-layer XOR in four lines and construct a two-layer threshold circuit that computes XOR.

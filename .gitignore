@@ -1,7 +1,9 @@
-# ── Node / Astro (see site/.gitignore for site-local rules too) ──
+# ── Node / Astro / Playwright ──
 node_modules/
 dist/
 .astro/
+test-results/
+playwright-report/
 
 # ── Python ──
 __pycache__/
@@ -21,7 +23,7 @@ build/
 *.exe
 *.out
 
-# ── Manim render cache (keep only the final mp4s copied into site/public/media) ──
+# ── Manim render cache (keep only final mp4s copied into public/media) ──
 topics/**/anim/media/
 animations/media/
 
@@ -37,5 +39,5 @@ data/shakespeare/
 Thumbs.db
 .vscode/
 
-# ── Claude Code (local assistant config, kept out of the repo) ──
+# ── Local assistant config ──
 .claude/

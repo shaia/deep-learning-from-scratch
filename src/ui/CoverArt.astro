@@ -1,0 +1,144 @@
+---
+/**
+ * The cover: two separable blobs, the learned perceptron boundary z = 0, its normal weight vector w,
+ * and an accuracy convergence trace — computed at build time from the course's own perceptron model
+ * (src/dl/perceptron.ts). Inline SVG, zero script cost, follows light and dark theme tokens.
+ */
+import { boundarySegment, makeInteractiveBlobs, preactivation, trainEpoch, type Perceptron } from '~/dl/perceptron';
+
+const W = 520;
+const H = 380;
+const BOX = { x: 40, y: 28, s: 320 };
+const DOMAIN: [number, number, number, number] = [-1.4, 4.4, -1.4, 4.4];
+const [xmin, xmax, ymin, ymax] = DOMAIN;
+
+const pts = makeInteractiveBlobs(7, 14, 1.1);
+let model: Perceptron = { w0: 0, w1: 0, b: 0 };
+const accs: number[] = [0.5];
+for (let e = 0; e < 14; e++) {
+  const res = trainEpoch(model, pts, 0.08);
+  model = res.model;
+  let ok = 0;
+  for (const pt of pts) if ((preactivation(model, pt.x0, pt.x1) >= 0 ? 1 : 0) === pt.y) ok++;
+  accs.push(ok / pts.length);
+}
+
+const toX = (x: number) => BOX.x + ((x - xmin) / (xmax - xmin)) * BOX.s;
+const toY = (y: number) => BOX.y + BOX.s - ((y - ymin) / (ymax - ymin)) * BOX.s;
+
+const seg = boundarySegment(model, xmin, xmax, ymin, ymax);
+const linePath = seg ? `M${toX(seg[0][0]).toFixed(1)},${toY(seg[0][1]).toFixed(1)}L${toX(seg[1][0]).toFixed(1)},${toY(seg[1][1]).toFixed(1)}` : '';
+
+// Normal vector arrow anchored at the midpoint of the visible boundary
+const midX = seg ? (seg[0][0] + seg[1][0]) / 2 : 1.5;
+const midY = seg ? (seg[0][1] + seg[1][1]) / 2 : 1.5;
+const wNorm = Math.hypot(model.w0, model.w1) || 1;
+const tipX = midX + (model.w0 / wNorm) * 1.15;
+const tipY = midY + (model.w1 / wNorm) * 1.15;
+const [ax1, ay1] = [toX(midX), toY(midY)];
+const [ax2, ay2] = [toX(tipX), toY(tipY)];
+const len = Math.hypot(ax2 - ax1, ay2 - ay1) || 1;
+const ux = (ax2 - ax1) / len;
+const uy = (ay2 - ay1) / len;
+const wHead = `M${(ax2 - 9 * ux + 5 * uy).toFixed(1)},${(ay2 - 9 * uy - 5 * ux).toFixed(1)}L${ax2.toFixed(1)},${ay2.toFixed(1)}L${(ax2 - 9 * ux - 5 * uy).toFixed(1)},${(ay2 - 9 * uy + 5 * ux).toFixed(1)}`;
+
+const dots = pts.map((pt) => ({ cx: toX(pt.x0), cy: toY(pt.x1), y: pt.y }));
+
+// Accuracy convergence curve on the right
+const trace = accs
+  .map((a, i) => {
+    const t = i / (accs.length - 1);
+    return `${i ? 'L' : 'M'}${(392 + t * 112).toFixed(1)},${(240 - a * 125).toFixed(1)}`;
+  })
+  .join('');
+---
+
+<svg class="cover-art ltr-space" viewBox={`0 0 ${W} ${H}`} role="img" aria-hidden="true">
+  <defs>
+    <clipPath id="cover-box">
+      <rect x={BOX.x} y={BOX.y} width={BOX.s} height={BOX.s} rx="8" />
+    </clipPath>
+  </defs>
+  <rect class="box" x={BOX.x} y={BOX.y} width={BOX.s} height={BOX.s} rx="8" />
+  <g clip-path="url(#cover-box)">
+    <path class="axes" d={`M${BOX.x},${toY(0).toFixed(1)}H${BOX.x + BOX.s}M${toX(0).toFixed(1)},${BOX.y}V${BOX.y + BOX.s}`} />
+    {linePath && <path class="boundary" d={linePath} />}
+    <g class="normal">
+      <path d={`M${ax1.toFixed(1)},${ay1.toFixed(1)}L${ax2.toFixed(1)},${ay2.toFixed(1)}`} />
+      <path d={wHead} />
+    </g>
+    <g class="dots">
+      {dots.map((d, i) => (
+        <circle cx={d.cx.toFixed(1)} cy={d.cy.toFixed(1)} r="5.5" class={d.y === 1 ? 'pos' : 'neg'} style={`--i:${i}`} />
+      ))}
+    </g>
+  </g>
+  <g class="gauge">
+    <path class="axis" d="M392,108V242H508" />
+    <path class="ideal" d="M392,115H508" />
+    <path class="trace" d={trace} />
+  </g>
+</svg>
+
+<style>
+  .cover-art {
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+  .box {
+    fill: var(--paper-2);
+    stroke: var(--ink);
+    stroke-width: 2.2;
+  }
+  .axes {
+    stroke: var(--rule);
+    stroke-width: 1.4;
+  }
+  .boundary {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 3;
+    stroke-linecap: round;
+  }
+  .normal path {
+    fill: none;
+    stroke: var(--work);
+    stroke-width: 2.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .dots circle {
+    animation: ink 0.45s ease-out both;
+    animation-delay: calc(var(--i) * 30ms);
+  }
+  .dots .neg {
+    fill: var(--cold);
+  }
+  .dots .pos {
+    fill: var(--hot);
+  }
+  .gauge path {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .gauge .axis {
+    stroke: var(--ink-2);
+    stroke-width: 1.6;
+  }
+  .gauge .ideal {
+    stroke: var(--work);
+    stroke-width: 1.6;
+    stroke-dasharray: 6 5;
+  }
+  .gauge .trace {
+    stroke: var(--accent);
+    stroke-width: 2.6;
+  }
+  @keyframes ink {
+    from {
+      opacity: 0;
+    }
+  }
+</style>

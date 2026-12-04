@@ -1,0 +1,50 @@
+---
+/**
+ * An embedded Manim animation card rendered in the living-book paper frame.
+ * Usage in MDX: <Video src="media/00-perceptron.mp4" caption="…" />
+ */
+import { url } from '~/lib/url';
+import { tex } from '~/lib/tex';
+import { langOf } from '~/i18n';
+
+interface Props {
+  src: string;
+  caption: string;
+}
+
+const { src, caption } = Astro.props;
+const lang = langOf(Astro.url.pathname);
+const captionHtml = tex(caption, `video ${src} caption`);
+const fallback = lang === 'he' ? 'הדפדפן שלכם אינו תומך בהצגת וידאו.' : 'Your browser does not support the video tag.';
+---
+
+<figure class="dl-video" data-video={src}>
+  <video controls playsinline preload="metadata" width="720">
+    <source src={url(src)} type="video/mp4" />
+    {fallback}
+  </video>
+  <figcaption set:html={captionHtml} />
+</figure>
+
+<style>
+  .dl-video {
+    margin: 1.4em 0;
+    padding: 12px;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    background: var(--paper-2);
+  }
+  .dl-video video {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: var(--radius-sm);
+    background: #0d1117;
+  }
+  .dl-video figcaption {
+    margin-top: 8px;
+    font-family: var(--font-ui);
+    font-size: 0.88rem;
+    color: var(--ink-2);
+  }
+</style>

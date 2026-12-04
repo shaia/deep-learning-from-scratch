@@ -1,0 +1,308 @@
+# שאלות מבחן למודול 00 (25 נקודות כל אחת, ≥ 13 נקודות פתוחות, סעיף אחרון פתוח עם בדיקת גבולות).
+# מזהים ומבנה תואמים במדויק לקובץ src/content/questions/en/ch0/bagrut.yaml.
+lang: he
+chapter: 0
+questions:
+  - id: Q-0-bagrut-1
+    type: bagrut
+    title: >-
+      גאומטריה של מסווג סף
+    prompt: >-
+      לפרצפטרון יחיד ב-$\R^2$ יש משקולות $w = (6, 8)$ והטיה $b = -20$.
+    parts:
+      - label: א
+        type: numeric
+        points: 5
+        objectives: [OBJ-0.1-2]
+        prompt: >-
+          חשבו את המרחק האנכי המכוון מהנקודה $x = (4, 2)$ אל גבול ההחלטה $w \cdot x + b = 0$.
+        answer: 2
+        unit: ''
+        tolerance: 0.02
+        correctFeedback: >-
+          $z = 6(4) + 8(2) - 20 = 20$ ו-$\lVert w \rVert = \sqrt{6^2 + 8^2} = 10$, לכן $d = z/\lVert w \rVert = 20/10 = 2.0$.
+        wrongFeedback: >-
+          חלקו את $z = w \cdot x + b$ בנורמה $\lVert w \rVert = 10$.
+        commonWrong:
+          - value: 20
+            feedback: >-
+              $20$ הוא קדם-האקטיבציה $z$. חלקו ב-$\lVert w \rVert = 10$ כדי לקבל את המרחק האוקלידי $2.0$.
+            misconception: MC-z-equals-distance
+      - label: ב
+        type: mc
+        points: 5
+        objectives: [OBJ-0.1-2]
+        prompt: >-
+          משאירים את $w = (6, 8)$ קבוע ומשנים את ההטיה מ-$b = -20$ אל $b = -30$. כיצד זז גבול ההחלטה?
+        choices:
+          - text: >-
+              הוא מוזז $1.0$ יחידה במקביל לעצמו בכיוון $+w$ מבלי להסתובב.
+            correct: true
+            feedback: >-
+              נכון: $|\Delta b| / \lVert w \rVert = 10 / 10 = 1.0$, והקטנת $b$ מזיזה את הגבול בכיוון $+w$.
+          - text: >-
+              הוא מוזז $1.0$ יחידה בכיוון $-w$ מבלי להסתובב.
+            feedback: >-
+              בדקו את $x_0 = -(b / \lVert w \rVert^2)w$: הקטנת $b$ מגדילה את $-b$ ומזיזה את הקו בכיוון $+w$.
+          - text: >-
+              הוא מסתובב נגד כיוון השעון תוך שמירה על אותה נקודת חיתוך.
+            feedback: >-
+              שינוי $b$ אינו משנה את וקטור הנורמל $w$, ולכן הגבול אינו יכול להסתובב.
+            misconception: MC-bias-rotates-boundary
+          - text: >-
+              הוא מוזז $10$ יחידות בכיוון $+w$.
+            feedback: >-
+              זכרו לחלק את $|\Delta b| = 10$ בנורמה $\lVert w \rVert = 10$.
+      - label: ג
+        type: open
+        points: 15
+        objectives: [OBJ-0.1-2]
+        prompt: >-
+          גזרו את הנוסחה $x_\perp = x - \frac{w \cdot x + b}{\lVert w \rVert^2}w$ עבור עקב האנך היורד מנקודה כלשהי $x$ אל הגבול $w \cdot x + b = 0$, חשבו את $x_\perp$ עבור $x = (4, 2)$ עם $w = (6, 8), b = -20$, ובצעו בדיקת גבולות.
+        solution:
+          - kind: law
+            text: >-
+              מאחר ש-$w$ מאונך לגבול, הדרך הקצרה ביותר מ-$x$ אל הגבול עוברת לאורך $w$: כלומר $x_\perp = x - \alpha w$ עבור סקלר $\alpha$.
+          - kind: manipulation
+            text: >-
+              נדרוש ש-$x_\perp$ נמצאת על הגבול: $w \cdot (x - \alpha w) + b = 0 \Rightarrow \alpha \lVert w \rVert^2 = w \cdot x + b$, ולכן $\alpha = (w \cdot x + b)/\lVert w \rVert^2$ ו-$x_\perp = x - \frac{w \cdot x + b}{\lVert w \rVert^2}w$.
+          - kind: substitution
+            text: >-
+              עבור $x = (4, 2)$, $w = (6, 8)$, $b = -20$: $w \cdot x + b = 20$ ו-$\lVert w \rVert^2 = 100$, כך ש-$\alpha = 0.2$ ו-$x_\perp = (4, 2) - 0.2(6, 8) = (2.8, 0.4)$. בדיקה: $6(2.8) + 8(0.4) - 20 = 16.8 + 3.2 - 20 = 0$.
+          - kind: limit
+            text: >-
+              בדיקת גבולות: אם $x$ כבר נמצאת על הגבול ($w \cdot x + b = 0$), אז $\alpha = 0$ ו-$x_\perp = x$; אם מכפילים $(w, b) \to (cw, cb)$, המונה והמכנה מוכפלים שניהם ב-$c^2$, כך ש-$x_\perp$ נשאר ללא שינוי.
+          - kind: result
+            text: >-
+              $x_\perp = x - \frac{w \cdot x + b}{\lVert w \rVert^2}w$, ומתקבל $x_\perp = (2.8, 0.4)$ במרחק $\lVert x - x_\perp \rVert = 2.0$.
+        rubric:
+          - text: >-
+              כותבים $x_\perp = x - \alpha w$ לאורך הנורמל ופותר $w \cdot x_\perp + b = 0$ עבור $\alpha = (w \cdot x + b)/\lVert w \rVert^2$.
+            weight: 2
+          - text: >-
+              מחשבים $x_\perp = (2.8, 0.4)$ ובודקים $w \cdot x_\perp + b = 0$.
+          - text: >-
+              מבצעים בדיקת גבולות תקינה (נקודה על הגבול או כפל חיובי של $(w, b)$).
+
+  - id: Q-0-bagrut-2
+    type: bagrut
+    title: >-
+      מעקב אחרי כלל רוזנבלט והתקדמות מקומית
+    prompt: >-
+      פרצפטרון מתחיל ב-$w = (0, 0), b = 0$ עם קצב למידה $\eta = 0.5$ ורואה שתי דוגמאות מתויגות לפי הסדר: $x^{(1)} = (1, 2),\; y^{(1)} = 0$, ואחריה $x^{(2)} = (-1, 1),\; y^{(2)} = 1$.
+    parts:
+      - label: א
+        type: numeric
+        points: 5
+        objectives: [OBJ-0.1-3]
+        prompt: >-
+          אחרי העדכון על $x^{(1)} = (1, 2)$ עם $y^{(1)} = 0$, מהי ההטיה החדשה $b_1$?
+        answer: -0.5
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          ב-$(0,0,0)$ מתקיים $z = 0 \ge 0$, לכן $\hat{y} = 1$, השגיאה היא $y - \hat{y} = -1$, ו-$b_1 = 0 + 0.5(-1) = -0.5$.
+        wrongFeedback: >-
+          זכרו שכלל הירי הוא $z \ge 0 \Rightarrow \hat{y} = 1$, כך ש-$x^{(1)}$ מסווגת בטעות בהתחלה!
+      - label: ב
+        type: numeric
+        points: 5
+        objectives: [OBJ-0.1-3]
+        prompt: >-
+          בעזרת הפרמטרים שאחרי צעד 1, חשבו את קדם-האקטיבציה $z$ בנקודה $x^{(2)} = (-1, 1)$ *לפני* העדכון על $x^{(2)}$.
+        answer: -1
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          אחרי צעד 1, $w_1 = (-0.5, -1.0)$ ו-$b_1 = -0.5$. בנקודה $x^{(2)} = (-1, 1)$, $z = (-0.5)(-1) + (-1.0)(1) - 0.5 = 0.5 - 1.0 - 0.5 = -1.0$.
+        wrongFeedback: >-
+          חשבו תחילה $w_1 = w_0 + 0.5(-1)(1, 2) = (-0.5, -1.0)$ ו-$b_1 = -0.5$, ואז הציבו ב-$w_1 \cdot (-1, 1) + b_1$.
+      - label: ג
+        type: open
+        points: 15
+        objectives: [OBJ-0.1-3]
+        prompt: >-
+          השלימו את העדכון על $x^{(2)} = (-1, 1),\; y^{(2)} = 1$, הוכיחו באופן כללי שכל עדכון על טעות מקיים $z' - z = \eta(y - \hat{y})(\lVert x \rVert^2 + 1)$, אמתו זהות זו מספרית על צעד 2, ובצעו בדיקת גבולות.
+        solution:
+          - kind: law
+            text: >-
+              כלל רוזנבלט: $w' = w + \eta(y - \hat{y})x$ ו-$b' = b + \eta(y - \hat{y})$.
+          - kind: manipulation
+            text: >-
+              נציב ב-$z' = w' \cdot x + b' = (w + \eta e x) \cdot x + (b + \eta e) = (w \cdot x + b) + \eta e (\lVert x \rVert^2 + 1) = z + \eta(y - \hat{y})(\lVert x \rVert^2 + 1)$, כאשר $e = y - \hat{y}$.
+          - kind: substitution
+            text: >-
+              בצעד 2, $z = -1.0 < 0 \Rightarrow \hat{y} = 0$, כך ש-$e = +1$. לכן $w_2 = (-0.5, -1.0) + 0.5(-1, 1) = (-1.0, -0.5)$ ו-$b_2 = -0.5 + 0.5 = 0.0$. בנקודה $x^{(2)}$, $z' = (-1.0)(-1) + (-0.5)(1) + 0 = +0.5$, כך ש-$z' - z = 1.5$. הזהות נותנת $0.5(+1)((-1)^2 + 1^2 + 1) = 0.5 \times 3 = 1.5$.
+          - kind: limit
+            text: >-
+              בדיקת גבולות: ב-$x = 0$ מתקיים $\lVert x \rVert^2 + 1 = 1 > 0$, כך שאפילו הראשית זזה ב-$\eta(y - \hat{y})$ בזכות ההטיה בלבד; וכאשר $\eta \to 0$ מתקבל $z' \to z$.
+          - kind: result
+            text: >-
+              $w_2 = (-1.0, -0.5)$, $b_2 = 0.0$, $z' = +0.5$, ו-$z' - z = \eta(y - \hat{y})(\lVert x \rVert^2 + 1) = 1.5$.
+        rubric:
+          - text: >-
+              גוזרים $z' - z = \eta(y - \hat{y})(\lVert x \rVert^2 + 1)$ בצורה נקייה ממשוואות העדכון.
+            weight: 2
+          - text: >-
+              מחשבים $w_2 = (-1.0, -0.5)$, $b_2 = 0.0$, ובודקים $z' - z = 1.5$ בשתי הדרכים.
+          - text: >-
+              כוללים בדיקת גבולות תקינה ($x = 0$ או $\eta \to 0$).
+
+  - id: Q-0-bagrut-3
+    type: bagrut
+    title: >-
+      חסם ההתכנסות של נוביקוב בפעולה
+    prompt: >-
+      התבוננו בטבלת האמת בת ארבע הנקודות של OR עם קלטים מורחבים $\tilde{x} = (x_0, x_1, 1)$, תוויות $\pm 1$ ($\tilde{y} = -1$ ב-$(0,0)$ ו-$+1$ בשלוש הפינות האחרות), והווקטור המפריד $w = (1, 1, -0.5)$.
+    parts:
+      - label: א
+        type: numeric
+        points: 5
+        objectives: [OBJ-0.1-4]
+        prompt: >-
+          מהו ריבוע הרדיוס המורחב המרבי $R^2 = \max_n \lVert \tilde{x}_n \rVert^2$ עבור ארבעת הקלטים הללו?
+        answer: 3
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          לפינה $(1, 1, 1)$ יש הנורמה הגדולה ביותר: $R^2 = 1^2 + 1^2 + 1^2 = 3$.
+        wrongFeedback: >-
+          חשבו $x_0^2 + x_1^2 + 1^2$ בכל אחת מארבע הפינות וקחו את המקסימום.
+      - label: ב
+        type: numeric
+        points: 5
+        objectives: [OBJ-0.1-4]
+        prompt: >-
+          חשבו את תקרת הטעויות המדויקת של נוביקוב $(R / \gamma)^2$ בעזרת כיוון היחידה $w^* = w / \lVert w \rVert$ של $w = (1, 1, -0.5)$.
+        answer: 27
+        unit: ''
+        tolerance: 0.05
+        correctFeedback: >-
+          $\lVert w \rVert^2 = 1 + 1 + 0.25 = 2.25 = 9/4$, לכן $\lVert w \rVert = 1.5$. השוליים הגולמיים המינימליים $\tilde{y}(w \cdot \tilde{x})$ הם $0.5$, מה שנותן $\gamma = 0.5 / 1.5 = 1/3$ ו-$(R/\gamma)^2 = 3 / (1/9) = 27$.
+        wrongFeedback: >-
+          נרמלו תחילה את $w$: $\lVert w \rVert = \sqrt{1 + 1 + 0.25} = 1.5$, מצאו את הערך הקטן ביותר של $\tilde{y}(w^* \cdot \tilde{x})$, ואז חשבו $R^2 / \gamma^2$.
+      - label: ג
+        type: open
+        points: 15
+        objectives: [OBJ-0.1-4]
+        prompt: >-
+          הוכיחו מאפס את חסם נוביקוב $k \le (R / \gamma)^2$ מאתחול $w_0 = 0$, הסבירו מדוע לא $N$ ולא הממד $d$ מופיעים בחסם, ובדקו את שני הגבולות $\gamma \to 0^+$ ו-$\gamma \to R$.
+        solution:
+          - kind: law
+            text: >-
+              בכל טעות $m = 1, \dots, k$, מתקיים $\tilde{y}(w_{m-1} \cdot \tilde{x}) \le 0$ ו-$w_m = w_{m-1} + \tilde{y}\,\tilde{x}$, תוך ש-$\lVert \tilde{x} \rVert \le R$ ו-$\tilde{y}(w^* \cdot \tilde{x}) \ge \gamma > 0$ עבור וקטור יחידה $w^*$.
+          - kind: manipulation
+            text: >-
+              חסם תחתון: $w^* \cdot w_k = w^* \cdot w_{k-1} + \tilde{y}(w^* \cdot \tilde{x}) \ge w^* \cdot w_{k-1} + \gamma \Rightarrow w^* \cdot w_k \ge k\gamma$.
+          - kind: manipulation
+            text: >-
+              חסם עליון: $\lVert w_k \rVert^2 = \lVert w_{k-1} \rVert^2 + 2\tilde{y}(w_{k-1} \cdot \tilde{x}) + \lVert \tilde{x} \rVert^2 \le \lVert w_{k-1} \rVert^2 + R^2 \Rightarrow \lVert w_k \rVert^2 \le kR^2$.
+          - kind: manipulation
+            text: >-
+              סגירה בעזרת קושי-שוורץ: $k\gamma \le w^* \cdot w_k \le \lVert w_k \rVert \le \sqrt{k}\,R \Rightarrow k \le (R/\gamma)^2$. כל צעד משתמש במכפלות סקלריות ובנורמות אוקלידיות בלבד, ולכן לא מספר הדוגמאות $N$ ולא הממד $d$ נכנסים.
+          - kind: limit
+            text: >-
+              בדיקת גבולות: כאשר $\gamma \to 0^+$, $(R/\gamma)^2 \to \infty$ (המחלקות כמעט נוגעות ולכן ההתכנסות עלולה לדרוש מספר טעויות גדול כרצוננו); בשוליים המרביים האפשריים $\gamma = R$ (כל הנקודות על קו $\pm w^*$ ברדיוס $R$), $(R/\gamma)^2 = 1$, כך שטעות אחת כבר מיישרת את $w_1$ עם $w^*$.
+          - kind: result
+            text: >-
+              $k \le (R/\gamma)^2$, בלי תלות ב-$N$ וב-$d$; עבור OR עם $w = (1,1,-0.5)$ התקרה היא $27$.
+        rubric:
+          - text: >-
+              מוכיחים את שני החסמים ($w^* \cdot w_k \ge k\gamma$ ו-$\lVert w_k \rVert^2 \le kR^2$) ומשלבים עם קושי-שוורץ.
+            weight: 2
+          - text: >-
+              מסבירים מדוע $N$ ו-$d$ אינם נכנסים להוכחה.
+          - text: >-
+              בודקים את שני הגבולות $\gamma \to 0^+$ ו-$\gamma \to R$.
+
+  - id: Q-0-bagrut-4
+    type: bagrut
+    title: >-
+      שבירת קיר ה-XOR — ומדוע לינאריות קורסת
+    prompt: >-
+      סטודנטית רוצה לסווג את ארבע הפינות של $\{0, 1\}^2$ לפי $\text{XNOR}(x_0, x_1)$ — המשלים של XOR, המוציא $1$ ב-$(0,0)$ וב-$(1,1)$ ו-$0$ ב-$(0,1)$ וב-$(1,0)$.
+    parts:
+      - label: א
+        type: mc
+        points: 5
+        objectives: [OBJ-0.1-5]
+        prompt: >-
+          האם פרצפטרון יחיד יכול לחשב $\text{XNOR}(x_0, x_1)$?
+        choices:
+          - text: >-
+              לא: XNOR הוא המשלים המדויק של XOR, כך שאותה סתירה אלכסונית אוסרת כל קו מפריד ישר יחיד.
+            correct: true
+            feedback: >-
+              נכון. הפיכת הסימן של $(w, b)$ הופכת כל מפריד XNOR למפריד XOR; מאחר של-XOR אין מפריד, גם ל-XNOR אין.
+          - text: >-
+              כן, כי $(0,0)$ יורה, כך שבחירת $b > 0$ הופכת אותו לפריד לינארית.
+            feedback: >-
+              בחירת $b > 0$ מספקת את $(0,0)$, אך שתי הפינות הנגדיות עדיין מפרידות בין $(0,0)$ ל-$(1,1)$ עבור כל קו ישר.
+          - text: >-
+              כן, אם מאמנים בקצב למידה $\eta$ קטן מספיק.
+            feedback: >-
+              פרידות לינארית היא תכונה גאומטרית; שום קצב למידה אינו יכול להפריד XNOR בעל-מישור אחד.
+            misconception: MC-xor-needs-more-epochs
+          - text: >-
+              רק אם משתמשים בתוויות $\pm 1$ במקום $0/1$.
+            feedback: >-
+              שינוי תוויות מ-$0$ ל-$-1$ אינו משנה אילו נקודות נמצאות בכל צד של $w \cdot x + b = 0$.
+      - label: ב
+        type: mc
+        points: 5
+        objectives: [OBJ-0.1-6]
+        prompt: >-
+          נניח שמאמנים לפי כלל רוזנבלט על XNOR ב-C ובפייתון מ-$w = 0, b = 0$ באותו סדר דוגמאות בדיוק. מה תראה בדיקת ההתאמה אחרי $100$ אפוקים?
+        choices:
+          - text: >-
+              שתי השפות מפיקות בדיוק את אותן משקולות מתנודדות ואת אותו דיוק תקוע ($< 100\%$), בהסכמה עד דיוק מכונה.
+            correct: true
+            feedback: >-
+              נכון! הכישלון להתכנס הוא דטרמיניסטי: C ופייתון עוברות אותו מחזור טעויות ונשארות זהות ביט-אחר-ביט.
+          - text: >-
+              C מתכנסת בעוד פייתון מתנודדת בגלל הבדלי עיגול ב-NumPy.
+            feedback: >-
+              אף שפה אינה יכולה להתכנס על בעיה לא פרידה, ועל פינות שלמות $(0,0)\dots(1,1)$ בסדר קבוע הן עוקבות זו אחר זו במדויק.
+          - text: >-
+              שתיהן מתכנסות לדיוק של $100\%$ עד אפוק $100$.
+            feedback: >-
+              XNOR אינו פריד לינארית, ולכן הדיוק אינו יכול להגיע ל-$100\%$.
+            misconception: MC-xor-needs-more-epochs
+          - text: >-
+              שתיהן מתבדרות לנורמת משקולות אינסופית אחרי כמה אפוקים.
+            feedback: >-
+              על תבניות מחזוריות חסומות כמו XOR/XNOR, המשקולות מתנודדות במחזור חסום ואינן מתפוצצות לאינסוף.
+      - label: ג
+        type: open
+        points: 15
+        objectives: [OBJ-0.1-5]
+        prompt: >-
+          הוכיחו אלגברית ששום פרצפטרון יחיד $(w_0, w_1, b)$ אינו מחשב XNOR, בנו רשת דו-שכבתית של יחידות סף המחשבת XNOR במדויק על כל ארבע הפינות, ובדקו את גבול השכבה הנסתרת הלינארית.
+        solution:
+          - kind: law
+            text: >-
+              יחידת סף מחשבת XNOR אם ורק אם $b \ge 0$, $w_0 + b < 0$, $w_1 + b < 0$, ו-$w_0 + w_1 + b \ge 0$.
+          - kind: manipulation
+            text: >-
+              נחבר את שני אי-השוויונות האמצעיים: $w_0 + w_1 + 2b < 0 \Rightarrow w_0 + w_1 + b < -b$. מאחר ש-$b \ge 0$ נותן $-b \le 0$, מקבלים $w_0 + w_1 + b < 0$, בסתירה לתנאי הרביעי $w_0 + w_1 + b \ge 0$. לכן שום פרצפטרון יחיד אינו מחשב XNOR.
+          - kind: manipulation
+            text: >-
+              בנייה דו-שכבתית: נגדיר $h_1 = \text{AND}(x_0, x_1)$ ($z_1 = x_0 + x_1 - 1.5$) ו-$h_2 = \text{NOR}(x_0, x_1)$ ($z_2 = -x_0 - x_1 + 0.5$), ופלט $\hat{y} = \text{OR}(h_1, h_2)$ ($z_{\text{out}} = h_1 + h_2 - 0.5$).
+          - kind: substitution
+            text: >-
+              בדיקת ארבע הפינות: $(0,0) \mapsto (0,1) \Rightarrow 1$; $(0,1) \mapsto (0,0) \Rightarrow 0$; $(1,0) \mapsto (0,0) \Rightarrow 0$; $(1,1) \mapsto (1,0) \Rightarrow 1$.
+          - kind: limit
+            text: >-
+              בדיקת גבולות: החלפת פונקציות המדרגה הנסתרות בהעתקות לינאריות מצמצמת את $z_{\text{out}}$ לפונקציה אפינית אחת $a_0 x_0 + a_1 x_1 + c$, שמחזירה מיד את סתירת ארבעת אי-השוויונות.
+          - kind: result
+            text: >-
+              שום פרצפטרון יחיד אינו מחשב XNOR; הרשת הדו-שכבתית $\text{OR}(\text{AND}(x_0, x_1), \text{NOR}(x_0, x_1))$ מחשבת אותו במדויק.
+        rubric:
+          - text: >-
+              גוזרים את הסתירה $w_0 + w_1 + b < 0$ מול $\ge 0$ מארבעת אי-השוויונות של XNOR.
+            weight: 2
+          - text: >-
+              נותנים משקולות והטיות מפורשות לשתי יחידות נסתרות וליחידת פלט, ומאמתים את כל ארבע הפינות.
+            weight: 2
+          - text: >-
+              מסבירים את גבול השכבה הנסתרת הלינארית (קריסה חזרה לעל-מישור יחיד).
