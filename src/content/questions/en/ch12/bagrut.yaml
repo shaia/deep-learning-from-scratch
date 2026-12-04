@@ -1,0 +1,314 @@
+# Module 12 review problems (25 points each, ≥ 13 open points, last part open with limit check).
+# Ids and structure match src/content/questions/he/ch12/bagrut.yaml.
+lang: en
+chapter: 12
+questions:
+  - id: Q-12-bagrut-1
+    type: bagrut
+    title: >-
+      Proving permutation sensitivity of RNNs vs strict invariance of Read–Process–Write
+    prompt: >-
+      A scalar Elman RNN updates $h_t = \tanh(x_t + 0.5\, h_{t-1})$ starting from $h_0 = 0$. Meanwhile, a scalar Set2Set Read–Process block uses $m_i = x_i$, query $q_0 = 0$, dot-product scores $e_{i,0} = m_i q_0$, and readout $r_0 = \sum_{i=1}^n a_{i,0} m_i$. Both encoders receive the $2$-element set $X = \{2.0, 0.0\}$ in either order $(2.0, 0.0)$ or $(0.0, 2.0)$.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-12.1-1]
+        prompt: >-
+          For the sequential RNN on order $(0.0, 2.0)$, compute $h_2(0.0, 2.0)$ (to three decimal places; note $\tanh(2.0) \approx 0.9640$).
+        answer: 0.964
+        unit: ''
+        tolerance: 0.005
+        correctFeedback: >-
+          Exact: $h_1 = \tanh(0.0) = 0$, then $h_2 = \tanh(2.0 + 0) = \tanh(2.0) \approx 0.9640$.
+        wrongFeedback: >-
+          Compute $h_1 = \tanh(0.0 + 0) = 0$, then $h_2 = \tanh(2.0 + 0.5 h_1)$.
+        commonWrong:
+          - value: 0.448
+            feedback: >-
+              $0.448 \approx \tanh(0.5 \tanh(2.0))$ is the *reversed* order $h_2(2.0, 0.0)$ — proving the RNN is NOT permutation-invariant!
+            misconception: MC-rnn-is-permutation-invariant
+      - label: b
+        type: numeric
+        points: 5
+        objectives: [OBJ-12.1-2]
+        prompt: >-
+          For the Set2Set Process block with $q_0 = 0$, compute the readout $r_0$ on the swapped order $(0.0, 2.0)$.
+        answer: 1.0
+        unit: ''
+        tolerance: 0.005
+        correctFeedback: >-
+          Exact: $e_0 = [0, 0] \implies a_0 = [0.5, 0.5] \implies r_0 = 0.5(0.0) + 0.5(2.0) = 1.0$ — identical for both orders!
+        wrongFeedback: >-
+          Compute $a_0 = \mathrm{softmax}([0, 0]) = [0.5, 0.5]$ and $r_0 = 0.5 m_1 + 0.5 m_2$.
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-12.1-1, OBJ-12.1-2]
+        prompt: >-
+          Compute $h_2(2.0, 0.0)$ and the RNN drift $|h_2(0.0, 2.0) - h_2(2.0, 0.0)|$. Then write the general Read–Process–Write (Set2Set) equations for $P$ steps and prove by induction on $t = 0, \dots, P - 1$ that $q_t^*(\pi(X)) = q_t^*(X)$ for *every* permutation $\pi \in S_n$. Perform limit checks for $n = 1$ and for identical elements $x_1 = x_2 = \dots = x_n$.
+        solution:
+          - kind: substitution
+            text: >-
+              For order $(2.0, 0.0)$: $h_1 = \tanh(2.0) \approx 0.9640$, $h_2(2.0, 0.0) = \tanh(0.0 + 0.5 \times 0.9640) = \tanh(0.4820) \approx 0.4478$. The RNN drift is $|0.9640 - 0.4478| = 0.5162 > 0$.
+          - kind: law
+            text: >-
+              Set2Set equations: Read $m_i = \phi(x_i)$; Process ($t = 0 \dots P - 1$): $q_t = \mathrm{LSTM}(q_{t-1}^*)$, $e_{i,t} = f(m_i, q_t)$, $a_{i,t} = \frac{\exp(e_{i,t})}{\sum_{k=1}^n \exp(e_{k,t})}$, $r_t = \sum_{i=1}^n a_{i,t} m_i$, $q_t^* = [q_t; r_t]$.
+          - kind: manipulation
+            text: >-
+              Induction on $t$: base case $q_0$ is fixed (independent of $\pi$). Assuming $q_t(\pi(X)) = q_t(X)$, permuting $X \mapsto \pi(X)$ re-indexes $m_i \mapsto m_{\pi(i)}$ and $e_{i,t} \mapsto e_{\pi(i),t}$. By commutativity of addition, $\sum_k \exp(e_{\pi(k),t}) = \sum_k \exp(e_{k,t})$ (so $a_{\cdot,t}$ is equivariant) and $r_t(\pi(X)) = \sum_i a_{\pi(i),t} m_{\pi(i)} = \sum_j a_{j,t} m_j = r_t(X)$. Hence $q_t^*$ and $q_{t+1}$ are strictly invariant for all $t$.
+          - kind: limit
+            text: >-
+              Limit check: at $n = 1$, $S_1$ contains only the identity permutation so *every* encoder (even an RNN) is trivially invariant; when $x_1 = \dots = x_n = c$, every permutation $\pi(X) = X$ leaves the list unchanged, so RNN drift also vanishes only in that degenerate case, whereas Set2Set drift is identically $0$ for *all* distinct sets.
+          - kind: result
+            text: >-
+              RNN drift $= 0.5162$ ($h_2 = 0.964$ vs $0.448$), whereas Set2Set achieves $q_t^*(\pi(X)) = q_t^*(X)$ identically for all $\pi \in S_n$ and all $t = 0 \dots P - 1$.
+        rubric:
+          - text: >-
+              Computes $h_2(2.0, 0.0) \approx 0.448$ and drift $0.516$ accurately.
+            weight: 2
+          - text: >-
+              Writes exact Read–Process–Write equations and gives a complete induction proof using commutativity of summation.
+            weight: 2
+          - text: >-
+              Completes valid limit checks for $n = 1$ and identical elements $x_1 = \dots = x_n$.
+
+  - id: Q-12-bagrut-2
+    type: bagrut
+    title: >-
+      Multi-step Process expressivity vs single-pass DeepSets pooling
+    prompt: >-
+      A Set2Set model sorts an unordered set of $n = 10$ real numbers using hidden width $H = 128$ and $P$ iterative Process steps over content-addressable memory $\{m_1, \dots, m_{10}\}$.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-12.1-3]
+        prompt: >-
+          How many total attention compatibility scores $e_{i,t}$ does the Process block compute when $P = 10$ on $n = 10$ items?
+        answer: 100
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $P \times n = 10 \times 10 = 100$ scores.
+        wrongFeedback: >-
+          Multiply Process steps $P = 10$ by set size $n = 10$.
+        commonWrong:
+          - value: 10
+            feedback: >-
+              $10$ is for $P = 1$ step only; across $P = 10$ steps the block evaluates $10 \times 10 = 100$ scores.
+            misconception: MC-process-steps-are-one-pass
+      - label: b
+        type: mc
+        points: 5
+        objectives: [OBJ-12.1-3]
+        prompt: >-
+          Why does $P = 0$ (single-pass DeepSets sum/mean pooling $\rho(\sum_i \phi(x_i))$) lag far behind $P = 10$ Process steps on $10$-number sorting at fixed width $H$?
+        choices:
+          - text: >-
+              Single-pass pooling compresses all $10$ items into one fixed-width summary before any comparisons occur, whereas $P = 10$ iterative attention steps let the Process LSTM perform multi-hop queries over memory to organise the set before decoding.
+            correct: true
+            feedback: >-
+              Correct: iterative attention gives the encoder "thinking time" to compare items dynamically.
+          - text: >-
+              Because DeepSets sum pooling is not permutation-invariant.
+            feedback: >-
+              DeepSets $\rho(\sum_i \phi(x_i))$ *is* strictly permutation-invariant; its limitation at moderate $H$ is the one-shot pooling bottleneck.
+          - text: >-
+              Because $P = 10$ breaks permutation invariance and leaks the input order.
+            feedback: >-
+              Set2Set stays $100\%$ permutation-invariant for every $P \ge 1$.
+          - text: >-
+              Because sum pooling requires $O(n^2)$ memory whereas Set2Set requires $O(1)$.
+            feedback: >-
+              DeepSets uses $O(n)$ compute; Set2Set uses $O(P n)$ attention steps (still linear in $n$ for fixed $P$).
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-12.1-3, OBJ-12.1-5]
+        prompt: >-
+          Contrast DeepSets ($P = 0$), Set2Set ($P$ steps), and an $L$-layer positional-encoding-free Transformer encoder across (1) mathematical equation, (2) symmetry (invariant vs equivariant), (3) computational complexity in $(n, H, P, L)$, and (4) how each handles pairwise element comparisons. Include limit checks for $P = 0$ (no attention), $q_0 = 0$ at $P = 1$, and $P = n$.
+        solution:
+          - kind: law
+            text: >-
+              DeepSets: $y = \rho(\sum_{i=1}^n \phi(x_i))$ (invariant, $O(n H^2)$, zero pairwise interaction before pooling). Set2Set: $m_i = \phi(x_i)$ + $P$ iterative attention steps $r_t = \sum_i a_{i,t} m_i$ (invariant $q_P^*$, $O(n H^2 + P n H)$, $P$ global query-to-set hops). Positional-encoding-free Transformer: $L$ layers of all-pairs self-attention $A = \mathrm{softmax}(QK^{\top}/\sqrt{d_k})V$ (equivariant, $O(L n^2 H + L n H^2)$, direct pairwise comparisons at every layer).
+          - kind: manipulation
+            text: >-
+              DeepSets forces all $n$ elements through one $H$-dimensional bottleneck before any comparison (requiring $H \ge n$ in theory for universal set functions). Set2Set sidesteps one-shot compression via $P$ sequential attention reads; Transformers parallelise all $n^2$ comparisons simultaneously across every layer.
+          - kind: limit
+            text: >-
+              Limit check: at $P = 0$ (no Process attention), Set2Set collapses to DeepSets pooling; at $P = 1$ with $q_0 = 0$ (uniform scores $e_{i,0} = 0$), Set2Set computes exact uniform mean pooling $r_0 = \frac{1}{n}\sum_i m_i$; at $P = n$, Set2Set's $O(P n H) = O(n^2 H)$ attention work matches a single layer of full Transformer self-attention!
+          - kind: result
+            text: >-
+              DeepSets ($O(n)$, invariant, one-shot), Set2Set ($O(P n)$, invariant, $P$-hop iterative reads), and PE-free Transformers ($O(L n^2)$, equivariant, parallel all-pairs) form a clean expressivity-vs-compute hierarchy.
+        rubric:
+          - text: >-
+              Accurately compares DeepSets, Set2Set, and PE-free Transformers on equations, symmetry, and complexity.
+            weight: 2
+          - text: >-
+              Explains the expressivity gap between one-shot pooling and iterative/pairwise attention.
+            weight: 2
+          - text: >-
+              Performs valid limit checks for $P = 0$, $q_0 = 0$ at $P = 1$, and $P = n$.
+
+  - id: Q-12-bagrut-3
+    type: bagrut
+    title: >-
+      Output-order sensitivity ("Order Matters") and ordering entropy ln(m!)
+    prompt: >-
+      An autoregressive decoder generates an unordered target set of $m$ distinct items $\{y_1, \dots, y_m\}$ from an encoded input $X$. Two training regimes are compared: Regime R serialises every target set in a uniformly random permutation (all $m!$ orders equally likely), whereas Regime C always serialises the target set in one deterministic canonical order.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-12.1-4]
+        prompt: >-
+          For $m = 4$ target items, how many distinct permutations $m!$ does Regime R spread probability across?
+        answer: 24
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $4! = 24$ competing output orders.
+        wrongFeedback: >-
+          Compute $m! = 4!$.
+        commonWrong:
+          - value: 16
+            feedback: >-
+              $4! = 4 \times 3 \times 2 \times 1 = 24$, not $4^2 = 16$.
+      - label: b
+        type: numeric
+        points: 5
+        objectives: [OBJ-12.1-4]
+        prompt: >-
+          Using $\ln(24) \approx 3.178$, what is the extra irreducible negative log-likelihood per item ($\frac{\ln(m!)}{m}$, in nats/item, to three decimal places) imposed by Regime R at $m = 4$?
+        answer: 0.795
+        unit: 'nats'
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $\frac{\ln 24}{4} \approx \frac{3.1781}{4} \approx 0.7945\text{ nats/item}$.
+        wrongFeedback: >-
+          Divide $\ln(4!) \approx 3.1781$ by $m = 4$.
+        commonWrong:
+          - value: 3.178
+            feedback: >-
+              $3.178$ is the *total* penalty across all $4$ items; divide by $m = 4$ for the per-item penalty ($0.795$).
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-12.1-4]
+        prompt: >-
+          Derive the exact irreducible ordering-entropy penalty $\Delta \mathcal{L}_{\mathrm{random}} = \sum_{k=1}^m \ln k = \ln(m!)$ under Regime R, explain why even two different deterministic canonical orders can achieve markedly different neural-network accuracies (Vinyals et al.'s *"Order Matters"* finding), describe how searching over output orderings during training helps when no obvious canonical order is known, and perform limit checks for $m = 1$ and large $m \to \infty$ (via Stirling's approximation $\ln(m!) \approx m \ln m - m$).
+        solution:
+          - kind: law
+            text: >-
+              Even an oracle that knows the exact target set $Y = \{y_1, \dots, y_m\}$ with $100\%$ certainty cannot predict which remaining element Regime R sampled next: at step $t = 1 \dots m$, all $m - t + 1$ remaining elements are equally likely with probability $\frac{1}{m - t + 1}$.
+          - kind: manipulation
+            text: >-
+              Summing the oracle cross-entropy across steps $t = 1 \dots m$ gives $\Delta \mathcal{L}_{\mathrm{random}} = \sum_{t=1}^{m} -\ln\!\left(\frac{1}{m - t + 1}\right) = \sum_{k=1}^{m} \ln k = \ln(m!)$, whereas a single deterministic canonical order has $\Delta \mathcal{L}_{\mathrm{canonical}} = 0$.
+          - kind: manipulation
+            text: >-
+              Even among deterministic canonical orders, autoregressive conditional dependencies $P(y_t \mid X, y_{<t})$ are far easier to model when earlier outputs constrain later ones cleanly (e.g. syntactic/geometric ordering vs arbitrary alphabetical order). When the best canonical order is unknown, Vinyals et al. showed that sampling/searching over candidate permutations during training and updating on the model's highest-probability valid order lets the network discover an easy canonical order.
+          - kind: limit
+            text: >-
+              Limit check: at $m = 1$, $\ln(1!) = 0$ (zero ordering penalty for a singleton); as $m \to \infty$, Stirling's formula gives $\frac{\ln(m!)}{m} \approx \ln m - 1 \to \infty$, proving that random target ordering adds *diverging* per-token cross-entropy!
+          - kind: result
+            text: >-
+              Random target serialisation imposes an unavoidable $\ln(m!)$ nat penalty ($0.795\text{ nats/item}$ at $m = 4$, diverging as $\ln m - 1$ per item), proving why canonical output ordering is essential for autoregressive set decoders.
+        rubric:
+          - text: >-
+              Derives $\Delta \mathcal{L}_{\mathrm{random}} = \sum_{k=1}^m \ln k = \ln(m!)$ cleanly from remaining-element uncertainty.
+            weight: 2
+          - text: >-
+              Explains why some canonical orders outperform others and how training-time order search discovers easy orders.
+            weight: 2
+          - text: >-
+              Performs valid limit checks for $m = 1$ and $m \to \infty$ (Stirling's approximation).
+
+  - id: Q-12-bagrut-4
+    type: bagrut
+    title: >-
+      Composition of equivariant and invariant maps — and when to break symmetry
+    prompt: >-
+      Consider composing a permutation-equivariant encoder $g : \mathbb{R}^{n \times d} \to \mathbb{R}^{n \times d}$ (such as $L$ layers of positional-encoding-free Transformer self-attention) with a permutation-invariant readout $f : \mathbb{R}^{n \times d} \to \mathbb{R}^k$ (such as Set2Set or mean pooling), forming $F(X) = f(g(X))$.
+    parts:
+      - label: a
+        type: mc
+        points: 5
+        objectives: [OBJ-12.1-1, OBJ-12.1-5]
+        prompt: >-
+          What symmetry does the composed network $F(X) = f(g(X))$ satisfy for every permutation $\pi \in S_n$?
+        choices:
+          - text: >-
+              $F$ is strictly **permutation-invariant**: $F(\pi(X)) = f(g(\pi(X))) = f(\pi(g(X))) = f(g(X)) = F(X)$.
+            correct: true
+            feedback: >-
+              Correct: equivariance commutes $\pi$ out of $g$, and invariance of $f$ absorbs $\pi$ completely.
+          - text: >-
+              $F$ is permutation-equivariant only, never invariant.
+            feedback: >-
+              Because the outer map $f$ is invariant, $f(\pi(Z)) = f(Z)$ absorbs the permutation completely, making $F$ invariant!
+          - text: >-
+              $F$ loses all permutation symmetry whenever $g$ has $L \ge 2$ layers.
+            feedback: >-
+              Composing any number of equivariant layers preserves equivariance, and capping with an invariant readout preserves invariance.
+          - text: >-
+              $F$ is invariant only if $g$ is a sequential LSTM.
+            feedback: >-
+              A sequential LSTM is *not* equivariant and breaks invariance immediately!
+            misconception: MC-rnn-is-permutation-invariant
+      - label: b
+        type: mc
+        points: 5
+        objectives: [OBJ-12.1-5]
+        prompt: >-
+          If you apply this exact network $F$ (with **no positional encodings**) to classify whether an English sentence has positive or negative sentiment, what happens to *"not bad, actually very good"* versus *"not good, actually very bad"*?
+        choices:
+          - text: >-
+              Because both sentences contain the exact same multiset of $5$ words in different orders, a strictly permutation-invariant $F$ is mathematically forced to output the **exact same prediction** for both opposite sentences!
+            correct: true
+            feedback: >-
+              Correct: permutation invariance is harmful when word order changes meaning — which is why Transformers add positional encodings!
+          - text: >-
+              $F$ distinguishes them easily because self-attention always knows word order even without positional encodings.
+            feedback: >-
+              Without positional encodings, self-attention is strictly equivariant and cannot distinguish permuted multisets.
+            misconception: MC-input-order-never-matters
+          - text: >-
+              $F$ distinguishes them as long as $L \ge 4$ layers.
+            feedback: >-
+              Any number of equivariant layers composed with an invariant readout remains strictly invariant to word permutations.
+          - text: >-
+              $F$ refuses to run because the sentences have $5$ words.
+            feedback: >-
+              $F$ runs cleanly on any length $n$, but maps both opposite sentences to identical logits.
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-12.1-1, OBJ-12.1-5]
+        prompt: >-
+          Prove algebraically that (1) composing two equivariant maps $g_2 \circ g_1$ is equivariant, and (2) composing an invariant map after an equivariant map $f \circ g$ is invariant. Explain how adding positional encodings $x_i \mapsto x_i + p_i$ deliberately breaks permutation symmetry in a Transformer (Module 13) for ordered sequences like text, and perform limit checks for $p_i \equiv 0$ (zero positional encoding) vs unique $p_i$ for every slot $i = 1 \dots n$.
+        solution:
+          - kind: law
+            text: >-
+              By definition, $g_1(\pi(X)) = \pi(g_1(X))$, $g_2(\pi(Z)) = \pi(g_2(Z))$, and $f(\pi(Z)) = f(Z)$ for all $\pi \in S_n$.
+          - kind: manipulation
+            text: >-
+              (1) $(g_2 \circ g_1)(\pi(X)) = g_2(g_1(\pi(X))) = g_2(\pi(g_1(X))) = \pi(g_2(g_1(X))) = \pi((g_2 \circ g_1)(X))$ — strictly equivariant. (2) $(f \circ g)(\pi(X)) = f(g(\pi(X))) = f(\pi(g(X))) = f(g(X)) = (f \circ g)(X)$ — strictly invariant.
+          - kind: manipulation
+            text: >-
+              Adding fixed slot-dependent vectors $\tilde{x}_i = x_i + p_i$ pairs each token with its position index $i$; permuting the tokens puts $x_{\pi(i)}$ together with $p_i \ne p_{\pi(i)}$, so $\widetilde{\pi(X)} \ne \pi(\tilde{X})$ and the Transformer can distinguish *"not bad, very good"* from *"not good, very bad"*.
+          - kind: limit
+            text: >-
+              Limit check: setting $p_i \equiv 0$ restores exact permutation equivariance/invariance (turning a Transformer into a pure set architecture for point clouds or molecules); making all $p_1, \dots, p_n$ distinct breaks all $n!$ permutation symmetries completely so every word position is uniquely identifiable.
+          - kind: result
+            text: >-
+              Equivariance is closed under composition and invariant $\circ$ equivariant is always invariant; adding distinct positional encodings $p_i$ cleanly switches an equivariant set processor into an order-aware sequence Transformer.
+        rubric:
+          - text: >-
+              Proves both composition laws ($g_2 \circ g_1$ equivariant and $f \circ g$ invariant) cleanly.
+            weight: 2
+          - text: >-
+              Explains how slot-dependent positional encodings $x_i + p_i$ break permutation symmetry for ordered text.
+            weight: 2
+          - text: >-
+              Performs valid limit checks for $p_i \equiv 0$ vs distinct $p_1, \dots, p_n$.

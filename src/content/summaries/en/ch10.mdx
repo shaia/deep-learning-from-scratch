@@ -1,0 +1,47 @@
+---
+lang: en
+chapter: 10
+title: 'Module 10 in one page: Attention (Bahdanau & Luong)'
+---
+
+## The big idea
+
+**Attention** (Bahdanau, Cho & Bengio 2014; Luong et al. 2015) breaks plain Seq2Seq's fixed-vector bottleneck by keeping **all $T$ bidirectional encoder annotations** $\{h_1, \dots, h_T\}$ and letting the decoder compute a fresh **dynamic context vector** $c_i = \sum_{j=1}^T \alpha_{ij} h_j$ at every target step $i$. Because softmax weights $\alpha_{ij}$ are smoothly differentiable and attend directly to every source word in one hop, attention handles long sentences and non-monotonic word reorderings effortlessly — and becomes the core engine of Pointer Networks (Module 11) and the Transformer (Module 13).
+
+## What to remember
+
+<Formula tex="e_{ij} = a\!\big(s_{i-1},\, h_j\big), \qquad \alpha_{ij} = \frac{\exp(e_{ij} / \tau)}{\sum_{k=1}^{T} \exp(e_{ik} / \tau)}, \qquad c_i = \sum_{j=1}^{T} \alpha_{ij}\, h_j" label="Three-step soft attention: score, softmax weights, and context vector" />
+
+<Formula tex="e_{ij}^{\mathrm{add}} = v_a^{\top}\tanh\!\big(W_a s_{i-1} + U_a h_j\big), \qquad e_{ij}^{\mathrm{dot}} = s_i^{\top} h_j, \qquad e_{ij}^{\mathrm{gen}} = s_i^{\top} W_a h_j" label="Bahdanau additive vs Luong dot-product and general bilinear scorers" />
+
+<Formula tex="\frac{\partial \mathcal{L}}{\partial h_j} = \alpha_{ij}\,\frac{\partial \mathcal{L}}{\partial c_i}, \qquad \frac{\partial \mathcal{L}}{\partial e_{ij}} = \alpha_{ij}\!\left(g_{\alpha,j} - \sum_{k=1}^{T} \alpha_{ik}\, g_{\alpha,k}\right), \qquad g_{\alpha,j} = h_j^{\top}\frac{\partial \mathcal{L}}{\partial c_i}" label="Exact backward pass through soft attention" />
+
+<Formula tex="h_j = \begin{bmatrix}\overrightarrow{h}_j \\ \overleftarrow{h}_j\end{bmatrix} \in \mathbb{R}^{2H}" label="Bidirectional encoder annotation at source position j" />
+
+- **Dynamic $O(T d)$ memory bridge:** retaining all $T$ annotations instead of only $h_T$ eliminates long-sentence BLEU degradation. See <LessonLink id="10.1" anchor="breaking-bottleneck">breaking the bottleneck</LessonLink>.
+- **Temperature limits:** $\tau \to 0^+$ sharpens soft attention into hard $\arg\max$ ($H \to 0$); $\tau \to \infty$ flattens weights into uniform $1/T$ mean pooling ($H \to \ln T$). See <LessonLink id="10.1" anchor="three-step-attention">three-step soft attention</LessonLink>.
+- **Quadratic alignment cost:** scoring every target–source pair requires $O(T T^\prime)$ alignment energies and $O(T T^\prime d)$ FLOPs. See <LessonLink id="10.1" anchor="scorers-and-cost">scorers and cost</LessonLink>.
+
+## Common mistakes
+
+- **"Attention still has a fixed-vector bottleneck because $c_i \in \mathbb{R}^d$."** False: a *different* $c_i$ is synthesised at each step $i$ from all $T$ stored annotations ($O(T d)$ capacity). See <LessonLink id="10.1" anchor="breaking-bottleneck">breaking the bottleneck</LessonLink>.
+- **"Use raw scores $e_{ij}$ directly without softmax."** Raw energies can be negative or unbounded; softmax guarantees $\alpha_{ij} > 0$ and $\sum_j \alpha_{ij} = 1$. See <LessonLink id="10.1" anchor="three-step-attention">three-step attention</LessonLink>.
+- **"Hard attention trains directly with standard backpropagation."** False: discrete $\arg\max$/sampling has zero derivative almost everywhere and requires REINFORCE / policy gradients. See <LessonLink id="10.1" anchor="soft-vs-hard">soft vs hard attention</LessonLink>.
+- **"Attention fails on word-order reversals."** False: every source word is one hop away, producing crisp anti-diagonal alignments on phrases like *European Economic Area* $\leftrightarrow$ *zone économique européenne*. See <LessonLink id="10.1" anchor="alignment-reordering">alignment reordering</LessonLink>.
+- **"High $\alpha_{ij}$ is a guaranteed causal explanation."** False: bidirectional mixing in $h_j$ and decoder state $s_{i-1}$ mean $\alpha_{ij}$ shows routing, not strict causal proof.
+
+## How to solve
+
+1. **Compute in three steps:** (1) raw scores $e_{ij}$, (2) subtract $\max_k e_{ik}$ and apply softmax to get $\alpha_{ij}$ (verify $\sum_j \alpha_{ij} = 1$), (3) weighted sum $c_i = \sum_j \alpha_{ij} h_j$.
+2. **Differentiate cleanly:** compute $g_{\alpha,j} = h_j^{\top} dc_i$, compute baseline $b = \sum_k \alpha_{ik} g_{\alpha,k}$, then $de_{ij} = \alpha_{ij}(g_{\alpha,j} - b)$ (check $\sum_j de_{ij} = 0$!).
+3. **Track bidirectional dimensions:** a BiRNN with $H$ units per direction produces $2H$-dimensional annotations $h_j$ and context vectors $c_i$.
+4. **Match scorer parameter counts:** Bahdanau additive has $d_a(d_s + d_h + 1)$ weights; Luong bilinear has $d_s d_h$; Luong dot-product has $0$ extra weights (requiring $d_s = d_h$).
+5. **Check limits:** $\tau \to 0^+$ (hard one-hot, zero score gradient), $\tau \to \infty$ (uniform $1/T$ mean), and $T = 1$ (collapses to plain Seq2Seq).
+
+## Checklist before an exam
+
+- I can explain how storing $\{h_1, \dots, h_T\}$ and computing $c_i$ per step breaks the Seq2Seq information bottleneck.
+- I can execute the three-step soft-attention forward pass and exact backward pass ($dh_j, d\alpha_{ij}, de_{ij}$) by hand.
+- I can compare Bahdanau additive attention against Luong dot-product and bilinear attention in equations, parameter counts, and $O(T T^\prime)$ complexity.
+- I can explain why the encoder is bidirectional ($h_j \in \mathbb{R}^{2H}$) while the decoder must remain causal.
+- I can interpret non-monotonic alignment heatmaps, compute attention entropy $H(\alpha_i)$, distinguish soft vs hard attention, and state why $\alpha_{ij}$ is not an automatic causal explanation.

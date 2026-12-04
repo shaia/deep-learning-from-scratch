@@ -1,0 +1,308 @@
+# Module 10 review problems (25 points each, ≥ 13 open points, last part open with limit check) — Hebrew.
+# Ids and structure match src/content/questions/en/ch10/bagrut.yaml.
+lang: he
+chapter: 10
+questions:
+  - id: Q-10-bagrut-1
+    type: bagrut
+    title: >-
+      קשב רך בשלושה שלבים: מעבר קדימה וגרדיאנטים מדויקים במעבר לאחור
+    prompt: >-
+      בצעד מפענח $i$, קשב רך מבוסס מכפלה פנימית ($\tau = 1$) שואל $T = 2$ ייצוגי מקודד $h_1 = [2, 0]^{\top}$ ו-$h_2 = [0, 2]^{\top}$ באמצעות מצב מפענח $s_i = [0, 0]^{\top}$ (הנותן ציונים שווים $e_{i1} = e_{i2} = 0$). גרדיאנט ההפסד הנכנס לוקטור ההקשר הוא $dc_i = \frac{\partial \mathcal{L}}{\partial c_i} = [3.0, -1.0]^{\top}$.
+    parts:
+      - label: א
+        type: numeric
+        points: 5
+        objectives: [OBJ-10.1-2]
+        prompt: >-
+          חשבו את הקואורדינטה הראשונה $(c_i)_1$ של וקטור ההקשר המתקבל $c_i = \alpha_{i1} h_1 + \alpha_{i2} h_2$.
+        answer: 1.0
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          מדויק: $e_{i1} = e_{i2} = 0 \implies \alpha_i = [0.5, 0.5] \implies c_i = 0.5[2, 0]^{\top} + 0.5[0, 2]^{\top} = [1.0, 1.0]^{\top}$.
+        wrongFeedback: >-
+          חשבו $\alpha_i = \mathrm{softmax}([0, 0]) = [0.5, 0.5]$, ואז $c_i = 0.5 h_1 + 0.5 h_2$.
+        commonWrong:
+          - value: 0
+            feedback: >-
+              אל תכפילו את $h_1$ בציון הגולמי $e_{i1} = 0$! הפעילו softmax תחילה: $\alpha_{i1} = e^0 / (e^0 + e^0) = 0.5$.
+            misconception: MC-attention-weights-unnormalized
+      - label: ב
+        type: numeric
+        points: 5
+        objectives: [OBJ-10.1-2]
+        prompt: >-
+          חשבו את גרדיאנט ציון היישור $\frac{\partial \mathcal{L}}{\partial e_{i1}}$.
+        answer: 2.0
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          מדויק: $g_{\alpha,1} = h_1^{\top} dc_i = 6.0$, $g_{\alpha,2} = h_2^{\top} dc_i = -2.0$, קו בסיס $b = 0.5(6.0) + 0.5(-2.0) = 2.0$, ולכן $\frac{\partial \mathcal{L}}{\partial e_{i1}} = 0.5(6.0 - 2.0) = 2.0$.
+        wrongFeedback: >-
+          השתמשו ב-$g_{\alpha,j} = h_j^{\top} dc_i$, $b = \sum_k \alpha_{ik} g_{\alpha,k}$ ו-$\frac{\partial \mathcal{L}}{\partial e_{ij}} = \alpha_{ij}(g_{\alpha,j} - b)$.
+        commonWrong:
+          - value: 6
+            feedback: >-
+              $6.0 = h_1^{\top} dc_i$ הוא $\frac{\partial \mathcal{L}}{\partial \alpha_{i1}}$; העבירו אותו דרך יעקוביאן ה-softmax: $\alpha_{i1}(g_{\alpha,1} - b) = 0.5(6 - 2) = 2.0$.
+      - label: ג
+        type: open
+        points: 15
+        objectives: [OBJ-10.1-2]
+        prompt: >-
+          גזרו את משוואות המעבר לאחור המלאות עבור $\frac{\partial \mathcal{L}}{\partial h_j}$, $\frac{\partial \mathcal{L}}{\partial \alpha_{ij}}$ ו-$\frac{\partial \mathcal{L}}{\partial e_{ij}}$ מתוך $c_i = \sum_{j=1}^T \alpha_{ij} h_j$ ו-$\alpha_i = \mathrm{softmax}(e_i)$. חשבו את שלושת הגדלים לערכים המספריים שלעיל, הוכיחו ש-$\sum_{j=1}^T \frac{\partial \mathcal{L}}{\partial e_{ij}} = 0$ זהותית, ובצעו בדיקות גבולות כאשר $\alpha_i \to [1, 0]$ (גבול קשב קשיח) וכאשר $h_1 = h_2$.
+        solution:
+          - kind: law
+            text: >-
+              מתוך $c_i = \sum_{j=1}^{T} \alpha_{ij} h_j$, הלינאריות נותנת מיד $\frac{\partial \mathcal{L}}{\partial h_j} = \alpha_{ij}\, dc_i$ ו-$g_{\alpha,j} = \frac{\partial \mathcal{L}}{\partial \alpha_{ij}} = h_j^{\top} dc_i$.
+          - kind: manipulation
+            text: >-
+              באמצעות יעקוביאן ה-softmax $\frac{\partial \alpha_{ik}}{\partial e_{ij}} = \alpha_{ik}(\delta_{kj} - \alpha_{ij})$, כלל השרשרת נותן $\frac{\partial \mathcal{L}}{\partial e_{ij}} = \sum_{k=1}^{T} g_{\alpha,k} \alpha_{ik}(\delta_{kj} - \alpha_{ij}) = \alpha_{ij}\big(g_{\alpha,j} - \sum_{k=1}^{T} \alpha_{ik} g_{\alpha,k}\big)$.
+          - kind: substitution
+            text: >-
+              מספרית: $dh_1 = dh_2 = [1.5, -0.5]^{\top}$; $g_{\alpha} = [6.0, -2.0]$; קו בסיס $b = 2.0$; $de_i = [0.5(6-2), 0.5(-2-2)] = [+2.0, -2.0]$. סכימה על $j$ נותנת $\sum_j \alpha_{ij}(g_{\alpha,j} - b) = b - b\sum_j \alpha_{ij} = b - b = 0$ זהותית.
+          - kind: limit
+            text: >-
+              בדיקת גבולות: כאשר $\alpha_i \to [1, 0]$ (גבול קשב קשיח), $b \to g_{\alpha,1}$ ו-$de_{i1} = 1(g_{\alpha,1} - g_{\alpha,1}) = 0$, $de_{i2} = 0(g_{\alpha,2} - g_{\alpha,1}) = 0$ — מאשר אפס גרדיאנט לבחירה קשיחה בדידה! אם $h_1 = h_2$, אז $g_{\alpha,1} = g_{\alpha,2} = b$ ו-$de_i = [0, 0]$ כי העברת משקל בין וקטורים זהים אינה יכולה לשנות את $c_i$.
+          - kind: result
+            text: >-
+              $c_i = [1, 1]^{\top}$, $dh_1 = dh_2 = [1.5, -0.5]^{\top}$, $g_\alpha = [6, -2]$, $de_i = [+2, -2]$, עם $\sum_j de_{ij} = 0$ זהותית.
+        rubric:
+          - text: >-
+              גוזר במדויק את $dh_j$, $g_{\alpha,j}$ ו-$de_{ij}$ בעזרת יעקוביאן ה-softmax ומחשב אותם מספרית.
+            weight: 2
+          - text: >-
+              מוכיח ש-$\sum_{j=1}^T de_{ij} = 0$ מתוך $\sum_j \alpha_{ij} = 1$.
+            weight: 2
+          - text: >-
+              משלים בדיקות גבולות עבור $\alpha_i \to [1, 0]$ ועבור $h_1 = h_2$.
+
+  - id: Q-10-bagrut-2
+    type: bagrut
+    title: >-
+      שבירת צוואר הבקבוק והשוואת מנקדי בהדנאו ולואונג
+    prompt: >-
+      מערכת תרגום מבוססת-קשב משתמשת במקודד דו-כיווני עם $H = 512$ יחידות לכל כיוון (כך ש-$d_h = 1024$) ובמפענח ברוחב $d_s = 512$, ומתרגמת משפט מקור בן $T = 40$ מילים למשפט יעד בן $T^\prime = 40$ מילים.
+    parts:
+      - label: א
+        type: numeric
+        points: 5
+        objectives: [OBJ-10.1-3]
+        prompt: >-
+          כמה פרמטרים מאומנים יש במנקד **בילינארי כללי של לואונג** $e_{ij} = s_i^{\top} W_a h_j$ עם $W_a \in \mathbb{R}^{d_s \times d_h}$?
+        answer: 524288
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          מדויק: $d_s \times d_h = 512 \times 1024 = 524\,288$ פרמטרים.
+        wrongFeedback: >-
+          חשבו $d_s \times d_h$ עבור $d_s = 512$ ו-$d_h = 2H = 1024$.
+        commonWrong:
+          - value: 262144
+            feedback: >-
+              $512 \times 512 = 262\,144$ שכח שהמקודד הדו-כיווני משרשר מצבי קדימה ואחורה, ולכן $d_h = 2H = 1024$.
+      - label: ב
+        type: numeric
+        points: 5
+        objectives: [OBJ-10.1-3]
+        prompt: >-
+          כמה פרמטרים מאומנים יש במנקד **חיבורי של בהדנאו** $v_a^{\top}\tanh(W_a s_{i-1} + U_a h_j)$ עם ממד יישור נסתר $d_a = 256$ (ללא הטיות)?
+        answer: 393472
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          מדויק: $d_a(d_s + d_h + 1) = 256(512 + 1024 + 1) = 256 \times 1537 = 393\,472$ פרמטרים.
+        wrongFeedback: >-
+          סכמו את הגדלים של $W_a \in \mathbb{R}^{d_a \times d_s}$, $U_a \in \mathbb{R}^{d_a \times d_h}$ ו-$v_a \in \mathbb{R}^{d_a}$.
+        commonWrong:
+          - value: 393216
+            feedback: >-
+              קרוב! כללו את $256$ הרכיבים של $v_a \in \mathbb{R}^{256}$: $393\,216 + 256 = 393\,472$.
+      - label: ג
+        type: open
+        points: 15
+        objectives: [OBJ-10.1-1, OBJ-10.1-3]
+        prompt: >-
+          השוו בין Seq2Seq פשוט, קשב חיבורי של בהדנאו, קשב בילינארי של לואונג וקשב מכפלה פנימית של לואונג לפי (1) זיכרון הגשר מקודד–מפענח ($O(d)$ מול $O(T d)$), (2) האם נדרש $d_s = d_h$, (3) מספר ציוני היישור לאורכים $(T, T^\prime)$, ו-(4) מדוע אפשר לחשב מראש את $U_a h_j$ לפני שהפענוח מתחיל. כללו בדיקות גבולות ב-$T = 1$ וב-$T \to \infty$.
+        solution:
+          - kind: law
+            text: >-
+              Seq2Seq פשוט מעביר זיכרון גשר $O(d)$ ($v = h_T$) ומחשב $0$ ציוני יישור. שלוש גרסאות הקשב שומרות זיכרון גשר $O(T d)$ ($\{h_1, \dots, h_T\}$) ומחשבות $T T^\prime$ ציוני יישור ($1600$ כאן).
+          - kind: manipulation
+            text: >-
+              מכפלה פנימית טהורה של לואונג $s_i^{\top} h_j$ מוסיפה $0$ פרמטרים אך מחייבת $d_s = d_h$ (אינה יכולה לחבר ישירות $d_s = 512$ עם $d_h = 1024$ ללא הטלה). הבילינארי של לואונג $s_i^{\top} W_a h_j$ והחיבורי של בהדנאו $v_a^{\top}\tanh(W_a s_{i-1} + U_a h_j)$ תומכים שניהם ב-$d_s \ne d_h$.
+          - kind: manipulation
+            text: >-
+              במנקד של בהדנאו, $U_a h_j$ תלוי רק במיקום המקור $j$ ולעולם לא בצעד המפענח $i$; חישוב מראש של $U_a H$ פעם אחת חותך את עבודת הטלת המקודד פי $T^\prime$.
+          - kind: limit
+            text: >-
+              בדיקת גבולות: ב-$T = 1$, softmax מאלץ $\alpha_{i1} = 1$ כך ש-$c_i = h_1$ לכל $i$, והקשב מתלכד חזרה עם Seq2Seq פשוט; כאשר $T \to \infty$ (עם $T^\prime \propto T$), עלות היישור גדלה ריבועית כמו $O(T^2)$, מה שמניע גרסאות קשב יעילות בהקשרים ארוכים מאוד.
+          - kind: result
+            text: >-
+              קשב מרים זיכרון גשר מ-$O(d)$ ל-$O(T d)$ בעלות יישור $O(T T^\prime)$; בהדנאו ($393\,472$ פרמטרים) ובילינארי של לואונג ($524\,288$) מטפלים ב-$d_s \ne d_h$, בעוד מכפלה פנימית של לואונג משתמשת ב-$0$ פרמטרים כש-$d_s = d_h$.
+        rubric:
+          - text: >-
+              משווה זיכרון גשר ($O(d)$ מול $O(T d)$), דרישת ממדים ($d_s = d_h$) ועלות $O(T T^\prime)$ בארבעת המודלים.
+            weight: 2
+          - text: >-
+              מסביר חישוב מראש של $U_a h_j$ פעם אחת על פני כל $T^\prime$ צעדי הפענוח.
+            weight: 2
+          - text: >-
+              משלים בדיקות גבולות תקפות ב-$T = 1$ וב-$T \to \infty$.
+
+  - id: Q-10-bagrut-3
+    type: bagrut
+    title: >-
+      חדות טמפרטורה, אנטרופיית קשב ורוחב הקשר אפקטיבי
+    prompt: >-
+      בצעד $i$, מפענח קשב מחשב ציוני יישור $e_i = [2.0, 0.0, 0.0, 0.0]$ על $T = 4$ מילות מקור ומרכיב $\alpha_{ij}(\tau) = \frac{\exp(e_{ij}/\tau)}{\sum_{k=1}^4 \exp(e_{ik}/\tau)}$.
+    parts:
+      - label: א
+        type: numeric
+        points: 5
+        objectives: [OBJ-10.1-3]
+        prompt: >-
+          בטמפרטורה $\tau = 1.0$, חשבו את משקל השיא $\alpha_{i1}(1.0)$ (עד שלוש ספרות אחרי הנקודה; היעזרו ב-$e^2 \approx 7.3891$).
+        answer: 0.711
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          מדויק: $\alpha_{i1} = \frac{e^2}{e^2 + 3} = \frac{7.3891}{10.3891} \approx 0.7112$.
+        wrongFeedback: >-
+          חשבו $\frac{e^{2}}{e^{2} + 1 + 1 + 1}$.
+        commonWrong:
+          - value: 1
+            feedback: >-
+              ב-$\tau = 1.0$, שלוש המילים האחרות עדיין נושאות $\frac{3}{10.389} \approx 28.9\%$ מהמסה; $1.0$ הוא רק גבול $\tau \to 0^+$.
+      - label: ב
+        type: numeric
+        points: 5
+        objectives: [OBJ-10.1-5]
+        prompt: >-
+          מהי אנטרופיית שאנון המרבית האפשרית $H_{\max} = \ln T$ (ב-nats, עד שלוש ספרות אחרי הנקודה) עבור כל שורת קשב על $T = 4$ מילות מקור?
+        answer: 1.386
+        unit: 'nats'
+        tolerance: 0.01
+        correctFeedback: >-
+          מדויק: $H_{\max} = \ln 4 = 2 \ln 2 \approx 1.3863$ nats, המושגת בהתפלגות אחידה $\alpha = [0.25, 0.25, 0.25, 0.25]$.
+        wrongFeedback: >-
+          חשבו $\ln(4)$ בלוגריתם טבעי (nats).
+        commonWrong:
+          - value: 2
+            feedback: >-
+              $2 = \log_2 4$ הוא ב*ביטים*; ב-*nats* מתקבל $\ln 4 \approx 1.386$.
+      - label: ג
+        type: open
+        points: 15
+        objectives: [OBJ-10.1-3, OBJ-10.1-5]
+        prompt: >-
+          חשבו את $\alpha_i(\tau)$, אנטרופיית שאנון $H(\alpha_i) = -\sum_j \alpha_{ij}\ln\alpha_{ij}$ ומספר המילים האפקטיבי $N_{\mathrm{eff}} = e^{H(\alpha_i)}$ ב-$\tau = 1.0$. הסבירו את ההשפעה הגאומטרית של הורדה מול העלאה של $\tau$ על $c_i$, קשרו את $\tau \to 0^+$ לפתולוגיית הגרדיאנטים הנעלמים של קשב קשיח, ובצעו בדיקות גבולות עבור $\tau \to 0^+$ ו-$\tau \to \infty$.
+        solution:
+          - kind: substitution
+            text: >-
+              ב-$\tau = 1.0$: $\alpha_{i1} = \frac{e^2}{e^2 + 3} \approx 0.7112$, ו-$\alpha_{i2} = \alpha_{i3} = \alpha_{i4} = \frac{1}{e^2 + 3} \approx 0.0963$.
+          - kind: substitution
+            text: >-
+              $H(\alpha_i) = -0.7112\ln(0.7112) - 3(0.0963\ln 0.0963) \approx 0.2423 + 0.6761 = 0.9184\text{ nats}$, כלומר $N_{\mathrm{eff}} = e^{0.9184} \approx 2.505$ מילות מקור אפקטיביות.
+          - kind: manipulation
+            text: >-
+              הורדת $\tau$ מגבירה פערי ציונים $e_{ij}/\tau$ ומושכת את $c_i$ בחדות אל הייצוג המתאים ביותר $h_1$; העלאת $\tau$ משטחת פערים ומושכת את $c_i$ אל הממוצע האחיד $\bar{h} = \frac{1}{T}\sum_j h_j$. כש-$\tau \to 0^+$, $\alpha_i \to [1, 0, 0, 0]$ כך שיעקוביאן ה-softmax $\alpha_{ij}(g_{\alpha,j} - b) \to 0$, ומשחזר את מחסום אפס-הגרדיאנט של קשב קשיח (וזו גם הסיבה שמודול 13 מחלק מכפלות פנימיות ב-$\sqrt{d_k}$!).
+          - kind: limit
+            text: >-
+              בדיקת גבולות: כאשר $\tau \to 0^+$, $\alpha_i \to [1, 0, 0, 0]$, $H \to 0$, $N_{\mathrm{eff}} \to 1$ ו-$c_i \to h_1$; כאשר $\tau \to \infty$, $\alpha_i \to [\frac{1}{4}, \frac{1}{4}, \frac{1}{4}, \frac{1}{4}]$, $H \to \ln 4 \approx 1.386$, $N_{\mathrm{eff}} \to 4$ ו-$c_i \to \frac{1}{4}\sum_{j=1}^4 h_j$.
+          - kind: result
+            text: >-
+              ב-$\tau = 1.0$, $\alpha_i \approx [0.711, 0.096, 0.096, 0.096]$, $H \approx 0.918\text{ nats}$, $N_{\mathrm{eff}} \approx 2.51$; $\tau$ מבצע אינטרפולציה חלקה בין argmax קשיח ($\tau \to 0^+$) לממוצע אחיד ($\tau \to \infty$).
+        rubric:
+          - text: >-
+              מחשב במדויק את $\alpha_i(1.0)$, $H(\alpha_i) \approx 0.918\text{ nats}$ ו-$N_{\mathrm{eff}} \approx 2.51$.
+            weight: 2
+          - text: >-
+              מקשר את רוויית $\tau \to 0^+$ לגרדיאנטים נעלמים ב-softmax ולקשב קשיח.
+            weight: 2
+          - text: >-
+              מספק בדיקות גבולות תקפות עבור $\tau \to 0^+$ ו-$\tau \to \infty$.
+
+  - id: Q-10-bagrut-4
+    type: bagrut
+    title: >-
+      ייצוגים דו-כיווניים, שינוי סדר לא-מונוטוני ופרשנות משקלי קשב
+    prompt: >-
+      מודל תרגום של בהדנאו משתמש במקודד דו-כיווני ($H = 500$ לכל כיוון) ובמפענח חד-כיווני ($H = 500$) כדי לתרגם את הביטוי האנגלי *"The European Economic Area"* לצרפתית *"La zone économique européenne"*.
+    parts:
+      - label: א
+        type: numeric
+        points: 5
+        objectives: [OBJ-10.1-4]
+        prompt: >-
+          מהו הממד של כל ייצוג מקודד דו-כיווני $h_j = [\overrightarrow{h}_j; \overleftarrow{h}_j]$?
+        answer: 1000
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          מדויק: $2 \times 500 = 1000$ ממדים.
+        wrongFeedback: >-
+          שרשור המצב קדימה מממד $500$ והמצב אחורה מממד $500$ נותן $2 H$.
+        commonWrong:
+          - value: 500
+            feedback: >-
+              $500$ הוא כיוון אחד בלבד; ל-$h_j = [\overrightarrow{h}_j; \overleftarrow{h}_j]$ יש ממד $2 \times 500 = 1000$.
+      - label: ב
+        type: mc
+        points: 5
+        objectives: [OBJ-10.1-5]
+        prompt: >-
+          כשהמפענח פולט את *"zone"* (מיקום יעד $2$), איזה ייצוג מקור יקבל את משקל הקשב הגבוה ביותר $\alpha_{2,j}$, ומדוע קשב רך מגיע אליו מיד?
+        choices:
+          - text: >-
+              מיקום המקור $4$ (*"Area"*), משום שקשב רך מנקד את כל $T = 4$ ייצוגי המקור בקפיצה ישירה אחת ללא תלות בסדר המילים הלינארי.
+            correct: true
+            feedback: >-
+              נכון: קפיצות קשב ישירות ב-$O(1)$ מטפלות בהיפוך שם-עצם ותואר בצרפתית בקלות.
+          - text: >-
+              מיקום המקור $2$ (*"European"*), משום שקשב ב-RNN מוגבל לנוע מונוטונית משמאל לימין.
+            feedback: >-
+              קשב רך אינו כופה מונוטוניות ולומד אנטי-אלכסונים מדויקים לביטויים הפוכים.
+            misconception: MC-attention-requires-same-order
+          - text: >-
+              מיקום המקור $1$ (*"The"*) בלבד, כי המפענח עדיין לא קרא את *"Area"*.
+            feedback: >-
+              המקודד הדו-כיווני כבר קרא את כל משפט המקור לפני תחילת הפענוח!
+          - text: >-
+              אף מיקום יחיד, כי קשב רך אינו יכול לעבור $1/4 = 0.25$ על מילה לא-מונוטונית.
+            feedback: >-
+              משקלי softmax יכולים להגיע קרוב ל-$1.0$ על כל אינדקס מקור $j \in \{1, \dots, T\}$.
+      - label: ג
+        type: open
+        points: 15
+        objectives: [OBJ-10.1-4, OBJ-10.1-5]
+        prompt: >-
+          כתבו את משוואות המקודד הדו-כיווני עבור $\overrightarrow{h}_j, \overleftarrow{h}_j, h_j$, הסבירו מדוע המקודד דו-כיווני בעוד המפענח חייב להישאר סיבתי, השוו בין קשב רך לקשיח מבחינת אימון, והסבירו מדוע צפייה ב-$\alpha_{2,4} = 0.90$ על *"Area"* היא ראיית ניתוב מועילה אך **אינה** הסבר סיבתי בלעדי מובטח (כולל בדיקת גבול של מקודד שיכוני-מילים חסר-הקשר מול מקודד BiRNN עמוק).
+        solution:
+          - kind: law
+            text: >-
+              $\overrightarrow{h}_j = \mathrm{RNN}_{\rightarrow}(\overrightarrow{h}_{j-1}, x_j)$, $\overleftarrow{h}_j = \mathrm{RNN}_{\leftarrow}(\overleftarrow{h}_{j+1}, x_j)$ ו-$h_j = [\overrightarrow{h}_j; \overleftarrow{h}_j] \in \mathbb{R}^{1000}$.
+          - kind: manipulation
+            text: >-
+              משפט המקור $x_{1:T}$ נצפה במלואו לפני תחילת התרגום, כך שקידוד דו-כיווני מצייד כל $h_j$ בהקשר משמאל ומימין; המפענח מפיק את $y_1 \dots y_{T^\prime}$ סדרתית בזמן בדיקה ואינו יכול להתנות באסימונים עתידיים $y_{>i}$ שטרם הופקו.
+          - kind: manipulation
+            text: >-
+              קשב רך ($c_i = \sum_j \alpha_{ij} h_j$) גזיר בצורה חלקה ומתאמן בפיעפוע לאחור בעל שונות נמוכה; קשב קשיח ($j^* \sim \mathrm{Cat}(\alpha_i)$) הוא בדיד ומחייב אומדי REINFORCE עתירי שונות.
+          - kind: manipulation
+            text: >-
+              צפייה ב-$\alpha_{2,4} = 0.90$ אינה הוכחה סיבתית בלעדית מובטחת כי (1) $h_4$ מ-BiRNN כבר מקודד מידע על המילים השכנות (*"European Economic"*), ו-(2) המפענח משתמש גם ב-$s_{i-1}$ וב-$y_{i-1}$ (*"La"* נושא הקשר של מין נקבה).
+          - kind: limit
+            text: >-
+              בדיקת גבולות: בגבול חסר-ההקשר שבו $h_j = E(x_j)$ הוא שיכון מילה סטטי טהור (ללא ערבוב BiRNN) והמפענח משתמש רק ב-$c_i$, $\alpha_{ij}$ *אכן* מודד השפעת אסימון ישירה; ככל שעומק המקודד והערבוב הדו-כיווני גדלים, מידע נמרח על פני כל $h_j$ ומחליש פרשנות סיבתית של 1-ל-1 עבור $\alpha_{ij}$.
+          - kind: result
+            text: >-
+              קידוד דו-כיווני ($h_j \in \mathbb{R}^{2H}$) מעשיר כל ייצוג עבור קשב רך לא-מונוטוני ב-$O(1)$ תוך שמירת סיבתיות המפענח; קשב רך מאפשר פיעפוע לאחור מדויק, ויש לקרוא את $\alpha_{ij}$ כניתוב ולא כהוכחה סיבתית בלעדית.
+        rubric:
+          - text: >-
+              כותב משוואות BiRNN מדויקות ומסביר דו-כיווניות מקודד מול סיבתיות מפענח.
+            weight: 2
+          - text: >-
+              משווה גזירות של קשב רך מול קשיח ומסביר מדוע ערבוב BiRNN + מצב המפענח מחלישים טענות סיבתיות על $\alpha_{ij}$.
+            weight: 2
+          - text: >-
+              מספק בדיקת גבולות המשווה שיכונים סטטיים מול ערבוב BiRNN עמוק.

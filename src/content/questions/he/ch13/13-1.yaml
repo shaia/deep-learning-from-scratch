@@ -1,0 +1,385 @@
+# בנק שאלות מודול 13 (שיעור 13.1) — עברית.
+# מזהים ומפתחות תשובה תואמים במדויק ל-src/content/questions/en/ch13/13-1.yaml.
+lang: he
+chapter: 13
+questions:
+  # ── OBJ-13.1-1: קשב עצמי מנומל והוכחת 1/√d_k ─────────────────────────────
+  - id: Q-13.1-scale-var
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-13.1-1]
+    prompt: >-
+      מדוע קשב המכפלה הפנימית המנומל של ווסוואני ועמיתיו מחלק את $Q K^{\top}$ ב-$\sqrt{d_k}$ לפני הפעלת $\mathrm{softmax}$?
+    choices:
+      - text: >-
+          מפני שרכיבי שאילתה ומפתח בלתי-תלויים בעלי שונות $1$ נותנים $\mathrm{Var}(q \cdot k) = d_k$, ולכן חלוקה ב-$\sqrt{d_k}$ משיבה שונות $1$ ומונעת מ-$\mathrm{softmax}$ לרוות לשיאים עם גרדיאנטים נעלמים.
+        correct: true
+        feedback: >-
+          נכון. סכימת $d_k$ מכפלות בלתי-תלויות עם ממוצע $0$ ושונות $1$ נותנת שונות $d_k$ (סטיית תקן $\sqrt{d_k}$); חלוקה ב-$\sqrt{d_k}$ מחזירה את השונות ל-$1$.
+      - text: >-
+          מפני שחלוקה ב-$\sqrt{d_k}$ הופכת את $Q K^{\top}$ לסימטרית ומוגדרת חיובית.
+        feedback: >-
+          חלוקה בסקלר חיובי לעולם אינה משנה סימטריה; מטרתה היא ייצוב השונות לפני $\mathrm{softmax}$.
+        misconception: MC-sqrt-dk-is-cosmetic
+      - text: >-
+          מפני ש-$\mathrm{softmax}$ אינו מפיק הסתברויות המסתכמות ל-$1$ אלא אם מחלקים ב-$\sqrt{d_k}$.
+        feedback: >-
+          $\mathrm{softmax}$ תמיד מסתכם ל-$1$, אך לוגיטים גדולים ללא נרמול דוחפים אותו לרוויה שבה הגרדיאנטים נעלמים.
+        misconception: MC-sqrt-dk-is-cosmetic
+      - text: >-
+          מפני ש-$\sqrt{d_k}$ מקטינה את סיבוכיות הזמן של הקשב העצמי מ-$O(n^2 d)$ אל $O(n d)$.
+        feedback: >-
+          חלוקה סקלרית אינה משנה את גודל מטריצת $n \times n$; הקשב העצמי נותר $O(n^2 d)$.
+        misconception: MC-self-attention-linear-cost
+
+  - id: Q-13.1-scale-calc
+    type: mc
+    level: mid
+    objectives: [OBJ-13.1-1]
+    prompt: >-
+      נניח ש-$q, k \in \mathbb{R}^{64}$ בעלי רכיבים בלתי-תלויים עם ממוצע $0$ ושונות $1$. מהי סטיית התקן של המכפלה הפנימית הגולמית $q \cdot k$ **לפני** החלוקה ב-$\sqrt{d_k}$?
+    choices:
+      - text: '$8$'
+        correct: true
+        feedback: >-
+          נכון: $\mathrm{Var}(q \cdot k) = d_k = 64$, ולכן סטיית התקן היא $\sigma = \sqrt{64} = 8$.
+      - text: '$64$'
+        feedback: >-
+          $64$ היא ה*שונות* $\mathrm{Var}(q \cdot k)$; סטיית התקן היא $\sqrt{64} = 8$.
+        misconception: MC-sqrt-dk-is-cosmetic
+      - text: '$1$'
+        feedback: >-
+          סטיית התקן הופכת ל-$1$ רק *אחרי* החלוקה ב-$\sqrt{d_k} = 8$.
+        misconception: MC-sqrt-dk-is-cosmetic
+      - text: '$4$'
+        feedback: >-
+          $\sqrt{64} = 8$, לא $4$.
+
+  - id: Q-13.1-qkv-roles
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-13.1-1]
+    prompt: >-
+      בנוסחה $\mathrm{Attention}(Q, K, V) = \mathrm{softmax}(Q K^{\top} / \sqrt{d_k}) V$, מה קורה אם מציבים $Q = K = V = X$ ללא מטריצות ההטלה הנלמדות $W^Q, W^K, W^V$?
+    choices:
+      - text: >-
+          מטריצת הציונים הגולמית $X X^{\top}$ נאלצת להיות סימטרית ואסימונים מפנים קשב חזק בעיקר לעצמם, מה שמגביל קשות קשרים א-סימטריים תחביריים וסמנטיים.
+        correct: true
+        feedback: >-
+          נכון. הטלות נפרדות $W^Q, W^K$ מאפשרות התאמה א-סימטרית (למשל פועל השואל את הנושא שלו) בעוד $W^V$ בוחר איזה תוכן יועבר הלאה.
+      - text: >-
+          המודל הופך רקורסיבי ודורש $O(n)$ צעדים סדרתיים.
+        feedback: >-
+          גם עבור $Q = K = V = X$, המכפלה $X X^{\top}$ מחושבת במקביל בעומק סדרתי $O(1)$.
+        misconception: MC-self-attention-linear-cost
+      - text: >-
+          הסתברויות ה-$\mathrm{softmax}$ אינן מסתכמות עוד ל-$1$ בכל שורה.
+        feedback: >-
+          $\mathrm{softmax}$ תמיד מנרמל כל שורה לסכום $1$.
+        misconception: MC-sqrt-dk-is-cosmetic
+      - text: >-
+          מטריצת הפלט אינה יכולה עוד להיות בממד $n \times d_{\mathrm{model}}$.
+        feedback: >-
+          $\mathrm{softmax}(X X^{\top}/\sqrt{d}) X$ עדיין בעלת ממד $n \times d_{\mathrm{model}}$.
+
+  # ── OBJ-13.1-2: קשב רב-ראשים ותת-מרחבים ──────────────────────────────────
+  - id: Q-13.1-multihead-dim
+    type: mc
+    level: basic
+    objectives: [OBJ-13.1-2]
+    prompt: >-
+      לשכבת טרנספורמר רוחב $d_{\mathrm{model}} = 768$ ו-$h = 12$ ראשי קשב (תצורת BERT-base / GPT-2 small). מהו ממד המפתח לכל ראש $d_k = d_{\mathrm{model}} / h$?
+    choices:
+      - text: '$64$'
+        correct: true
+        feedback: >-
+          נכון: $d_k = d_{\mathrm{model}} / h = 768 / 12 = 64$, כך ששרשור כל $12$ הראשים משחזר $12 \times 64 = 768$.
+      - text: '$768$'
+        feedback: >-
+          שימוש ב-$d_k = 768$ לכל ראש היה מכפיל פי $12$ את הפרמטרים וה-FLOPs; קשב רב-ראשים מפצל את הרוחב ל-$d_k = d_{\mathrm{model}}/h = 64$.
+        misconception: MC-self-attention-linear-cost
+      - text: '$12$'
+        feedback: >-
+          $12$ הוא מספר הראשים $h$, לא רוחב הראש $d_k = 768 / 12 = 64$.
+      - text: '$128$'
+        feedback: >-
+          $768 / 12 = 64$, לא $128$.
+
+  - id: Q-13.1-multihead-why
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-13.1-2]
+    prompt: >-
+      מדוע קשב רב-ראשים עולה בביצועיו על ראש קשב יחיד באותו רוחב כולל $d_{\mathrm{model}}$?
+    choices:
+      - text: >-
+          מספר ראשים מחשבים בו-זמנית התפלגויות קשב נפרדות בתת-מרחבים נלמדים שונים (למשל תחביר מקומי בראש אחד וליבת-אזכור ארוכת-טווח בראש אחר) באותה עלות חישוב בקירוב.
+        correct: true
+        feedback: >-
+          נכון. פיצול ל-$h$ תת-מרחבים ברוחב $d_{\mathrm{model}}/h$ מאפשר לכל ראש להתמחות תוך שמירת סך הפרמטרים על $4\, d_{\mathrm{model}}^2$.
+      - text: >-
+          מספר ראשים מקטינים את הסיבוכיות באורך הרצף מ-$O(n^2)$ אל $O(n)$.
+        feedback: >-
+          כל ראש עדיין מחשב מטריצת קשב $n \times n$, ולכן העלות נשארת $O(n^2 d_{\mathrm{model}})$.
+        misconception: MC-self-attention-linear-cost
+      - text: >-
+          מספר ראשים מבטלים את הצורך בקידודי מיקום.
+        feedback: >-
+          קשב עצמי רב-ראשים ללא קידודי מיקום הוא עדיין שווה-תמורה לחלוטין.
+        misconception: MC-transformer-no-position-needed
+      - text: >-
+          מספר ראשים מייתרים חיבורי שארית ונרמול שכבה.
+        feedback: >-
+          טרנספורמרים עמוקים עדיין תלויים בחיבורי שארית וב-LayerNorm לאימון יציב.
+
+  - id: Q-13.1-multihead-params
+    type: mc
+    level: bagrut
+    objectives: [OBJ-13.1-2]
+    prompt: >-
+      בהזנחת הטיות, כמה פרמטרי משקולות יש בסך הכל ב-$W^Q, W^K, W^V$ ו-$W^O$ של שכבת קשב רב-ראשים עם $d_{\mathrm{model}} = 512$ ו-$h = 8$ ראשים ($d_k = d_v = 64$)?
+    choices:
+      - text: '$4 \times 512^2 = 1\,048\,576$'
+        correct: true
+        feedback: >-
+          נכון: $h \cdot 3\, d_{\mathrm{model}} (d_{\mathrm{model}}/h) + d_{\mathrm{model}}^2 = 4\, d_{\mathrm{model}}^2 = 1\,048\,576$.
+      - text: '$8 \times 4 \times 512^2 = 8\,388\,608$'
+        feedback: >-
+          מאחר שלכל ראש רוחב $d_{\mathrm{model}}/h = 64$ (ולא $512$), הגורם $h = 8$ מצטמצם!
+        misconception: MC-self-attention-linear-cost
+      - text: '$3 \times 512 \times 64 = 98\,304$'
+        feedback: >-
+          מספר זה סופר רק את $Q, K, V$ של ראש *בודד* ומשמיט את $7$ הראשים האחרים ואת $W^O$.
+      - text: '$512^2 = 262\,144$'
+        feedback: >-
+          $512^2$ סופר רק אחת מארבע מטריצות ההטלה ($W^Q, W^K, W^V, W^O$).
+
+  # ── OBJ-13.1-3: שוויון לתמורה וקידוד מיקום סינוסואידלי ────────────────────
+  - id: Q-13.1-pe-equiv
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-13.1-3]
+    prompt: >-
+      מה קורה אם מסירים את קידודי המיקום ממקודד טרנספורמר לא-ממוסך ומערבבים את סדר אסימוני הקלט $X \mapsto \pi(X)$?
+    choices:
+      - text: >-
+          וקטורי הפלט של האסימונים מתערבבים בדיוק לפי אותה תמורה $\pi$ (שוויון מדויק לתמורה) — המקודד אינו מסוגל להבחין בסדר המילים.
+        correct: true
+        feedback: >-
+          נכון. קשב עצמי טהור ללא מסכה הוא אופרטור קבוצות מקבילי; קידודי מיקום חיוניים לשבירת הסימטריה בשפה.
+      - text: >-
+          המקודד עדיין יודע את סדר המילים כי כפל המטריצות $Q K^{\top}$ שומר על אינדקסי השורות.
+        feedback: >-
+          ערבוב שורות $X$ מערבב את $Q, K, V$ באותו אופן, כך ש-$(P Q)(P K)^{\top} = P(Q K^{\top})P^{\top}$ והפלט הוא פשוט $P\,\mathrm{Attention}(Q, K, V)$ — עיוור לחלוטין לסדר!
+        misconception: MC-transformer-no-position-needed
+      - text: >-
+          כל משקלי הקשב קורסים ל-$0$.
+        feedback: >-
+          שורות ה-$\mathrm{softmax}$ עדיין מסתכמות ל-$1$; רק מידע המיקום אובד.
+      - text: >-
+          הפלט הופך קבוע לחלוטין ללא תלות במילים שמופיעות במשפט.
+        feedback: >-
+          *תוכן* האסימונים עדיין קובע את המכפלות הפנימיות והפלטים; רק *סדר* האסימונים נעלם.
+
+  - id: Q-13.1-pe-relative
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-13.1-3]
+    prompt: >-
+      מדוע בחרו ווסוואני ועמיתיו בזוגות סינוס וקוסינוס בתדרים הנדסיים עבור קידודי המיקום $\mathrm{PE}(\mathrm{pos}, 2i)$ ו-$\mathrm{PE}(\mathrm{pos}, 2i+1)$?
+    choices:
+      - text: >-
+          מפני שלכל היסט קבוע $k$, הווקטור $\mathrm{PE}(\mathrm{pos} + k)$ הוא סיבוב לינארי קבוע של $\mathrm{PE}(\mathrm{pos})$ שאינו תלוי ב-$\mathrm{pos}$, מה שמקל ייצוג מיקום יחסי.
+        correct: true
+        feedback: >-
+          נכון. מזהויות חיבור זוויות, הזזה ב-$k$ מכפילה כל זוג $(\sin, \cos)$ במטריצת סיבוב $2 \times 2$ התלויה אך ורק ב-$k$.
+      - text: >-
+          מפני שערכי סינוס וקוסינוס הם תמיד הסתברויות חיוביות ממש.
+        feedback: >-
+          סינוס וקוסינוס מתנודדים בתחום $[-1, +1]$ ואינם הסתברויות.
+        misconception: MC-transformer-no-position-needed
+      - text: >-
+          מפני שווקטורים סינוסואידליים אורתוגונליים לכל שיכון מילה אפשרי.
+        feedback: >-
+          הם חיים באותו מרחב $\mathbb{R}^{d_{\mathrm{model}}}$ ומחוברים ישירות לשיכוני המילים.
+      - text: >-
+          מפני שקידוד סינוסואידלי מונע מהקשב להשתמש ביותר מראש אחד.
+        feedback: >-
+          קידודי מיקום סינוסואידליים עובדים בצורה חלקה עם כל מספר ראשים.
+
+  - id: Q-13.1-pe-norm
+    type: mc
+    level: bagrut
+    objectives: [OBJ-13.1-3]
+    prompt: >-
+      עבור קידוד המיקום הסינוסואידלי של ווסוואני ועמיתיו בממד זוגי $d_{\mathrm{model}}$, מהי הנורמה האוקלידית בריבוע $\|\mathrm{PE}(\mathrm{pos})\|_2^2$ ב**כל** מיקום $\mathrm{pos} \ge 0$?
+    choices:
+      - text: '$d_{\mathrm{model}} / 2$'
+        correct: true
+        feedback: >-
+          נכון: כל אחד מ-$d_{\mathrm{model}}/2$ הזוגות מקיים $\sin^2(\theta) + \cos^2(\theta) = 1$, ולכן הסכום הוא $d_{\mathrm{model}}/2$ זהותית לכל $\mathrm{pos}$.
+      - text: '$d_{\mathrm{model}}$'
+        feedback: >-
+          כל *זוג* קואורדינטות מסתכם ל-$1$, לא כל קואורדינטה בנפרד, ולכן הסכום הוא $d_{\mathrm{model}}/2$.
+      - text: '$1$'
+        feedback: >-
+          רק לזוג $(\sin, \cos)$ יחיד יש נורמה בריבוע $1$; סכום כל $d_{\mathrm{model}}/2$ הזוגות הוא $d_{\mathrm{model}}/2$.
+      - text: '$\mathrm{pos} \cdot d_{\mathrm{model}}$'
+        feedback: >-
+          הנורמה אינה תלויה כלל ב-$\mathrm{pos}$ — מה שמונע ממיקומים רחוקים לנפח את האקטיבציות!
+        misconception: MC-transformer-no-position-needed
+
+  # ── OBJ-13.1-4: מסכה סיבתית (−∞) ונרמול שכבה ─────────────────────────────
+  - id: Q-13.1-causal-inf
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-13.1-4]
+    prompt: >-
+      במפענח טרנספורמר אוטורגרסיבי, כיצד יש למסך מיקומים עתידיים $j > i$ בתוך הקשב העצמי?
+    choices:
+      - text: >-
+          להוסיף $-\infty$ ללוגיטים במיקומים $j > i$ **לפני** $\mathrm{softmax}$ כך ש-$\exp(-\infty) = 0$ ומשקלי העבר $j \le i$ מתנרמלים אוטומטית לסכום $1$.
+        correct: true
+        feedback: >-
+          נכון. הוספת $-\infty$ לפני $\mathrm{softmax}$ מבטיחה משקל אפס מדויק לעתיד ונרמול תקין על $j \le i$.
+      - text: >-
+          להציב $0$ בלוגיטים במיקומים $j > i$ לפני $\mathrm{softmax}$ כדי שלא יתרמו דבר.
+        feedback: >-
+          זהירות! $\exp(0) = 1 > 0$, ולכן הצבת $0$ מדליפה משקל קשב גדול מאסימוני עתיד!
+        misconception: MC-causal-mask-zeroes-after-softmax
+      - text: >-
+          להכפיל את המשקלים במיקומים $j > i$ ב-$0$ אחרי $\mathrm{softmax}$ ללא נרמול מחדש.
+        feedback: >-
+          איפוס אחרי $\mathrm{softmax}$ שובר את הנרמול (השורות מסתכמות לפחות מ-$1$) ומאפשר ללוגיטי העתיד לעוות את מכנה ה-$\mathrm{softmax}$!
+        misconception: MC-causal-mask-zeroes-after-softmax
+      - text: >-
+          למחוק את מטריצת הערכים $V$ עבור כל המיקומים $j > 0$.
+        feedback: >-
+          מיקומים מאוחרים עדיין זקוקים לערכי העבר שלהם $V_j$ ($j \le i$).
+
+  - id: Q-13.1-causal-count
+    type: mc
+    level: mid
+    objectives: [OBJ-13.1-4]
+    prompt: >-
+      עבור רצף מפענח באורך $n = 10$, כמה תאים במטריצת ציוני הקשב בגודל $10 \times 10$ ממוסכים ל-$-\infty$ על ידי המסכה הסיבתית?
+    choices:
+      - text: '$45$'
+        correct: true
+        feedback: >-
+          נכון: מספר התאים מעל האלכסון הראשי ($j > i$) הוא $n(n - 1)/2 = 10 \times 9 / 2 = 45$.
+      - text: '$55$'
+        feedback: >-
+          $55 = n(n + 1)/2$ הוא מספר התאים ה*גלויים* ($j \le i$, כולל האלכסון); $45$ תאים ממוסכים.
+        misconception: MC-causal-mask-zeroes-after-softmax
+      - text: '$10$'
+        feedback: >-
+          $10$ הוא האלכסון בלבד; כל זוג $(i, j)$ עם $j > i$ חייב להיות ממוסך.
+      - text: '$50$'
+        feedback: >-
+          האלכסון ($10$ תאים) גלוי, ולכן נותרים $(100 - 10)/2 = 45$ תאים ממוסכים.
+
+  - id: Q-13.1-ln-vs-bn
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-13.1-4]
+    prompt: >-
+      מדוע טרנספורמרים משתמשים בנרמול שכבה (LayerNorm) במקום בנרמול אצווה (BatchNorm)?
+    choices:
+      - text: >-
+          LayerNorm מחשב ממוצע ושונות לאורך $d_{\mathrm{model}}$ המאפיינים של כל אסימון בנפרד, ומונע צימוד בין משפטים, עיוותי ריפוד באורכים משתנים וכשלים בגודל אצווה $1$.
+        correct: true
+        feedback: >-
+          נכון. נרמול לכל אסימון מתנהג באופן זהה באימון ובהסקה לכל גודל אצווה ואורך רצף.
+      - text: >-
+          LayerNorm ממצע על פני כל האצווה ולכן אינו זקוק לפרמטרי $\gamma$ ו-$\beta$ נלמדים.
+        feedback: >-
+          תיאור זה מתאים ל-BatchNorm (שגם לו יש $\gamma, \beta$); LayerNorm ממצע על פני *המאפיינים של אסימון בודד*, לא על פני האצווה.
+        misconception: MC-layernorm-averages-across-batch
+      - text: >-
+          אי אפשר לגזור את BatchNorm במהלך פעפוע לאחור.
+        feedback: >-
+          BatchNorm גזיר לחלוטין (מודול 05), אך בעייתי ברצפים באורך משתנה ובאצוות קטנות.
+      - text: >-
+          LayerNorm מקטין את עלות הקשב הריבועית $O(n^2)$ ללינארית $O(n)$.
+        feedback: >-
+          LayerNorm מייצב אקטיבציות וגרדיאנטים ואינו משנה את סקאלת $O(n^2 d)$ של הקשב.
+        misconception: MC-self-attention-linear-cost
+
+  # ── OBJ-13.1-5: אורך נתיב, מקביליות וסיבוכיות O(n² d) מול O(n d²) ────────
+  - id: Q-13.1-path-len
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-13.1-5]
+    prompt: >-
+      מהו אורך הנתיב המרבי בין שני מיקומי אסימונים כלשהם (למשל אסימון $1$ ואסימון $n$) בשכבת קשב עצמי יחידה של טרנספורמר לעומת RNN?
+    choices:
+      - text: '$O(1)$ בקשב עצמי מול $O(n)$ ב-RNN.'
+        correct: true
+        feedback: >-
+          נכון. כל אסימון מפנה קשב ישירות לכל אסימון אחר בקפיצה אחת, ומבטל את השרשרת הרקורסיבית באורך $O(n)$.
+      - text: '$O(n)$ בקשב עצמי מול $O(1)$ ב-RNN.'
+        feedback: >-
+          להפך: ה-RNN צועד סדרתית לאורך $n$ צעדי זמן בעוד הקשב העצמי מחבר כל זוג בקפיצה אחת.
+      - text: '$O(\log n)$ בקשב עצמי מול $O(n^2)$ ב-RNN.'
+        feedback: >-
+          $O(\log_k n)$ הוא אורך הנתיב של קונבולוציות מורחבות מוערמות, בעוד לקשב עצמי אורך נתיב $O(1)$.
+      - text: 'לשניהם אורך נתיב מרבי $O(n)$.'
+        feedback: >-
+          מכפלות פנימיות ישירות בין כל הזוגות מעניקות לקשב עצמי אורך נתיב $O(1)$.
+        misconception: MC-self-attention-linear-cost
+
+  - id: Q-13.1-crossover
+    type: mc
+    level: mid
+    objectives: [OBJ-13.1-5]
+    prompt: >-
+      בהשוואת הסיבוכיות המובילה לשכבה $O(n^2 d)$ של קשב עצמי מול $O(n d^2)$ של RNN ברוחב $d = 1024$, לאילו אורכי רצף $n$ קשב עצמי דורש **יותר** פעולות מובילות מ-RNN?
+    choices:
+      - text: '$n > 1024$'
+        correct: true
+        feedback: >-
+          נכון: $n^2 d > n d^2 \iff n > d = 1024$. מעבר ל-$n = d$, העלות הריבועית $n^2$ של הקשב עוקפת את ה-RNN.
+      - text: 'לעולם לא — קשב עצמי תמיד זול יותר מ-RNN.'
+        feedback: >-
+          מפני שקשב עצמי גדל בריבוע ב-$n$, הוא הופך יקר יותר ב-FLOPs מ-RNN בכל פעם ש-$n > d$.
+        misconception: MC-self-attention-linear-cost
+      - text: '$n < 1024$'
+        feedback: >-
+          עבור $n < 1024$ מתקיים $n^2 d < n d^2$, כלומר קשב עצמי צורך *פחות* פעולות מ-RNN.
+      - text: '$n > 32$'
+        feedback: >-
+          נקודת החצייה היא $n = d = 1024$, לא $\sqrt{d} = 32$.
+
+  - id: Q-13.1-parallel-train
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-13.1-5]
+    prompt: >-
+      במהלך אימון עם teacher forcing של מפענח טרנספורמר סיבתי על מסמך בן $2048$ אסימונים, כמה צעדי זמן סדרתיים ה-GPU חייב לבצע בתוך שכבה אחת?
+    choices:
+      - text: >-
+          $O(1)$ — כל $2048$ המיקומים מחושבים בו-זמנית באמצעות כפלי מטריצות מקביליים עם מסכה סיבתית משולשת עליונה.
+        correct: true
+        feedback: >-
+          נכון. מאחר שכל אסימוני היעד ידועים מראש באימון teacher forcing, המסכה הסיבתית מאפשרת לחשב את כל המיקומים במקביל (רק יצירה אוטורגרסיבית בהסקה היא סדרתית).
+      - text: >-
+          $O(n) = 2048$ צעדים סדרתיים, כי המסכה הסיבתית כופה רקורסיה אסימון אחר אסימון.
+        feedback: >-
+          המסכה הסיבתית מאפסת לוגיטי עתיד בתוך כפל מטריצות מקבילי אחד בגודל $n \times n$ — אין שום לולאה סדרתית באימון!
+        misconception: MC-causal-mask-zeroes-after-softmax
+      - text: '$O(\log n) = 11$ צעדים סדרתיים.'
+        feedback: >-
+          כפל מטריצות צפוף אחד מחשב את כל $n \times n$ הציונים בעומק סדרתי $O(1)$.
+      - text: '$O(n^2)$ צעדים סדרתיים.'
+        feedback: >-
+          $O(n^2 d)$ הוא סך *העבודה*, לא העומק הסדרתי; GPUs ממקבלים את כל $n^2$ התאים בעומק $O(1)$.

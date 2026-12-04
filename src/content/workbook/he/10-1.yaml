@@ -1,0 +1,262 @@
+# Lesson 10.1 workbook — Hebrew (10 practice problems + 2 sourced challenge problems).
+# Structure and solution step kinds match src/content/workbook/en/10-1.yaml.
+lang: he
+lesson: '10.1'
+practice:
+  - id: W-10.1-01
+    level: basic
+    qualitative: true
+    objectives: [OBJ-10.1-1]
+    prompt: >-
+      השוו את הגשר בין המקודד למפענח ב-Seq2Seq פשוט (מודול 09) מול קשב בהדנאו (מודול 10) עבור משפט מקור בן $60$ מילים, והסבירו מדוע ה-BLEU מפסיק לקרוס במשפטים ארוכים.
+    answer: >-
+      Seq2Seq פשוט דוחס את כל $60$ המילים לוקטור סטטי יחיד $v = h_{60} \in \mathbb{R}^d$ (זיכרון $O(d)$), בעוד קשב שומר את כל $60$ הייצוגים $\{h_1, \dots, h_{60}\}$ (זיכרון $O(T d)$) ומחשב וקטור הקשר דינמי רענן $c_i = \sum_j \alpha_{ij} h_j$ בכל צעד יעד $i$.
+    solution:
+      - kind: law
+        text: >-
+          ב-Seq2Seq פשוט, זיכרון הגשר קבוע על $O(d)$ ללא תלות ב-$T$, כך שהקיבולת למילה מתכווצת כמו $d/T$.
+      - kind: reasoning
+        text: >-
+          בקשב, שמירת כל מצבי המקודד מרימה את קיבולת הגשר ל-$O(T d)$ ומאפשרת לכל מילת יעד לקרוא ישירות מייצוגי המקור הרלוונטיים בקפיצה אחת.
+      - kind: result
+        text: >-
+          $c_i$ דינמי על פני כל $T$ הייצוגים השמורים מסיר את צוואר הבקבוק ושומר על BLEU יציב מעבר ל-$50+$ מילים.
+
+  - id: W-10.1-02
+    level: basic
+    objectives: [OBJ-10.1-2]
+    prompt: >-
+      נתונים $T = 3$ ייצוגים $h_1 = [1, 2]^{\top}$, $h_2 = [3, 0]^{\top}$, $h_3 = [-1, 4]^{\top}$ וציוני יישור גולמיים $e_i = [0, 0, \ln 2]$ ב-$\tau = 1$. חשבו (א) את משקלי הקשב המדויקים $\alpha_i$ ו-(ב) את וקטור ההקשר $c_i$.
+    answer: >-
+      $\alpha_i = [0.25, 0.25, 0.50]$ ו-$c_i = [0.5, 2.5]^{\top}$.
+    solution:
+      - kind: formula
+        text: >-
+          $\alpha_{ij} = \frac{e^{e_{ij}}}{\sum_k e^{e_{ik}}}$ ו-$c_i = \sum_{j=1}^3 \alpha_{ij} h_j$.
+      - kind: substitution
+        text: >-
+          האקספוננטים הם $[e^0, e^0, e^{\ln 2}] = [1, 1, 2]$, סכומם $4$, ולכן $\alpha_i = [0.25, 0.25, 0.50]$.
+      - kind: substitution
+        text: >-
+          $c_i = 0.25[1, 2]^{\top} + 0.25[3, 0]^{\top} + 0.50[-1, 4]^{\top} = [0.25 + 0.75 - 0.50,\; 0.50 + 0 + 2.00]^{\top} = [0.5, 2.5]^{\top}$.
+      - kind: result
+        text: >-
+          $\alpha_i = [0.25, 0.25, 0.50]$ ו-$c_i = [0.5, 2.5]^{\top}$.
+
+  - id: W-10.1-03
+    level: basic
+    objectives: [OBJ-10.1-4]
+    prompt: >-
+      למקודד דו-כיווני של בהדנאו יש $H = 384$ יחידות נסתרות בכל כיוון. מהו הממד של (א) $\overrightarrow{h}_j$, (ב) $h_j = [\overrightarrow{h}_j; \overleftarrow{h}_j]$, ו-(ג) וקטור ההקשר הדינמי $c_i$?
+    answer: >-
+      (א) $384$, (ב) $768$, (ג) $768$.
+    solution:
+      - kind: formula
+        text: >-
+          שרשור שני וקטורים מממד $H$ נותן $h_j \in \mathbb{R}^{2H}$, ו-$c_i = \sum_j \alpha_{ij} h_j$ נמצא באותו מרחב $\mathbb{R}^{2H}$.
+      - kind: substitution
+        text: >-
+          $\dim(\overrightarrow{h}_j) = 384$; $\dim(h_j) = 2 \times 384 = 768$; $\dim(c_i) = 768$.
+      - kind: result
+        text: >-
+          $384$, $768$ ו-$768$.
+
+  - id: W-10.1-04
+    level: basic
+    qualitative: true
+    objectives: [OBJ-10.1-5]
+    prompt: >-
+      הסבירו מדוע קשב רך מתאמן בצורה חלקה בפיעפוע לאחור רגיל ואילו קשב קשיח (דגימת אינדקס אחד $j^* \sim \mathrm{Cat}(\alpha_i)$) אינו ניתן לגזירה ישירה דרך $j^*$.
+    answer: >-
+      בקשב רך $c_i = \sum_j \alpha_{ij} h_j$ היא פונקציה חלקה של כל $e_{ij}$, המניבה גרדיאנטים מדויקים בעלי שונות נמוכה; בקשב קשיח $j^*$ הוא שלם בדיד שנגזרתו לפי $e_{ij}$ היא אפס או לא מוגדרת כמעט בכל מקום, מה שמחייב אומדי REINFORCE / גרדיאנטי מדיניות.
+    solution:
+      - kind: reasoning
+        text: >-
+          קשב רך משתמש בצירוף קמור חלק $c_i = \sum_j \alpha_{ij} h_j$, כך ש-$\frac{\partial c_i}{\partial e_{ij}}$ קיימת בכל מקום דרך יעקוביאן ה-softmax.
+      - kind: reasoning
+        text: >-
+          קשב קשיח בוחר אינדקס בדיד אחד $j^*$, היוצר אי-רציפות מדרגה עם נגזרת אפס כמעט בכל מקום; אופטימיזציה שלו דורשת גרדיאנטי מונטה-קרלו (REINFORCE).
+      - kind: result
+        text: >-
+          קשב רך גזיר מקצה לקצה; קשב קשיח דורש REINFORCE.
+
+  - id: W-10.1-05
+    level: mid
+    objectives: [OBJ-10.1-3]
+    prompt: >-
+      חשבו את ציון המכפלה הפנימית של לואונג $e_{ij}^{\mathrm{dot}} = s_i^{\top} h_j$ ואת הציון הבילינארי של לואונג $e_{ij}^{\mathrm{gen}} = s_i^{\top} W_a h_j$ עבור $s_i = [1, -2]^{\top}$, $h_j = [3, 1]^{\top}$ ו-$W_a = \begin{pmatrix}0 & 1 \\ -1 & 2\end{pmatrix}$.
+    answer: >-
+      $e_{ij}^{\mathrm{dot}} = 1$ ו-$e_{ij}^{\mathrm{gen}} = 3$.
+    solution:
+      - kind: substitution
+        text: >-
+          מכפלה פנימית: $s_i^{\top} h_j = 1(3) + (-2)(1) = 3 - 2 = 1$.
+      - kind: substitution
+        text: >-
+          בילינארי: תחילה $W_a h_j = \begin{pmatrix}0(3) + 1(1) \\ -1(3) + 2(1)\end{pmatrix} = \begin{pmatrix}1 \\ -1\end{pmatrix}$, ואז $s_i^{\top}(W_a h_j) = 1(1) + (-2)(-1) = 1 + 2 = 3$.
+      - kind: result
+        text: >-
+          $e_{ij}^{\mathrm{dot}} = 1$ ו-$e_{ij}^{\mathrm{gen}} = 3$.
+
+  - id: W-10.1-06
+    level: mid
+    objectives: [OBJ-10.1-2]
+    prompt: >-
+      בצעד $i$, לקשב רך על $h_1 = [2, -1]^{\top}$, $h_2 = [0, 3]^{\top}$ יש משקלים $\alpha_i = [0.7, 0.3]$ וגרדיאנט נכנס $dc_i = [1.0, 2.0]^{\top}$. חשבו (א) $dh_1, dh_2$, (ב) $g_{\alpha,1}, g_{\alpha,2}$, ו-(ג) גרדיאנטי ציוני היישור $de_{i1}, de_{i2}$, וודאו ש-$de_{i1} + de_{i2} = 0$.
+    answer: >-
+      $dh_1 = [0.7, 1.4]^{\top}$, $dh_2 = [0.3, 0.6]^{\top}$; $g_\alpha = [0, 6]$; $de_i = [-1.26, +1.26]$.
+    solution:
+      - kind: substitution
+        text: >-
+          $dh_1 = 0.7[1, 2]^{\top} = [0.7, 1.4]^{\top}$, $dh_2 = 0.3[1, 2]^{\top} = [0.3, 0.6]^{\top}$.
+      - kind: substitution
+        text: >-
+          $g_{\alpha,1} = 2(1) + (-1)(2) = 0$; $g_{\alpha,2} = 0(1) + 3(2) = 6$.
+      - kind: substitution
+        text: >-
+          קו בסיס $b = 0.7(0) + 0.3(6) = 1.8$. לכן $de_{i1} = 0.7(0 - 1.8) = -1.26$ ו-$de_{i2} = 0.3(6 - 1.8) = +1.26$ (סכום $= 0$).
+      - kind: result
+        text: >-
+          $dh_1 = [0.7, 1.4]^{\top}$, $dh_2 = [0.3, 0.6]^{\top}$, $g_\alpha = [0, 6]$, $de_i = [-1.26, +1.26]$.
+
+  - id: W-10.1-07
+    level: mid
+    objectives: [OBJ-10.1-3]
+    prompt: >-
+      הוכיחו את תכונת אי-התלות בהזזה של קשב softmax: הוספת כל קבוע $C \in \mathbb{R}$ לכל ציון יישור ($e_{ij}^\prime = e_{ij} + C$ לכל $j = 1 \dots T$) משאירה כל משקל $\alpha_{ij}$ ללא שינוי, והסבירו מדוע חיסור $m_i = \max_k e_{ik}$ מונע גלישת נקודה צפה (overflow) בקוד.
+    answer: >-
+      $\frac{\exp((e_{ij}+C)/\tau)}{\sum_k \exp((e_{ik}+C)/\tau)} = \frac{e^{C/\tau}\exp(e_{ij}/\tau)}{e^{C/\tau}\sum_k \exp(e_{ik}/\tau)} = \alpha_{ij}$; בחירת $C = -\max_k e_{ik}$ מבטיחה שכל המעריכים הם $\le 0$, כך שכל $\exp(\cdot) \in (0, 1]$ לעולם אינו גולש ב-`float64`.
+    solution:
+      - kind: manipulation
+        text: >-
+          הוצאת הגורם המשותף $\exp(C / \tau)$ מהמונה ומהמכנה מצמצמת אותו זהותית לכל $C$ ממשי.
+      - kind: reasoning
+        text: >-
+          בחירת $C = -m_i = -\max_k e_{ik}$ מבטיחה ש-$e_{ij} - m_i \le 0$ לכל $j$ ושווה ל-$0$ לפחות באינדקס אחד, כך שכל אקספוננט נמצא ב-$(0, 1]$ והמכנה הוא לפחות $1$ (בלי גלישה או חלוקת $0/0$).
+      - kind: result
+        text: >-
+          softmax אדיש לחלוטין להזזה, וחיסור $\max_k e_{ik}$ מבטיח יציבות מספרית.
+
+  - id: W-10.1-08
+    level: mid
+    qualitative: true
+    objectives: [OBJ-10.1-5]
+    prompt: >-
+      חבר צוות בוחן מפת חום של קשב במסווג סנטימנט וכותב בדוח: „המילה $x_4$ קיבלה $\alpha_4 = 0.82$, מה שמוכיח ש-$x_4$ הייתה הסיבה הסיבתית היחידה לחיזוי המודל.” תנו שתי סיבות טכניות קונקרטיות מדוע מסקנה זו עלולה להיות שגויה.
+    answer: >-
+      (1) אם המקודד הוא RNN דו-כיווני, הייצוג $h_4$ כבר מערבב מידע הקשרי ממילים שכנות לאורך המשפט; (2) שכבות המשך ומצב המפענח $s_{i-1}$ יכולים להסתמך על מילים אחרות ואף להפיק אותה תחזית תחת תמורה שונה של משקלי הקשב (ג'יין וואלאס 2019).
+    solution:
+      - kind: reasoning
+        text: >-
+          ראשית, מקודדים הקשריים מערבבים ייצוגים של מילים שכנות בכל $h_j$, כך שמיקוד ב-$h_4$ עשוי לשלוף מידע שמקורו דווקא ב-$x_2$ או ב-$x_7$.
+      - kind: reasoning
+        text: >-
+          שנית, ג'יין וואלאס (2019) הראו שהתפלגויות קשב שונות מאוד עשויות לפעמים להשאיר תחזיות ללא שינוי; טענות סיבתיות דורשות התערבויות (כגון השמטת מילות קלט), לא רק התבוננות גולמית ב-$\alpha_{ij}$.
+      - kind: result
+        text: >-
+          ערבוב הקשרי ב-BiRNN ומסלולי ניתוב לא-יחידים פירושם ש-$\alpha_{ij}$ גבוה הוא ראיית ניתוב, לא הוכחה סיבתית אוטומטית.
+
+  - id: W-10.1-09
+    level: bagrut
+    objectives: [OBJ-10.1-3]
+    prompt: >-
+      נניח שציוני היישור על $T = 3$ מילות מקור הם $e_i = [1.0, 0.0, 0.0]$. מצאו את הטמפרטורה המדויקת $\tau^*$ הנדרשת כדי שמשקל הקשב המרבי יהיה שווה $\alpha_{i1}(\tau^*) = 0.90$, וחשבו את אנטרופיית שאנון $H(\alpha_i)$ בטמפרטורה זו.
+    answer: >-
+      $\tau^* = \frac{1}{\ln 18} \approx 0.346$ ו-$H(\alpha_i) \approx 0.394\text{ nats}$.
+    solution:
+      - kind: law
+        text: >-
+          נדרוש $\alpha_{i1} = \frac{e^{1/\tau}}{e^{1/\tau} + 2} = 0.90$.
+      - kind: manipulation
+        text: >-
+          נפתור עבור $e^{1/\tau}$: $e^{1/\tau} = 0.90(e^{1/\tau} + 2) \implies 0.10\,e^{1/\tau} = 1.80 \implies e^{1/\tau} = 18 \implies \tau^* = \frac{1}{\ln 18} \approx 0.3460$.
+      - kind: substitution
+        text: >-
+          המשקלים הם $[0.90, 0.05, 0.05]$, ולכן $H = -0.90\ln(0.90) - 2(0.05\ln 0.05) \approx 0.0948 + 0.2996 = 0.3944\text{ nats}$.
+      - kind: result
+        text: >-
+          $\tau^* = 1/\ln 18 \approx 0.346$ ו-$H \approx 0.394\text{ nats}$.
+
+  - id: W-10.1-10
+    level: bagrut
+    objectives: [OBJ-10.1-1, OBJ-10.1-3]
+    prompt: >-
+      השוו את סך פעולות הכפל-חיבור (MACs לניקוד + בניית $c_i$) בקשב מכפלה פנימית של לואונג ($d = 512$) על משפטים באורך $T = T^\prime = 50$ לעומת $T = T^\prime = 500$. פי כמה גדלה עבודת הקשב הכוללת כשאורך המשפט גדל פי $10$, ומהי עבודת הקשב לאסימון פלט?
+    answer: >-
+      סך ה-MACs גדל פי **$100$** (מ-$2.56 \times 10^6$ אל $2.56 \times 10^8$, כמו $2 T T^\prime d = 2 T^2 d$); העבודה לאסימון פלט גדלה פי **$10$** (כמו $O(T d)$).
+    solution:
+      - kind: formula
+        text: >-
+          כל זוג $(i, j)$ דורש $d$ MACs עבור $s_i^{\top} h_j$ ו-$d$ MACs עבור $\alpha_{ij} h_j$, סך הכול $2 T T^\prime d$ MACs.
+      - kind: substitution
+        text: >-
+          ב-$T = T^\prime = 50$: $2(50)(50)(512) = 2.56 \times 10^6$ MACs. ב-$T = T^\prime = 500$: $2(500)(500)(512) = 2.56 \times 10^8$ MACs (פי $100$).
+      - kind: manipulation
+        text: >-
+          חלוקה ב-$T^\prime$ נותנת $2 T d$ MACs לכל אסימון פלט — גדל לינארית (פי $10$) עם אורך המקור $T$.
+      - kind: result
+        text: >-
+          העבודה הכוללת גדלה פי $100$ ($O(T^2 d)$) והעבודה לאסימון גדלה פי $10$ ($O(T d)$).
+
+challenge:
+  - id: W-10.1-c1
+    stars: 2
+    objectives: [OBJ-10.1-2, OBJ-10.1-3]
+    prompt: >-
+      **קשב רך כתוחלת מדויקת של קשב קשיח — ופער ינסן.** במאמרים של שו ועמיתיו (2015) ובהדנאו ועמיתיו (2014), יהי $Z_i \in \{1, \dots, T\}$ אינדקס יישור אקראי בדיד הנדגם לפי $P(Z_i = j) = \alpha_{ij}$, כך שקשב קשיח מזין את הוקטור האקראי $h_{Z_i}$ לתוך צעד מפענח לא-לינארי $f(s_{i-1}, y_{i-1}, h_{Z_i})$. (א) הראו שוקטור ההקשר של קשב רך $c_i = \sum_{j=1}^T \alpha_{ij} h_j$ שווה במדויק לתוחלת הייצוג $\mathbb{E}_{Z_i \sim \alpha_i}[h_{Z_i}]$. (ב) הסבירו מדוע הכנסת התוחלת *לתוך* המפענח הלא-לינארי $f(\cdot, \mathbb{E}[h_{Z_i}]) \ne \mathbb{E}[f(\cdot, h_{Z_i})]$ היא קירוב בלבד — וזהו את שני המשטרים (טמפרטורה $\tau \to 0^+$ או $f$ לינארי) שבהם השניים הופכים ל*שווים במדויק*.
+    answer: >-
+      (א) מהגדרת תוחלת בדידה, $\mathbb{E}[h_{Z_i}] = \sum_{j=1}^T P(Z_i = j) h_j = \sum_{j=1}^T \alpha_{ij} h_j = c_i$. (ב) כש-$f$ לא-לינארי, $f(\mathbb{E}[h_{Z_i}])$ נבדל מ-$\mathbb{E}[f(h_{Z_i})]$ בפער עקמומיות/ינסן מסדר שני הפרופורציוני ל-$\mathrm{Cov}(h_{Z_i})$; הפער מתאפס זהותית כש-$f$ אפיני ב-$h$ או כש-$\alpha_i$ חד-חם ($\tau \to 0^+$, אפס שונות).
+    solution:
+      - kind: law
+        text: >-
+          עבור $Z_i \sim \mathrm{Cat}(\alpha_{i1}, \dots, \alpha_{iT})$, $\mathbb{E}[h_{Z_i}] = \sum_{j=1}^T \alpha_{ij} h_j = c_i$.
+      - kind: manipulation
+        text: >-
+          לפי פיתוח טיילור מסדר שני סביב $c_i$, $\mathbb{E}[f(h_{Z_i})] \approx f(c_i) + \frac{1}{2}\mathrm{tr}\!\big(\nabla_h^2 f(c_i)\,\mathrm{Cov}(h_{Z_i})\big)$, כך שקשב רך $f(c_i)$ משמיט את איבר העקמומיות כפול השונות.
+      - kind: reasoning
+        text: >-
+          למרות פער זה, קשב רך גזיר דטרמיניסטית עם אפס שונות מונטה-קרלו בגרדיאנט, מה שהופך אותו לקל בהרבה לאימון מ-REINFORCE על קשב קשיח.
+      - kind: limit
+        text: >-
+          בדיקת גבולות: אם $f$ אפיני ($\nabla_h^2 f \equiv 0$), $\mathbb{E}[f(h_{Z_i})] = f(\mathbb{E}[h_{Z_i}])$ זהותית; אם $\tau \to 0^+$ ($\alpha_i$ חד-חם חד), $\mathrm{Cov}(h_{Z_i}) = 0$ והשניים שוב מתלכדים זהותית!
+      - kind: result
+        text: >-
+          קשב רך מזין $\mathbb{E}[h_{Z_i}]$ ישירות אל $f$; הוא שווה בדיוק לתוחלת קשב קשיח כש-$f$ לינארי או כש-$\alpha_i$ חד ($\tau \to 0^+$).
+    source:
+      name: Bahdanau, Cho & Bengio, Neural Machine Translation by Jointly Learning to Align and Translate (ICLR)
+      year: 2015
+      problem: Section 3.1, Decoder and Expected Annotation Interpretation
+      url: https://arxiv.org/abs/1409.0473
+      verified: '2026-12-04'
+      adapted: true
+
+  - id: W-10.1-c2
+    stars: 2
+    objectives: [OBJ-10.1-2, OBJ-10.1-3]
+    prompt: >-
+      **מדוע קשב מכפלה פנימית לא-מנורמל רווה בממד גדול $d$ (הקדמה למודול 13).** נניח של-$s_i \in \mathbb{R}^d$ ול-$h_1, \dots, h_T \in \mathbb{R}^d$ יש קואורדינטות בלתי-תלויות בעלות תוחלת $0$ ושונות $1$ ($\mathbb{E}[u_k] = 0, \mathrm{Var}(u_k) = 1$). (א) חשבו את התוחלת והשונות של ציון המכפלה הפנימית הלא-מנורמל של לואונג $e_{ij} = s_i^{\top} h_j$. (ב) הסבירו מה קורה למשקלי ה-softmax $\alpha_i = \mathrm{softmax}(e_i)$ ולגרדיאנטי הציונים $\frac{\partial \mathcal{L}}{\partial e_{ij}} = \alpha_{ij}(g_{\alpha,j} - b)$ כש-$d$ גדל מ-$16$ ל-$1024$, והראו איזו טמפרטורה קבועה $\tau(d)$ מחזירה שונות יחידה!
+    answer: >-
+      (א) $\mathbb{E}[e_{ij}] = 0$ ו-$\mathrm{Var}(e_{ij}) = d$ (סטיית תקן $\sqrt{d}$). (ב) ב-$d = 1024$ הציונים מתפזרים ב-$\pm 32$ ודוחפים את ה-softmax לרוויה חד-חמה קיצונית שבה $\alpha_{ij}(g_{\alpha,j} - b) \to 0$ (גרדיאנטים נעלמים); בחירת $\tau(d) = \sqrt{d}$ (חלוקת $s_i^{\top} h_j$ ב-$\sqrt{d}$) מחזירה $\mathrm{Var}(e_{ij}/\sqrt{d}) = 1$!
+    solution:
+      - kind: law
+        text: >-
+          $e_{ij} = \sum_{k=1}^{d} s_{i,k} h_{j,k}$ הוא סכום של $d$ מכפלות בלתי-תלויות בעלות תוחלת אפס.
+      - kind: manipulation
+        text: >-
+          לכל מכפלה $\mathbb{E}[s_{i,k} h_{j,k}] = 0$ ו-$\mathrm{Var}(s_{i,k} h_{j,k}) = \mathbb{E}[s_{i,k}^2]\mathbb{E}[h_{j,k}^2] = 1 \cdot 1 = 1$. סכימת $d$ איברים בלתי-תלויים נותנת $\mathbb{E}[e_{ij}] = 0$ ו-$\mathrm{Var}(e_{ij}) = d$ ($\mathrm{SD} = \sqrt{d}$).
+      - kind: reasoning
+        text: >-
+          כאשר $d = 1024$, $\mathrm{SD} = 32$, ולכן פערי ציונים אופייניים עוברים $30$–$60$ ו-$\exp(e_{ij})$ מרווה את ה-softmax לחד-חם $[1, 0, \dots, 0]$, מה שמאפס את גרדיאנט ה-softmax $\alpha_{ij}(g_{\alpha,j} - b) \to 0$. חלוקה ב-$\tau(d) = \sqrt{d}$ נותנת $\mathrm{Var}(s_i^{\top} h_j / \sqrt{d}) = d / d = 1$ לכל $d$ — **קשב המכפלה הפנימית המנורמל** של וואסוואני ועמיתיו (2017, מודול 13)!
+      - kind: limit
+        text: >-
+          בדיקת גבולות: ב-$d = 1$, $\sqrt{d} = 1$ כך שמכפלה מנורמלת ולא-מנורמלת מתלכדות; כאשר $d \to \infty$, קשב לא-מנורמל רווה לגמרי בעוד חלוקה ב-$\sqrt{d}$ שומרת על ציונים מסדר $O(1)$ וגרדיאנטים בריאים.
+      - kind: result
+        text: >-
+          $\mathrm{Var}(s_i^{\top} h_j) = d$, ולכן בחירת $\tau(d) = \sqrt{d}$ מונעת רוויית softmax וגרדיאנטים נעלמים בממדים גבוהים.
+    source:
+      name: Luong, Pham & Manning, Effective Approaches to Attention-based Neural Machine Translation (EMNLP)
+      year: 2015
+      problem: Section 3.1, Global Attention Scoring Functions (and Vaswani et al. 2017 Section 3.2.1)
+      url: https://arxiv.org/abs/1508.04025
+      verified: '2026-12-04'
+      adapted: true

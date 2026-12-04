@@ -48,14 +48,6 @@ const LRI = '⁦';
 const PDI = '⁩';
 const f = (formula: string) => `${LRI}${formula}${PDI}`;
 
-/** A module not yet ported to this platform: one planned lesson, titled like the module. */
-const planned = (n: number, part: Part, en: string, he: string): Chapter => ({
-  n,
-  part,
-  title: { en, he },
-  lessons: [{ id: `${n}.1`, title: { en, he }, objectives: [] }],
-});
-
 export const chapters: Chapter[] = [
   {
     n: 0,
@@ -544,13 +536,354 @@ export const chapters: Chapter[] = [
       },
     ],
   },
-  planned(10, 'sequences', 'Attention', 'מנגנון הקשב (Attention)'),
-  planned(11, 'sequences', 'Pointer Networks', 'רשתות מצביע (Pointer Networks)'),
-  planned(12, 'sequences', 'Order Matters: Seq2Seq for Sets', 'סדר משנה: Seq2Seq לקבוצות'),
-  planned(13, 'transformers', 'The Transformer', 'הטרנספורמר'),
-  planned(14, 'transformers', 'Scaling Laws', 'חוקי קנה מידה'),
-  planned(15, 'transformers', 'GPipe & Pipeline Parallelism', 'GPipe ומקביליות צינור'),
-  planned(16, 'generative', 'VAE → Variational Lossy Autoencoder', 'מקודד אוטומטי וריאציוני (VAE → VLAE)'),
+  {
+    n: 10,
+    part: 'sequences',
+    title: { en: 'Attention', he: 'מנגנון הקשב (Attention)' },
+    lessons: [
+      {
+        id: '10.1',
+        title: { en: 'Attention: dynamic context vectors, soft alignments, and breaking the bottleneck', he: 'מנגנון הקשב: וקטורי הקשר דינמיים, יישור רך ושבירת צוואר הבקבוק' },
+        objectives: [
+          {
+            id: 'OBJ-10.1-1',
+            text: {
+              en: 'Explain how Bahdanau, Cho & Bengio’s (2014) attention breaks the fixed-vector bottleneck by retaining all T encoder annotations {h_1,…,h_T} and computing a fresh context vector c_i at every decoding step i.',
+              he: `להסביר כיצד מנגנון הקשב של בהדנאו, צ'ו ובנג'יו (2014) שובר את צוואר הבקבוק של הוקטור הקבוע באמצעות שמירת כל ${f('T')} מצבי המקודד ${f('{h_1,…,h_T}')} וחישוב וקטור הקשר רענן ${f('c_i')} בכל צעד פענוח ${f('i')}.`,
+            },
+          },
+          {
+            id: 'OBJ-10.1-2',
+            text: {
+              en: 'Write the three-step soft-attention computation — alignment scores e_{ij}, softmax weights α_{ij}, and context vector c_i = ∑_j α_{ij} h_j — and verify ∑_j α_{ij} = 1 and its backward gradients.',
+              he: `לכתוב את חישוב הקשב הרך בשלושה שלבים — ציוני יישור ${f('e_{ij}')}, משקלי ${f('softmax')} ${f('α_{ij}')} ווקטור ההקשר ${f('c_i = ∑_j α_{ij} h_j')} — ולאמת ש-${f('∑_j α_{ij} = 1')} ואת הגרדיאנטים במעבר לאחור.`,
+            },
+          },
+          {
+            id: 'OBJ-10.1-3',
+            text: {
+              en: 'Compare Bahdanau’s additive MLP score v_a^⊤ tanh(W_a s_{i−1} + U_a h_j) with Luong’s multiplicative dot-product and bilinear scores, including O(T T′) alignment cost and temperature sharpness.',
+              he: `להשוות בין ניקוד הקשב החיבורי של בהדנאו ${f('v_a^⊤ tanh(W_a s_{i−1} + U_a h_j)')} לבין ניקוד מכפלה פנימית ובילינארי של לואונג, כולל עלות יישור ${f('O(T T′)')} וחדות טמפרטורה.`,
+            },
+          },
+          {
+            id: 'OBJ-10.1-4',
+            text: {
+              en: 'Explain why Bahdanau’s encoder uses a bidirectional RNN h_j = [h_j^→; h_j^←] so every annotation summarises both left and right context around source word x_j.',
+              he: `להסביר מדוע מקודד בהדנאו משתמש ב-${f('RNN')} דו-כיווני ${f('h_j = [h_j^→; h_j^←]')} כך שכל ייצוג מקודד מסכם גם הקשר משמאל וגם הקשר מימין סביב מילת המקור ${f('x_j')}.`,
+            },
+          },
+          {
+            id: 'OBJ-10.1-5',
+            text: {
+              en: 'Interpret soft alignment heatmaps (including non-monotonic word reordering), contrast differentiable soft attention with non-differentiable hard attention, and explain why attention weights are not automatically causal explanations.',
+              he: `לפרש מפות חום של יישור רך (כולל שינוי סדר מילים לא-מונוטוני), להשוות בין קשב רך גזיר לקשב קשיח לא-גזיר, ולהסביר מדוע משקלי קשב אינם בהכרח הסבר סיבתי.`,
+            },
+          },
+        ],
+      },
+    ],
+  },
+  {
+    n: 11,
+    part: 'sequences',
+    title: { en: 'Pointer Networks', he: 'רשתות מצביע (Pointer Networks)' },
+    lessons: [
+      {
+        id: '11.1',
+        title: { en: 'Pointer Networks: attention as an output pointer over variable-sized inputs', he: 'רשתות מצביע: קשב כמצביע פלט על אוצר מילים באורך משתנה' },
+        objectives: [
+          {
+            id: 'OBJ-11.1-1',
+            text: {
+              en: 'Explain why a standard Seq2Seq softmax over a fixed dictionary of size V cannot handle problems whose output vocabulary is the set of input indices {1,…,n} varying with every example.',
+              he: `להסביר מדוע ${f('softmax')} תקני ב-${f('Seq2Seq')} על מילון קבוע בגודל ${f('V')} אינו יכול לפתור בעיות שאוצר המילים של הפלט שלהן הוא אינדקסי הקלט ${f('{1,…,n}')} המשתנים מדוגמה לדוגמה.`,
+            },
+          },
+          {
+            id: 'OBJ-11.1-2',
+            text: {
+              en: 'Write Vinyals, Fortunato & Jaitly’s (2015) Pointer Network equations u_j^i = v^⊤ tanh(W_1 e_j + W_2 d_i) and P(C_i = j | C_{<i}, P) = softmax(u^i)_j, contrasting pointer probabilities with Bahdanau’s weighted context sum.',
+              he: `לכתוב את משוואות רשת המצביע של ויניאלס, פורטונאטו וג'ייטלי (2015) ${f('u_j^i = v^⊤ tanh(W_1 e_j + W_2 d_i)')} ו-${f('P(C_i = j | C_{<i}, P) = softmax(u^i)_j')}, ולהשוות בין הסתברות מצביע לבין וקטור ההקשר המשוקלל של בהדנאו.`,
+            },
+          },
+          {
+            id: 'OBJ-11.1-3',
+            text: {
+              en: 'Explain why a trained Pointer Network generalises zero-shot to input sizes n_test ≠ n_train with zero architectural change, and apply logit masking (−∞) to enforce valid permutations.',
+              he: `להסביר מדוע רשת מצביע מאומנת מכלילה ללא שינוי ארכיטקטוני לגדלי קלט חדשים ${f('n_test ≠ n_train')}, וליישם מיסוך לוגיטים (${f('−∞')}) לאכיפת תמורות חוקיות.`,
+            },
+          },
+          {
+            id: 'OBJ-11.1-4',
+            text: {
+              en: 'Formulate geometric combinatorial problems (2D convex hull, Delaunay triangulation, and the Travelling Salesperson Problem) as pointer sequences over an input point set P = {P_1,…,P_n}.',
+              he: `לנסח בעיות קומבינטוריות גאומטריות (קמור דו-ממדי, טריאנגולציית דלוניי ובעיית הסוכן הנוסע) כרצפי מצביעים על קבוצת נקודות קלט ${f('P = {P_1,…,P_n}')}.`,
+            },
+          },
+          {
+            id: 'OBJ-11.1-5',
+            text: {
+              en: 'Evaluate Pointer Network strengths and limits on combinatorial optimisation, distinguishing approximate neural heuristics from exact NP-hard solvers.',
+              he: `להעריך את החוזקות והמגבלות של רשתות מצביע באופטימיזציה קומבינטורית, ולהבחין בין היוריסטיקות נוירוניות מקורבות לבין פותרים מדויקים של בעיות ${f('NP')}-קשות.`,
+            },
+          },
+        ],
+      },
+    ],
+  },
+  {
+    n: 12,
+    part: 'sequences',
+    title: { en: 'Order Matters: Seq2Seq for Sets', he: 'סדר משנה: Seq2Seq לקבוצות' },
+    lessons: [
+      {
+        id: '12.1',
+        title: { en: 'Order Matters: permutation-invariant Read–Process–Write and output ordering for sets', he: 'סדר משנה: Read–Process–Write אדיש-לתמורה וסדר פלט לקבוצות' },
+        objectives: [
+          {
+            id: 'OBJ-12.1-1',
+            text: {
+              en: 'Define permutation invariance f(π(X)) = f(X) and permutation equivariance f(π(X)) = π(f(X)), and prove why a standard RNN encoder violates permutation invariance on unordered sets.',
+              he: `להגדיר אדישות לתמורה ${f('f(π(X)) = f(X)')} ושוויון לתמורה ${f('f(π(X)) = π(f(X))')}, ולהוכיח מדוע מקודד ${f('RNN')} רגיל מפר אדישות לתמורה על קבוצות לא-סדורות.`,
+            },
+          },
+          {
+            id: 'OBJ-12.1-2',
+            text: {
+              en: 'Write Vinyals, Bengio & Kudlur’s (2015) Read–Process–Write (Set2Set) equations over content-addressable memory and prove that the Process state q_P* is strictly permutation-invariant for every step count P ≥ 1.',
+              he: `לכתוב את משוואות ${f('Read–Process–Write')} (${f('Set2Set')}) של ויניאלס, בנג'יו וקודלור (2015) על זיכרון נגיש-לפי-תוכן ולהוכיח שמצב העיבוד ${f('q_P*')} אדיש לחלוטין לתמורות לכל ${f('P ≥ 1')}.`,
+            },
+          },
+          {
+            id: 'OBJ-12.1-3',
+            text: {
+              en: 'Explain why running multiple iterative attention Process steps (P > 1) is strictly more expressive than single-pass sum/mean pooling (DeepSets / P = 0) on relational tasks such as sorting.',
+              he: `להסביר מדוע הרצת מספר צעדי עיבוד איטרטיביים עם קשב (${f('P > 1')}) מביעה יותר מאשר איגום סכום/ממוצע במעבר אחד (${f('DeepSets / P = 0')}) במשימות יחסיות כמו מיון.`,
+            },
+          },
+          {
+            id: 'OBJ-12.1-4',
+            text: {
+              en: 'Explain why choosing a canonical output ordering matters dramatically when decoding an unordered target set autoregressively (Vinyals et al.’s “Order Matters” finding).',
+              he: `להסביר מדוע בחירת סדר פלט קנוני משפיעה דרמטית בעת פענוח אוטורגרסיבי של קבוצת יעד לא-סדורה (ממצא “Order Matters” של ויניאלס ועמיתיו).`,
+            },
+          },
+          {
+            id: 'OBJ-12.1-5',
+            text: {
+              en: 'Compare DeepSets, Read–Process–Write (Set2Set), and positional-encoding-free Transformer self-attention on invariance/equivariance guarantees and computational scaling.',
+              he: `להשוות בין ${f('DeepSets')}, ${f('Read–Process–Write (Set2Set)')} ובין קשב עצמי בטרנספורמר ללא קידוד מיקום מבחינת הבטחות אדישות/שוויון לתמורה וסקאלת חישוב.`,
+            },
+          },
+        ],
+      },
+    ],
+  },
+  {
+    n: 13,
+    part: 'transformers',
+    title: { en: 'The Transformer', he: 'הטרנספורמר' },
+    lessons: [
+      {
+        id: '13.1',
+        title: {
+          en: 'The Transformer: scaled dot-product self-attention, multi-head projections, and positional encoding',
+          he: 'הטרנספורמר: קשב עצמי מנומל-ממד, ריבוי ראשים וקידוד מיקום',
+        },
+        objectives: [
+          {
+            id: 'OBJ-13.1-1',
+            text: {
+              en: 'Write Vaswani et al.’s (2017) scaled dot-product self-attention Attention(Q,K,V) = softmax(Q K^⊤ / √d_k) V and prove why dividing by √d_k prevents dot-product variance from growing as d_k and saturating softmax.',
+              he: `לכתוב את קשב המכפלה הפנימית המנומל של ווסוואני ועמיתיו (2017) ${f('Attention(Q,K,V) = softmax(Q K^⊤ / √d_k) V')} ולהוכיח מדוע החלוקה ב-${f('√d_k')} מונעת מהשונות לצמוח כ-${f('d_k')} ומרוויית ה-${f('softmax')}.`,
+            },
+          },
+          {
+            id: 'OBJ-13.1-2',
+            text: {
+              en: 'Explain how Multi-Head Attention projects Q, K, V into h parallel subspaces of dimension d_k = d_model / h, computes attention independently per head, and concatenates outputs at roughly the same compute cost as a single full-width head.',
+              he: `להסביר כיצד קשב רב-ראשים מטיל את ${f('Q, K, V')} אל ${f('h')} תת-מרחבים מקבילים בממד ${f('d_k = d_model / h')}, מחשב קשב בנפרד בכל ראש ומחבר אותם בעלות חישוב דומה לראש יחיד רחב.`,
+            },
+          },
+          {
+            id: 'OBJ-13.1-3',
+            text: {
+              en: 'Explain why pure self-attention is permutation-equivariant and derive how sinusoidal positional encodings PE(pos, 2i) = sin(pos / 10000^(2i/d_model)) inject absolute and relative token order.',
+              he: `להסביר מדוע קשב עצמי טהור הוא שווה-תמורה ולגזור כיצד קידודי מיקום סינוסואידליים ${f('PE(pos, 2i) = sin(pos / 10000^(2i/d_model))')} מזריקים סדר מוחלט ויחסי של אסימונים.`,
+            },
+          },
+          {
+            id: 'OBJ-13.1-4',
+            text: {
+              en: 'Explain the role of the upper-triangular causal mask (−∞ before softmax) in autoregressive decoder self-attention, and contrast Layer Normalization (across features per token) with Batch Normalization (across batch).',
+              he: `להסביר את תפקיד המסכה הסיבתית המשולשת העליונה (${f('−∞')} לפני ${f('softmax')}) בקשב עצמי אוטורגרסיבי במפענח, ולהשוות בין נרמול שכבה (על מאפיינים לכל אסימון) לבין נרמול אצווה.`,
+            },
+          },
+          {
+            id: 'OBJ-13.1-5',
+            text: {
+              en: 'Compare Transformer self-attention against RNNs and convolutions on maximum path length O(1) vs O(n), parallelizability across sequence positions, and O(n² d) vs O(n d²) complexity.',
+              he: `להשוות בין קשב עצמי בטרנספורמר לבין ${f('RNN')} וקונבולוציה מבחינת אורך נתיב מרבי ${f('O(1)')} מול ${f('O(n)')}, מקביליות על פני מיקומים, וסיבוכיות ${f('O(n² d)')} מול ${f('O(n d²)')}.`,
+            },
+          },
+        ],
+      },
+    ],
+  },
+  {
+    n: 14,
+    part: 'transformers',
+    title: { en: 'Scaling Laws', he: 'חוקי קנה מידה' },
+    lessons: [
+      {
+        id: '14.1',
+        title: {
+          en: 'Scaling Laws: power-law loss, compute-optimal allocation, and Kaplan vs Chinchilla',
+          he: 'חוקי קנה מידה: הפסד כחוק חזקה, הקצאה מיטבית לחישוב וקפלן מול צ׳ינצ׳ילה',
+        },
+        objectives: [
+          {
+            id: 'OBJ-14.1-1',
+            text: {
+              en: 'Explain empirical neural scaling laws L(N, D) = E + A N^(−α) + B D^(−β), interpret power-law straight lines on log–log axes, and explain the irreducible entropy floor E.',
+              he: `להסביר חוקי קנה מידה אמפיריים ${f('L(N, D) = E + A N^(−α) + B D^(−β)')}, לפרש קווים ישרים של חוק חזקה בצירים לוגריתמיים ולהסביר את רצפת האנטרופיה הבלתי-פריקה ${f('E')}.`,
+            },
+          },
+          {
+            id: 'OBJ-14.1-2',
+            text: {
+              en: 'Derive the standard Transformer training compute estimate C ≈ 6 N D FLOPs (2 N per token forward, 4 N backward) and distinguish model parameters N, training tokens D, and total compute budget C.',
+              he: `לגזור את אומדן החישוב הסטנדרטי לאימון טרנספורמר ${f('C ≈ 6 N D')} FLOPs (${f('2 N')} קדימה ו-${f('4 N')} לאחור לאסימון) ולהבחין בין מספר פרמטרים ${f('N')}, אסימוני אימון ${f('D')} ותקציב חישוב ${f('C')}.`,
+            },
+          },
+          {
+            id: 'OBJ-14.1-3',
+            text: {
+              en: 'Use Lagrange multipliers to minimize L(N, D) = E + A N^(−α) + B D^(−β) subject to C = 6 N D, obtaining compute-optimal exponents N_opt ∝ C^a and D_opt ∝ C^b with a = β/(α+β) and b = α/(α+β).',
+              he: `להשתמש בכופלי לגראנז׳ כדי למזער ${f('L(N, D) = E + A N^(−α) + B D^(−β)')} תחת האילוץ ${f('C = 6 N D')}, ולקבל את מעריכי הקצאת החישוב המיטבית ${f('N_opt ∝ C^a')} ו-${f('D_opt ∝ C^b')} עם ${f('a = β/(α+β)')} ו-${f('b = α/(α+β)')}.`,
+            },
+          },
+          {
+            id: 'OBJ-14.1-4',
+            text: {
+              en: 'Contrast Kaplan et al. (2020) (N ∝ C^0.73, D ∝ C^0.27 — favoring huge undertrained models) against Hoffmann et al. (2022) Chinchilla (N ∝ C^0.5, D ∝ C^0.5, D ≈ 20 N), and explain how learning-rate schedule horizon drove the difference.',
+              he: `להשוות בין קפלן ועמיתיו (2020) (${f('N ∝ C^0.73, D ∝ C^0.27')} — העדפת מודלים ענקיים בתת-אימון) לבין הופמן ועמיתיו (2022) צ׳ינצ׳ילה (${f('N ∝ C^0.5, D ∝ C^0.5, D ≈ 20 N')}), ולהסביר כיצד אופק קצב הלמידה הוביל להבדל.`,
+            },
+          },
+          {
+            id: 'OBJ-14.1-5',
+            text: {
+              en: 'Analyze practical trade-offs beyond training-compute optimality: inference-optimal overtraining (D ≫ 20 N), data bottlenecks, and why scaling laws predict smooth cross-entropy loss across orders of magnitude.',
+              he: `לנתח שיקולי פשרה מעשיים מעבר לאופטימליות חישוב באימון: אימון-יתר מיטבי להסקה (${f('D ≫ 20 N')}), צווארי בקבוק של נתונים ומדוע חוקי קנה מידה חוזים ירידה חלקה באנטרופיה הצולבת על פני סדרי גודל.`,
+            },
+          },
+        ],
+      },
+    ],
+  },
+  {
+    n: 15,
+    part: 'transformers',
+    title: { en: 'GPipe & Pipeline Parallelism', he: 'GPipe ומקביליות צינור' },
+    lessons: [
+      {
+        id: '15.1',
+        title: {
+          en: 'GPipe: micro-batch pipeline parallelism, the bubble fraction, and activation recomputation',
+          he: 'GPipe: מקביליות צינור במיקרו-אצוות, שבר הבועה וחישוב מחדש של אקטיבציות',
+        },
+        objectives: [
+          {
+            id: 'OBJ-15.1-1',
+            text: {
+              en: 'Explain why giant models outgrow single-accelerator memory and why naive layer-wise model parallelism leaves (K − 1)/K of all K devices idle at every instant.',
+              he: `להסביר מדוע מודלי ענק חורגים מזיכרון של מאיץ יחיד ומדוע מקביליות מודל נאיבית לפי שכבות משאירה חלק של ${f('(K − 1)/K')} מתוך ${f('K')} המאיצים בטלים בכל רגע.`,
+            },
+          },
+          {
+            id: 'OBJ-15.1-2',
+            text: {
+              en: 'Construct Huang et al.’s (2018) GPipe micro-batch pipeline schedule for K stages and M micro-batches, and derive the exact pipeline bubble fraction O_bubble = (K − 1)/(M + K − 1) and hardware utilization U = M/(M + K − 1).',
+              he: `לבנות את לוח הזמנים של צינור המיקרו-אצוות ב-${f('GPipe')} (הואנג ועמיתיו, 2018) עבור ${f('K')} שלבים ו-${f('M')} מיקרו-אצוות, ולגזור את שבר הבועה המדויק ${f('O_bubble = (K − 1)/(M + K − 1)')} ואת הניצולת ${f('U = M/(M + K − 1)')}.`,
+            },
+          },
+          {
+            id: 'OBJ-15.1-3',
+            text: {
+              en: 'Prove why synchronous gradient accumulation over M micro-batches of size N/M produces gradients mathematically identical to a single full mini-batch of size N (for layers without cross-example coupling such as LayerNorm).',
+              he: `להוכיח מדוע צבירת גרדיאנטים סינכרונית על פני ${f('M')} מיקרו-אצוות בגודל ${f('N/M')} מפיקה גרדיאנטים זהים מתמטית למיני-אצווה מלאה בגודל ${f('N')} (לשכבות ללא צימוד בין דוגמאות כמו ${f('LayerNorm')}).`,
+            },
+          },
+          {
+            id: 'OBJ-15.1-4',
+            text: {
+              en: 'Derive the peak activation memory reduction of activation recomputation (rematerialization) in GPipe from O(N L / K) down to O(N + (L/K)(N/M)) per stage, and quantify its ~33% FLOP overhead (6 N D → 8 N D).',
+              he: `לגזור את צמצום שיא זיכרון האקטיבציות באמצעות חישוב מחדש (rematerialization) ב-${f('GPipe')} מ-${f('O(N L / K)')} אל ${f('O(N + (L/K)(N/M))')} לשלב, ולכמת את תקורת החישוב של כ-${f('33%')} (${f('6 N D → 8 N D')}).`,
+            },
+          },
+          {
+            id: 'OBJ-15.1-5',
+            text: {
+              en: 'Compare data parallelism, tensor/intra-layer parallelism, GPipe synchronous pipeline parallelism, and 1F1B schedules on memory footprint, communication volume, and bubble overhead.',
+              he: `להשוות בין מקביליות נתונים, מקביליות טנסורים, מקביליות צינור סינכרונית (${f('GPipe')}) ותזמון ${f('1F1B')} מבחינת צריכת זיכרון, נפח תקשורת ותקורת הבועה.`,
+            },
+          },
+        ],
+      },
+    ],
+  },
+  {
+    n: 16,
+    part: 'generative',
+    title: { en: 'VAE → Variational Lossy Autoencoder', he: 'מקודד אוטומטי וריאציוני (VAE → VLAE)' },
+    lessons: [
+      {
+        id: '16.1',
+        title: {
+          en: 'VAE → Variational Lossy Autoencoder: ELBO, the reparameterization trick, posterior collapse, and bits-back coding',
+          he: 'VAE ← מקודד אוטומטי וריאציוני מאבד-מידע: ELBO, טריק הפרמטריזציה מחדש, קריסת פוסטריור וקידוד bits-back',
+        },
+        objectives: [
+          {
+            id: 'OBJ-16.1-1',
+            text: {
+              en: 'Explain why a deterministic autoencoder cannot sample novel data cleanly (holes in latent space) and why computing the exact marginal likelihood p_θ(x) = ∫ p_θ(x|z) p(z) dz in a latent-variable model is intractable.',
+              he: `להסביר מדוע מקודד אוטומטי דטרמיניסטי אינו יכול לדגום נתונים חדשים בצורה חלקה (חורים במרחב החבוי) ומדוע חישוב הנראות השולית המדויקת ${f('p_θ(x) = ∫ p_θ(x|z) p(z) dz')} במודל משתנים חבויים אינו ישים.`,
+            },
+          },
+          {
+            id: 'OBJ-16.1-2',
+            text: {
+              en: 'Derive the Evidence Lower Bound (ELBO) log p_θ(x) = L_ELBO(x) + D_KL(q_φ(z|x) ‖ p_θ(z|x)) ≥ E_q[log p_θ(x|z)] − D_KL(q_φ(z|x) ‖ p(z)), and compute the closed-form Gaussian KL divergence −(1/2) ∑_j (1 + log σ_j² − μ_j² − σ_j²).',
+              he: `לגזור את החסם התחתון לראיה (ELBO) ${f('log p_θ(x) = L_ELBO(x) + D_KL(q_φ(z|x) ‖ p_θ(z|x)) ≥ E_q[log p_θ(x|z)] − D_KL(q_φ(z|x) ‖ p(z))')}, ולחשב את סטיית KL הגאוסית הסגורה ${f('−(1/2) ∑_j (1 + log σ_j² − μ_j² − σ_j²)')}.`,
+            },
+          },
+          {
+            id: 'OBJ-16.1-3',
+            text: {
+              en: 'Explain why direct sampling z ~ N(μ_φ(x), σ_φ²(x)) blocks backpropagation into φ, and derive Kingma & Welling’s (2013) reparameterization trick z = μ + σ ⊙ ε (ε ~ N(0, I)) enabling low-variance gradients ∂z/∂μ = 1 and ∂z/∂σ = ε.',
+              he: `להסביר מדוע דגימה ישירה ${f('z ~ N(μ_φ(x), σ_φ²(x))')} חוסמת פעפוע לאחור אל ${f('φ')}, ולגזור את טריק הפרמטריזציה מחדש של קינגמה וולינג (2013) ${f('z = μ + σ ⊙ ε')} (${f('ε ~ N(0, I)')}) המאפשר גרדיאנטים ${f('∂z/∂μ = 1')} ו-${f('∂z/∂σ = ε')}.`,
+            },
+          },
+          {
+            id: 'OBJ-16.1-4',
+            text: {
+              en: 'Diagnose posterior collapse (q_φ(z|x) ≈ p(z), D_KL → 0) when pairing a VAE with a powerful autoregressive decoder (PixelCNN / Transformer) that can model p(x) without using z.',
+              he: `לאבחן קריסת פוסטריור (${f('q_φ(z|x) ≈ p(z)')}, ${f('D_KL → 0')}) כאשר מצמידים ${f('VAE')} למפענח אוטורגרסיבי חזק (${f('PixelCNN / Transformer')}) המסוגל למדל את ${f('p(x)')} בלי להשתמש ב-${f('z')}.`,
+            },
+          },
+          {
+            id: 'OBJ-16.1-5',
+            text: {
+              en: 'Explain Chen et al.’s (2016) Variational Lossy Autoencoder (VLAE) bits-back perspective: intentionally restricting the autoregressive decoder’s receptive field forces local texture into the decoder while preserving global structure in the lossy latent code z.',
+              he: `להסביר את נקודת המבט של ${f('Variational Lossy Autoencoder (VLAE)')} (צ׳ן ועמיתיו, 2016) וקידוד ${f('bits-back')}: הגבלה מכוונת של שדה הקליטה של המפענח האוטורגרסיבי מכריחה מרקם מקומי להישאר במפענח ומבנה גלובלי להישמר בקוד החבוי המאבד-מידע ${f('z')}.`,
+            },
+          },
+        ],
+      },
+    ],
+  },
 ];
 
 /** "0.1" → "0-1", the lesson's path segment. */

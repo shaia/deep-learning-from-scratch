@@ -1,0 +1,264 @@
+# Module 15 review problems (25 points each, ≥ 13 open points, last part open with limit check).
+# Ids and structure match src/content/questions/he/ch15/bagrut.yaml.
+lang: en
+chapter: 15
+questions:
+  # ── Problem 1: GPipe Bubble Fraction, Utilization & Minimum M (25 pts) ────
+  - id: Q-15-bagrut-1
+    type: bagrut
+    title: 'GPipe pipeline bubble, utilization, and micro-batch sizing'
+    prompt: >-
+      A giant language model is split sequentially into $K = 8$ balanced pipeline stages across $8$ accelerators using Huang et al.'s (2018) synchronous GPipe schedule with $M$ micro-batches. Assume each forward or backward micro-batch slot takes unit time $1$ on every stage.
+    parts:
+      - label: a
+        type: numeric
+        points: 6
+        objectives: [OBJ-15.1-1]
+        prompt: >-
+          Under naive model parallelism ($M = 1$), what is the pipeline bubble overhead $O_{\mathrm{bubble}}$ as a percentage (to one decimal place)?
+        answer: 87.5
+        unit: '%'
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $O_{\mathrm{bubble}} = \frac{K - 1}{K} = \frac{7}{8} = 87.5\%$ of all GPU time wasted idle!
+        wrongFeedback: >-
+          Evaluate $\frac{K - 1}{M + K - 1} \times 100\%$ for $K = 8, M = 1$.
+        commonWrong:
+          - value: 12.5
+            feedback: >-
+              $12.5\% = 1/8$ is the active *utilization*; the bubble overhead is $100\% - 12.5\% = 87.5\%$.
+      - label: b
+        type: numeric
+        points: 6
+        objectives: [OBJ-15.1-2]
+        prompt: >-
+          What is the minimum integer number of micro-batches $M$ required to bring GPU utilization $U = \frac{M}{M + K - 1}$ to at least $87.5\%$ ($O_{\mathrm{bubble}} \le 12.5\%$) on $K = 8$ GPUs?
+        answer: 49
+        unit: 'micro-batches'
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $\frac{7}{M + 7} \le \frac{1}{8} \implies M + 7 \ge 56 \implies M \ge 49$ micro-batches!
+        wrongFeedback: >-
+          Solve $\frac{M}{M + 7} \ge 0.875$ (or $\frac{7}{M + 7} \le 0.125$) for $M$.
+      - label: c
+        type: open
+        points: 13
+        objectives: [OBJ-15.1-2]
+        prompt: >-
+          Derive $O_{\mathrm{bubble}} = \frac{K - 1}{M + K - 1}$ and $U = \frac{M}{M + K - 1}$ by counting total timeline slots, busy slots, and idle slots on each stage of the GPipe schedule. Show that Huang et al.'s rule $M \ge 4 K$ always guarantees $O_{\mathrm{bubble}} < 20\%$, and evaluate the three limits $K = 1$, $M = 1$, and $M \to \infty$ (for fixed $K > 1$).
+        solution:
+          - kind: formula
+            text: >-
+              In GPipe, forward micro-batches $1 \dots M$ flow across $K$ stages in $T_{\mathrm{fwd}} = M + K - 1$ unit slots, and backward micro-batches $M \dots 1$ return in $T_{\mathrm{bwd}} = M + K - 1$ slots, giving total step duration $T_{\mathrm{tot}} = 2(M + K - 1)$.
+          - kind: manipulation
+            text: >-
+              Each stage executes exactly $M$ forward and $M$ backward slots ($2 M$ busy slots), leaving $2(M + K - 1) - 2 M = 2(K - 1)$ idle bubble slots per stage. Thus $O_{\mathrm{bubble}} = \frac{2(K - 1)}{2(M + K - 1)} = \frac{K - 1}{M + K - 1}$ and $U = \frac{M}{M + K - 1}$.
+          - kind: manipulation
+            text: >-
+              Substituting $M \ge 4 K$: $O_{\mathrm{bubble}} \le \frac{K - 1}{5 K - 1} = \frac{1}{5}\cdot\frac{5 K - 5}{5 K - 1} < \frac{1}{5} = 20\%$ (so $U > 80\%$ for every $K \ge 1$).
+          - kind: limit
+            text: >-
+              Limit checks: (1) $K = 1$ (single GPU) gives $O_{\mathrm{bubble}} = 0/M = 0\%$; (2) $M = 1$ recovers naive model parallelism $O_{\mathrm{bubble}} = (K-1)/K$ and $U = 1/K$; (3) as $M \to \infty$ (fixed $K$), $O_{\mathrm{bubble}} \to 0\%$ and $U \to 100\%$ — though finite global batch size $N$ and memory cap how large $M$ can grow!
+          - kind: result
+            text: >-
+              $O_{\mathrm{bubble}} = \frac{K-1}{M+K-1}$ and $U = \frac{M}{M+K-1}$; choosing $M \ge 4 K$ strictly bounds bubble below $20\%$.
+        rubric:
+          - text: >-
+              Counts $2(M+K-1)$ total slots, $2 M$ busy slots, and $2(K-1)$ idle slots cleanly.
+            weight: 2
+          - text: >-
+              Proves $M \ge 4 K \implies O_{\mathrm{bubble}} < 20\%$ algebraically.
+            weight: 2
+          - text: >-
+              Evaluates all three limits $K = 1$, $M = 1$, and $M \to \infty$.
+
+  # ── Problem 2: Activation Recomputation Memory & +33% FLOPs (25 pts) ──────
+  - id: Q-15-bagrut-2
+    type: bagrut
+    title: 'Activation recomputation memory savings and compute trade-off'
+    prompt: >-
+      A $96$-layer Transformer ($L = 96$) is partitioned across $K = 8$ GPipe stages ($12$ layers per stage) with global mini-batch size $N = 128$ split into $M = 32$ micro-batches ($N/M = 4$ examples per micro-batch). Use the normalized per-stage activation memory formulas $M_{\mathrm{std}} = \frac{L}{K} N$ and $M_{\mathrm{rec}} = N + \frac{L}{K}\frac{N}{M}$.
+    parts:
+      - label: a
+        type: numeric
+        points: 6
+        objectives: [OBJ-15.1-4]
+        prompt: >-
+          Compute the peak per-stage activation memory $M_{\mathrm{std}}$ (in normalized units) WITHOUT recomputation.
+        answer: 1536
+        unit: 'units'
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $(96 / 8) \times 128 = 12 \times 128 = 1536$ units per GPU!
+        wrongFeedback: >-
+          Multiply layers per stage ($L/K = 12$) by global batch size ($N = 128$).
+      - label: b
+        type: numeric
+        points: 6
+        objectives: [OBJ-15.1-4]
+        prompt: >-
+          Compute the peak per-stage activation memory $M_{\mathrm{rec}}$ (in normalized units) WITH GPipe activation recomputation.
+        answer: 176
+        unit: 'units'
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $128 + 12 \times 4 = 128 + 48 = 176$ units — an $8.73\times$ memory reduction!
+        wrongFeedback: >-
+          Add boundary activations ($N = 128$) plus internal activations for one micro-batch ($(L/K)(N/M) = 12 \times 4 = 48$).
+        commonWrong:
+          - value: 3072
+            feedback: >-
+              Recomputation *reduces* memory by discarding internal activations during forward; it does not double $M_{\mathrm{std}}$!
+            misconception: MC-recomputation-doubles-memory
+      - label: c
+        type: open
+        points: 13
+        objectives: [OBJ-15.1-4]
+        prompt: >-
+          Derive the savings ratio $M_{\mathrm{std}} / M_{\mathrm{rec}}$, explain why activation recomputation adds only $\sim 33\%$ FLOP overhead ($6 N D \to 8 N D$) rather than $100\%$, and analyze the limits $M \to \infty$ (holding $N, L, K$ fixed) and $L / K \gg M$!
+        solution:
+          - kind: substitution
+            text: >-
+              Savings factor $= \frac{1536}{176} \approx 8.73\times$. In general, $\frac{M_{\mathrm{std}}}{M_{\mathrm{rec}}} = \frac{(L/K) N}{N + (L/K)(N/M)} = \frac{L/K}{1 + (L/K)/M}$.
+          - kind: law
+            text: >-
+              FLOP overhead: standard dense Transformer training spends $2 N$ FLOPs/token forward and $4 N$ backward ($6 N D$ total). Rematerialization discards internal activations during forward and re-runs *only* the forward pass ($+2 N D$) on each micro-batch right before its backward pass, giving $8 N D / 6 N D = 4/3$ ($+33.3\%$ FLOPs).
+          - kind: limit
+            text: >-
+              Limit checks on $\frac{L/K}{1 + (L/K)/M}$: (1) as $M \to \infty$ (tiny micro-batches), internal memory $(L/K)(N/M) \to 0$ and peak memory approaches the boundary floor $N$, capping maximum GPipe savings at $L / K$ ($12\times$ here); (2) when $L / K \gg M$ (very deep stages, modest $M$), the $1$ in the denominator is negligible and savings scale as $\approx M$.
+          - kind: result
+            text: >-
+              Recomputation cuts peak memory $8.73\times$ ($1536 \to 176$) for $+33.3\%$ extra FLOPs, bounded above by $L/K$ as $M \to \infty$.
+        rubric:
+          - text: >-
+              Computes savings ratio $8.73\times$ and derives general closed form $\frac{L/K}{1 + (L/K)/M}$.
+            weight: 2
+          - text: >-
+              Explains $6 N D \to 8 N D$ ($+33\%$) clearly from $2N$ forward vs $4N$ backward.
+            weight: 2
+          - text: >-
+              Evaluates both limits $M \to \infty$ and $L/K \gg M$ accurately.
+
+  # ── Problem 3: Synchronous Gradient Equivalence & BatchNorm Caveat (25 pts) ─
+  - id: Q-15-bagrut-3
+    type: bagrut
+    title: 'Exact mathematical equivalence of synchronous micro-batch accumulation'
+    prompt: >-
+      A scalar parameter $w = 2.0$ minimizes mean squared loss $\mathcal{L}(w) = \frac{1}{N}\sum_{i=1}^{N} \frac{1}{2}(w x_i - y_i)^2$ on a $4$-example mini-batch $(x_i, y_i) \in \{(1, 4), (2, 2), (1, 0), (2, 7)\}$ split into $M = 2$ micro-batches $\mathcal{B}_1 = \{(1, 4), (2, 2)\}$ and $\mathcal{B}_2 = \{(1, 0), (2, 7)\}$.
+    parts:
+      - label: a
+        type: numeric
+        points: 6
+        objectives: [OBJ-15.1-3]
+        prompt: >-
+          Compute the mean gradient $g^{(1)} = \nabla_w \mathcal{L}(\mathcal{B}_1)$ on the first micro-batch $\mathcal{B}_1$ at $w = 2.0$.
+        answer: 1.0
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $g_1 = (2(1) - 4)(1) = -2$, $g_2 = (2(2) - 2)(2) = +4 \implies g^{(1)} = (-2 + 4)/2 = +1.0$.
+        wrongFeedback: >-
+          Compute $g_i = (w x_i - y_i) x_i$ for $(1, 4)$ and $(2, 2)$ at $w = 2$, then average them.
+      - label: b
+        type: numeric
+        points: 6
+        objectives: [OBJ-15.1-3]
+        prompt: >-
+          Compute the synchronously accumulated global gradient $g_{\mathrm{sync}} = \frac{1}{2}(g^{(1)} + g^{(2)})$ at $w = 2.0$.
+        answer: -0.5
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: on $\mathcal{B}_2$, $g_3 = (2 - 0)(1) = +2$ and $g_4 = (4 - 7)(2) = -6 \implies g^{(2)} = -2.0$, so $g_{\mathrm{sync}} = (1.0 + (-2.0))/2 = -0.5$ — identical to the full-batch average $(-2 + 4 + 2 - 6)/4 = -0.5$!
+        wrongFeedback: >-
+          Check $g_3 = (2(1) - 0)(1) = +2$ and $g_4 = (2(2) - 7)(2) = -6$, average them for $g^{(2)} = -2.0$, then average $g^{(1)}$ and $g^{(2)}$.
+      - label: c
+        type: open
+        points: 13
+        objectives: [OBJ-15.1-3]
+        prompt: >-
+          Prove for any additive loss $\mathcal{L}(\mathcal{B}; \theta) = \frac{1}{N}\sum_{i \in \mathcal{B}} \ell(x_i, y_i; \theta)$ that synchronous accumulation over $M$ equal micro-batches equals $\nabla_\theta \mathcal{L}(\mathcal{B}; \theta)$ identically. Contrast this against asynchronous/immediate per-micro-batch weight updates, explain why LayerNorm preserves this identity while BatchNorm breaks it slightly, and check the two limits $M = 1$ and $M = N$.
+        solution:
+          - kind: manipulation
+            text: >-
+              Because $\theta$ stays fixed across all $M$ micro-batches and $\mathcal{B} = \bigsqcup_{m=1}^{M} \mathcal{B}_m$ with $|\mathcal{B}_m| = N/M$, linearity of differentiation gives $\frac{1}{M}\sum_{m=1}^{M}\nabla_\theta \left(\frac{1}{N/M}\sum_{i\in\mathcal{B}_m}\ell_i(\theta)\right) = \frac{1}{N}\sum_{i\in\mathcal{B}}\nabla_\theta \ell_i(\theta) = \nabla_\theta \mathcal{L}(\mathcal{B}; \theta)$ identically!
+          - kind: law
+            text: >-
+              If weights updated immediately after micro-batch $1$, micro-batch $2$ would evaluate at shifted weights $\theta' \ne \theta$ (introducing stale/asynchronous small-batch noise). LayerNorm normalizes each example independently so $\ell_i(\theta)$ depends only on $x_i$, preserving exact equivalence; BatchNorm couples examples inside $\mathcal{B}_m$, making $\ell_i$ depend on micro-batch mean/variance.
+          - kind: limit
+            text: >-
+              Limit checks: at $M = 1$, there is only one micro-batch $\mathcal{B}_1 = \mathcal{B}$ (trivially exact even for BatchNorm); at $M = N$ (micro-batch size $1$), synchronous accumulation still gives the exact full-batch gradient for LayerNorm, whereas BatchNorm collapses completely because $1$-example variance is identically $0$!
+          - kind: result
+            text: >-
+              Synchronous GPipe accumulation preserves exact full-batch gradients for all $1 \le M \le N$ under LayerNorm, while BatchNorm degrades as $N/M \to 1$.
+        rubric:
+          - text: >-
+              Proves exact gradient equivalence cleanly using linearity of differentiation and frozen $\theta$.
+            weight: 2
+          - text: >-
+              Contrasts LayerNorm independence with BatchNorm cross-example coupling accurately.
+            weight: 2
+          - text: >-
+              Evaluates both limits $M = 1$ and $M = N$ (noting BatchNorm collapse at $N/M = 1$).
+
+  # ── Problem 4: 3D Parallelism, Memory Budgeting & 1F1B (25 pts) ───────────
+  - id: Q-15-bagrut-4
+    type: bagrut
+    title: 'Memory budgeting, 1F1B checkpoint reduction, and 3D parallelism'
+    prompt: >-
+      An engineering team trains a $120\text{B}$-parameter Transformer in mixed-precision Adam ($16\text{ bytes/param}$ for weights, gradients, and FP32 optimizer states) across a cluster of $80\text{ GB}$ GPUs organized into $8$-GPU NVLink nodes.
+    parts:
+      - label: a
+        type: numeric
+        points: 6
+        objectives: [OBJ-15.1-1]
+        prompt: >-
+          Compute the total static training memory (weights + gradients + Adam states, excluding activations) of the $120\text{B}$ model in gigabytes (GB, using $1\text{ GB} = 10^9\text{ bytes}$).
+        answer: 1920
+        unit: 'GB'
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $120 \times 10^9 \times 16\text{ bytes} = 1920\text{ GB}$ ($\sim 1.92\text{ TB}$)!
+        wrongFeedback: >-
+          Multiply $120\text{B}$ parameters by $16\text{ bytes/param}$ and divide by $10^9$.
+      - label: b
+        type: numeric
+        points: 6
+        objectives: [OBJ-15.1-5]
+        prompt: >-
+          The team uses $8$-way intra-node Tensor Parallelism ($\text{TP} = 8$) and $K = 4$-way inter-node Pipeline Parallelism ($\text{PP} = 4$, total $32$ GPUs per model replica) with $M = 32$ micro-batches. By what factor does switching from GPipe (buffering $M$ in-flight boundary checkpoints) to synchronous **1F1B** (buffering at most $K$ in-flight checkpoints) reduce Stage $0$'s peak boundary-activation buffer?
+        answer: 8
+        unit: '×'
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $M / K = 32 / 4 = 8\times$ smaller boundary checkpoint buffer at Stage $0$, with the exact same bubble $\frac{3}{35} = 8.6\%$!
+        wrongFeedback: >-
+          Divide GPipe's buffered micro-batches ($M = 32$) by 1F1B's maximum in-flight micro-batches ($K = 4$).
+      - label: c
+        type: open
+        points: 13
+        objectives: [OBJ-15.1-5]
+        prompt: >-
+          Calculate the static state per GPU across the $32$-GPU replica ($\text{TP} = 8 \times \text{PP} = 4$), justify why Tensor Parallelism is placed *inside* each $8$-GPU NVLink node while Pipeline Parallelism crosses *between* nodes (and Data Parallelism scales outward across multiple replicas), and evaluate the limits of scaling purely with Pipeline Parallelism ($K \to \infty$ at fixed global batch $N$) vs purely with Tensor Parallelism across slow Ethernet!
+        solution:
+          - kind: substitution
+            text: >-
+              Across $\text{TP} \times \text{PP} = 8 \times 4 = 32$ GPUs, static memory drops to $1920 / 32 = 60\text{ GB/GPU}$, fitting comfortably inside each $80\text{ GB}$ GPU with $20\text{ GB}$ left for activations and communication buffers!
+          - kind: law
+            text: >-
+              3D parallelism placement matches hardware bandwidth hierarchy: Tensor Parallelism runs two high-volume AllReduce collectives per Transformer layer (requiring ultra-fast intra-node NVLink); Pipeline Parallelism sends only point-to-point boundary tensors between adjacent stages (tolerating slower inter-node InfiniBand); outer Data Parallelism replicates the 32-GPU unit across hundreds of nodes with $0\%$ extra pipeline bubble and overlapped gradient AllReduce.
+          - kind: limit
+            text: >-
+              Limit checks: (1) pushing Pipeline Parallelism alone to $K \to \infty$ at fixed global batch $N$ caps $M \le N$, forcing $O_{\mathrm{bubble}} = \frac{K-1}{M+K-1} \to 100\%$ (catastrophic idle collapse); (2) pushing Tensor Parallelism across slow inter-node links stalls every single layer behind network AllReduce latency, collapsing GPU compute utilization.
+          - kind: result
+            text: >-
+              $60\text{ GB/GPU}$ static memory; combining intra-node TP, inter-node 1F1B PP, and outer DP (3D parallelism) keeps every communication link matched to its bandwidth while controlling both memory and bubble.
+        rubric:
+          - text: >-
+              Computes $60\text{ GB/GPU}$ static memory and verifies $80\text{ GB}$ headroom.
+            weight: 2
+          - text: >-
+              Explains why TP belongs intra-node (AllReduce/layer), PP inter-node (point-to-point), and DP outward.
+            weight: 2
+          - text: >-
+              Evaluates both extreme limits ($K \to \infty$ bubble collapse vs cross-node TP communication stall).

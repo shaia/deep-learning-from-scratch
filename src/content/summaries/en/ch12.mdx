@@ -1,0 +1,45 @@
+---
+lang: en
+chapter: 12
+title: 'Module 12 in one page: Order Matters (Seq2Seq for Sets)'
+---
+
+## The big idea
+
+An unordered set $X = \{x_1, \dots, x_n\}$ has no intrinsic list order, yet a sequential RNN encoder produces a different state whenever $X$ is shuffled. **Vinyals, Bengio, and Kudlur (2015)** fixed input-order sensitivity with **Read–Process–Write (Set2Set)** — an order-free elementwise Read block plus $P$ iterative attention steps over **content-addressable memory** that guarantees strict permutation invariance $q_P^*(\pi(X)) = q_P^*(X)$ — while discovering that on the **output** side, **order still matters hugely** because random target serialisations inject $\ln(m!)$ nats of artificial entropy.
+
+## What to remember
+
+<Formula tex="f\!\big(\pi(X)\big) = f(X), \qquad g\!\big(\pi(X)\big) = \pi\!\big(g(X)\big) \qquad (\forall\,\pi \in S_n)" label="Permutation invariance vs permutation equivariance" />
+
+<Formula tex="m_i = \phi(x_i), \qquad e_{i,t} = f(m_i, q_t), \qquad a_{i,t} = \mathrm{softmax}(e_{\cdot, t})_i, \qquad r_t = \sum_{i=1}^{n} a_{i,t}\, m_i, \qquad q_t^* = [q_t;\, r_t]" label="Read–Process–Write (Set2Set) content-addressable memory step" />
+
+<Formula tex="\Delta \mathcal{L}_{\mathrm{random}} = \ln(m!)" label="Ordering-entropy penalty of uniformly random target serialisations" />
+
+- **Exact invariance by construction:** because $r_t = \sum_i a_{i,t} m_i$ is a commutative sum of equivariantly weighted items, $q_P^*$ is strictly invariant to every $\pi \in S_n$ for all $P \ge 1$. See <LessonLink id="12.1" anchor="read-process-write-math">Read–Process–Write proof</LessonLink>.
+- **Multi-step reasoning ($P > 1$) beats one-shot pooling ($P = 0$):** running $P$ attention reads lets the encoder compare elements iteratively before decoding, lifting $10$-number sorting accuracy from $\sim 45\%$ to $\sim 82\%$. See <LessonLink id="12.1" anchor="multi-step-process">multi-step Process</LessonLink>.
+- **Gateway to the Transformer:** parallel all-pairs self-attention without positional encodings is a strictly permutation-equivariant set block ($O(n^2 H)$ vs Set2Set's $O(P n H)$). See <LessonLink id="12.1" anchor="transformer-bridge">bridge to the Transformer</LessonLink>.
+
+## Common mistakes
+
+- **"Shuffling training data makes an RNN encoder mathematically permutation-invariant."** False: non-commutative recurrence $h_t = \tanh(W_x x_t + W_h h_{t-1})$ structurally violates $h_n(\pi(X)) = h_n(X)$. See <LessonLink id="12.1" anchor="invariance-and-equivariance">invariance and equivariance</LessonLink>.
+- **"Use permutation-invariant encoders on natural-language sentences too."** False: in language *"Dog bites man"* $\ne$ *"Man bites dog"*; positional encodings restore order whenever order carries meaning. See <LessonLink id="12.1" anchor="transformer-bridge">Transformer bridge</LessonLink>.
+- **"Target output order does not matter when decoding an unordered set."** False: random target permutations force an autoregressive decoder to pay an extra $\ln(m!)$ entropy penalty. See <LessonLink id="12.1" anchor="output-order-matters">why output order matters</LessonLink>.
+- **"Read–Process–Write runs only one attention step ($P = 1$)."** False: iterating $P > 1$ steps is what gives the Process block multi-hop relational power. See <LessonLink id="12.1" anchor="multi-step-process">multi-step Process</LessonLink>.
+- **"Simple sum/mean pooling preserves all relational structure at small $H$."** False: one-shot pooling compresses the whole set before items interact, lagging far behind multi-step Process attention.
+
+## How to solve
+
+1. **Test invariance algebraically:** substitute $x_{\pi(i)}$ for $x_i$ and check whether every sum/denominator re-indexes identically ($\sum_i f(x_{\pi(i)}) = \sum_j f(x_j)$).
+2. **Use the composition rule:** equivariant followed by invariant is always invariant: $f(g(\pi(X))) = f(\pi(g(X))) = f(g(X))$.
+3. **Quantify random target-order penalty:** compute $\ln(m!)$ nats or $\log_2(m!)$ bits to measure how much artificial entropy random serialisation injects.
+4. **Compare complexity clearly:** DeepSets is $O(n H^2)$; Set2Set is $O(n H^2 + P n H)$ (linear in $n$); full self-attention is $O(L n^2 H)$ (quadratic in $n$).
+5. **Check limits:** $q_0 = 0$ in Set2Set (reduces step $1$ to uniform mean pooling), $m = 1$ ($\ln(1!) = 0$), and $P = n$ (Set2Set attention cost matches one layer of self-attention).
+
+## Checklist before an exam
+
+- I can define permutation invariance and permutation equivariance and prove why an RNN encoder violates invariance even on $n = 2$ items.
+- I can write the Read–Process–Write (Set2Set) equations and prove by induction that $q_P^*$ is strictly permutation-invariant for all $P \ge 1$.
+- I can explain why $P > 1$ Process steps outperform single-pass pooling ($P = 0$) on sorting and relational set tasks.
+- I can explain why output ordering matters for autoregressive set generation and compute the $\ln(m!)$ ordering-entropy penalty.
+- I can compare DeepSets, Set2Set, and positional-encoding-free Transformer self-attention on symmetry, expressivity, and computational scaling.

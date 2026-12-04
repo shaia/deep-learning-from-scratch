@@ -29,7 +29,13 @@ The curriculum follows **Ilya Sutskever's reading list** with the 1943–2006 pr
 | 07 LSTM | 7.1 | done (`topics/07-lstm`) | **done** |
 | 08 RNN Regularization | 8.1 | planned | **done** |
 | 09 Seq2Seq | 9.1 | planned | **done** |
-| 10–16 Attention → VAE/VLAE | 10.1–16.1 | planned | planned |
+| 10 Attention | 10.1 | planned | **done** |
+| 11 Pointer Networks | 11.1 | planned | **done** |
+| 12 Order Matters: Seq2Seq for Sets | 12.1 | planned | **done** |
+| 13 The Transformer | 13.1 | planned | **done** |
+| 14 Scaling Laws | 14.1 | planned | **done** |
+| 15 GPipe & Pipeline Parallelism | 15.1 | planned | **done** |
+| 16 VAE → Variational Lossy Autoencoder | 16.1 | planned | **done** |
 
 ## Repository layout
 

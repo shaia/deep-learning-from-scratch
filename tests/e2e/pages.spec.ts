@@ -19,6 +19,13 @@ const PAGES = [
   'practice/ch7/', 'test/ch7/', 'summary/ch7/', 'workbook/7-1/',
   'practice/ch8/', 'test/ch8/', 'summary/ch8/', 'workbook/8-1/',
   'practice/ch9/', 'test/ch9/', 'summary/ch9/', 'workbook/9-1/',
+  'practice/ch10/', 'test/ch10/', 'summary/ch10/', 'workbook/10-1/',
+  'practice/ch11/', 'test/ch11/', 'summary/ch11/', 'workbook/11-1/',
+  'practice/ch12/', 'test/ch12/', 'summary/ch12/', 'workbook/12-1/',
+  'practice/ch13/', 'test/ch13/', 'summary/ch13/', 'workbook/13-1/',
+  'practice/ch14/', 'test/ch14/', 'summary/ch14/', 'workbook/14-1/',
+  'practice/ch15/', 'test/ch15/', 'summary/ch15/', 'workbook/15-1/',
+  'practice/ch16/', 'test/ch16/', 'summary/ch16/', 'workbook/16-1/',
   'me/', 'formulas/', 'glossary/', 'search/',
 ];
 

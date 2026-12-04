@@ -1,0 +1,45 @@
+---
+lang: en
+chapter: 11
+title: 'Module 11 in one page: Pointer Networks'
+---
+
+## The big idea
+
+**Pointer Networks** (Vinyals, Fortunato & Jaitly 2015) solve problems whose output dictionary is the variable-sized set of input indices $\{1, \dots, n\}$ — such as 2D convex hull, Delaunay triangulation, and Euclidean TSP. Instead of blending encoder states into a context vector $c_i = \sum_j \alpha_{ij} e_j$ for a fixed $V$-way softmax, a Pointer Network outputs $\mathrm{softmax}(u^i)$ **directly as a probability distribution over input positions $j \in \{1, \dots, n\}$**, generalising zero-shot to new sizes $n$ with zero new parameters.
+
+## What to remember
+
+<Formula tex="u_j^i = v^{\top}\tanh\!\big(W_1 e_j + W_2 d_i\big), \qquad P\!\big(C_i = j \mid C_{<i},\, \mathcal{P}\big) = \mathrm{softmax}(u^i)_j = \frac{\exp(u_j^i)}{\sum_{k=1}^{n} \exp(u_k^i)}" label="Pointer Network compatibility logits and output index distribution" />
+
+<Formula tex="\tilde{u}_j^i = \begin{cases} -\infty & j \in \mathcal{V}_i, \\ u_j^i & j \notin \mathcal{V}_i \end{cases} \implies P(C_i = j) = 0\;\;\forall j \in \mathcal{V}_i" label="Logit masking (−∞) for valid permutations and tours" />
+
+<Formula tex="\mathcal{L}(\theta) = -\sum_{i=1}^{m} \log P_\theta\!\big(C_i^* \mid C_{<i}^*,\, \mathcal{P}\big)" label="Pointer Network cross-entropy loss" />
+
+- **Dynamic output vocabulary $\{1, \dots, n\}$:** there is no fixed output matrix $W_o \in \mathbb{R}^{V \times H}$; parameter count $d_a(2H + 1)$ is completely independent of $n$. See <LessonLink id="11.1" anchor="generalisation-and-masking">zero-shot size generalisation</LessonLink>.
+- **Pointer vs Bahdanau attention:** Bahdanau blends $c_i = \sum_j \alpha_{ij} e_j$ to predict from a fixed dictionary; Pointer Networks stop at $\mathrm{softmax}(u^i)$ and emit input index $j$ directly. See <LessonLink id="11.1" anchor="pointer-equations">Pointer Network equations</LessonLink>.
+- **Neural heuristic, not exact NP-hard solver:** decoding takes $O(n H^2 + n^2 d_a)$ polynomial time and yields strong approximations without optimality guarantees. See <LessonLink id="11.1" anchor="combinatorial-limits">combinatorial limits</LessonLink>.
+
+## Common mistakes
+
+- **"Pointer Networks use a fixed $V$-way output softmax layer."** False: they have no fixed $W_o$; output size automatically matches $n$ via scoring against $e_1 \dots e_n$. See <LessonLink id="11.1" anchor="variable-vocab-wall">variable-vocabulary wall</LessonLink>.
+- **"Pointer Networks output a weighted context vector $c_i = \sum_j \alpha_{ij} e_j$."** False: that is Bahdanau attention; Pointer Networks emit the attention probabilities $\mathrm{softmax}(u^i)$ themselves as index pointers. See <LessonLink id="11.1" anchor="pointer-equations">Pointer Network equations</LessonLink>.
+- **"Changing $n$ requires adding weights and retraining."** False: $(W_1, W_2, v)$ depend only on $H$ and $d_a$, enabling zero-shot inference on new sizes $n$. See <LessonLink id="11.1" anchor="generalisation-and-masking">size generalisation</LessonLink>.
+- **"Pointer Networks regress continuous $(x, y)$ coordinates."** False: they output discrete categorical distributions over indices $\{1, \dots, n\}$ trained with cross-entropy, guaranteeing exact input vertices.
+- **"Pointer Networks solve NP-hard TSP exactly in $O(n^2)$ time."** False: they are fast learned approximate heuristics whose optimality gap grows as $n$ extrapolates far beyond training sizes. See <LessonLink id="11.1" anchor="combinatorial-limits">combinatorial limits</LessonLink>.
+
+## How to solve
+
+1. **Check the output space first:** if output symbols are input positions $\{1, \dots, n\}$, drop $W_o$ and use pointer logits $u_j^i$ over $e_1 \dots e_n$.
+2. **Apply feasibility masking before softmax:** replace $u_j^i \leftarrow -\infty$ for all $j \in \mathcal{V}_i$, subtract $\max_{k \notin \mathcal{V}_i} u_k^i$, then exponentiate and normalise (verify $\sum_{j \notin \mathcal{V}_i} P(C_i = j) = 1$ and $P(C_i = j) = 0$ for visited $j$).
+3. **Count pointer-head parameters:** $W_1 \in \mathbb{R}^{d_a \times H}$, $W_2 \in \mathbb{R}^{d_a \times H}$, $v \in \mathbb{R}^{d_a} \implies d_a(2H + 1)$ (independent of $n$).
+4. **Formulate canonical targets:** fix a unique starting vertex and orientation (e.g. leftmost-lowest, counter-clockwise for convex hull) so cross-entropy has a single unambiguous target sequence.
+5. **Check limits:** $|\mathcal{V}_n| = n - 1$ (last unvisited city gets probability $1$), $p_{\mathrm{gen}} \in \{0, 1\}$ in pointer-generator networks, and $n \gg H$ ($O(n^2 d_a)$ scoring dominates).
+
+## Checklist before an exam
+
+- I can explain why a fixed $V$-way softmax fails when outputs are indices $\{1, \dots, n\}$ and how Pointer Networks eliminate $W_o$.
+- I can write Vinyals et al.'s (2015) equations and contrast them precisely with Bahdanau attention.
+- I can compute masked pointer probabilities by hand with $-\infty$ masking and prove parameter independence of $n$.
+- I can represent 2D convex hull, Delaunay triangulation, and Euclidean TSP as canonical pointer sequences and evaluate tour lengths / optimality gaps.
+- I can explain why Pointer Networks are $O(n H^2 + n^2 d_a)$ approximate heuristics rather than exact NP-hard solvers, and how pointer-generator copy gates combine them with fixed vocabularies.

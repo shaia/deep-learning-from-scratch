@@ -1,0 +1,6 @@
+---
+import type { ScalingLawsLabProps } from './ScalingLawsLab';
+import ScalingLawsLab from './ScalingLawsLab';
+const props = Astro.props as ScalingLawsLabProps;
+---
+<ScalingLawsLab client:visible {...props} />

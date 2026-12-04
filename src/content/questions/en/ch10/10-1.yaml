@@ -1,0 +1,363 @@
+# Module 10 (Lesson 10.1) question bank — English.
+# Ids and answer keys are shared verbatim with src/content/questions/he/ch10/10-1.yaml.
+lang: en
+chapter: 10
+questions:
+  - id: Q-10.1-break-bottleneck
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-10.1-1]
+    prompt: >-
+      How does Bahdanau, Cho, and Bengio's (2014) attention mechanism break the fixed-vector information bottleneck of plain Seq2Seq?
+    choices:
+      - text: >-
+          It retains all $T$ encoder annotations $\{h_1, \dots, h_T\}$ (total $O(T d)$ memory) and computes a fresh dynamic context vector $c_i = \sum_{j=1}^T \alpha_{ij} h_j$ at every target decoding step $i$.
+        correct: true
+        feedback: >-
+          Correct. Because memory grows linearly with source length $T$ and each decoding step builds its own $c_i$, long sentences no longer suffer a fixed-width squeeze.
+      - text: >-
+          It discards $h_1, \dots, h_{T-1}$ and simply makes the single thought vector $v = h_T$ $10\%$ wider.
+        feedback: >-
+          Widening a single vector $v$ still leaves a fixed-size bottleneck; attention keeps all $T$ annotations $\{h_1, \dots, h_T\}$.
+        misconception: MC-attention-replaces-bottleneck-with-fixed-size
+      - text: >-
+          It forces every source sentence to be truncated to $20$ words so no bottleneck occurs.
+        feedback: >-
+          Attention handles $50+$ word sentences smoothly without truncation.
+      - text: >-
+          It computes one static context vector $c$ at $i = 1$ and reuses it identically at every step $i = 1 \dots T^\prime$.
+        feedback: >-
+          Reusing one static $c$ would just be plain Seq2Seq! Attention recomputes a *different* $c_i$ at every step $i$.
+        misconception: MC-attention-replaces-bottleneck-with-fixed-size
+
+  - id: Q-10.1-memory-ratio-num
+    type: numeric
+    level: basic
+    objectives: [OBJ-10.1-1]
+    prompt: >-
+      Compared to a plain Seq2Seq encoder that passes only $1$ vector $h_T \in \mathbb{R}^{d}$, by what factor does the encoder-to-decoder representation size grow when an attention model retains all encoder states $\{h_1, \dots, h_T\}$ of the same dimension $d$ for a $T = 40$ word sentence?
+    answer: 40
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Exact: retaining all $T = 40$ states stores $40 d$ floats instead of $1 d$ — a $40\times$ increase that scales linearly with $T$.
+    wrongFeedback: >-
+      Compare $T \cdot d$ stored annotations against $1 \cdot d$ thought vector.
+    commonWrong:
+      - value: 1
+        feedback: >-
+          Only plain Seq2Seq passes $1$ vector regardless of $T$; attention retains all $T = 40$ encoder annotations.
+        misconception: MC-attention-replaces-bottleneck-with-fixed-size
+
+  - id: Q-10.1-long-bleu
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-10.1-1]
+    prompt: >-
+      In Bahdanau et al. (2014), what happened to `RNNsearch` (attention) vs `RNNencdec` (plain Seq2Seq) as source sentence length grew from $20$ to $50+$ words on WMT'14?
+    choices:
+      - text: >-
+          `RNNencdec` BLEU dropped steeply past $20$–$30$ words, whereas `RNNsearch` stayed flat and strong even past $50$ words.
+        correct: true
+        feedback: >-
+          Correct. Removing the fixed-vector bottleneck eliminated the long-sentence translation collapse.
+      - text: >-
+          Both models degraded identically past $20$ words because each $c_i$ still has fixed dimension $d$.
+        feedback: >-
+          Even though each $c_i$ has dimension $d$, the decoder queries a fresh $c_i$ from all $T$ stored annotations at every step $i$, keeping BLEU flat on long sentences.
+        misconception: MC-attention-replaces-bottleneck-with-fixed-size
+      - text: >-
+          `RNNsearch` worked only on short sentences ($T < 10$) because softmax fails for $T > 20$.
+        feedback: >-
+          Softmax normalises over any length $T$ cleanly; `RNNsearch`'s biggest advantage appeared on *long* sentences.
+      - text: >-
+          `RNNsearch` could only translate sentences whose target length equalled source length ($T = T^\prime$).
+        feedback: >-
+          Attention works for arbitrary $T$ and $T^\prime$ — the alignment matrix $\alpha$ simply has shape $T^\prime \times T$.
+
+  - id: Q-10.1-softmax-sum
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-10.1-2]
+    prompt: >-
+      At a given decoding step $i$, what must always hold for the soft-attention weights $\alpha_{i1}, \dots, \alpha_{iT}$ produced by softmax over alignment scores $e_{i1}, \dots, e_{iT}$?
+    choices:
+      - text: >-
+          Every $\alpha_{ij} \in (0, 1)$ and $\sum_{j=1}^{T} \alpha_{ij} = 1$, so $c_i = \sum_{j=1}^{T} \alpha_{ij} h_j$ is a convex combination of encoder annotations.
+        correct: true
+        feedback: >-
+          Correct. Softmax turns unconstrained real energies $e_{ij}$ into a valid probability distribution over the $T$ source positions.
+      - text: >-
+          $\alpha_{ij}$ equals the raw alignment score $e_{ij}$ directly and can be negative or sum to any number.
+        feedback: >-
+          Raw scores $e_{ij}$ can be negative and unnormalised, which is precisely why softmax is applied to obtain $\alpha_{ij}$.
+        misconception: MC-attention-weights-unnormalized
+      - text: >-
+          Every column $\sum_{i=1}^{T^\prime} \alpha_{ij}$ must equal $1$, while rows can sum to anything.
+        feedback: >-
+          Softmax is taken across source positions $j = 1 \dots T$ for each decoder step $i$, so **rows** sum to $1$ (columns do not have to sum to $1$ — one source word can be attended to multiple times or skipped).
+      - text: >-
+          Exactly one $\alpha_{ij}$ is $1$ and all others are strictly $0$.
+        feedback: >-
+          That is *hard* attention (one-hot argmax); soft attention via softmax puts strictly positive probability on every position.
+        misconception: MC-hard-attention-differentiable
+
+  - id: Q-10.1-context-num
+    type: numeric
+    level: basic
+    objectives: [OBJ-10.1-2]
+    prompt: >-
+      Suppose $T = 3$ scalar encoder annotations are $h_1 = 4.0$, $h_2 = -2.0$, and $h_3 = 6.0$, and softmax produces attention weights $\alpha_i = [0.25, 0.50, 0.25]$. What is the resulting context value $c_i = \sum_{j=1}^3 \alpha_{ij} h_j$?
+    answer: 1.5
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Exact: $c_i = 0.25(4.0) + 0.50(-2.0) + 0.25(6.0) = 1.0 - 1.0 + 1.5 = 1.5$.
+    wrongFeedback: >-
+      Compute the weighted sum $\alpha_{i1} h_1 + \alpha_{i2} h_2 + \alpha_{i3} h_3$.
+    commonWrong:
+      - value: 8
+        feedback: >-
+          $8$ is the unweighted sum $4 - 2 + 6$; multiply each $h_j$ by its attention weight $\alpha_{ij}$.
+        misconception: MC-attention-weights-unnormalized
+
+  - id: Q-10.1-grad-sum-num
+    type: numeric
+    level: bagrut
+    objectives: [OBJ-10.1-2]
+    prompt: >-
+      In soft attention $\alpha_i = \mathrm{softmax}(e_i)$, if $\frac{\partial \mathcal{L}}{\partial e_{i1}} = +0.72$ and $\frac{\partial \mathcal{L}}{\partial e_{i2}} = -0.30$ for a $T = 3$ source sentence, what must $\frac{\partial \mathcal{L}}{\partial e_{i3}}$ equal?
+    answer: -0.42
+    unit: ''
+    tolerance: 0.005
+    correctFeedback: >-
+      Exact: because shifting all $e_{ij}$ by a constant leaves softmax invariant, $\sum_{j=1}^{T} \frac{\partial \mathcal{L}}{\partial e_{ij}} = 0$ identically, so $0.72 - 0.30 + g_3 = 0 \implies g_3 = -0.42$.
+    wrongFeedback: >-
+      Use the softmax identity $\sum_{j=1}^{T} \frac{\partial \mathcal{L}}{\partial e_{ij}} = 0$.
+    commonWrong:
+      - value: 0.42
+        feedback: >-
+          Watch the sign: the three score gradients must sum to $0$, so $0.72 + (-0.30) + (-0.42) = 0$.
+
+  - id: Q-10.1-add-vs-dot
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-10.1-3]
+    prompt: >-
+      How does Luong's dot-product attention $e_{ij} = s_i^{\top} h_j$ compare to Bahdanau's additive attention $e_{ij} = v_a^{\top}\tanh(W_a s_{i-1} + U_a h_j)$?
+    choices:
+      - text: >-
+          Dot-product attention requires $d_s = d_h$ and adds zero extra scoring parameters, running faster via direct matrix multiplication; additive attention handles mismatched $d_s \ne d_h$ via learned projections $W_a, U_a, v_a$.
+        correct: true
+        feedback: >-
+          Correct. That speed and matrix-multiply simplicity is why Transformers adopted scaled dot-product attention.
+      - text: >-
+          Dot-product attention skips softmax normalisation and multiplies $h_j$ directly by $e_{ij}$.
+        feedback: >-
+          Both additive and dot-product attention apply softmax across $j = 1 \dots T$ to obtain normalised weights $\alpha_{ij}$.
+        misconception: MC-attention-weights-unnormalized
+      - text: >-
+          Additive attention has $O(T)$ alignment cost whereas dot-product attention has $O(T^3)$ cost.
+        feedback: >-
+          Both score all $T^\prime \times T$ target–source pairs, costing $O(T T^\prime)$ scores.
+      - text: >-
+          Dot-product attention works only for monotonic left-to-right translations.
+        feedback: >-
+          Both scorers attend symmetrically over all $T$ source positions and handle arbitrary word reordering.
+        misconception: MC-attention-requires-same-order
+
+  - id: Q-10.1-scores-count-num
+    type: numeric
+    level: mid
+    objectives: [OBJ-10.1-3]
+    prompt: >-
+      An attention-based translator translates a source sentence of length $T = 30$ words into a target sentence of length $T^\prime = 25$ words. How many scalar alignment scores $e_{ij}$ are computed across the entire translation?
+    answer: 750
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Exact: $T^\prime \times T = 25 \times 30 = 750$ alignment scores (the $25 \times 30$ alignment matrix).
+    wrongFeedback: >-
+      Multiply the number of decoder steps $T^\prime$ by the number of source annotations $T$.
+    commonWrong:
+      - value: 55
+        feedback: >-
+          Every one of the $T^\prime = 25$ target steps scores all $T = 30$ source words: $25 \times 30 = 750$, not $25 + 30$.
+
+  - id: Q-10.1-temp-limit-num
+    type: numeric
+    level: mid
+    objectives: [OBJ-10.1-3]
+    prompt: >-
+      As softmax temperature $\tau \to \infty$ on a $T = 5$ word source sentence with finite scores $e_i$, what value does every attention weight $\alpha_{ij}$ converge to?
+    answer: 0.2
+    unit: ''
+    tolerance: 0.005
+    correctFeedback: >-
+      Exact: $e_{ij} / \tau \to 0 \implies \exp(0) = 1$, so $\alpha_{ij} \to \frac{1}{T} = \frac{1}{5} = 0.2$ (uniform mean pooling).
+    wrongFeedback: >-
+      Compute $\lim_{\tau \to \infty} \frac{\exp(e_{ij}/\tau)}{\sum_{k=1}^5 \exp(e_{ik}/\tau)} = \frac{1}{T}$.
+    commonWrong:
+      - value: 1
+        feedback: >-
+          Converging to $1$ on the argmax (and $0$ elsewhere) is the $\tau \to 0^+$ limit, not $\tau \to \infty$!
+
+  - id: Q-10.1-birnn-why
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-10.1-4]
+    prompt: >-
+      Why does Bahdanau et al.'s (2014) encoder use a **bidirectional RNN** $h_j = [\overrightarrow{h}_j; \overleftarrow{h}_j]$ instead of a standard unidirectional left-to-right RNN?
+    choices:
+      - text: >-
+          So that every annotation $h_j$ summarises both preceding words ($x_1 \dots x_j$) and following words ($x_j \dots x_T$) around position $j$, capturing full context for alignment and disambiguation.
+        correct: true
+        feedback: >-
+          Correct. Since the entire source sentence is known upfront, reading in both directions enriches every annotation $h_j$.
+      - text: >-
+          Because a unidirectional RNN cannot output $T$ separate hidden states.
+        feedback: >-
+          A unidirectional RNN produces $T$ states too, but each $\overrightarrow{h}_j$ lacks information about words to its right ($x_{j+1} \dots x_T$).
+      - text: >-
+          So that the decoder can also run bidirectionally from right to left at test time.
+        feedback: >-
+          The decoder must stay strictly left-to-right (causal) at test time because future target tokens do not exist yet!
+      - text: >-
+          To shrink the annotation dimension from $H$ down to $H / 2$.
+        feedback: >-
+          Concatenating forward and backward states *doubles* the annotation dimension to $2H$.
+
+  - id: Q-10.1-birnn-dim-num
+    type: numeric
+    level: basic
+    objectives: [OBJ-10.1-4]
+    prompt: >-
+      A Bahdanau bidirectional encoder runs a forward GRU of hidden size $H = 256$ and a backward GRU of hidden size $H = 256$, concatenating $h_j = [\overrightarrow{h}_j; \overleftarrow{h}_j]$. What is the dimension of the resulting dynamic context vector $c_i = \sum_{j=1}^T \alpha_{ij} h_j$?
+    answer: 512
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Exact: each $h_j \in \mathbb{R}^{2H} = \mathbb{R}^{512}$, so any weighted sum $c_i = \sum_j \alpha_{ij} h_j$ also lies in $\mathbb{R}^{512}$.
+    wrongFeedback: >-
+      Concatenating two $256$-dim vectors yields $h_j \in \mathbb{R}^{512}$, and $c_i$ has the exact same dimension as $h_j$.
+    commonWrong:
+      - value: 256
+        feedback: >-
+          $256$ is the size of one direction only; concatenating $[\overrightarrow{h}_j; \overleftarrow{h}_j]$ doubles the dimension to $512$.
+
+  - id: Q-10.1-decoder-causal
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-10.1-4]
+    prompt: >-
+      In an attention-based NMT model, why is the encoder allowed to be bidirectional while the decoder must remain unidirectional (left-to-right)?
+    choices:
+      - text: >-
+          The entire source sentence $x_{1:T}$ is given upfront at test time, whereas the decoder generates $y_1, y_2, \dots, y_{T^\prime}$ sequentially and cannot see future target words $y_{>i}$ before emitting them.
+        correct: true
+        feedback: >-
+          Correct. Causality applies to the autoregressive target being generated, not to the already-observed source sentence.
+      - text: >-
+          Because softmax attention only works with a unidirectional decoder and fails mathematically with a bidirectional encoder.
+        feedback: >-
+          Bahdanau's encoder *is* bidirectional; the constraint on the decoder is test-time causality, not softmax math.
+      - text: >-
+          Because a unidirectional decoder guarantees monotonic word-for-word alignment.
+        feedback: >-
+          Attention allows non-monotonic alignments (such as *European Economic Area* $\leftrightarrow$ *zone économique européenne*) even with a causal decoder.
+        misconception: MC-attention-requires-same-order
+      - text: >-
+          Because bidirectional decoders double the sequence length $T^\prime$.
+        feedback: >-
+          Bidirectionality doubles hidden width, not sequence length, and is impossible for autoregressive generation because future target tokens are unknown.
+
+  - id: Q-10.1-soft-vs-hard
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-10.1-5]
+    prompt: >-
+      What is the key training difference between **soft attention** ($c_i = \sum_{j=1}^T \alpha_{ij} h_j$) and **hard attention** (selecting a single discrete index $j^* \sim \mathrm{Cat}(\alpha_i)$)?
+    choices:
+      - text: >-
+          Soft attention is smoothly differentiable end-to-end by standard backpropagation, whereas hard attention uses discrete selection whose gradient is zero/undefined almost everywhere and requires REINFORCE / policy-gradient training.
+        correct: true
+        feedback: >-
+          Correct. Smooth end-to-end differentiability with low-variance gradients is why soft attention dominates modern sequence models.
+      - text: >-
+          Hard attention is directly differentiable by ordinary backpropagation and simply runs faster than soft attention.
+        feedback: >-
+          Discrete sampling / argmax breaks standard backpropagation and requires high-variance REINFORCE estimators.
+        misconception: MC-hard-attention-differentiable
+      - text: >-
+          Soft attention cannot reorder words, whereas hard attention can.
+        feedback: >-
+          Soft attention handles arbitrary non-monotonic reordering effortlessly in $O(1)$ hops.
+        misconception: MC-attention-requires-same-order
+      - text: >-
+          Hard attention sums weights to $1$ while soft attention leaves scores unnormalised.
+        feedback: >-
+          Soft attention uses softmax so $\sum_j \alpha_{ij} = 1$ identically.
+        misconception: MC-attention-weights-unnormalized
+
+  - id: Q-10.1-reorder-heatmap
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-10.1-5]
+    prompt: >-
+      In Bahdanau et al.'s (2014) alignment heatmap translating English *"European Economic Area"* into French *"zone économique européenne"*, what visual pattern do the peak weights $\alpha_{ij}$ form across that $3 \times 3$ sub-block?
+    choices:
+      - text: >-
+          A crisp **anti-diagonal** (`zone` $\to$ `Area`, `économique` $\to$ `Economic`, `européenne` $\to$ `European`), demonstrating that soft attention reorders non-monotonic phrases in a single direct hop.
+        correct: true
+        feedback: >-
+          Correct. Because attention scores all $T$ source annotations symmetrically at every step, reversing phrase order is effortless.
+      - text: >-
+          A strict main diagonal (`zone` $\to$ `European`, `européenne` $\to$ `Area`) because RNN attention must stay monotonic.
+        feedback: >-
+          Attention has zero monotonicity constraint; it learns the exact French noun–adjective reversal end-to-end.
+        misconception: MC-attention-requires-same-order
+      - text: >-
+          Uniform $1/3$ weights across all $9$ cells because soft attention blurs reversed phrases together.
+        feedback: >-
+          Trained soft attention puts sharp peaks ($\approx 0.7$–$0.95$) on the exact matching source words even when reversed.
+      - text: >-
+          All weights concentrated solely on the final source word `Area` for every target word.
+        feedback: >-
+          Concentrating everything on $h_T$ would be plain Seq2Seq without attention!
+
+  - id: Q-10.1-not-explanation
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-10.1-5]
+    prompt: >-
+      Why should you be cautious about claiming *"the decoder predicted word $y_i$ solely because of source word $x_{j^*}$, since $\alpha_{i, j^*} = 0.85$ is the largest weight in row $i$"*?
+    choices:
+      - text: >-
+          Because bidirectional annotation $h_{j^*}$ already mixes information from neighbouring source words, and the decoder also conditions on $s_{i-1}$ and $y_{i-1}$; thus $\alpha_{ij}$ indicates routing rather than a strict causal proof.
+        correct: true
+        feedback: >-
+          Correct (Jain & Wallace 2019; Wiegreffe & Pinter 2019): attention weights are informative routing diagnostics, not automatically unique causal explanations.
+      - text: >-
+          Because attention weights $\alpha_{ij}$ are unnormalised and could be negative.
+        feedback: >-
+          Softmax guarantees $\alpha_{ij} \in (0, 1)$ and $\sum_j \alpha_{ij} = 1$; the subtlety is contextual mixing in $h_{j^*}$ and alternative routing paths.
+        misconception: MC-attention-weights-unnormalized
+      - text: >-
+          Because soft attention ignores $\alpha_{ij}$ completely during inference.
+        feedback: >-
+          Soft attention certainly uses $\alpha_{ij}$ to build $c_i = \sum_j \alpha_{ij} h_j$ at inference; the caution is about *causal uniqueness* of explanations.
+        misconception: MC-attention-equals-explanation
+      - text: >-
+          Because high $\alpha_{ij}$ always proves $x_j$ caused $y_i$ with $100\%$ certainty.
+        feedback: >-
+          That is the exact misconception: contextual mixing in BiRNN states means high $\alpha_{ij}$ does not automatically prove sole causation.
+        misconception: MC-attention-equals-explanation

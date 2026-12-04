@@ -1,0 +1,6 @@
+---
+import type { VaeLatentLabProps } from './VaeLatentLab';
+import VaeLatentLab from './VaeLatentLab';
+const props = Astro.props as VaeLatentLabProps;
+---
+<VaeLatentLab client:visible {...props} />

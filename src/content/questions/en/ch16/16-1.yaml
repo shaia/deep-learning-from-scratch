@@ -1,0 +1,394 @@
+# Module 16 (Lesson 16.1) question bank — English.
+# Ids and answer keys are shared verbatim with src/content/questions/he/ch16/16-1.yaml.
+lang: en
+chapter: 16
+questions:
+  # ── OBJ-16.1-1: Deterministic AE holes & marginal intractability ──────────
+  - id: Q-16.1-ae-holes
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-16.1-1]
+    prompt: >-
+      Why does sampling $z \sim \mathcal{N}(0, I)$ and feeding it into the decoder of a standard **deterministic autoencoder** usually produce unrealistic garbage?
+    choices:
+      - text: >-
+          Because an unregularized autoencoder scatters encoded points arbitrarily across latent space, leaving giant unvisited holes where the decoder was never trained.
+        correct: true
+        feedback: >-
+          Correct. Without the VAE's KL regularizer packing posteriors under $\mathcal{N}(0, I)$, random prior draws land in empty latent holes!
+      - text: >-
+          Because deterministic autoencoders cannot reconstruct training images accurately.
+        feedback: >-
+          Deterministic autoencoders can reconstruct training data very accurately; they fail specifically at *sampling novel data* from random $z$.
+        misconception: MC-ae-generates-smoothly
+      - text: >-
+          Because the decoder of an autoencoder has no activation functions.
+        feedback: >-
+          Autoencoder decoders use nonlinear neural layers; the issue is the unregularized latent geometry, not lack of nonlinearities.
+      - text: >-
+          Because $\mathcal{N}(0, I)$ cannot be sampled on a computer.
+        feedback: >-
+          Box–Muller easily samples $\mathcal{N}(0, I)$; the problem is that the AE's encoded codes do not match $\mathcal{N}(0, I)$.
+
+  - id: Q-16.1-intractable-px
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-16.1-1]
+    prompt: >-
+      Why is maximizing the exact marginal log-likelihood $\log p_\theta(x) = \log \int p_\theta(x \mid z)\, p(z)\, dz$ intractable in a deep latent-variable model?
+    choices:
+      - text: >-
+          Because $p_\theta(x \mid z)$ is a deep nonlinear neural network over high-dimensional $z \in \mathbb{R}^d$, so the integral has no closed form and almost all random prior draws $z \sim p(z)$ yield $p_\theta(x \mid z) \approx 0$.
+        correct: true
+        feedback: >-
+          Correct. That intractability motivates introducing the amortized variational encoder $q_\phi(z \mid x)$ to focus sampling where $p_\theta(x \mid z)$ is large!
+      - text: >-
+          Because the prior $p(z) = \mathcal{N}(0, I)$ has an unknown normalizing constant.
+        feedback: >-
+          The Gaussian prior $(2\pi)^{-d/2} \exp(-\|z\|^2/2)$ has a trivial closed-form normalizing constant; the intractability comes from integrating through the neural decoder $p_\theta(x \mid z)$.
+      - text: >-
+          Because $\log p_\theta(x)$ is always strictly positive and unbounded above.
+        feedback: >-
+          For discrete data, $\log p_\theta(x) \le 0$; the barrier is computing the high-dimensional integral over $z$.
+      - text: >-
+          Because $z$ must be an integer rather than a real vector.
+        feedback: >-
+          VAEs use continuous real latent vectors $z \in \mathbb{R}^d$.
+
+  - id: Q-16.1-ae-limit
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-16.1-1]
+    prompt: >-
+      In a $\beta$-VAE minimizing $-\mathbb{E}_{q_\phi}[\log p_\theta(x \mid z)] + \beta\, D_{\mathrm{KL}}(q_\phi(z \mid x) \,\|\, p(z))$, what happens in the limit $\beta \to 0^+$?
+    choices:
+      - text: >-
+          The encoder shrinks $\sigma_\phi(x) \to 0$ and scatters $\mu_\phi(x)$ freely to maximize reconstruction accuracy, degenerating into a deterministic autoencoder with latent holes.
+        correct: true
+        feedback: >-
+          Correct. Removing the KL penalty removes all pressure to align $q_\phi(z \mid x)$ with $p(z) = \mathcal{N}(0, I)$!
+      - text: >-
+          The model suffers posterior collapse with $D_{\mathrm{KL}} = 0$.
+        feedback: >-
+          Posterior collapse happens at large $\beta$ (or strong AR decoders), not $\beta \to 0^+$ where $D_{\mathrm{KL}} \to +\infty$!
+        misconception: MC-kl-zero-is-ideal
+      - text: >-
+          The latent space becomes perfectly smooth $\mathcal{N}(0, I)$ with zero holes.
+        feedback: >-
+          Smooth $\mathcal{N}(0, I)$ coverage requires the KL term ($\beta > 0$); setting $\beta = 0$ creates holes!
+        misconception: MC-ae-generates-smoothly
+      - text: >-
+          $\mathcal{L}_{\mathrm{ELBO}}(x)$ becomes strictly greater than $\log p_\theta(x)$.
+        feedback: >-
+          At $\beta = 0$ the objective is no longer the ELBO at all, and the true ELBO can never exceed $\log p_\theta(x)$.
+        misconception: MC-elbo-equals-exact-log-likelihood
+
+  # ── OBJ-16.1-2: ELBO derivation & closed-form Gaussian KL ─────────────────
+  - id: Q-16.1-elbo-gap
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-16.1-2]
+    prompt: >-
+      What is the exact mathematical gap $\log p_\theta(x) - \mathcal{L}_{\mathrm{ELBO}}(x)$ between the true marginal log-likelihood and the VAE's ELBO?
+    choices:
+      - text: '$D_{\mathrm{KL}}\!\big(q_\phi(z \mid x) \,\|\, p_\theta(z \mid x)\big) \ge 0$'
+        correct: true
+        feedback: >-
+          Correct. Because KL divergence is always non-negative, $\mathcal{L}_{\mathrm{ELBO}}(x) \le \log p_\theta(x)$ with equality iff $q_\phi(z \mid x) = p_\theta(z \mid x)$!
+      - text: 'Exact $0$ for every variational encoder $q_\phi(z \mid x)$.'
+        feedback: >-
+          The gap is $0$ *only* when $q_\phi(z\mid x)$ matches the true intractable posterior $p_\theta(z\mid x)$ identically!
+        misconception: MC-elbo-equals-exact-log-likelihood
+      - text: '$D_{\mathrm{KL}}\!\big(q_\phi(z \mid x) \,\|\, p(z)\big)$'
+        feedback: >-
+          Careful! $D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p(z))$ is the prior penalty *inside* the ELBO; the gap to $\log p_\theta(x)$ is the KL to the *true posterior* $p_\theta(z\mid x)$!
+      - text: 'Always strictly negative, so $\mathcal{L}_{\mathrm{ELBO}}(x) > \log p_\theta(x)$.'
+        feedback: >-
+          ELBO stands for Evidence **Lower** Bound: $\mathcal{L}_{\mathrm{ELBO}}(x) \le \log p_\theta(x)$ always.
+
+  - id: Q-16.1-gauss-kl-calc
+    type: mc
+    level: mid
+    objectives: [OBJ-16.1-2]
+    prompt: >-
+      For a 1D Gaussian posterior $q(z \mid x) = \mathcal{N}(\mu = 2, \sigma^2 = 1)$ and prior $p(z) = \mathcal{N}(0, 1)$, what is the exact KL divergence $D_{\mathrm{KL}}(q \,\|\, p) = -\frac{1}{2}(1 + \log \sigma^2 - \mu^2 - \sigma^2)$?
+    choices:
+      - text: '$2.0\text{ nats}$'
+        correct: true
+        feedback: >-
+          Correct: $-\frac{1}{2}(1 + \ln 1 - 2^2 - 1) = -\frac{1}{2}(-4) = 2.0$ nats!
+      - text: '$0.0\text{ nats}$'
+        feedback: >-
+          KL is $0$ only when $\mu = 0$ and $\sigma^2 = 1$; shifting the mean to $\mu = 2$ costs $\frac{1}{2}\mu^2 = 2.0$ nats.
+        misconception: MC-kl-zero-is-ideal
+      - text: '$4.0\text{ nats}$'
+        feedback: >-
+          Do not forget the factor of $\frac{1}{2}$: $\frac{1}{2}\mu^2 = \frac{4}{2} = 2.0$ nats.
+      - text: '$-2.0\text{ nats}$'
+        feedback: >-
+          KL divergence is strictly non-negative ($\ge 0$); watch the leading minus sign in $-\frac{1}{2}(1 + \log\sigma^2 - \mu^2 - \sigma^2)$.
+
+  - id: Q-16.1-elbo-calc
+    type: mc
+    level: bagrut
+    objectives: [OBJ-16.1-2]
+    prompt: >-
+      If a VAE achieves $\mathbb{E}_{q_\phi}[\log p_\theta(x \mid z)] = -50.0$ nats and $D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p(z)) = 8.0$ nats on image $x$, what is $\mathcal{L}_{\mathrm{ELBO}}(x)$ and what does it guarantee about $\log p_\theta(x)$?
+    choices:
+      - text: '$\mathcal{L}_{\mathrm{ELBO}}(x) = -58.0$ nats, guaranteeing $\log p_\theta(x) \ge -58.0$ nats.'
+        correct: true
+        feedback: >-
+          Correct: $\mathcal{L}_{\mathrm{ELBO}} = -50.0 - 8.0 = -58.0$, and since $\log p_\theta(x) = \mathcal{L}_{\mathrm{ELBO}} + D_{\mathrm{KL}}(q\,\|\,p_\theta(z\mid x)) \ge \mathcal{L}_{\mathrm{ELBO}}$, true log-likelihood is at least $-58.0$.
+      - text: '$\mathcal{L}_{\mathrm{ELBO}}(x) = -58.0$ nats, guaranteeing $\log p_\theta(x) = -58.0$ nats exactly.'
+        feedback: >-
+          $-58.0$ is a *lower bound* on $\log p_\theta(x)$, not an exact equality unless $q_\phi(z\mid x) = p_\theta(z\mid x)$.
+        misconception: MC-elbo-equals-exact-log-likelihood
+      - text: '$\mathcal{L}_{\mathrm{ELBO}}(x) = -42.0$ nats, guaranteeing $\log p_\theta(x) \le -42.0$ nats.'
+        feedback: >-
+          Watch the sign: $\mathcal{L}_{\mathrm{ELBO}}$ *subtracts* $D_{\mathrm{KL}} \ge 0$, giving $-50.0 - 8.0 = -58.0$, and bounds $\log p_\theta(x)$ from *below*.
+      - text: '$\mathcal{L}_{\mathrm{ELBO}}(x) = +58.0$ nats.'
+        feedback: >-
+          Both terms are negative/subtracted, yielding $-58.0$ nats (the *negative* ELBO loss is $+58.0$).
+
+  # ── OBJ-16.1-3: The reparameterization trick ──────────────────────────────
+  - id: Q-16.1-reparam-why
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-16.1-3]
+    prompt: >-
+      Why do VAEs compute $z = \mu_\phi(x) + \sigma_\phi(x) \odot \varepsilon$ with $\varepsilon \sim \mathcal{N}(0, I)$ instead of sampling $z \sim \mathcal{N}(\mu_\phi(x), \sigma_\phi^2(x))$ directly?
+    choices:
+      - text: >-
+          Because sampling directly from a $\phi$-dependent distribution blocks deterministic backpropagation through $z$; shifting noise into parameter-free $\varepsilon$ makes $z$ smoothly differentiable with respect to $\mu_\phi$ and $\sigma_\phi$.
+        correct: true
+        feedback: >-
+          Correct. With $z = \mu + \sigma \odot \varepsilon$, gradients $\partial z/\partial \mu = 1$ and $\partial z/\partial \sigma = \varepsilon$ flow straight back into the encoder weights $\phi$!
+      - text: >-
+          Because $z = \mu + \sigma \odot \varepsilon$ has a completely different probability distribution from $\mathcal{N}(\mu, \sigma^2)$.
+        feedback: >-
+          They have the *exact same* Gaussian distribution $\mathcal{N}(\mu, \mathrm{diag}(\sigma^2))$! Only the computational graph changes so autograd can differentiate through it.
+      - text: >-
+          Because standard autograd already differentiates directly through random sampling, so reparameterization only saves memory.
+        feedback: >-
+          Standard autograd CANNOT differentiate directly through a random sampling node $z \sim \mathcal{N}(\mu_\phi, \sigma_\phi^2)$!
+        misconception: MC-vae-samples-directly-differentiable
+      - text: >-
+          Because reparameterization forces $D_{\mathrm{KL}}(q \,\|\, p) = 0$.
+        feedback: >-
+          Reparameterization enables gradients through the reconstruction term; KL is computed analytically and stays positive when $z$ carries information.
+        misconception: MC-kl-zero-is-ideal
+
+  - id: Q-16.1-reparam-grad
+    type: mc
+    level: mid
+    objectives: [OBJ-16.1-3]
+    prompt: >-
+      Under the reparameterization $z = \mu + \sigma \varepsilon$ with $\varepsilon = 2.0$, if the downstream decoder loss has gradient $\frac{\partial \mathcal{L}}{\partial z} = -3.0$, what are $\frac{\partial \mathcal{L}}{\partial \mu}$ and $\frac{\partial \mathcal{L}}{\partial \sigma}$?
+    choices:
+      - text: '$\frac{\partial \mathcal{L}}{\partial \mu} = -3.0$ and $\frac{\partial \mathcal{L}}{\partial \sigma} = -6.0$'
+        correct: true
+        feedback: >-
+          Correct: $\frac{\partial \mathcal{L}}{\partial \mu} = (-3.0)(1) = -3.0$ and $\frac{\partial \mathcal{L}}{\partial \sigma} = (-3.0)(\varepsilon) = (-3.0)(2.0) = -6.0$.
+      - text: '$\frac{\partial \mathcal{L}}{\partial \mu} = -6.0$ and $\frac{\partial \mathcal{L}}{\partial \sigma} = -3.0$'
+        feedback: >-
+          Those are swapped: $\partial z/\partial \mu = 1$ and $\partial z/\partial \sigma = \varepsilon = 2.0$.
+      - text: '$\frac{\partial \mathcal{L}}{\partial \mu} = 0$ and $\frac{\partial \mathcal{L}}{\partial \sigma} = 0$'
+        feedback: >-
+          Reparameterization gives non-zero, low-variance gradients $-3.0$ and $-6.0$!
+        misconception: MC-vae-samples-directly-differentiable
+      - text: '$\frac{\partial \mathcal{L}}{\partial \mu} = -3.0$ and $\frac{\partial \mathcal{L}}{\partial \sigma} = -3.0$'
+        feedback: >-
+          Multiply by $\frac{\partial z}{\partial \sigma} = \varepsilon = 2.0$ to get $-6.0$.
+
+  - id: Q-16.1-logvar-param
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-16.1-3]
+    prompt: >-
+      Why do practical VAE encoders output $\log \sigma_\phi^2(x)$ (log-variance) rather than predicting $\sigma_\phi(x)$ directly with a linear layer?
+    choices:
+      - text: >-
+          Because an unconstrained real output $\log \sigma^2 \in (-\infty, +\infty)$ automatically guarantees strictly positive variance $\sigma^2 = \exp(\log \sigma^2) > 0$ and numerical stability inside the KL term.
+        correct: true
+        feedback: >-
+          Correct. Predicting $\log \sigma^2$ avoids negative variances, avoids $\log(0) = -\infty$, and plugs straight into the closed-form KL formula!
+      - text: >-
+          Because predicting $\log \sigma^2$ eliminates the need for the reparameterization trick.
+        feedback: >-
+          You still compute $z = \mu + \exp(\frac{1}{2}\log \sigma^2) \odot \varepsilon$ via reparameterization.
+        misconception: MC-vae-samples-directly-differentiable
+      - text: >-
+          Because $\log \sigma^2$ forces $\sigma^2 = 1$ identically.
+        feedback: >-
+          $\log \sigma^2$ can take any real value, allowing $\sigma^2$ to adapt to each input $x$.
+      - text: >-
+          Because $\sigma$ cannot be multiplied by $\varepsilon$.
+        feedback: >-
+          $\sigma = \exp(\frac{1}{2}\log \sigma^2)$ is multiplied by $\varepsilon$; predicting $\log \sigma^2$ is specifically for positivity and numerical stability.
+
+  # ── OBJ-16.1-4: Posterior collapse with strong autoregressive decoders ────
+  - id: Q-16.1-collapse-diag
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-16.1-4]
+    prompt: >-
+      During VAE training with a powerful autoregressive decoder, you observe $D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p(z)) \approx 0.001$ nats while total $-\mathcal{L}_{\mathrm{ELBO}}$ looks very good. What has happened?
+    choices:
+      - text: >-
+          **Posterior collapse:** $q_\phi(z\mid x) \approx p(z)$ for every $x$, meaning the autoregressive decoder models $p(x)$ on its own and ignores the latent code $z$ completely!
+        correct: true
+        feedback: >-
+          Correct. $D_{\mathrm{KL}} \approx 0$ forces mutual information $I(X; Z) \approx 0$: $z$ carries almost zero information about $x$!
+      - text: >-
+          Ideal convergence: driving $D_{\mathrm{KL}} \to 0$ proves the latent code $z$ is maximally informative.
+        feedback: >-
+          The exact opposite! $D_{\mathrm{KL}} = 0$ means $q(z\mid x) = p(z)$ independently of $x$ — $z$ contains ZERO information about $x$!
+        misconception: MC-kl-zero-is-ideal
+      - text: >-
+          The latent space has developed deterministic autoencoder holes.
+        feedback: >-
+          AE holes produce *huge* $D_{\mathrm{KL}}$ ($\sigma \to 0$); $D_{\mathrm{KL}} \to 0$ is posterior collapse!
+      - text: >-
+          The reparameterization trick failed to compute gradients.
+        feedback: >-
+          Gradients worked fine — the ELBO optimizer deliberately shut down $z$ because the powerful decoder didn't need it!
+        misconception: MC-strong-decoder-uses-latent
+
+  - id: Q-16.1-collapse-why
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-16.1-4]
+    prompt: >-
+      Why does replacing a simple factorized decoder $p_\theta(x\mid z) = \prod_i p_\theta(x_i\mid z)$ with an unrestricted autoregressive decoder (PixelCNN / Transformer) trigger posterior collapse?
+    choices:
+      - text: >-
+          Because an unrestricted autoregressive decoder can already achieve high $\log p_\theta(x)$ from $x_{<t}$ alone, so the ELBO optimizer avoids paying any KL cost by setting $q_\phi(z\mid x) = p(z)$.
+        correct: true
+        feedback: >-
+          Correct. Whenever the decoder can model $p(x)$ without $z$, any positive $D_{\mathrm{KL}}(q\,\|\,p)$ only hurts the ELBO!
+      - text: >-
+          Because a stronger autoregressive decoder always makes $z$ store more bits.
+        feedback: >-
+          An unrestricted autoregressive decoder actually makes $z$ store *zero* bits (posterior collapse)!
+        misconception: MC-strong-decoder-uses-latent
+      - text: >-
+          Because autoregressive decoders cannot accept a conditioning vector $z$.
+        feedback: >-
+          Autoregressive decoders easily condition on $z$, yet choose to ignore it whenever doing so saves KL cost without hurting $\log p(x)$.
+      - text: >-
+          Because PixelCNN has no learnable weights.
+        feedback: >-
+          PixelCNN is a deep, highly expressive convolutional autoregressive model — its very strength causes posterior collapse!
+
+  - id: Q-16.1-mi-bound
+    type: mc
+    level: bagrut
+    objectives: [OBJ-16.1-4]
+    prompt: >-
+      Using the exact identity $\mathbb{E}_{p_{\mathrm{data}}(x)}\!\big[D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p(z))\big] = I_q(X; Z) + D_{\mathrm{KL}}(q_\phi(z)\,\|\,p(z))$, if the dataset-averaged KL rate is $0.05$ nats, what is the strict upper bound on mutual information $I_q(X; Z)$ between input $X$ and latent code $Z$?
+    choices:
+      - text: '$I_q(X; Z) \le 0.05\text{ nats}$'
+        correct: true
+        feedback: >-
+          Correct: since $D_{\mathrm{KL}}(q_\phi(z)\,\|\,p(z)) \ge 0$, average KL strictly upper-bounds $I_q(X; Z)$ — proving why $D_{\mathrm{KL}} \to 0$ kills latent information!
+      - text: '$I_q(X; Z) \ge 0.05\text{ nats}$'
+        feedback: >-
+          Because $D_{\mathrm{KL}}(q_\phi(z)\,\|\,p(z)) \ge 0$, we have $I_q(X; Z) = \mathbb{E}[D_{\mathrm{KL}}] - D_{\mathrm{KL}}(q(z)\,\|\,p(z)) \le 0.05$ nats.
+      - text: '$I_q(X; Z) = \infty$'
+        feedback: >-
+          Mutual information is strictly bounded above by the average KL rate ($0.05$ nats).
+        misconception: MC-kl-zero-is-ideal
+      - text: '$I_q(X; Z)$ is completely unrelated to $D_{\mathrm{KL}}$.'
+        feedback: >-
+          The rate–distortion decomposition proves $I_q(X; Z) \le \mathbb{E}[D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p(z))]$ identically!
+
+  # ── OBJ-16.1-5: Variational Lossy Autoencoder (VLAE) & bits-back coding ───
+  - id: Q-16.1-vlae-field
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-16.1-5]
+    prompt: >-
+      How does Chen et al.'s (2016) **Variational Lossy Autoencoder (VLAE)** prevent posterior collapse *without* sacrificing sharp image generation?
+    choices:
+      - text: >-
+          By intentionally restricting the autoregressive decoder's receptive field to a small local neighborhood, so the decoder handles sharp local pixel texture while global structure MUST be encoded in $z$.
+        correct: true
+        feedback: >-
+          Correct. VLAE turns lossy compression into a deliberate architectural boundary: local texture stays in the decoder, global semantics stay in $z$!
+      - text: >-
+          By making the autoregressive decoder's receptive field cover the entire image.
+        feedback: >-
+          A full-image receptive field allows the decoder to model global structure without $z$, causing posterior collapse!
+        misconception: MC-strong-decoder-uses-latent
+      - text: >-
+          By setting $\beta = 0$ so the KL term disappears completely.
+        feedback: >-
+          Setting $\beta = 0$ destroys generative sampling (deterministic AE holes); VLAE keeps the true $\beta = 1$ ELBO!
+        misconception: MC-ae-generates-smoothly
+      - text: >-
+          By removing the encoder network $q_\phi(z \mid x)$ altogether.
+        feedback: >-
+          VLAE retains $q_\phi(z \mid x)$ specifically to extract a clean lossy global code $z$.
+
+  - id: Q-16.1-bits-back
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-16.1-5]
+    prompt: >-
+      Under Chen et al.'s **bits-back coding** interpretation of $-\mathcal{L}_{\mathrm{ELBO}} = D + R$, what do Distortion $D = -\mathbb{E}_q[\log p_\theta(x\mid z)]$ and Rate $R = D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p(z))$ measure?
+    choices:
+      - text: >-
+          $R$ measures the net code length (in nats/bits) stored in the latent code $z$, and $D$ measures the residual bits the decoder spends to reconstruct $x$ given $z$; together $D + R$ is the total lossless bits-back description length of $x$.
+        correct: true
+        feedback: >-
+          Correct. Minimizing $-\mathcal{L}_{\mathrm{ELBO}} = D + R$ minimizes total description length, naturally pushing locally predictable texture out of $z$ (lowering $R$) into a local AR decoder!
+      - text: >-
+          $R$ measures GPU memory usage and $D$ measures pipeline bubble overhead.
+        feedback: >-
+          Rate $R$ and Distortion $D$ are information-theoretic code lengths in nats/bits, not GPU hardware metrics.
+      - text: >-
+          Optimal bits-back coding always forces $R = 0$ so $z$ is empty.
+        feedback: >-
+          $R = 0$ happens only if the decoder alone can compress $x$ optimally (posterior collapse); with a local decoder, positive $R$ lowers $D + R$ strictly!
+        misconception: MC-kl-zero-is-ideal
+      - text: >-
+          Bits-back coding makes $-\mathcal{L}_{\mathrm{ELBO}}$ strictly smaller than the true Shannon entropy $H(p_{\mathrm{data}})$.
+        feedback: >-
+          By Shannon's source coding theorem (and $\mathcal{L}_{\mathrm{ELBO}} \le \log p_\theta(x)$), expected $-\mathcal{L}_{\mathrm{ELBO}} \ge H(p_{\mathrm{data}})$ always!
+        misconception: MC-elbo-equals-exact-log-likelihood
+
+  - id: Q-16.1-vlae-control
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-16.1-5]
+    prompt: >-
+      In Chen et al.'s VLAE framework, why is the latent code $z$ called a **"lossy"** representation even though $-\mathcal{L}_{\mathrm{ELBO}}$ is a lossless coding bound for the full image $x$?
+    choices:
+      - text: >-
+          Because the encoder deliberately *discards* fine local pixel details that the local autoregressive decoder can regenerate on its own, keeping only high-level global structure in $z$.
+        correct: true
+        feedback: >-
+          Correct. By controlling the decoder's receptive field, the designer explicitly chooses which low-level information $z$ is allowed to "lose" while preserving global semantics!
+      - text: >-
+          Because the decoder is forced to output blurry averages of every pixel.
+        feedback: >-
+          Blurriness plagues vanilla factorized VAEs; VLAE's local autoregressive decoder synthesizes crisp, sharp local texture!
+      - text: >-
+          Because VLAE randomly deletes $50\%$ of the weights during inference.
+        feedback: >-
+          "Lossy" refers to information-theoretic lossy compression of $x$ into $z$ (discarding local texture), not deleting weights!
+      - text: >-
+          Because VLAE trains with $\beta = 0$ and loses the prior $p(z)$.
+        feedback: >-
+          VLAE optimizes the exact variational ELBO ($\beta = 1$) while shaping the decoder's inductive bias.

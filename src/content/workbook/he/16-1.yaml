@@ -1,0 +1,236 @@
+# חוברת תרגול לשיעור 16.1 — עברית (10 תרגילים + 2 שאלות אתגר עם מקורות).
+# המבנה וסוגי הצעדים תואמים במדויק ל-src/content/workbook/en/16-1.yaml.
+lang: he
+lesson: '16.1'
+practice:
+  - id: W-16.1-01
+    level: basic
+    qualitative: true
+    objectives: [OBJ-16.1-1]
+    prompt: >-
+      הסבירו במילים פשוטות את ההבדל המהותי בין מקודד אוטומטי דטרמיניסטי למקודד אוטומטי וריאציוני (VAE), ומדוע דגימה אקראית $z \sim \mathcal{N}(0, I)$ עובדת נקי ב-VAE אך נכשלת במקודד אוטומטי דטרמיניסטי.
+    answer: >-
+      מקודד אוטומטי דטרמיניסטי מעתיק את $x$ לנקודה בודדת לא-מרוגלרת $z = f(x)$ ומשאיר חורים ריקים עצומים במרחב החבוי שבהם דגימות אקראיות מפוענחות לשטויות; VAE מעתיק את $x$ להתפלגות $q_\phi(z\mid x) = \mathcal{N}(\mu, \sigma^2)$ המרוגלרת ב-$D_{\mathrm{KL}}(q\,\|\,\mathcal{N}(0, I))$ כך שהפוסטריורים נדחסים חלק על פני הפריור ללא חורים.
+    solution:
+      - kind: reasoning
+        text: >-
+          מאחר שאיבר ה-KL של ה-VAE מעניש כל פוסטריור שנסחף רחוק מ-$\mathcal{N}(0, I)$ או קורס ל-$\sigma \to 0$, התפלגות הקודים המצטברת חופפת בחלקות את הפריור הנורמלי התקני ומבטיחה שדגימות אקראיות $z \sim \mathcal{N}(0, I)$ נוחתות באזורים מאומנים היטב של המפענח.
+      - kind: result
+        text: >-
+          רגולריזציית KL ממלאת חורים במרחב החבוי כך שדגימות פריור אקראיות מפוענחות בצורה נקייה.
+
+  - id: W-16.1-02
+    level: basic
+    objectives: [OBJ-16.1-2]
+    prompt: >-
+      חשבו את $D_{\mathrm{KL}}\!\big(\mathcal{N}(\mu, \sigma^2) \,\|\, \mathcal{N}(0, 1)\big)$ למקודד חד-ממדי הפולט $\mu = 0$ ו-$\sigma^2 = e$ ($\log \sigma^2 = 1$, $e \approx 2.7183$).
+    answer: >-
+      $D_{\mathrm{KL}} = \frac{e - 2}{2} \approx 0.359\text{ nats}$.
+    solution:
+      - kind: formula
+        text: >-
+          $D_{\mathrm{KL}} = -\frac{1}{2}(1 + \log\sigma^2 - \mu^2 - \sigma^2)$.
+      - kind: substitution
+        text: >-
+          $-\frac{1}{2}(1 + 1 - 0 - e) = \frac{e - 2}{2} \approx \frac{0.7183}{2} \approx 0.359\text{ nats}$.
+      - kind: result
+        text: >-
+          $D_{\mathrm{KL}} \approx 0.359\text{ nats}$.
+
+  - id: W-16.1-03
+    level: basic
+    objectives: [OBJ-16.1-3]
+    prompt: >-
+      מקודד VAE דו-ממדי פולט $\mu = [0.5, -1.0]$ ו-$\sigma = [0.2, 0.5]$. בהינתן רעש נורמלי תקני $\varepsilon = [1.5, -2.0]$, חשבו את הדגימה $z = \mu + \sigma \odot \varepsilon$.
+    answer: >-
+      $z = [0.8, -2.0]$.
+    solution:
+      - kind: substitution
+        text: >-
+          $z_1 = 0.5 + 0.2(1.5) = 0.8$; $z_2 = -1.0 + 0.5(-2.0) = -2.0$.
+      - kind: result
+        text: >-
+          $z = [0.8, -2.0]$.
+
+  - id: W-16.1-04
+    level: basic
+    qualitative: true
+    objectives: [OBJ-16.1-4]
+    prompt: >-
+      מדוע $D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p(z)) = 0$ הוא *כישלון* (קריסת פוסטריור) ולא הצלחה אידאלית בעת אימון VAE ללמידת ייצוגים?
+    answer: >-
+      מפני ש-$D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p(z)) = 0$ אם ורק אם $q_\phi(z\mid x) = p(z)$ לכל $x$, מה שכופה מידע הדדי $I(X; Z) = 0$ — המשתנה החבוי $z$ נושא אפס מידע על הקלט $x$!
+    solution:
+      - kind: reasoning
+        text: >-
+          אם המקודד מתעלם מ-$x$ ופולט תמיד את הפריור $\mathcal{N}(0, I)$, אז $z$ הוא רעש בלתי-תלוי טהור. ייצוג שימושי מחייב קצב KL חיובי $R > 0$ כדי ש-$z$ אכן יקודד תכונות סמנטיות של $x$.
+      - kind: result
+        text: >-
+          $D_{\mathrm{KL}} = 0$ פירושו $I(X; Z) = 0$ (קריסת פוסטריור מלאה).
+
+  - id: W-16.1-05
+    level: mid
+    objectives: [OBJ-16.1-2]
+    prompt: >-
+      ל-VAE יש $\log p_\theta(x) = -120.0\text{ nats}$, $\mathbb{E}_q[\log p_\theta(x\mid z)] = -112.0\text{ nats}$ ו-$D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p(z)) = 15.0\text{ nats}$. מצאו את $\mathcal{L}_{\mathrm{ELBO}}(x)$ ואת פער קירוב הפוסטריור המדויק $D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p_\theta(z\mid x))$.
+    answer: >-
+      $\mathcal{L}_{\mathrm{ELBO}}(x) = -127.0\text{ nats}$; פער פוסטריור $= +7.0\text{ nats}$.
+    solution:
+      - kind: substitution
+        text: >-
+          $\mathcal{L}_{\mathrm{ELBO}}(x) = -112.0 - 15.0 = -127.0\text{ nats}$.
+      - kind: substitution
+        text: >-
+          פער $= \log p_\theta(x) - \mathcal{L}_{\mathrm{ELBO}}(x) = -120.0 - (-127.0) = +7.0\text{ nats}$.
+      - kind: result
+        text: >-
+          $\mathcal{L}_{\mathrm{ELBO}} = -127.0$ nats; פער $= 7.0$ nats.
+
+  - id: W-16.1-06
+    level: mid
+    objectives: [OBJ-16.1-3]
+    prompt: >-
+      עבור $z = \mu + \sigma \varepsilon$ עם $\mu = 0, \sigma = 2, \varepsilon = -1.5$ והפסד $f(z) = z^2$, חשבו את $\frac{\partial f}{\partial \mu}$ ואת $\frac{\partial f}{\partial \sigma}$.
+    answer: >-
+      $z = -3.0$, $\frac{\partial f}{\partial \mu} = -6.0$, $\frac{\partial f}{\partial \sigma} = +9.0$.
+    solution:
+      - kind: substitution
+        text: >-
+          $z = 0 + 2(-1.5) = -3.0$, ולכן $\frac{\partial f}{\partial z} = 2 z = -6.0$.
+      - kind: substitution
+        text: >-
+          $\frac{\partial f}{\partial \mu} = (-6.0)(1) = -6.0$; $\frac{\partial f}{\partial \sigma} = (-6.0)(-1.5) = +9.0$.
+      - kind: result
+        text: >-
+          $\frac{\partial f}{\partial \mu} = -6.0$, $\frac{\partial f}{\partial \sigma} = +9.0$.
+
+  - id: W-16.1-07
+    level: mid
+    qualitative: true
+    objectives: [OBJ-16.1-5]
+    prompt: >-
+      נניח שאתם מתכננים Variational Lossy Autoencoder (VLAE) לגלי דיבור, ורוצים שהקוד החבוי $z$ ילכוד **זהות דובר ומילים מדוברות** תוך השלכת רחש רקע עדין של המיקרופון. כיצד יש לתכנן את שדה הקליטה של המפענח האוטורגרסיבי?
+    answer: >-
+      להעניק למפענח האוטורגרסיבי שדה קליטה זמני קצר מאוד (כמה מילישניות בודדות) כדי שיספוג רחש אקוסטי מקומי וחלקות גל, בעוד מילים וזהות דובר משתרעות על מאות מילישניות ומאולצות להישמר בקוד החבוי המאבד-מידע $z$!
+    solution:
+      - kind: reasoning
+        text: >-
+          לפי עקרון ה-bits-back של צ׳ן ועמיתיו, כל מה שניתן לחיזוי בתוך החלון המקומי הקצר של המפענח (פאזה ורחש במיקרו/מילישניות) עובר למפענח כדי לחסוך ביטי KL, ואילו מבנה ארוך-טווח החורג משדה הקליטה (פונמות, מילים, גוון קול) חייב להיות מקודד ב-$z$ כדי למזער את $D + R$!
+      - kind: result
+        text: >-
+          הגבלת שדה הקליטה של המפענח למילישניות בודדות משאירה רחש מקומי במפענח ומאלצת סמנטיקת דיבור גלובלית להישמר ב-$z$.
+
+  - id: W-16.1-08
+    level: mid
+    objectives: [OBJ-16.1-5]
+    prompt: >-
+      מודל גנרטיבי על תמונות RGB בגודל $64 \times 64 \times 3$ ($D_{\mathrm{pix}} = 12\,288$) משיג $-\mathcal{L}_{\mathrm{ELBO}} = 25\,550\text{ nats/image}$. חשבו את החסם העליון שלו בביטים לממד (bpd, בדיוק של שתי ספרות אחרי הנקודה; $\ln 2 \approx 0.69315$).
+    answer: >-
+      $3.00\text{ bpd}$.
+    solution:
+      - kind: substitution
+        text: >-
+          $\mathrm{bpd} = \frac{25\,550}{12\,288 \times 0.69315} = \frac{25\,550}{8517.4} \approx 3.00\text{ bits/dim}$.
+      - kind: result
+        text: >-
+          $3.00\text{ bpd}$.
+
+  - id: W-16.1-09
+    level: bagrut
+    objectives: [OBJ-16.1-2]
+    prompt: >-
+      חשבו את הגרדיאנט המדויק של $D_{\mathrm{KL}}\!\big(\mathcal{N}(\mu, \mathrm{diag}(\sigma^2)) \,\|\, \mathcal{N}(0, I)\big)$ לפי $\mu_j$ ולפי $s_j = \log \sigma_j^2$, והעריכו את שתי הנגזרות ב-$\mu_j = -1.5, s_j = \ln 4$ ($\sigma_j^2 = 4$).
+    answer: >-
+      $\frac{\partial D_{\mathrm{KL}}}{\partial \mu_j} = \mu_j = -1.5$; $\frac{\partial D_{\mathrm{KL}}}{\partial s_j} = \frac{1}{2}(e^{s_j} - 1) = +1.5$.
+    solution:
+      - kind: formula
+        text: >-
+          גוזרים את $D_{\mathrm{KL}, j} = -\frac{1}{2}(1 + s_j - \mu_j^2 - e^{s_j})$: $\frac{\partial}{\partial \mu_j} = \mu_j$ ו-$\frac{\partial}{\partial s_j} = \frac{1}{2}(e^{s_j} - 1)$.
+      - kind: substitution
+        text: >-
+          ב-$\mu_j = -1.5, e^{s_j} = 4$: $\frac{\partial D_{\mathrm{KL}}}{\partial \mu_j} = -1.5$ ו-$\frac{\partial D_{\mathrm{KL}}}{\partial s_j} = \frac{1}{2}(4 - 1) = +1.5$.
+      - kind: result
+        text: >-
+          $\frac{\partial D_{\mathrm{KL}}}{\partial \mu_j} = -1.5$, $\frac{\partial D_{\mathrm{KL}}}{\partial s_j} = +1.5$.
+
+  - id: W-16.1-10
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-16.1-4]
+    prompt: >-
+      מדוע חימום KL (העלאה הדרגתית של $\beta$ מ-$0 \to 1$ באפוקים הראשונים) הוא טריק נפוץ להפחתת קריסת פוסטריור, ומדוע הגבלת שדה הקליטה של VLAE היא פתרון יסודי יותר?
+    answer: >-
+      חימום KL מאפשר זמנית למקודד להכניס מידע ל-$z$ בתחילת האימון לפני שעונש ה-KL נכנס, ומונע קריסה אופטימיזציונית מוקדמת — אך ברגע ש-$\beta$ מגיע ל-$1$, למפענח AR בלתי-מוגבל עדיין יש אופטימום גלובלי ב-$D_{\mathrm{KL}} = 0$! VLAE משנה את האופטימום הגלובלי עצמו כך ש-$z$ חיוני מבנית גם ב-$\beta = 1$.
+    solution:
+      - kind: reasoning
+        text: >-
+          עם מפענח AR בלתי-מוגבל, קריסה ($q(z\mid x) = p(z)$) אינה רק מינימום מקומי גרוע — היא לעיתים קרובות אופטימום *גלובלי* של ה-ELBO ב-$\beta = 1$! חימום KL רק דוחה קריסה דרך דינמיקת האופטימיזציה, בעוד VLAE מגביל את קיבולת המפענח כך שמבנה גלובלי אינו ניתן למידול בלי $z$ באופטימום הגלובלי.
+      - kind: result
+        text: >-
+          חימום KL הוא היוריסטיקת אופטימיזציה; VLAE מתקן מבנית את האופטימום הגלובלי באמצעות הגבלת שדה הקליטה.
+
+challenge:
+  - id: W-16.1-c1
+    stars: 2
+    objectives: [OBJ-16.1-2]
+    prompt: >-
+      **הוכחת הנוסחה הסגורה לסטיית KL גאוסית.** גזרו את הנוסחה הסגורה מנספח B של קינגמה וולינג (2013) $D_{\mathrm{KL}}\!\big(\mathcal{N}(\mu, \sigma^2) \,\|\, \mathcal{N}(0, 1)\big) = -\frac{1}{2}(1 + \log \sigma^2 - \mu^2 - \sigma^2)$ ישירות מהאינטגרל $\int q(z)\log\frac{q(z)}{p(z)}\,dz$ בעזרת $\mathbb{E}_q[(z - \mu)^2] = \sigma^2$ ו-$\mathbb{E}_q[z^2] = \mu^2 + \sigma^2$.
+    answer: >-
+      $-\frac{1}{2}\log(2\pi e \sigma^2) + \frac{1}{2}\log(2\pi) + \frac{1}{2}(\mu^2 + \sigma^2) = -\frac{1}{2}(1 + \log\sigma^2 - \mu^2 - \sigma^2)$.
+    solution:
+      - kind: formula
+        text: >-
+          כותבים $D_{\mathrm{KL}}(q\,\|\,p) = \mathbb{E}_q[\log q(z)] - \mathbb{E}_q[\log p(z)]$.
+      - kind: manipulation
+        text: >-
+          איבר ראשון (מינוס האנטרופיה הדיפרנציאלית של $q$): $\mathbb{E}_q\!\left[-\frac{1}{2}\log(2\pi\sigma^2) - \frac{(z-\mu)^2}{2\sigma^2}\right] = -\frac{1}{2}\log(2\pi\sigma^2) - \frac{1}{2}$.
+      - kind: manipulation
+        text: >-
+          איבר שני: $-\mathbb{E}_q\!\left[-\frac{1}{2}\log(2\pi) - \frac{z^2}{2}\right] = +\frac{1}{2}\log(2\pi) + \frac{\mu^2 + \sigma^2}{2}$.
+      - kind: manipulation
+        text: >-
+          חיבור שני האיברים ($\frac{1}{2}\log(2\pi)$ מצטמצם!): $-\frac{1}{2}\log\sigma^2 - \frac{1}{2} + \frac{\mu^2 + \sigma^2}{2} = -\frac{1}{2}(1 + \log\sigma^2 - \mu^2 - \sigma^2)$.
+      - kind: limit
+        text: >-
+          בדיקת גבולות: ב-$\mu = 0, \sigma = 1$, מתקבל $-\frac{1}{2}(1 + 0 - 0 - 1) = 0$ זהותית!
+      - kind: result
+        text: >-
+          $D_{\mathrm{KL}}\!\big(\mathcal{N}(\mu, \sigma^2)\,\|\,\mathcal{N}(0, 1)\big) = -\frac{1}{2}(1 + \log\sigma^2 - \mu^2 - \sigma^2)$.
+    source:
+      name: 'Kingma & Welling, Auto-Encoding Variational Bayes (ICLR)'
+      year: 2014
+      problem: Appendix B, Solution of −D_KL(q_φ(z) ‖ p_θ(z)), Gaussian Case
+      url: https://arxiv.org/abs/1312.6114
+      verified: '2026-12-04'
+      adapted: true
+
+  - id: W-16.1-c2
+    stars: 2
+    objectives: [OBJ-16.1-4, OBJ-16.1-5]
+    prompt: >-
+      **פירוק מדויק של הקצב למידע הדדי והתאמת פריור.** הגדירו את הפוסטריור המצטבר $q_\phi(z) = \mathbb{E}_{p_{\mathrm{data}}(x)}[q_\phi(z\mid x)]$. הוכיחו אלגברית שממוצע קצב ה-KL מתפרק לשני איברים אי-שליליים: $\mathbb{E}_{p_{\mathrm{data}}(x)}\!\big[D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p(z))\big] = I_q(X; Z) + D_{\mathrm{KL}}(q_\phi(z)\,\|\,p(z))$, כאשר $I_q(X; Z) = \mathbb{E}_{p_{\mathrm{data}}(x)}\!\big[D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,q_\phi(z))\big]$. הסבירו מה משמעות כל איבר לאיכות יצירה וללמידת ייצוגים!
+    answer: >-
+      מכפילים ומחלקים ב-$q_\phi(z)$ בתוך $\log \frac{q_\phi(z\mid x)}{p(z)}$ ומפצלים תוחלות; $I_q(X; Z)$ מודד מידע השמור ב-$z$ על $x$, ואילו $D_{\mathrm{KL}}(q_\phi(z)\,\|\,p(z))$ מודד עד כמה ענן הקודים המצטבר תואם את הפריור $p(z)$ (עונש החורים!).
+    solution:
+      - kind: manipulation
+        text: >-
+          כפלו וחלקו בתוך הלוגריתם בפוסטריור המצטבר $q_\phi(z)$: $\mathbb{E}_{x, z\sim q_\phi(z\mid x)}\!\left[\log \frac{q_\phi(z\mid x)}{p(z)}\right] = \mathbb{E}_{x, z}\!\left[\log \frac{q_\phi(z\mid x)}{q_\phi(z)}\right] + \mathbb{E}_{x, z}\!\left[\log \frac{q_\phi(z)}{p(z)}\right]$.
+      - kind: manipulation
+        text: >-
+          האיבר הראשון הוא בהגדרה המידע ההדדי $I_q(X; Z)$; באיבר השני $\log \frac{q_\phi(z)}{p(z)}$ תלוי רק ב-$z$, ולכן אינטגרציה על $x$ מחליפה את $q_\phi(z\mid x)$ בשולי $q_\phi(z)$ ונותנת $D_{\mathrm{KL}}(q_\phi(z)\,\|\,p(z))$!
+      - kind: reasoning
+        text: >-
+          שני האיברים $\ge 0$! הורדת $D_{\mathrm{KL}}(q_\phi(z)\,\|\,p(z)) \to 0$ מבטלת חורים במרחב החבוי לדגימה נקייה, בעוד שמירה על $I_q(X; Z) > 0$ מונעת קריסת פוסטריור ומבטיחה ש-$z$ מקודד סמנטיקה גלובלית עשירה!
+      - kind: limit
+        text: >-
+          בדיקת גבולות: אם ממוצע ה-KL שווה $0$, שני האיברים האי-שליליים חייבים להתאפס, מה שמוכיח $I_q(X; Z) = 0$ (קריסת פוסטריור מוחלטת)!
+      - kind: result
+        text: >-
+          $\mathbb{E}_x[D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p(z))] = I_q(X; Z) + D_{\mathrm{KL}}(q_\phi(z)\,\|\,p(z))$, המאחד מידע הדדי והתאמת פריור.
+    source:
+      name: 'Hoffman & Johnson, ELBO Surgery (NeurIPS Workshop) & Chen et al., Variational Lossy Autoencoder (ICLR 2017)'
+      year: 2016
+      problem: Section 2, ELBO KL Decomposition & Bits-Back Analysis
+      url: https://arxiv.org/abs/1611.02731
+      verified: '2026-12-04'
+      adapted: true

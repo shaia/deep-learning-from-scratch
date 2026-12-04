@@ -1,0 +1,94 @@
+# Module 13 (The Transformer) glossary — English and Hebrew side by side.
+- id: transformer
+  term:
+    en: Transformer
+    he: טרנספורמר (Transformer)
+  definition:
+    en: >-
+      The sequence transduction architecture introduced by Vaswani et al. (2017) that dispenses with recurrence and convolutions entirely, relying solely on stacked multi-head self-attention, position-wise feed-forward layers, residual connections, Layer Normalization, and positional encodings.
+    he: >-
+      ארכיטקטורת רצף-לרצף שהוצגה על ידי ווסוואני ועמיתיו (2017) ומוותרת לחלוטין על רקורסיה וקונבולוציה, בהסתמך אך ורק על שכבות קשב עצמי רב-ראשים, רשתות הזנה-קדימה לפי מיקום, חיבורי שארית, נרמול שכבה וקידודי מיקום.
+  lesson: '13.1'
+
+- id: self-attention
+  term:
+    en: Self-attention
+    he: קשב עצמי (Self-attention)
+  definition:
+    en: >-
+      An attention mechanism in which queries, keys, and values are all projected from the same input sequence $X$, allowing every token to attend directly to every other token in $O(1)$ sequential operations.
+    he: >-
+      מנגנון קשב שבו השאילתות, המפתחות והערכים מוטלים כולם מאותו רצף קלט $X$, ומאפשר לכל אסימון להפנות קשב ישירות לכל אסימון אחר ב-$O(1)$ פעולות סדרתיות.
+  lesson: '13.1'
+
+- id: query-key-value
+  term:
+    en: Query, Key, Value ($Q, K, V$)
+    he: שאילתה, מפתח וערך ($Q, K, V$)
+  symbol: '$Q = X W^Q,\; K = X W^K,\; V = X W^V$'
+  definition:
+    en: >-
+      Three learned linear projections of the token matrix $X$ separating what a token is looking for (Query), how it advertises its content (Key), and what information it passes along when attended to (Value).
+    he: >-
+      שלוש הטלות לינאריות נלמדות של מטריצת האסימונים $X$ המפרידות בין מה שהאסימון מחפש (שאילתה), כיצד הוא מפרסם את תוכנו (מפתח) ואיזה מידע הוא מעביר הלאה (ערך).
+  lesson: '13.1'
+
+- id: scaled-dot-product
+  term:
+    en: Scaled dot-product attention
+    he: קשב מכפלה פנימית מנומל
+  symbol: '$\mathrm{softmax}(Q K^{\top} / \sqrt{d_k}) V$'
+  definition:
+    en: >-
+      Vaswani et al.'s (2017) attention rule $\mathrm{Attention}(Q, K, V) = \mathrm{softmax}(Q K^{\top} / \sqrt{d_k}) V$. Dividing by $\sqrt{d_k}$ restores unit variance to dot-product logits so softmax does not saturate into near-zero gradients at large head dimension $d_k$.
+    he: >-
+      כלל הקשב של ווסוואני ועמיתיו (2017): $\mathrm{Attention}(Q, K, V) = \mathrm{softmax}(Q K^{\top} / \sqrt{d_k}) V$. החלוקה ב-$\sqrt{d_k}$ משיבה ללוגיטים שונות יחידה כדי ש-$\mathrm{softmax}$ לא ירווה לגרדיאנטים נעלמים בממד ראש גדול $d_k$.
+  lesson: '13.1'
+
+- id: multi-head-attention
+  term:
+    en: Multi-Head Attention
+    he: קשב רב-ראשים (Multi-Head Attention)
+  symbol: '$\mathrm{Concat}(\mathrm{head}_1, \dots, \mathrm{head}_h) W^O$'
+  definition:
+    en: >-
+      Running $h$ parallel scaled dot-product attention heads on smaller learned projections of width $d_k = d_{\mathrm{model}} / h$, concatenating their outputs, and mixing them with $W^O$ so the layer can attend to distinct syntactic and semantic subspaces simultaneously.
+    he: >-
+      הרצת $h$ ראשי קשב מנומל במקביל על הטלות נלמדות ברוחב $d_k = d_{\mathrm{model}} / h$, שרשור הפלטים וערבובם עם $W^O$, כך שהשכבה מפנה קשב לתת-מרחבים תחביריים וסמנטיים שונים בו-זמנית.
+  lesson: '13.1'
+
+- id: positional-encoding
+  term:
+    en: Positional encoding
+    he: קידוד מיקום (Positional encoding)
+  symbol: '$\mathrm{PE}(\mathrm{pos}, 2i) = \sin(\mathrm{pos} / 10000^{2i/d_{\mathrm{model}}})$'
+  definition:
+    en: >-
+      Vectors added to token embeddings (such as Vaswani et al.'s geometric-frequency sine and cosine waves) to inject token order into otherwise permutation-equivariant self-attention.
+    he: >-
+      וקטורים המתווספים לשיכוני האסימונים (כגון גלי סינוס וקוסינוס בתדרים הנדסיים של ווסוואני ועמיתיו) כדי להזריק סדר אסימונים אל תוך קשב עצמי שבלעדיו הוא שווה-תמורה.
+  lesson: '13.1'
+
+- id: causal-mask
+  term:
+    en: Causal mask
+    he: מסכה סיבתית (Causal mask)
+  symbol: '$M_{ij} = -\infty \text{ for } j > i$'
+  definition:
+    en: >-
+      An upper-triangular matrix adding $-\infty$ to attention logits at positions $j > i$ before softmax inside autoregressive decoders, guaranteeing that token $i$ can attend only to positions $j \le i$ and never peek at future targets.
+    he: >-
+      מטריצה משולשת עליונה המוסיפה $-\infty$ ללוגיטי הקשב במיקומים $j > i$ לפני $\mathrm{softmax}$ בתוך מפענחים אוטורגרסיביים, כדי להבטיח שאסימון $i$ יפנה קשב רק למיקומים $j \le i$ ולא יציץ לעתיד.
+  lesson: '13.1'
+
+- id: layer-normalization
+  term:
+    en: Layer Normalization
+    he: נרמול שכבה (Layer Normalization)
+  symbol: '$\gamma \odot \frac{x - \mu}{\sqrt{\sigma^2 + \varepsilon}} + \beta$'
+  definition:
+    en: >-
+      Normalization of each token's $d_{\mathrm{model}}$ feature coordinates independently to zero mean and unit variance followed by learned affine scale $\gamma$ and shift $\beta$, avoiding batch-size dependence and sequence-length padding issues.
+    he: >-
+      נרמול בלתי-תלוי של $d_{\mathrm{model}}$ קואורדינטות המאפיינים של כל אסימון לממוצע אפס ושונות יחידה ואחריו קנה מידה $\gamma$ והזזה $\beta$ נלמדות, ללא תלות בגודל האצווה או בריפוד אורך הרצף.
+  lesson: '13.1'

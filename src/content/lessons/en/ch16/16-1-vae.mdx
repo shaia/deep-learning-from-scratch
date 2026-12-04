@@ -1,0 +1,250 @@
+---
+lang: en
+id: '16.1'
+chapter: 16
+order: 1
+title: 'VAE → Variational Lossy Autoencoder: ELBO, the reparameterization trick, posterior collapse, and bits-back coding'
+subtitle: 'How Kingma & Welling turned autoencoders into principled probabilistic generative models via the ELBO and reparameterization trick, why strong autoregressive decoders trigger posterior collapse, and how Chen et al.’s VLAE turns lossy coding into a feature'
+minutes: 75
+objectives:
+  - id: OBJ-16.1-1
+    text: 'Explain why a deterministic autoencoder cannot sample novel data cleanly (holes in latent space) and why computing the exact marginal likelihood p_θ(x) = ∫ p_θ(x|z) p(z) dz in a latent-variable model is intractable.'
+  - id: OBJ-16.1-2
+    text: 'Derive the Evidence Lower Bound (ELBO) log p_θ(x) = L_ELBO(x) + D_KL(q_φ(z|x) ‖ p_θ(z|x)) ≥ E_q[log p_θ(x|z)] − D_KL(q_φ(z|x) ‖ p(z)), and compute the closed-form Gaussian KL divergence −(1/2) ∑_j (1 + log σ_j² − μ_j² − σ_j²).'
+  - id: OBJ-16.1-3
+    text: 'Explain why direct sampling z ~ N(μ_φ(x), σ_φ²(x)) blocks backpropagation into φ, and derive Kingma & Welling’s (2013) reparameterization trick z = μ + σ ⊙ ε (ε ~ N(0, I)) enabling low-variance gradients ∂z/∂μ = 1 and ∂z/∂σ = ε.'
+  - id: OBJ-16.1-4
+    text: 'Diagnose posterior collapse (q_φ(z|x) ≈ p(z), D_KL → 0) when pairing a VAE with a powerful autoregressive decoder (PixelCNN / Transformer) that can model p(x) without using z.'
+  - id: OBJ-16.1-5
+    text: 'Explain Chen et al.’s (2016) Variational Lossy Autoencoder (VLAE) bits-back perspective: intentionally restricting the autoregressive decoder’s receptive field forces local texture into the decoder while preserving global structure in the lossy latent code z.'
+prerequisites: ['01.1', '13.1']
+figures: [fig-16-1a]
+---
+
+import VaeLatentLab from '~/sims/VaeLatentLab.astro';
+
+<Spread
+  fig="fig-16-1a"
+  n="16.1a"
+  caption="Interactive 2D latent space $(z_1, z_2)$ and rate–distortion ELBO breakdown. Dashed circles mark the standard normal prior $p(z) = \mathcal{N}(0, I)$ ($1\sigma, 2\sigma$); ellipses and dots show class posteriors $q_\phi(z\mid x_c)$ and reparameterized samples $z = \mu + \sigma \odot \varepsilon$. Compare deterministic AE holes ($\beta = 0$), Vanilla VAE, Full-AR posterior collapse ($D_{\mathrm{KL}} \to 0$), and VLAE’s local-AR rescue."
+  figure={VaeLatentLab}
+  figureProps={{ mode: 'vanilla', beta: 1.0, tasks: ['ae-holes', 'posterior-collapse', 'vlae-rescue'] }}
+>
+
+<Hook title="From compressing images to dreaming new ones — and why a stronger decoder can break your latent code">
+
+Every module from 00 through 15 built predictive or discriminative machines — classifiers, sequence translators, and autoregressive next-token predictors. Now we close our journey with Era 4: **deep latent-variable generative models**.
+
+A classic deterministic <Term id="autoencoder">autoencoder</Term> compresses an image $x$ into a compact bottleneck $z = f(x)$ and reconstructs $\hat{x} = g(z)$. Yet if you pick a random point $z \sim \mathcal{N}(0, I)$ and pass it into $g(z)$, you usually get unrecognizable mush — because an unregularized autoencoder leaves giant **empty holes** between training codes in <Term id="latent-space">latent space</Term>!
+
+In December 2013, Diederik Kingma and Max Welling (*Auto-Encoding Variational Bayes*) — and simultaneously Rezende, Mohamed & Wierstra — solved this with the **<Term id="variational-autoencoder">Variational Autoencoder (VAE)</Term>**: maximize a tractable **<Term id="elbo">Evidence Lower Bound (ELBO)</Term>** and backpropagate through random sampling using the **<Term id="reparameterization-trick">reparameterization trick</Term>**. Three years later, Xi Chen, Kingma, Salimans, Duan, Dhariwal, Schulman, Sutskever, and Abbeel (*Variational Lossy Autoencoder*, ICLR 2017) uncovered a fascinating paradox: pair a VAE with a powerful autoregressive decoder and the latent code **collapses completely** — unless you turn *lossy compression* into a deliberate architectural design principle!
+
+</Hook>
+
+<Predict
+  id="pred-16-1"
+  prompt="Suppose you train a VAE on images, and to eliminate the blurry reconstructions of a simple factorized decoder you replace p_θ(x | z) with an unrestricted, super-powerful autoregressive PixelCNN/Transformer decoder. What usually happens to the latent code z during ELBO training?"
+  choices={[
+    'The latent code z becomes much richer and D_KL(q(z|x) ‖ p(z)) increases dramatically.',
+    'Posterior collapse occurs: the powerful decoder models p(x) on its own, so the encoder drives q_φ(z|x) → p(z) (D_KL → 0) and z is completely ignored.',
+    'The reparameterization trick stops being differentiable.',
+    'The ELBO exceeds the true log-likelihood log p_θ(x).',
+  ]}
+  answer={1}
+>
+
+Commit to your prediction before testing `Full AR (Collapse!)` versus `VLAE (Local AR)` in Figure 16.1a.
+
+</Predict>
+
+<Explore>
+
+<Step fig="fig-16-1a" set={{ mode: 'vanilla', beta: 0.0 }} id="step-ae-holes">
+
+Drag the KL weight $\beta$ down to **`0.0`** (the deterministic autoencoder limit!). Watch the four class posteriors (`A, B, C, D`) shrink into tight dots flung far outside the dashed $\mathcal{N}(0, I)$ prior circles — leaving giant empty holes across the center where random samples $z \sim \mathcal{N}(0, I)$ land on nothing!
+
+</Step>
+
+<Step fig="fig-16-1a" set={{ mode: 'full_ar', beta: 1.0 }} id="step-posterior-collapse">
+
+Now return $\beta$ to `1.0` and click **`Full AR (Collapse!)`**. Watch the astonishing paradox unfold: all four class ellipses (`A, B, C, D`) collapse right on top of the origin $(0, 0)$ matching $p(z) = \mathcal{N}(0, I)$, and the KL rate drops near **`0.00` nats**! The unrestricted decoder gets low distortion *without using $z$ at all*!
+
+</Step>
+
+</Explore>
+
+<Explain>
+
+<h3 id="ae-holes-and-intractability">1. Why deterministic autoencoders fail at generation and why p(x) is intractable</h3>
+
+Suppose we define a deep generative model by first drawing a simple latent vector from a fixed prior $z \sim p(z) = \mathcal{N}(0, I)$ and then passing $z$ through a neural decoder $p_\theta(x \mid z)$. To train $\theta$ by maximum likelihood, we want to maximize the marginal log-likelihood of data $x$:
+
+$$p_\theta(x) = \int p_\theta(x \mid z)\, p(z)\, dz$$
+
+Why can’t we compute this integral directly? Because $p_\theta(x \mid z)$ is a deep nonlinear neural network over a high-dimensional latent space $z \in \mathbb{R}^d$ (say $d = 64$)! For almost all random prior draws $z \sim p(z)$, $p_\theta(x \mid z) \approx 0$ for a specific image $x$, making naive Monte Carlo estimation hopelessly high-variance — and by Bayes’ rule, the true posterior $p_\theta(z \mid x) = \frac{p_\theta(x \mid z) p(z)}{p_\theta(x)}$ is equally **intractable**.
+
+<h3 id="elbo-and-kl-derivation">2. Deriving the ELBO and the closed-form Gaussian KL divergence</h3>
+
+Kingma & Welling introduce a learned neural encoder (**amortized variational posterior**) $q_\phi(z \mid x) = \mathcal{N}\!\big(\mu_\phi(x),\, \mathrm{diag}(\sigma_\phi^2(x))\big)$ that guesses *which* latent codes $z$ likely generated $x$. Multiply and divide inside $\log p_\theta(x) = \mathbb{E}_{q_\phi(z\mid x)}[\log p_\theta(x)]$ using Bayes’ identity $p_\theta(x) = \frac{p_\theta(x, z)}{p_\theta(z \mid x)}$:
+
+$$\log p_\theta(x) = \mathbb{E}_{q_\phi(z\mid x)}\!\left[\log \frac{p_\theta(x, z)}{q_\phi(z \mid x)}\right] + \mathbb{E}_{q_\phi(z\mid x)}\!\left[\log \frac{q_\phi(z \mid x)}{p_\theta(z \mid x)}\right]$$
+
+The second term is the **<Term id="kl-divergence">Kullback–Leibler (KL) divergence</Term>** $D_{\mathrm{KL}}\!\big(q_\phi(z \mid x) \,\|\, p_\theta(z \mid x)\big) \ge 0$! Because KL divergence is *strictly non-negative*, the first term is an exact lower bound on $\log p_\theta(x)$ — the **<Term id="elbo">Evidence Lower Bound (ELBO)</Term>**:
+
+<Formula tex="\log p_\theta(x) = \mathcal{L}_{\mathrm{ELBO}}(x) + D_{\mathrm{KL}}\!\big(q_\phi(z \mid x) \,\|\, p_\theta(z \mid x)\big) \;\ge\; \mathcal{L}_{\mathrm{ELBO}}(x)" label="Exact decomposition of marginal log-likelihood into ELBO plus posterior approximation gap" />
+
+Expanding $p_\theta(x, z) = p_\theta(x \mid z)\, p(z)$ splits the ELBO into its iconic two competing terms:
+
+<Formula tex="\mathcal{L}_{\mathrm{ELBO}}(x) = \underbrace{\mathbb{E}_{q_\phi(z \mid x)}\!\big[\log p_\theta(x \mid z)\big]}_{\text{Reconstruction likelihood } (-D)} \;-\; \underbrace{D_{\mathrm{KL}}\!\big(q_\phi(z \mid x) \,\|\, p(z)\big)}_{\text{Prior regularization } (R)}" label="VAE ELBO objective balancing reconstruction likelihood and prior KL divergence" />
+
+Even better: when $q_\phi(z \mid x) = \mathcal{N}(\mu, \mathrm{diag}(\sigma^2))$ and $p(z) = \mathcal{N}(0, I)$, the KL integral has a **zero-variance analytic closed form** (no Monte Carlo sampling needed!):
+
+<Formula tex="D_{\mathrm{KL}}\!\big(\mathcal{N}(\mu, \mathrm{diag}(\sigma^2)) \,\|\, \mathcal{N}(0, I)\big) = -\frac{1}{2}\sum_{j=1}^{d}\!\big(1 + \log \sigma_j^2 - \mu_j^2 - \sigma_j^2\big)" label="Closed-form diagonal Gaussian KL divergence against N(0, I)" />
+
+Check the minimum: differentiating with respect to $\mu_j$ and $\sigma_j^2$ gives $\mu_j = 0$ and $\sigma_j^2 = 1$, where $1 + 0 - 0 - 1 = 0$ — confirming $D_{\mathrm{KL}} \ge 0$ with equality if and only if $q_\phi(z\mid x) = \mathcal{N}(0, I)$!
+
+<h3 id="reparameterization-trick-math">3. The reparameterization trick: backpropagating through randomness</h3>
+
+Now try to differentiate the reconstruction term $\mathbb{E}_{z \sim q_\phi(z \mid x)}[\log p_\theta(x \mid z)]$ with respect to the **encoder parameters $\phi$**! If you draw $z \sim \mathcal{N}(\mu_\phi(x), \sigma_\phi^2(x))$ directly inside the computation graph, the stochastic sampling node breaks the chain rule — there is no deterministic pathwise derivative $\partial z / \partial \phi$! (Score-function / REINFORCE estimators work in theory but suffer crippling variance.)
+
+Kingma & Welling’s **<Term id="reparameterization-trick">reparameterization trick</Term>** sidesteps this with one breathtakingly simple substitution — pull the randomness *outside* the parameter path into a fixed, parameter-free standard normal noise vector $\varepsilon \sim \mathcal{N}(0, I)$:
+
+<Formula tex="z = \mu_\phi(x) + \sigma_\phi(x) \odot \varepsilon, \qquad \varepsilon \sim \mathcal{N}(0, I)" label="Kingma & Welling (2013) reparameterization trick" />
+
+Now $z$ has the **exact same distribution** $\mathcal{N}(\mu_\phi(x), \mathrm{diag}(\sigma_\phi^2(x)))$, yet for any sampled $\varepsilon$ the map $(\mu, \sigma) \mapsto z$ is completely deterministic and smoothly differentiable:
+$$\frac{\partial z_j}{\partial \mu_j} = 1, \qquad \frac{\partial z_j}{\partial \sigma_j} = \varepsilon_j, \qquad \frac{\partial z_j}{\partial (\log \sigma_j^2)} = \frac{1}{2}\sigma_j \varepsilon_j$$
+Standard backpropagation (Module 01) flows straight from the decoder loss right through $z$ into the encoder weights $\phi$ with ultra-low variance (often a single sample $L = 1$ per training example suffices!).
+
+<h3 id="posterior-collapse-vlae">4. Posterior collapse and Chen et al.’s Variational Lossy Autoencoder (VLAE)</h3>
+
+Vanilla VAEs with factorized Gaussian decoders $p_\theta(x \mid z) = \prod_i p_\theta(x_i \mid z)$ assume pixels are conditionally independent given $z$ — producing famously **blurry** images. The obvious fix seemed clear: replace the simple decoder with a powerful **autoregressive decoder** (PixelCNN or Transformer) that models $p_\theta(x_t \mid x_{<t}, z)$!
+
+Disaster struck immediately: **<Term id="posterior-collapse">posterior collapse</Term>**! Why?
+- Suppose the autoregressive decoder is unrestricted and powerful enough to model the entire data distribution $p_{\mathrm{data}}(x)$ using $x_{<t}$ alone (ignoring $z$).
+- Then setting $q_\phi(z \mid x) = p(z) = \mathcal{N}(0, I)$ achieves **$D_{\mathrm{KL}}(q_\phi(z \mid x) \,\|\, p(z)) = 0$** *without hurting reconstruction likelihood* — a global optimum of the ELBO in which the latent code $z$ stores **zero bits of information** about $x$!
+
+In November 2016, Xi Chen, Kingma, Salimans, Sutskever, and Abbeel solved this mystery via **<Term id="bits-back-vlae">bits-back coding and the Variational Lossy Autoencoder (VLAE)</Term>**. Rewriting the negative ELBO as a **Rate–Distortion** code length:
+
+<Formula tex="-\mathcal{L}_{\mathrm{ELBO}}(x) = \underbrace{-\mathbb{E}_{q_\phi}[\log p_\theta(x \mid z)]}_{\text{Distortion } D \text{ (decoder bits)}} \;+\; \underbrace{D_{\mathrm{KL}}\!\big(q_\phi(z \mid x) \,\|\, p(z)\big)}_{\text{Rate } R \text{ (latent bits in } z\text{)}}" label="Rate–Distortion / bits-back interpretation of the negative ELBO" />
+
+Under bits-back coding, the VAE is a lossless compressor that splits every image’s description into **Rate $R$** (information stored in $z$) plus **Distortion $D$** (residual detail filled in by the decoder $p_\theta(x \mid z)$). The ELBO optimizer *always* prefers moving information out of $z$ into the decoder whenever the decoder can model it just as cheaply — saving the KL cost!
+
+**Chen et al.’s brilliant architectural flip (VLAE):** Instead of fighting that preference with brittle KL-annealing hacks, *exploit it*! Deliberately **restrict the autoregressive decoder’s receptive field** to a tiny local neighborhood (e.g. a few adjacent pixels). Now:
+- **Local pixel texture & sharp edges** (which we *want* to discard from our semantic code!) are handled effortlessly by the local autoregressive decoder — eliminating VAE blurriness!
+- **Global semantic structure** (digit identity, object shape, pose, color — everything spanning beyond the small local window!) *cannot* be predicted by the local decoder alone, so minimizing $-\mathcal{L}_{\mathrm{ELBO}}$ **forces** the encoder to store global structure cleanly inside the **lossy latent code $z$**!
+
+<Step fig="fig-16-1a" set={{ mode: 'vlae', beta: 1.0 }} id="explain-vlae-rescue">
+
+Click **`VLAE (Local AR)`** at $\beta = 1.0$ in Figure 16.1a. Compare the bars and latent space against both extremes: unlike `Full AR`, the four global clusters (`A, B, C, D`) stay crisply separated with healthy KL rate $R > 0$; unlike `Vanilla VAE`, local autoregressive modeling slashes distortion $D$, achieving the **best (highest) ELBO overall**!
+
+</Step>
+
+</Explain>
+
+<Example title="Example 1 — Closed-form Gaussian KL divergence calculation">
+
+A 2D VAE encoder outputs $\mu = [1.0, -2.0]$ and standard deviations $\sigma = [1.0, 2.0]$ (so $\sigma^2 = [1.0, 4.0]$ and $\log \sigma^2 = [0, \ln 4] \approx [0, 1.3863]$). Compute the exact KL divergence $D_{\mathrm{KL}}\!\big(\mathcal{N}(\mu, \mathrm{diag}(\sigma^2)) \,\|\, \mathcal{N}(0, I)\big)$ in nats.
+
+Apply $D_{\mathrm{KL}} = -\frac{1}{2}\sum_{j=1}^{2}(1 + \log \sigma_j^2 - \mu_j^2 - \sigma_j^2)$:
+
+- Coordinate $j = 1$ ($\mu_1 = 1, \sigma_1^2 = 1$): $-\frac{1}{2}(1 + 0 - 1 - 1) = +\mathbf{0.500\text{ nats}}$.
+- Coordinate $j = 2$ ($\mu_2 = -2, \sigma_2^2 = 4$): $-\frac{1}{2}(1 + 1.3863 - 4 - 4) = -\frac{1}{2}(-5.6137) = +\mathbf{2.807\text{ nats}}$.
+- Total KL divergence: $D_{\mathrm{KL}} = 0.500 + 2.807 = \mathbf{3.307\text{ nats}}$ ($\approx 4.77\text{ bits}$).
+
+**Limit check:** Plugging $\mu = [0, 0]$ and $\sigma = [1, 1]$ ($\log \sigma^2 = [0, 0]$) gives $-\frac{1}{2}(1 + 0 - 0 - 1) \times 2 = \mathbf{0.000\text{ nats}}$ identically.
+
+</Example>
+
+<Example title="Example 2 — Exact gradient through the reparameterization trick">
+
+A 1D VAE encoder outputs $\mu = 1.0$ and $\log \sigma^2 = 0.0$ (so $\sigma = 1.0$). For a sampled noise value $\varepsilon = -0.5$ and downstream reconstruction loss $f(z) = \frac{1}{2}(z - 2.0)^2$, compute:
+
+(a) The reparameterized latent sample $z = \mu + \sigma \varepsilon$.
+
+(b) The exact pathwise gradients $\frac{\partial f}{\partial \mu}$ and $\frac{\partial f}{\partial (\log \sigma^2)}$.
+
+- (a) $z = 1.0 + 1.0(-0.5) = \mathbf{0.5}$.
+- (b) Downstream derivative $\frac{\partial f}{\partial z} = z - 2.0 = 0.5 - 2.0 = -1.5$. By the chain rule:
+  - $\frac{\partial f}{\partial \mu} = \frac{\partial f}{\partial z}\cdot\frac{\partial z}{\partial \mu} = (-1.5)(1) = \mathbf{-1.5}$ (pulls $\mu$ upward toward $2.0$!).
+  - $\frac{\partial f}{\partial (\log \sigma^2)} = \frac{\partial f}{\partial z}\cdot\left(\frac{1}{2}\sigma\varepsilon\right) = (-1.5)\big(0.5(1.0)(-0.5)\big) = \mathbf{+0.375}$.
+
+**Limit check:** If $\sigma \to 0$ ($\log \sigma^2 \to -\infty$), then $z \to \mu$ and $\frac{\partial f}{\partial (\log \sigma^2)} \to 0$ (reducing to a deterministic encoder with $\frac{\partial f}{\partial \mu} = f'(\mu)$).
+
+</Example>
+
+<Example title="Example 3 — Checking the ELBO gap and exact log-likelihood identity">
+
+Suppose for a particular test image $x$, a VAE’s true marginal log-likelihood is $\log p_\theta(x) = -82.0\text{ nats}$, while the variational encoder $q_\phi(z \mid x)$ yields reconstruction term $\mathbb{E}_{q}[\log p_\theta(x \mid z)] = -76.5\text{ nats}$ and prior KL $D_{\mathrm{KL}}(q_\phi(z \mid x) \,\|\, p(z)) = 9.0\text{ nats}$.
+
+(a) Compute $\mathcal{L}_{\mathrm{ELBO}}(x)$.
+
+(b) Compute the exact posterior approximation gap $D_{\mathrm{KL}}\!\big(q_\phi(z \mid x) \,\|\, p_\theta(z \mid x)\big)$.
+
+- (a) $\mathcal{L}_{\mathrm{ELBO}}(x) = -76.5 - 9.0 = \mathbf{-85.5\text{ nats}}$ (indeed strictly $\le -82.0\text{ nats}$!).
+- (b) Using $\log p_\theta(x) = \mathcal{L}_{\mathrm{ELBO}}(x) + D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p_\theta(z\mid x))$:
+  $$D_{\mathrm{KL}}(q_\phi(z \mid x) \,\|\, p_\theta(z \mid x)) = -82.0 - (-85.5) = \mathbf{+3.5\text{ nats}}$$
+
+**Limit check:** Whenever $q_\phi(z \mid x) \equiv p_\theta(z \mid x)$ (an exact posterior), the gap vanishes ($0.0\text{ nats}$) and $\mathcal{L}_{\mathrm{ELBO}}(x) = \log p_\theta(x)$ becomes an exact equality!
+
+</Example>
+
+<Example title="Example 4 — Diagnosing posterior collapse from training logs">
+
+You inspect validation logs (in nats/image) for two VAE models trained on MNIST:
+
+- **Model 1:** Distortion $-\mathbb{E}_q[\log p(x\mid z)] = 82.4$, KL Rate $D_{\mathrm{KL}}(q\,\|\,p) = 0.02$, Total $-\mathcal{L}_{\mathrm{ELBO}} = 82.42$.
+- **Model 2:** Distortion $-\mathbb{E}_q[\log p(x\mid z)] = 68.0$, KL Rate $D_{\mathrm{KL}}(q\,\|\,p) = 14.5$, Total $-\mathcal{L}_{\mathrm{ELBO}} = 82.50$.
+
+Which model suffered posterior collapse, and which model actually learned a useful latent representation $z$?
+
+- **Model 1 suffered complete posterior collapse!** Despite having a slightly lower (better) total $-\mathcal{L}_{\mathrm{ELBO}}$ ($82.42$ vs $82.50$), its KL rate $0.02\text{ nats}$ ($\approx 0.03\text{ bits}$) means $q_\phi(z \mid x) \approx p(z)$ — the encoder transmits almost **zero information** through $z$, and the autoregressive decoder is doing $100\%$ of the work!
+- **Model 2 (VLAE-style) learned a rich latent representation:** it stores $14.5\text{ nats}$ ($\approx 20.9\text{ bits}$) of global digit structure in $z$ while maintaining nearly the exact same generative likelihood ($82.50$)!
+
+**Limit check:** If $D_{\mathrm{KL}} = 0$ identically, mutual information $I(X; Z) \le \mathbb{E}_x[D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p(z))] = 0$ proves mathematically that $Z$ and $X$ are completely independent!
+
+</Example>
+
+<Example title="Example 5 — Converting nats to bits-per-dimension (bpd) on images">
+
+Chen et al.’s VLAE paper reports generative image likelihoods in **bits per dimension (bpd)** on $32 \times 32 \times 3$ CIFAR-10 images ($D_{\mathrm{pix}} = 3072$ pixel-channel dimensions). If a VLAE achieves $-\mathcal{L}_{\mathrm{ELBO}} = 6280\text{ nats/image}$, what is its upper bound in bits per dimension?
+
+- Convert nats to bits by dividing by $\ln 2 \approx 0.69315$: $6280 / 0.69315 \approx 9060.1\text{ bits/image}$.
+- Divide by $D_{\mathrm{pix}} = 3072$: $\mathrm{bpd} = 9060.1 / 3072 \approx \mathbf{2.95\text{ bits/dim}}$ (matching Chen et al.’s landmark $2.95\text{ bpd}$ on CIFAR-10, versus $8.00\text{ bpd}$ for uncompressed 8-bit pixels!).
+
+**Limit check:** A completely uniform random predictor over $256$ pixel intensities assigns $p = 1/256$ per channel, costing $\log_2(256) = 8.00\text{ bits/dim}$ ($8 \ln 2 \approx 5.545\text{ nats/dim}$).
+
+</Example>
+
+<Example title="Example 6 — Choosing decoder receptive field in VLAE to control what z encodes">
+
+Suppose you want to build a Variational Lossy Autoencoder for $28 \times 28$ handwritten digits whose latent code $z$ captures **digit class and global slant**, while *discarding* 1-pixel stroke-edge roughness. Compare three decoder receptive fields:
+
+(a) **$1 \times 1$ (factorized pixel-independent decoder — Vanilla VAE).**
+
+(b) **$3 \times 3$ masked causal convolution (local PixelCNN — VLAE).**
+
+(c) **$28 \times 28$ full-image causal PixelCNN / Transformer (unrestricted AR decoder).**
+
+- (a) **$1 \times 1$ (Vanilla VAE):** Decoder cannot model even immediate pixel correlations, so $z$ wastes capacity encoding tiny edge alignment and reconstructions stay blurry.
+- (b) **$3 \times 3$ local window (VLAE — sweet spot!):** Decoder cleanly predicts local stroke continuity and sharp edges from immediate neighbors, while global digit identity and slant span far beyond $3 \times 3$ pixels — forcing $z$ to encode clean global semantics with crisp generations!
+- (c) **$28 \times 28$ full image (Unrestricted AR):** Decoder sees the entire prior canvas and models global digit structure without $z$, triggering posterior collapse ($D_{\mathrm{KL}} \to 0$)!
+
+**Limit check:** Shrinking the VLAE decoder receptive field down to $0$ neighbors recovers the Vanilla VAE; expanding it to the entire image recovers an unconditional PixelCNN with collapsed $z$!
+
+</Example>
+
+<Check ids={['Q-16.1-ae-holes', 'Q-16.1-elbo-gap', 'Q-16.1-reparam-why', 'Q-16.1-collapse-diag', 'Q-16.1-vlae-field']} />
+
+<Summary title="What you now know about VAE → Variational Lossy Autoencoder">
+
+- **Intractability & the ELBO:** Exact marginal likelihood $p_\theta(x) = \int p_\theta(x\mid z) p(z) dz$ is intractable; VAEs maximize $\mathcal{L}_{\mathrm{ELBO}}(x) = \mathbb{E}_{q_\phi}[\log p_\theta(x\mid z)] - D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p(z)) \le \log p_\theta(x)$ with exact gap $D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p_\theta(z\mid x)) \ge 0$.
+- **Closed-form Gaussian KL:** For diagonal Gaussian $q_\phi(z\mid x) = \mathcal{N}(\mu, \mathrm{diag}(\sigma^2))$ and $p(z) = \mathcal{N}(0, I)$, $D_{\mathrm{KL}} = -\frac{1}{2}\sum_j(1 + \log\sigma_j^2 - \mu_j^2 - \sigma_j^2)$, packing posteriors smoothly under $\mathcal{N}(0, I)$ to cure deterministic AE holes.
+- **Reparameterization trick:** Writing $z = \mu_\phi(x) + \sigma_\phi(x) \odot \varepsilon$ ($\varepsilon \sim \mathcal{N}(0, I)$) moves randomness off the gradient path so low-variance backpropagation flows directly into $\phi$ ($\partial z/\partial \mu = 1, \partial z/\partial \sigma = \varepsilon$).
+- **Posterior collapse & VLAE:** Unrestricted autoregressive decoders drive $D_{\mathrm{KL}} \to 0$ and ignore $z$; Chen et al.’s **VLAE** restricts the decoder’s receptive field so local pixel texture stays in the decoder while global semantics are preserved in the lossy latent code $z$.
+- **Course capstone:** You have now rebuilt deep learning from Rosenblatt’s 1957 Perceptron (Module 00) all the way through backpropagation, CNNs, ResNets, RNNs/LSTMs, Attention, Transformers, Scaling Laws, GPipe, and Variational Lossy Autoencoders (Module 16)!
+
+<Revisit id="pred-16-1" />
+
+</Summary>
+
+</Spread>

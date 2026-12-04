@@ -1,0 +1,250 @@
+# Lesson 12.1 workbook — Hebrew (10 practice problems + 2 sourced challenge problems).
+# Structure and solution step kinds match src/content/workbook/en/12-1.yaml.
+lang: he
+lesson: '12.1'
+practice:
+  - id: W-12.1-01
+    level: basic
+    qualitative: true
+    objectives: [OBJ-12.1-1]
+    prompt: >-
+      הגדירו אדישות לתמורה $f(\pi(X)) = f(X)$ ושוויון לתמורה $g(\pi(X)) = \pi(g(X))$, ותנו דוגמה קונקרטית אחת לשכבה בלמידה עמוקה המקיימת כל תכונה (ודוגמה אחת שאינה מקיימת אף אחת מהן).
+    answer: >-
+      אדישה: $f(\pi(X)) = f(X)$ (למשל איגום סכום DeepSets או מצב Set2Set $q_P^*$). שוות-תמורה: $g(\pi(X)) = \pi(g(X))$ (למשל MLP איבר-איבר משותף או קשב עצמי ללא קידוד מיקום). אף אחת: מקודד RNN/LSTM סדרתי.
+    solution:
+      - kind: law
+        text: >-
+          אדישות לתמורה מפיקה תקציר קבוצה זהה לכל סידור מחדש $\pi \in S_n$; שוויון לתמורה מערבב את הפלטים של האיברים באופן זהה לתמורת הקלט.
+      - kind: reasoning
+        text: >-
+          $q_P^*$ של Set2Set ו-$\rho(\sum_i \phi(x_i))$ של DeepSets אדישים לחלוטין; MLP משותף $\phi(x_i)$ וקשב עצמי ללא PE שווי-תמורה לחלוטין; RNN מרכיב רקורסיות לא-חילופיות ואינו מקיים אף אחת מהן.
+      - kind: result
+        text: >-
+          אדיש: Set2Set $q_P^*$; שווה-תמורה: MLP איבר-איבר / קשב עצמי ללא PE; אף אחת: RNN/LSTM.
+
+  - id: W-12.1-02
+    level: basic
+    objectives: [OBJ-12.1-1]
+    prompt: >-
+      RNN סקלרי מחשב $h_t = 0.5\, h_{t-1} + x_t$ (רקורסיה לינארית, $h_0 = 0$) על קבוצת $2$ האיברים $X = \{4, 0\}$. חשבו את $h_2$ עבור סדר $(4, 0)$ וסדר $(0, 4)$, ומצאו את הסחף $|h_2(4, 0) - h_2(0, 4)|$.
+    answer: >-
+      $h_2(4, 0) = 2$, $h_2(0, 4) = 4$, סחף $= 2$.
+    solution:
+      - kind: substitution
+        text: >-
+          סדר $(4, 0)$: $h_1 = 4$, $h_2 = 0.5(4) + 0 = 2$.
+      - kind: substitution
+        text: >-
+          סדר $(0, 4)$: $h_1 = 0$, $h_2 = 0.5(0) + 4 = 4$.
+      - kind: result
+        text: >-
+          $h_2(4, 0) = 2 \ne 4 = h_2(0, 4)$, סחף $= 2$ (אפילו RNN *לינארי* שובר אדישות אלא אם $w_h = 1$, שהוא פשוט איגום סכום!).
+
+  - id: W-12.1-03
+    level: basic
+    objectives: [OBJ-12.1-2]
+    prompt: >-
+      בלוק Read של Set2Set משכן קבוצה בת $3$ איברים לזיכרונות סקלריים $m = [0, \ln 2, \ln 5]$ (או בסדר מעורבב $[\ln 5, 0, \ln 2]$). בצעד Process $t = 0$ עם שאילתה $q_0 = 1$ ($e_i = m_i q_0$), חשבו את משקלי הקשב $a_0$ לשני הסדרים וודאו ש-$r_0 = \sum_i a_{i,0} m_i$ זהה.
+    answer: >-
+      מקורי $a_0 = [\frac{1}{8}, \frac{2}{8}, \frac{5}{8}]$; מעורבב $a_0^\prime = [\frac{5}{8}, \frac{1}{8}, \frac{2}{8}]$ (שווה-תמורה); שניהם נותנים $r_0 = \frac{2\ln 2 + 5\ln 5}{8} \approx 1.179$ (אדיש לתמורה).
+    solution:
+      - kind: substitution
+        text: >-
+          האקספוננטים הם $[e^0, e^{\ln 2}, e^{\ln 5}] = [1, 2, 5]$, סכומם $8$, ולכן $a_0 = [0.125, 0.25, 0.625]$ ו-$a_0^\prime = [0.625, 0.125, 0.25]$.
+      - kind: substitution
+        text: >-
+          מקורי: $r_0 = 0.125(0) + 0.25\ln 2 + 0.625\ln 5 \approx 0 + 0.1733 + 1.0059 = 1.1792$. מעורבב: $r_0^\prime = 0.625\ln 5 + 0.125(0) + 0.25\ln 2 \approx 1.1792 = r_0$.
+      - kind: result
+        text: >-
+          משקלי הקשב מתחלפים בשוויון-לתמורה ו-$r_0 \approx 1.179$ אדיש לחלוטין לתמורה.
+
+  - id: W-12.1-04
+    level: basic
+    qualitative: true
+    objectives: [OBJ-12.1-4]
+    prompt: >-
+      מדוע קראו ויניאלס, בנג'יו וקודלור למאמרם *"Order Matters"* למרות שבנו בו במיוחד מקודד Set2Set **אדיש לסדר**?
+    answer: >-
+      מפני שבעוד שמקודד *הקלט* צריך להיות אדיש לתמורה על קבוצות לא-סדורות, הם גילו שלסדר *הפלט* במפענח קבוצות אוטורגרסיבי יש עדיין השפעה אדירה על הלוג-נראות והדיוק (סדרי פלט אקראיים מזריקים $\ln(m!)$ nats של אנטרופיה מלאכותית).
+    solution:
+      - kind: reasoning
+        text: >-
+          בצד הקלט, Read–Process–Write מבטל רגישות מלאכותית לאופן שבו קבוצה לא-סדורה מופיעה ברשימה.
+      - kind: reasoning
+        text: >-
+          אולם בצד הפלט, מפענח אוטורגרסיבי חייב לפלוט איברים אחד אחר השני; בחירת סדר פלט קנוני נקי מנצחת סדרים אקראיים דרמטית בהסרת עונש האנטרופיה $\ln(m!)$.
+      - kind: result
+        text: >-
+          יש להתעלם מסדר הקלט בקבוצות, אך סדר הפלט משנה בגדול ביצירת קבוצות אוטורגרסיבית.
+
+  - id: W-12.1-05
+    level: mid
+    objectives: [OBJ-12.1-4]
+    prompt: >-
+      חשבו את עונש אנטרופיית הסדר $\ln(m!)$ (ב-nats) ואת $\log_2(m!)$ (בביטים) עבור פרישות יעד אקראיות אחידות של קבוצה לא-סדורה בגודל $m = 6$ (היעזרו ב-$6! = 720$).
+    answer: >-
+      $\ln(720) \approx 6.579\text{ nats} \approx 9.492\text{ bits}$.
+    solution:
+      - kind: formula
+        text: >-
+          $\Delta \mathcal{L}_{\mathrm{random}} = \ln(m!)$ ב-nats, ו-$\log_2(m!) = \ln(m!) / \ln 2$ בביטים.
+      - kind: substitution
+        text: >-
+          $6! = 720 \implies \ln(720) \approx 6.5793\text{ nats}$ ו-$\log_2(720) \approx 9.4919\text{ bits}$.
+      - kind: result
+        text: >-
+          $6.579\text{ nats}$ ($9.492\text{ bits}$) של אנטרופיית סדר מלאכותית.
+
+  - id: W-12.1-06
+    level: mid
+    objectives: [OBJ-12.1-1, OBJ-12.1-2]
+    prompt: >-
+      נתבונן ב-RNN הלינארי המיוחד $h_t = W_h h_{t-1} + \phi(x_t)$ עם $h_0 = 0$. איזו בחירה יחידה של המטריצה $W_h$ הופכת RNN זה לאדיש לחלוטין לתמורה לכל $n \ge 2$ ולכל $\phi(x_i)$? איזו ארכיטקטורת קבוצות מפורסמת משוחזרת כך?
+    answer: >-
+      $W_h = I$ (מטריצת היחידה), שנותנת $h_n = \sum_{i=1}^n \phi(x_i)$ — שזה איגום הסכום של **DeepSets**!
+    solution:
+      - kind: manipulation
+        text: >-
+          פרישת $h_2(x_1, x_2) = W_h \phi(x_1) + \phi(x_2)$ ודרישת $h_2(x_1, x_2) = h_2(x_2, x_1) = W_h \phi(x_2) + \phi(x_1)$ נותנות $(W_h - I)(\phi(x_1) - \phi(x_2)) = 0$ לכל $\phi(x_1), \phi(x_2)$, ומאלצות ביחידות $W_h = I$.
+      - kind: reasoning
+        text: >-
+          עם $W_h = I$, מתקבל $h_n = \sum_{i=1}^n \phi(x_i)$, המשחזר את מקודד הסכום DeepSets של זהיר ועמיתיו (ואחריו קריאה $\rho(h_n)$).
+      - kind: result
+        text: >-
+          $W_h = I$ מניבה ביחידות אדישות לתמורה, ומשחזרת איגום סכום DeepSets.
+
+  - id: W-12.1-07
+    level: mid
+    objectives: [OBJ-12.1-3]
+    prompt: >-
+      במקודד Set2Set בממד זיכרון $H = 64$, השוו את סך פעולות הכפל-חיבור (MACs) של ניקוד הקשב + קריאה לאורך $P = 4$ צעדי Process על קבוצה בת $n = 100$ איברים לעומת שכבה אחת של קשב עצמי מלא של כל הזוגות על אותם $n = 100$ איברים ($H = 64$).
+    answer: >-
+      Set2Set ($P = 4$): $51\,200$ MACs ($2 P n H$); קשב עצמי מלא: $1\,280\,000$ MACs ($2 n^2 H$) — פי $25$ יותר עבודה ($n / P = 100 / 4 = 25$).
+    solution:
+      - kind: formula
+        text: >-
+          קשב Set2Set (ציונים + סכום משוקלל) עולה $2 P n H$ MACs; שכבת קשב עצמי אחת עולה $2 n^2 H$ MACs.
+      - kind: substitution
+        text: >-
+          Set2Set: $2(4)(100)(64) = 51\,200$ MACs. קשב עצמי: $2(100^2)(64) = 1\,280\,000$ MACs.
+      - kind: result
+        text: >-
+          $51\,200$ מול $1\,280\,000$ MACs (יחס $n / P = 25$).
+
+  - id: W-12.1-08
+    level: mid
+    qualitative: true
+    objectives: [OBJ-12.1-5]
+    prompt: >-
+      הסבירו מדוע **LSTM דו-כיווני** עדיין אינו אדיש לתמורה על ענן נקודות לא-סדור, אף שהוא קורא את הנקודות גם משמאל לימין וגם מימין לשמאל.
+    answer: >-
+      קריאה קדימה ואחורה מעניקה רק סימטריית *היפוך* (אם סוכמים סימטרית), לא אדישות לכל $n!$ התמורות: העברת נקודה פנימית מתא $2$ לתא $7$ משנה את השכנים הסדרתיים שרואים גם המעבר קדימה וגם המעבר אחורה.
+    solution:
+      - kind: reasoning
+        text: >-
+          ב-BiLSTM, $\overrightarrow{h}_n$ תלוי בסדר $(x_1, \dots, x_n)$ ו-$\overleftarrow{h}_1$ תלוי ב-$(x_n, \dots, x_1)$.
+      - kind: reasoning
+        text: >-
+          עבור $n \ge 3$ יש $n! \ge 6$ תמורות (לא רק ישר והפוך), וערבובים שאינם היפוך כמו $(x_2, x_1, x_3)$ משנים *גם* את $\overrightarrow{h}_n$ וגם את $\overleftarrow{h}_1$.
+      - kind: result
+        text: >-
+          BiLSTM מפר אדישות לתמורות כלליות $\pi \in S_n$ לכל $n \ge 3$.
+
+  - id: W-12.1-09
+    level: bagrut
+    objectives: [OBJ-12.1-3]
+    prompt: >-
+      נניח שמקודד DeepSets משתמש באיגום סכום סקלרי $s(X) = \sum_{i=1}^n \phi(x_i)$ עם מפה חבויה חד-ממדית $\phi : \mathbb{R} \to \mathbb{R}$ (רוחב $H = 1$) על זוגות $\{x_1, x_2\} \subset [0, 1]$. הסבירו מדוע סכום חד-ממדי אינו יכול לשחזר ביחידות את $\{x_1, x_2\}$ (ולכן אינו יכול לחשב $\max(x_1, x_2) - \min(x_1, x_2)$ לכל הזוגות), ואילו $H = 2$ עם $\phi(x) = [x,\, x^2]^{\top}$ *כן* משחזר את $\{x_1, x_2\}$ במדויק!
+    answer: >-
+      ב-$H = 1$, $s(x_1, x_2) = \phi(x_1) + \phi(x_2)$ ממפה מרחב קבוצות דו-ממדי אל ישר חד-ממדי וגורם להתנגשויות בין זוגות שונים; ב-$H = 2$ עם $\phi(x) = [x, x^2]^{\top}$ מקבלים $S_1 = x_1 + x_2$ ו-$S_2 = x_1^2 + x_2^2$, שמהם משחזרים במדויק $|x_1 - x_2| = \sqrt{2 S_2 - S_1^2}$!
+    solution:
+      - kind: reasoning
+        text: >-
+          כל העתקה רציפה מהסימפלקס הדו-ממדי $\{0 \le x_1 \le x_2 \le 1\}$ אל $\mathbb{R}^1$ חייבת לאחד אינסוף זוגות שונים לאותו סקלר $s$, ולמנוע שחזור מדויק של $|x_1 - x_2|$.
+      - kind: manipulation
+        text: >-
+          עם $\phi(x) = [x, x^2]^{\top}$, איגום הסכום נותן $S_1 = x_1 + x_2$ ו-$S_2 = x_1^2 + x_2^2$. שימו לב ש-$(x_1 - x_2)^2 = 2(x_1^2 + x_2^2) - (x_1 + x_2)^2 = 2 S_2 - S_1^2$, ולכן $|x_1 - x_2| = \sqrt{2 S_2 - S_1^2}$!
+      - kind: result
+        text: >-
+          $H = 1$ מאחד זוגות שונים, ואילו $H = 2$ ($\phi(x) = [x, x^2]^{\top}$) משחזר את $|x_1 - x_2| = \sqrt{2 S_2 - S_1^2}$ במדויק — וממחיש את משפט ווגסטאף ועמיתיו (2019) ש-DeepSets דורש $H \ge n$!
+
+  - id: W-12.1-10
+    level: bagrut
+    objectives: [OBJ-12.1-4]
+    prompt: >-
+      באמצעות קירוב סטירלינג $\ln(m!) \approx m \ln m - m$, העריכו את גודל קבוצת היעד המינימלי $m$ שבו פרישת יעד אקראית אחידה מוסיפה מעל **$3.0\text{ nats/item}$** ($\approx 4.33\text{ bits/item}$) של אנטרופיית סדר מלאכותית טהורה לכל איבר.
+    answer: >-
+      $m \approx e^4 \approx 55$ איברים (מאחר ש-$\frac{\ln(m!)}{m} \approx \ln m - 1 > 3 \implies \ln m > 4 \implies m > e^4 \approx 54.6$).
+    solution:
+      - kind: law
+        text: >-
+          עונש אנטרופיית הסדר לאיבר הוא $\frac{\ln(m!)}{m} \approx \ln m - 1$.
+      - kind: manipulation
+        text: >-
+          נדרוש $\ln m - 1 > 3.0 \implies \ln m > 4.0 \implies m > e^4 \approx 54.60$.
+      - kind: result
+        text: >-
+          החל מ-$m \ge 55$ איברים, פרישה אקראית מבזבזת מעל $3.0\text{ nats/item}$ של אנטרופיה מלאכותית טהורה!
+
+challenge:
+  - id: W-12.1-c1
+    stars: 2
+    objectives: [OBJ-12.1-2, OBJ-12.1-3]
+    prompt: >-
+      **קירוב אוניברסלי על קבוצות — מדוע DeepSets דורש רוחב $H \ge n$ (זהיר ועמיתיו 2017; ווגסטאף ועמיתיו 2019).** עבור קבוצה של $n$ מספרים ממשיים $X = \{x_1, \dots, x_n\} \subset \mathbb{R}$, נתבונן במפת סכומי החזקות $\phi(x) = [x, x^2, \dots, x^n]^{\top} \in \mathbb{R}^n$ ואחריה איגום סכום $S(X) = \sum_{i=1}^n \phi(x_i) = [p_1, p_2, \dots, p_n]^{\top}$. (א) השתמשו בזהויות ניוטון (פולינומים סימטריים יסודיים $e_1, \dots, e_n$) כדי להוכיח ש-$S(X)$ קובע ביחידות את הפולינום המתוקן $\prod_{i=1}^n (t - x_i) = t^n - e_1 t^{n-1} + \dots + (-1)^n e_n$ ולכן קובע ביחידות את רב-הקבוצה הלא-סדורה $\{x_1, \dots, x_n\}$! (ב) הסבירו מדוע ווגסטאף ועמיתיו (2019) הוכיחו שאם $H < n$, איגום סכום רציף *אינו* יכול לייצג כל פונקציה רציפה אדישה-לתמורה — מה שמניע Set2Set רב-צעדי ($P > 1$) וקשב עצמי (מודול 13).
+    answer: >-
+      (א) זהויות ניוטון מבטאות את כל הפולינומים הסימטריים היסודיים $e_1, \dots, e_n$ ביחידות מתוך סכומי החזקות $p_1, \dots, p_n$, וקובעות את שורשי $\prod (t - x_i)$ ומכאן את רב-הקבוצה $X$ המדויקת. (ב) כאשר $H < n$, איגום סכום רציף ממפה יריעת קבוצות $n$-ממדית למרחב $\mathbb{R}^H$ מממד קטן ממש, וכופה התנגשויות בין קבוצות שונות שאף קריאה $\rho$ לא יכולה להפריד!
+    solution:
+      - kind: law
+        text: >-
+          זהויות ניוטון קובעות רקורסיבית את $e_k$ מתוך $p_1, \dots, p_k$: $k e_k = \sum_{j=1}^{k} (-1)^{j-1} e_{k-j} p_j$ (עם $e_0 = 1$).
+      - kind: manipulation
+        text: >-
+          לכן $p_1, \dots, p_n$ קובעים ביחידות את הפולינום $Q(t) = \prod_{i=1}^n (t - x_i) = \sum_{k=0}^n (-1)^k e_k t^{n-k}$, ששורשיו (עם ריבויים) הם בדיוק רב-הקבוצה הלא-סדורה $\{x_1, \dots, x_n\}$ — מה שמוכיח ש-$\rho(\sum_i \phi(x_i))$ יכול לקרב *כל* פונקציית קבוצה רציפה כש-$H \ge n$.
+      - kind: reasoning
+        text: >-
+          מנגד, לפי משפט אי-התלות בתחום בטופולוגיה, העתקה רציפה מסימפלקס $n$-ממדי $\{x_1 \le \dots \le x_n\}$ אל $\mathbb{R}^H$ עם $H < n$ אינה יכולה להיות חח"ע, ולכן קבוצות שונות מתנגשות בתוך $\sum_i \phi(x_i)$ — מה שמוכיח שאיגום במעבר יחיד דורש $H$ הגדל לינארית עם $n$, ואילו Set2Set ($P$ צעדים) וטרנספורמרים שומרים את כל $n$ תאי הזיכרון נגישים ישירות!
+      - kind: limit
+        text: >-
+          בדיקת גבולות: עבור $n = 2$, $e_1 = p_1$ ו-$e_2 = \frac{1}{2}(p_1^2 - p_2)$, כך ש-$t^2 - p_1 t + \frac{p_1^2 - p_2}{2} = 0$ משחזר את $\{x_1, x_2\}$ דרך נוסחת השורשים — ודורש $H = 2 = n$.
+      - kind: result
+        text: >-
+          איגום סכום במעבר יחיד דורש רוחב חבוי $H \ge n$ לייצוג קבוצות אוניברסלי, מה שמסביר מדוע Set2Set וטרנספורמרים שומרים את כל בנק הזיכרון $\{m_1, \dots, m_n\}$.
+    source:
+      name: 'Vinyals, Bengio & Kudlur, Order Matters: Sequence to Sequence for Sets (ICLR 2016) & Zaheer et al., Deep Sets (NeurIPS 2017)'
+      year: 2016
+      problem: Section 3, Read–Process–Write vs Sum Pooling Capacity
+      url: https://arxiv.org/abs/1511.06391
+      verified: '2026-12-04'
+      adapted: true
+
+  - id: W-12.1-c2
+    stars: 2
+    objectives: [OBJ-12.1-4]
+    prompt: >-
+      **שוליות על כל $m!$ סדרי הפלט — וחיפוש הסדר הווריאציוני של ויניאלס ועמיתיו.** כשהיעד האמיתי הוא קבוצה לא-סדורה $Y = \{y_1, \dots, y_m\}$, ההסתברות המדויקת להפיק את *הקבוצה* $Y$ במפענח אוטורגרסיבי $P_\theta(\mathbf{y} \mid X)$ היא הסכום על כל $m!$ התמורות: $P_\theta(Y \mid X) = \sum_{\pi \in S_m} P_\theta(\pi(Y) \mid X)$. (א) הראו מאי-שוויון ינסן שבעבור *כל* התפלגות $q(\pi \mid X, Y)$ על תמורות מתקיים $\log P_\theta(Y \mid X) \ge \mathbb{E}_{\pi \sim q}[\log P_\theta(\pi(Y) \mid X)] + H(q)$. (ב) העריכו חסם תחתון זה כש-$q$ אחידה על $S_m$ מול כש-$q$ היא מסת נקודה על הסדר היחיד בעל ההסתברות הגבוהה ביותר של המודל $\pi^* = \arg\max_{\pi} P_\theta(\pi(Y) \mid X)$ (חיפוש הסדר באימון של ויניאלס ועמיתיו!).
+    answer: >-
+      (א) $\log \sum_\pi q(\pi) \frac{P_\theta(\pi(Y)\mid X)}{q(\pi)} \ge \sum_\pi q(\pi) \log \frac{P_\theta(\pi(Y)\mid X)}{q(\pi)} = \mathbb{E}_q[\log P_\theta(\pi(Y)\mid X)] + H(q)$. (ב) $q$ אחידה מוסיפה $H(q) = \ln(m!)$ אך ממצעת על $m!$ סדרים קשים אקראיים; מסת נקודה $q = \delta_{\pi^*}$ נותנת $H(q) = 0$ ואת החסם הנקי וההדוק יותר $\log P_\theta(Y \mid X) \ge \max_\pi \log P_\theta(\pi(Y) \mid X)$, הממקד את כל קיבולת המודל בסדר קנוני עקבי אחד!
+    solution:
+      - kind: law
+        text: >-
+          נכתוב $P_\theta(Y \mid X) = \sum_{\pi \in S_m} q(\pi)\frac{P_\theta(\pi(Y) \mid X)}{q(\pi)}$ לכל התפלגות $q$ על $S_m$.
+      - kind: manipulation
+        text: >-
+          מקעירות ה-$\log$ (אי-שוויון ינסן), $\log P_\theta(Y \mid X) \ge \sum_{\pi} q(\pi)\log P_\theta(\pi(Y) \mid X) - \sum_\pi q(\pi)\log q(\pi) = \mathbb{E}_q[\log P_\theta(\pi(Y) \mid X)] + H(q)$.
+      - kind: reasoning
+        text: >-
+          אימון אנטרופיה צולבת על $\pi \sim \mathrm{Unif}(S_m)$ אקראית ממקסם רק את $\mathbb{E}_{\mathrm{Unif}}[\log P_\theta(\pi(Y) \mid X)]$ — ומאלץ את $P_\theta$ לפצל את מסתו על $m!$ סדרים. בחירת $q = \delta_{\pi^*}$ עם $\pi^* = \arg\max_\pi P_\theta(\pi(Y) \mid X)$ ממקסמת את $\max_\pi \log P_\theta(\pi(Y) \mid X)$, ומאפשרת למפענח להתרכז בסדר קנוני אחד בעל נראות גבוהה (סעיף 4 אצל ויניאלס ועמיתיו).
+      - kind: limit
+        text: >-
+          בדיקת גבולות: כאשר $P_\theta$ מרכז $100\%$ ממסתו על סדר קנוני אחד $\pi^*$, אי-השוויון $\log P_\theta(Y \mid X) \ge \log P_\theta(\pi^*(Y) \mid X)$ הופך ל**שוויון מדויק** (אפס פער)!
+      - kind: result
+        text: >-
+          $\log P_\theta(Y \mid X) \ge \mathbb{E}_q[\log P_\theta(\pi(Y) \mid X)] + H(q)$; בחירת $q = \delta_{\pi^*}$ ממקדת את הקיבולת בסדר קנוני יחיד עם אפס פער חסם בהתכנסות.
+    source:
+      name: 'Vinyals, Bengio & Kudlur, Order Matters: Sequence to Sequence for Sets (ICLR)'
+      year: 2016
+      problem: Section 4, Choosing an Output Ordering (Marginalising over Permutations)
+      url: https://arxiv.org/abs/1511.06391
+      verified: '2026-12-04'
+      adapted: true

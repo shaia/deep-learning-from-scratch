@@ -1,0 +1,94 @@
+# Module 14 (Scaling Laws) glossary — English and Hebrew side by side.
+- id: scaling-law
+  term:
+    en: Neural scaling law
+    he: חוק קנה מידה נוירוני (Neural scaling law)
+  symbol: '$L(N, D) = E + A N^{-\alpha} + B D^{-\beta}$'
+  definition:
+    en: >-
+      An empirical power-law relationship predicting how a neural network's test cross-entropy loss $L$ decreases smoothly across many orders of magnitude of model parameters $N$, training tokens $D$, and compute budget $C$.
+    he: >-
+      קשר חוק-חזקה אמפירי החוזה כיצד האנטרופיה הצולבת בבדיקה $L$ של רשת נוירונים יורדת בצורה חלקה על פני סדרי גודל רבים של מספר פרמטרים $N$, אסימוני אימון $D$ ותקציב חישוב $C$.
+  lesson: '14.1'
+
+- id: power-law
+  term:
+    en: Power law
+    he: חוק חזקה (Power law)
+  symbol: '$y - E = A x^{-\alpha}$'
+  definition:
+    en: >-
+      A functional relationship $y = A x^{-\alpha}$ that appears as a straight line with slope $-\alpha$ on log–log axes ($\log y = \log A - \alpha \log x$), meaning each constant multiplicative increase in scale yields a constant multiplicative reduction in excess loss.
+    he: >-
+      קשר פונקציונלי $y = A x^{-\alpha}$ המופיע כקו ישר בשיפוע $-\alpha$ על צירים לוגריתמיים ($\log y = \log A - \alpha \log x$), כלומר כל הכפלה בקבוע של קנה המידה מקטינה את ההפסד העודף ביחס כפלי קבוע.
+  lesson: '14.1'
+
+- id: compute-budget
+  term:
+    en: Compute budget ($C$)
+    he: תקציב חישוב ($C$)
+  symbol: '$C \approx 6 N D\text{ FLOPs}$'
+  definition:
+    en: >-
+      The total number of floating-point operations (FLOPs) spent training a model; for a dense Transformer with $N$ non-embedding parameters trained on $D$ tokens, $C \approx 6 N D$ ($2N$ forward plus $4N$ backward per token).
+    he: >-
+      סך פעולות הנקודה הצפה (FLOPs) המושקעות באימון מודל; עבור טרנספורמר צפוף בעל $N$ פרמטרים המאומן על $D$ אסימונים, $C \approx 6 N D$ ($2N$ קדימה ועוד $4N$ לאחור לכל אסימון).
+  lesson: '14.1'
+
+- id: irreducible-entropy
+  term:
+    en: Irreducible entropy floor ($E$)
+    he: רצפת האנטרופיה הבלתי-פריקה ($E$)
+  symbol: '$E = \lim_{N, D \to \infty} L(N, D)$'
+  definition:
+    en: >-
+      The intrinsic entropy of natural language — the lower bound on cross-entropy loss that even an infinitely large model trained on infinite data cannot beat because human text has genuine unpredictability.
+    he: >-
+      האנטרופיה הפנימית של שפה טבעית — החסם התחתון על האנטרופיה הצולבת שגם מודל אינסופי המאומן על נתונים אינסופיים אינו יכול לשבור, משום שלטקסט אנושי יש אי-ודאות אמיתית.
+  lesson: '14.1'
+
+- id: compute-optimal
+  term:
+    en: Compute-optimal allocation
+    he: הקצאה מיטבית לחישוב (Compute-optimal)
+  symbol: '$N_{\mathrm{opt}} \propto C^{a},\; D_{\mathrm{opt}} \propto C^{b}$'
+  definition:
+    en: >-
+      The choice of parameter count $N_{\mathrm{opt}}(C)$ and token count $D_{\mathrm{opt}}(C)$ that achieves the lowest possible validation loss $L(N, D)$ for a fixed training FLOP budget $C = 6 N D$.
+    he: >-
+      בחירת מספר הפרמטרים $N_{\mathrm{opt}}(C)$ ומספר האסימונים $D_{\mathrm{opt}}(C)$ המשיגה את הפסד האימות הנמוך ביותר האפשרי $L(N, D)$ עבור תקציב חישוב קבוע $C = 6 N D$.
+  lesson: '14.1'
+
+- id: chinchilla-ratio
+  term:
+    en: Chinchilla scaling ratio
+    he: יחס צ׳ינצ׳ילה (Chinchilla ratio)
+  symbol: '$D_{\mathrm{opt}} \approx 20\, N_{\mathrm{opt}}$'
+  definition:
+    en: >-
+      Hoffmann et al.'s (2022) empirical rule of thumb that training-compute-optimal dense language models scale $N$ and $D$ roughly equally ($N \propto C^{0.5}, D \propto C^{0.5}$), requiring roughly $20$ training tokens per parameter (e.g. $70\text{B}$ params on $1.4\text{T}$ tokens).
+    he: >-
+      כלל האצבע האמפירי של הופמן ועמיתיו (2022) שלפיו מודלי שפה צפופים המיטביים לחישוב אימון מגדילים את $N$ ו-$D$ בשיעור דומה ($N \propto C^{0.5}, D \propto C^{0.5}$), כלומר כ-$20$ אסימוני אימון לכל פרמטר (למשל $70\text{B}$ פרמטרים על $1.4\text{T}$ אסימונים).
+  lesson: '14.1'
+
+- id: pareto-frontier
+  term:
+    en: Pareto frontier (isoFLOP envelope)
+    he: חזית פארטו (מעטפת isoFLOP)
+  definition:
+    en: >-
+      The lower envelope of all training curves plotting minimum achievable loss $L_{\mathrm{opt}}(C)$ as a function of compute $C$; every single model run touches this frontier only briefly before flattening out.
+    he: >-
+      המעטפת התחתונה של כל עקומות האימון המציגה את ההפסד המזערי האפשרי $L_{\mathrm{opt}}(C)$ כפונקציה של החישוב $C$; כל ריצת אימון בודדת נוגעת בחזית זו רק לזמן קצר לפני שהיא משתטחת.
+  lesson: '14.1'
+
+- id: data-bottleneck
+  term:
+    en: Data bottleneck & inference overtraining
+    he: צוואר בקבוק נתונים ואימון-יתר להסקה
+  definition:
+    en: >-
+      Two real-world forces beyond pure training-FLOP optimality: running out of high-quality public tokens $D$ at extreme scale (data bottleneck), and intentionally training smaller models far past $20N$ tokens ($D \gg 20N$) to slash downstream inference cost.
+    he: >-
+      שני כוחות מעשיים מעבר לאופטימליות FLOPs של האימון: התרוקנות מאגר הטקסט הציבורי האיכותי $D$ בקנה מידה קיצוני (צוואר בקבוק נתונים), ואימון מכוון של מודלים קטנים יותר הרבה מעבר ל-$20N$ אסימונים ($D \gg 20N$) להוזלת עלות ההסקה.
+  lesson: '14.1'

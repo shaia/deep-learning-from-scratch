@@ -1,0 +1,298 @@
+# Module 11 review problems (25 points each, ≥ 13 open points, last part open with limit check).
+# Ids and structure match src/content/questions/he/ch11/bagrut.yaml.
+lang: en
+chapter: 11
+questions:
+  - id: Q-11-bagrut-1
+    type: bagrut
+    title: >-
+      Variable output vocabularies, Pointer Network equations, and Bahdanau comparison
+    prompt: >-
+      A Pointer Network with hidden width $H = 128$ and alignment width $d_a = 64$ processes an $n$-point input cloud $\mathcal{P} = \{P_1, \dots, P_n\}$ via encoder states $(e_1, \dots, e_n)$ and decoder state $d_i$. At step $i = 1$ on $n = 4$ points, the pointer head produces logits $u^1 = [0, 0, \ln 5, 0]$.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-11.1-2]
+        prompt: >-
+          Compute the pointer probability $P(C_1 = 3 \mid \mathcal{P})$ of selecting point $P_3$ (to three decimal places).
+        answer: 0.625
+        unit: ''
+        tolerance: 0.005
+        correctFeedback: >-
+          Exact: exponentials are $[e^0, e^0, e^{\ln 5}, e^0] = [1, 1, 5, 1]$, summing to $8$, so $P(C_1 = 3) = 5 / 8 = 0.625$.
+        wrongFeedback: >-
+          Evaluate $\frac{e^{\ln 5}}{e^0 + e^0 + e^{\ln 5} + e^0}$.
+      - label: b
+        type: numeric
+        points: 5
+        objectives: [OBJ-11.1-3]
+        prompt: >-
+          How many trainable parameters are in the pointer head $(W_1, W_2, v)$ (no biases) when $H = 128$ and $d_a = 64$?
+        answer: 16448
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $d_a(2H + 1) = 64(256 + 1) = 64 \times 257 = 16\,448$ parameters, independent of $n$.
+        wrongFeedback: >-
+          Compute $d_a H + d_a H + d_a = d_a(2H + 1)$.
+        commonWrong:
+          - value: 16384
+            feedback: >-
+              Include the $d_a = 64$ entries of vector $v$: $8192 + 8192 + 64 = 16\,448$.
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-11.1-1, OBJ-11.1-2]
+        prompt: >-
+          Write the full Pointer Network equations for $u_j^i$, $P(C_i = j \mid C_{<i}, \mathcal{P})$, and the cross-entropy loss $\mathcal{L}(\theta)$. Contrast them step-by-step against Bahdanau attention (Module 10) and explain why Pointer Networks solve variable-output-vocabulary tasks where a fixed $W_o \in \mathbb{R}^{V \times H}$ fails. Perform limit checks for $n = 1$ and $n \to \infty$ (comparing parameter scaling $O(1)$ vs $O(n H)$).
+        solution:
+          - kind: law
+            text: >-
+              $u_j^i = v^{\top}\tanh(W_1 e_j + W_2 d_i)$ for $j = 1 \dots n$, $P(C_i = j \mid C_{<i}, \mathcal{P}) = \mathrm{softmax}(u^i)_j$, and $\mathcal{L}(\theta) = -\sum_{i=1}^m \log P_\theta(C_i^* \mid C_{<i}^*, \mathcal{P})$.
+          - kind: manipulation
+            text: >-
+              Bahdanau attention computes $a_j^i = \mathrm{softmax}(u^i)_j$, blends $c_i = \sum_{j=1}^n a_j^i e_j$, and projects $c_i$ through a fixed dictionary matrix $W_o \in \mathbb{R}^{V \times H}$. A Pointer Network removes $c_i$ and $W_o$ completely, outputting $a_j^i$ directly as the categorical distribution over input indices $\{1, \dots, n\}$.
+          - kind: manipulation
+            text: >-
+              Because output symbols are indices into the input sequence itself, a fixed $W_o$ cannot represent indices $j > V$ and leaves unseen rows untrained; Pointer Networks resize their output softmax automatically to $n$ using the same $d_a(2H + 1)$ weights.
+          - kind: limit
+            text: >-
+              Limit check: at $n = 1$, $\mathrm{softmax}([u_1^i]) = [1]$ identically (the single point is selected with certainty); as $n \to \infty$, a fixed-vocabulary head requires $O(n H) \to \infty$ parameters whereas the Pointer Network head stays constant at $d_a(2H + 1) = O(1)$ parameters in $n$.
+          - kind: result
+            text: >-
+              Pointer Networks turn attention weights directly into an $n$-way index distribution with $d_a(2H + 1)$ parameters independent of $n$, breaking the fixed-vocabulary wall.
+        rubric:
+          - text: >-
+              Writes exact Pointer Network equations and loss and contrasts them accurately with Bahdanau's $c_i + W_o$.
+            weight: 2
+          - text: >-
+              Explains why fixed $W_o$ fails on variable vocabularies $\{1, \dots, n\}$ and why Pointer Networks generalise zero-shot in $n$.
+            weight: 2
+          - text: >-
+              Completes valid limit checks for $n = 1$ and $n \to \infty$.
+
+  - id: Q-11-bagrut-2
+    type: bagrut
+    title: >-
+      Feasibility logit masking (−∞) for valid TSP permutations
+    prompt: >-
+      A Pointer Network decodes a $5$-city TSP tour. At step $i = 4$, cities $\{1, 3, 5\}$ have already been visited ($\mathcal{V}_4 = \{1, 3, 5\}$), leaving $\{2, 4\}$ unvisited. Raw pointer logits are $u^4 = [6.0, 1.0, 5.5, 1.0 + \ln 3, 4.0]$.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-11.1-3]
+        prompt: >-
+          After applying $-\infty$ feasibility masking to $\mathcal{V}_4 = \{1, 3, 5\}$, compute $P(C_4 = 4 \mid C_{1:3}, \mathcal{P})$.
+        answer: 0.75
+        unit: ''
+        tolerance: 0.005
+        correctFeedback: >-
+          Exact: unvisited logits are $u_2 = 1.0$ and $u_4 = 1.0 + \ln 3$. Subtracting $1.0$ gives $[0, \ln 3] \implies e^0 = 1, e^{\ln 3} = 3$, so $P(C_4 = 4) = 3 / (1 + 3) = 0.75$.
+        wrongFeedback: >-
+          Mask indices $\{1, 3, 5\}$ to $-\infty$ and apply softmax to $\{u_2, u_4\} = \{1.0, 1.0 + \ln 3\}$.
+        commonWrong:
+          - value: 0.25
+            feedback: >-
+              $0.25$ is $P(C_4 = 2)$; city $4$ has the larger logit $1.0 + \ln 3$, giving $P(C_4 = 4) = 0.75$.
+      - label: b
+        type: numeric
+        points: 5
+        objectives: [OBJ-11.1-3]
+        prompt: >-
+          At the final step $i = 5$ (after $4$ of the $5$ cities have been visited), what is the masked probability $P(C_5 = j^* \mid C_{1:4}, \mathcal{P})$ assigned to the single remaining unvisited city $j^*$?
+        answer: 1.0
+        unit: ''
+        tolerance: 0.001
+        correctFeedback: >-
+          Exact: $\frac{\exp(u_{j^*}^5)}{\exp(u_{j^*}^5) + 0 + 0 + 0 + 0} = 1.0$ identically!
+        wrongFeedback: >-
+          When $n - 1$ logits are $-\infty$, softmax puts $100\%$ of the probability mass on the sole unmasked index.
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-11.1-3, OBJ-11.1-5]
+        prompt: >-
+          Write the exact feasibility-masked pointer equation using $\mathcal{V}_i$, explain why unmasked decoding produces invalid TSP tours on the logits above, explain why masking with $-\infty$ (before softmax) is mathematically cleaner than zeroing raw logits $u_j^i \leftarrow 0$, and perform limit checks at step $i = 1$ ($\mathcal{V}_1 = \emptyset$) and step $i = n$ ($|\mathcal{V}_n| = n - 1$).
+        solution:
+          - kind: law
+            text: >-
+              Set $\tilde{u}_j^i = -\infty$ for $j \in \mathcal{V}_i$ and $\tilde{u}_j^i = u_j^i$ otherwise, then $P(C_i = j \mid C_{<i}, \mathcal{P}) = \mathrm{softmax}(\tilde{u}^i)_j$.
+          - kind: manipulation
+            text: >-
+              Without masking, visited cities $\{1, 3, 5\}$ carry logits $6.0, 5.5, 4.0$ — orders of magnitude larger than unvisited $\{2, 4\}$ ($e^6 \approx 403$ vs $e^1 \approx 2.7$), causing greedy decoding to revisit city $1$ illegally!
+          - kind: manipulation
+            text: >-
+              Setting $u_j^i \leftarrow 0$ instead of $-\infty$ would give $\exp(0) = 1 > 0$, leaving large illegal probability on visited cities (and even *raising* probability if $u_j^i < 0$!). Only $-\infty$ guarantees $\exp(-\infty) = 0$ identically and renormalises strictly over unvisited indices.
+          - kind: limit
+            text: >-
+              Limit check: at $i = 1$ ($\mathcal{V}_1 = \emptyset$), no index is masked and all $n$ cities compete; at $i = n$ ($|\mathcal{V}_n| = n - 1$), only one index $j^*$ has finite logit so $P(C_n = j^*) = e^{u_{j^*}} / e^{u_{j^*}} = 1$ identically, guaranteeing every decoded sequence is a valid permutation of $\{1, \dots, n\}$.
+          - kind: result
+            text: >-
+              Pre-softmax $-\infty$ masking yields exact $0$ probability on $\mathcal{V}_i$, gives $P(C_4 = 4) = 0.75$ and $P(C_5 = j^*) = 1.0$, and guarantees $100\%$ syntactically valid tours.
+        rubric:
+          - text: >-
+              Writes exact pre-softmax $-\infty$ masking equation and explains why unmasked logits fail here.
+            weight: 2
+          - text: >-
+              Proves why setting logits to $0$ fails ($\exp(0) = 1 \ne 0$) compared to $-\infty$.
+            weight: 2
+          - text: >-
+              Performs valid limit checks for $i = 1$ ($\mathcal{V}_1 = \emptyset$) and $i = n$ ($|\mathcal{V}_n| = n - 1$).
+
+  - id: Q-11-bagrut-3
+    type: bagrut
+    title: >-
+      Formulating 2D Convex Hull and TSP as combinatorial pointer sequences
+    prompt: >-
+      A planar point cloud has $n = 6$ points: $P_1 = (0, 0)$, $P_2 = (6, 0)$, $P_3 = (6, 8)$, $P_4 = (0, 8)$, $P_5 = (3, 4)$, and $P_6 = (2, 2)$.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-11.1-4]
+        prompt: >-
+          Compute the Euclidean perimeter length of the 2D convex hull of these $6$ points.
+        answer: 28
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: the hull is the $6 \times 8$ rectangle $(P_1, P_2, P_3, P_4)$ with perimeter $6 + 8 + 6 + 8 = 28$.
+        wrongFeedback: >-
+          Identify the outer boundary rectangle $(P_1, P_2, P_3, P_4)$ and sum its four side lengths.
+        commonWrong:
+          - value: 14
+            feedback: >-
+              $14 = 6 + 8$ is only half the perimeter; sum all four sides: $2(6 + 8) = 28$.
+      - label: b
+        type: mc
+        points: 5
+        objectives: [OBJ-11.1-4]
+        prompt: >-
+          How many vertices appear in the convex hull sequence vs the TSP permutation sequence for this exact same $6$-point cloud (excluding $\langle\mathrm{eos}\rangle$)?
+        choices:
+          - text: >-
+              Convex hull emits $4$ vertex pointers $(1, 2, 3, 4)$ (skipping interior points $P_5, P_6$); TSP emits a permutation of all $6$ city pointers.
+            correct: true
+            feedback: >-
+              Correct: convex hull selects a geometry-dependent subset ($m \le n$), while TSP visits every point exactly once ($m = n$).
+          - text: >-
+              Both emit all $6$ points because Pointer Networks must output a full permutation on every task.
+            feedback: >-
+              Convex hull stops at `<eos>` after emitting only the $4$ boundary vertices!
+          - text: >-
+              Convex hull outputs $4$ continuous $(x, y)$ pairs while TSP outputs $6$ indices.
+            feedback: >-
+              Both tasks are formulated as discrete pointer sequences into $\{1, \dots, n\}$.
+            misconception: MC-pointer-copies-values-not-indices
+          - text: >-
+              Both emit $4$ points because interior points $P_5, P_6$ are dropped before encoding.
+            feedback: >-
+              All $6$ points are fed to the encoder; TSP must visit every city including interior ones.
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-11.1-4, OBJ-11.1-5]
+        prompt: >-
+          Write the canonical counter-clockwise convex-hull pointer sequence starting from $P_1(0, 0)$, explain why canonical ordering is needed for supervised cross-entropy, compare the asymptotic decoding time of a Pointer Network on $n$-city TSP ($O(n H^2 + n^2 d_a)$) against exact Held–Karp dynamic programming ($O(n^2 2^n)$), and perform limit checks for $n$ points on a circle vs $n - 3$ points inside a triangle.
+        solution:
+          - kind: substitution
+            text: >-
+              Canonical CCW convex hull starting at $P_1(0, 0)$ is $C^* = (1, 2, 3, 4, \langle\mathrm{eos}\rangle)$, skipping interior points $P_5(3, 4)$ and $P_6(2, 2)$.
+          - kind: manipulation
+            text: >-
+              Any $m$-vertex convex polygon has $2m$ equivalent cyclic traversals ($m$ start vertices $\times$ $2$ orientations). Fixing a deterministic rule (lowest-$y$/leftmost start, CCW order) ensures every training example has a single unambiguous target sequence for cross-entropy.
+          - kind: law
+            text: >-
+              Pointer Network decoding runs in polynomial time $O(n H^2 + n^2 d_a)$ (an approximate heuristic), whereas exact TSP via Held–Karp takes exponential time $O(n^2 2^n)$ (and brute force takes $O(n!)$). Thus Ptr-Net scales smoothly in speed but cannot guarantee exact global optimality on NP-hard instances.
+          - kind: limit
+            text: >-
+              Limit check: if all $n$ points lie in convex position (e.g. on a circle), every point is a hull vertex so $m = n$ (plus `<eos>`); if $n - 3$ points sit inside an outer triangle, the hull always has exactly $m = 3$ vertices regardless of how huge $n$ becomes!
+          - kind: result
+            text: >-
+              Convex hull is $(1, 2, 3, 4, \langle\mathrm{eos}\rangle)$ (perimeter $28$); canonical labels eliminate $2m$-fold ambiguity, and Ptr-Net provides a polynomial $O(n H^2 + n^2 d_a)$ heuristic rather than an exact exponential TSP solver.
+        rubric:
+          - text: >-
+              Writes $(1, 2, 3, 4, \langle\mathrm{eos}\rangle)$ and explains why canonical ordering removes $2m$-way symmetry ambiguity.
+            weight: 2
+          - text: >-
+              Contrasts polynomial Ptr-Net heuristic complexity $O(n H^2 + n^2 d_a)$ against exponential exact TSP solvers ($O(n^2 2^n)$).
+            weight: 2
+          - text: >-
+              Provides valid limit checks for $n$ points on a circle ($m = n$) vs $n - 3$ points inside a triangle ($m = 3$).
+
+  - id: Q-11-bagrut-4
+    type: bagrut
+    title: >-
+      Pointer-Generator copy networks and the set-order limitation
+    prompt: >-
+      A pointer-generator summariser blends a fixed-vocabulary distribution $P_{\mathrm{vocab}}(w)$ with a Pointer Network copy distribution over $n$ source words via a learned gate $p_{\mathrm{gen}} \in [0, 1]$:
+      $$P(w) = p_{\mathrm{gen}}\, P_{\mathrm{vocab}}(w) + (1 - p_{\mathrm{gen}})\sum_{j : x_j = w} a_j^i$$
+      Suppose a rare word `Delaunay` ($P_{\mathrm{vocab}}(\text{Delaunay}) = 0$) appears twice in the source document, at positions $j = 2$ ($a_2^i = 0.35$) and $j = 9$ ($a_9^i = 0.25$), and the gate predicts $p_{\mathrm{gen}} = 0.40$.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-11.1-2]
+        prompt: >-
+          Compute the total copy-attention mass $\sum_{j : x_j = \text{Delaunay}} a_j^i$ on `Delaunay` before applying the gate.
+        answer: 0.60
+        unit: ''
+        tolerance: 0.005
+        correctFeedback: >-
+          Exact: $a_2^i + a_9^i = 0.35 + 0.25 = 0.60$.
+        wrongFeedback: >-
+          Sum the pointer weights $a_j^i$ over *all* source positions $j$ where $x_j = \text{Delaunay}$.
+        commonWrong:
+          - value: 0.35
+            feedback: >-
+              `Delaunay` appears at *both* $j = 2$ and $j = 9$; sum both pointer probabilities ($0.35 + 0.25 = 0.60$).
+      - label: b
+        type: numeric
+        points: 5
+        objectives: [OBJ-11.1-5]
+        prompt: >-
+          Compute the final output probability $P(\text{Delaunay})$ with $p_{\mathrm{gen}} = 0.40$.
+        answer: 0.36
+        unit: ''
+        tolerance: 0.005
+        correctFeedback: >-
+          Exact: $0.40(0) + (1 - 0.40)(0.60) = 0.60 \times 0.60 = 0.36$.
+        wrongFeedback: >-
+          Evaluate $p_{\mathrm{gen}} P_{\mathrm{vocab}} + (1 - p_{\mathrm{gen}})\sum a_j^i$.
+        commonWrong:
+          - value: 0.24
+            feedback: >-
+              The pointer branch is weighted by $(1 - p_{\mathrm{gen}}) = 0.60$, not $p_{\mathrm{gen}} = 0.40$: $0.60 \times 0.60 = 0.36$.
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-11.1-1, OBJ-11.1-5]
+        prompt: >-
+          Prove that $P(w)$ is always a valid probability distribution summing to $1$ over the extended vocabulary $V \cup \{x_1, \dots, x_n\}$. Explain how this solves the out-of-vocabulary (`<unk>`) problem of Modules 09–10, explain why Vinyals et al.'s original LSTM Pointer Network is still sensitive to the arbitrary input order of a point set $\mathcal{P}$, and perform limit checks for $p_{\mathrm{gen}} = 1$ and $p_{\mathrm{gen}} = 0$.
+        solution:
+          - kind: law
+            text: >-
+              Both $P_{\mathrm{vocab}}$ and $a^i$ are non-negative distributions summing to $1$, and $p_{\mathrm{gen}} \in [0, 1]$, so every $P(w) \ge 0$.
+          - kind: manipulation
+            text: >-
+              Summing over $w \in V \cup \{x_1, \dots, x_n\}$: $\sum_w P(w) = p_{\mathrm{gen}}\sum_{w \in V} P_{\mathrm{vocab}}(w) + (1 - p_{\mathrm{gen}})\sum_{j=1}^n a_j^i = p_{\mathrm{gen}}(1) + (1 - p_{\mathrm{gen}})(1) = 1$ identically.
+          - kind: manipulation
+            text: >-
+              Whenever an unseen name/number appears in the source ($P_{\mathrm{vocab}}(w) = 0$), lowering $p_{\mathrm{gen}}$ lets the decoder copy $w$ directly via pointer weights instead of emitting `<unk>`. On unordered geometric sets $\mathcal{P} = \{P_1, \dots, P_n\}$, however, the original LSTM encoder reads points sequentially, so permuting the input list alters $(e_1, \dots, e_n)$ — motivating permutation-invariant set encoders in Module 12!
+          - kind: limit
+            text: >-
+              Limit check: at $p_{\mathrm{gen}} = 1$, $P(w) = P_{\mathrm{vocab}}(w)$ (pure fixed-vocabulary Seq2Seq + Attention, Module 10, zero copying); at $p_{\mathrm{gen}} = 0$, $P(w) = \sum_{j: x_j=w} a_j^i$ (pure Pointer Network, Module 11, strictly copying input tokens).
+          - kind: result
+            text: >-
+              $P(\text{Delaunay}) = 0.36$, $\sum_w P(w) = 1$ identically, and $p_{\mathrm{gen}} \in [0, 1]$ interpolates smoothly between Module 10 ($p_{\mathrm{gen}} = 1$) and Module 11 ($p_{\mathrm{gen}} = 0$).
+        rubric:
+          - text: >-
+              Proves $\sum_w P(w) = 1$ cleanly and explains OOV copying.
+            weight: 2
+          - text: >-
+              Identifies the RNN encoder's input-order sensitivity on unordered point sets $\mathcal{P}$.
+            weight: 2
+          - text: >-
+              Provides valid limit checks for $p_{\mathrm{gen}} = 1$ and $p_{\mathrm{gen}} = 0$.

@@ -1,0 +1,385 @@
+# Module 13 (Lesson 13.1) question bank — English.
+# Ids and answer keys are shared verbatim with src/content/questions/he/ch13/13-1.yaml.
+lang: en
+chapter: 13
+questions:
+  # ── OBJ-13.1-1: Scaled dot-product self-attention & 1/√d_k proof ──────────
+  - id: Q-13.1-scale-var
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-13.1-1]
+    prompt: >-
+      Why does Vaswani et al.'s scaled dot-product attention divide $Q K^{\top}$ by $\sqrt{d_k}$ before applying $\mathrm{softmax}$?
+    choices:
+      - text: >-
+          Because independent unit-variance query and key coordinates give $\mathrm{Var}(q \cdot k) = d_k$, so dividing by $\sqrt{d_k}$ restores unit variance and prevents softmax from saturating into vanishing-gradient peaks.
+        correct: true
+        feedback: >-
+          Correct. Summing $d_k$ independent mean-$0$, variance-$1$ products produces variance $d_k$ (std $\sqrt{d_k}$); dividing by $\sqrt{d_k}$ restores variance $1$.
+      - text: >-
+          Because dividing by $\sqrt{d_k}$ makes $Q K^{\top}$ symmetric and positive-definite.
+        feedback: >-
+          Dividing by a positive scalar never changes symmetry; its purpose is variance stabilization before softmax.
+        misconception: MC-sqrt-dk-is-cosmetic
+      - text: >-
+          Because softmax fails to output probabilities summing to $1$ unless logits are divided by $\sqrt{d_k}$.
+        feedback: >-
+          Softmax always sums to $1$, but unscaled large logits push it into saturation where gradients vanish.
+        misconception: MC-sqrt-dk-is-cosmetic
+      - text: >-
+          Because $\sqrt{d_k}$ reduces the asymptotic time complexity of self-attention from $O(n^2 d)$ to $O(n d)$.
+        feedback: >-
+          Scalar division does not change the $n \times n$ matrix size; self-attention remains $O(n^2 d)$.
+        misconception: MC-self-attention-linear-cost
+
+  - id: Q-13.1-scale-calc
+    type: mc
+    level: mid
+    objectives: [OBJ-13.1-1]
+    prompt: >-
+      Suppose $q, k \in \mathbb{R}^{64}$ have independent coordinates with mean $0$ and variance $1$. What is the standard deviation of the raw dot product $q \cdot k$ BEFORE dividing by $\sqrt{d_k}$?
+    choices:
+      - text: '$8$'
+        correct: true
+        feedback: >-
+          Correct: $\mathrm{Var}(q \cdot k) = d_k = 64$, so $\sigma = \sqrt{64} = 8$.
+      - text: '$64$'
+        feedback: >-
+          $64$ is the *variance* $\mathrm{Var}(q \cdot k)$; the standard deviation is $\sqrt{64} = 8$.
+        misconception: MC-sqrt-dk-is-cosmetic
+      - text: '$1$'
+        feedback: >-
+          The standard deviation becomes $1$ only *after* dividing by $\sqrt{d_k} = 8$.
+        misconception: MC-sqrt-dk-is-cosmetic
+      - text: '$4$'
+        feedback: >-
+          $\sqrt{64} = 8$, not $4$.
+
+  - id: Q-13.1-qkv-roles
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-13.1-1]
+    prompt: >-
+      In $\mathrm{Attention}(Q, K, V) = \mathrm{softmax}(Q K^{\top} / \sqrt{d_k}) V$, what happens if you set $Q = K = V = X$ without learned projection matrices $W^Q, W^K, W^V$?
+    choices:
+      - text: >-
+          The raw score matrix $X X^{\top}$ is forced to be symmetric and tokens strongly attend to themselves, severely restricting asymmetric syntactic and semantic lookups.
+        correct: true
+        feedback: >-
+          Correct. Separate projections $W^Q$ and $W^K$ allow asymmetric matching (e.g. a verb querying its subject) while $W^V$ selects what content is transmitted.
+      - text: >-
+          The model becomes recurrent and requires $O(n)$ sequential steps.
+        feedback: >-
+          Even with $Q = K = V = X$, $X X^{\top}$ is computed in parallel in $O(1)$ sequential depth.
+        misconception: MC-self-attention-linear-cost
+      - text: >-
+          Softmax probabilities no longer sum to $1$ along each row.
+        feedback: >-
+          Softmax always normalizes each row to sum to $1$.
+        misconception: MC-sqrt-dk-is-cosmetic
+      - text: >-
+          The output matrix can no longer have shape $n \times d_{\mathrm{model}}$.
+        feedback: >-
+          $\mathrm{softmax}(X X^{\top}/\sqrt{d}) X$ still has shape $n \times d_{\mathrm{model}}$.
+
+  # ── OBJ-13.1-2: Multi-Head Attention subspaces & cost ─────────────────────
+  - id: Q-13.1-multihead-dim
+    type: mc
+    level: basic
+    objectives: [OBJ-13.1-2]
+    prompt: >-
+      A Transformer layer has width $d_{\mathrm{model}} = 768$ and $h = 12$ attention heads (standard BERT-base / GPT-2 small). What is the per-head key dimension $d_k = d_{\mathrm{model}} / h$?
+    choices:
+      - text: '$64$'
+        correct: true
+        feedback: >-
+          Correct: $d_k = d_{\mathrm{model}} / h = 768 / 12 = 64$, so concatenating all $12$ heads restores $12 \times 64 = 768$.
+      - text: '$768$'
+        feedback: >-
+          Using $d_k = 768$ per head would multiply parameters and attention FLOPs by $12\times$; Multi-Head Attention splits the width so $d_k = d_{\mathrm{model}} / h = 64$.
+        misconception: MC-self-attention-linear-cost
+      - text: '$12$'
+        feedback: >-
+          $12$ is the number of heads $h$, not the head width $d_k = 768 / 12 = 64$.
+      - text: '$128$'
+        feedback: >-
+          $768 / 12 = 64$, not $128$.
+
+  - id: Q-13.1-multihead-why
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-13.1-2]
+    prompt: >-
+      Why does Multi-Head Attention outperform a single attention head of the same total width $d_{\mathrm{model}}$?
+    choices:
+      - text: >-
+          Multiple heads compute distinct attention distributions over different learned subspaces simultaneously (e.g. local syntax in one head and long-range coreference in another) at essentially the same compute cost.
+        correct: true
+        feedback: >-
+          Correct. Splitting into $h$ subspaces of width $d_{\mathrm{model}}/h$ lets each head specialize while keeping total parameters at $4\,d_{\mathrm{model}}^2$.
+      - text: >-
+          Multiple heads reduce the sequence-length complexity from $O(n^2)$ to $O(n)$.
+        feedback: >-
+          Every head still computes an $n \times n$ attention matrix, so total cost stays $O(n^2 d_{\mathrm{model}})$.
+        misconception: MC-self-attention-linear-cost
+      - text: >-
+          Multiple heads eliminate the need for positional encodings.
+        feedback: >-
+          Multi-head self-attention without positional encodings is still strictly permutation-equivariant.
+        misconception: MC-transformer-no-position-needed
+      - text: >-
+          Multiple heads remove the need for residual connections and Layer Normalization.
+        feedback: >-
+          Deep Transformers still rely crucially on residual highways and LayerNorm for stable optimization.
+
+  - id: Q-13.1-multihead-params
+    type: mc
+    level: bagrut
+    objectives: [OBJ-13.1-2]
+    prompt: >-
+      Ignoring biases, how many total weight parameters are in $W^Q, W^K, W^V$, and $W^O$ of a Multi-Head Attention layer with $d_{\mathrm{model}} = 512$ and $h = 8$ heads ($d_k = d_v = 64$)?
+    choices:
+      - text: '$4 \times 512^2 = 1\,048\,576$'
+        correct: true
+        feedback: >-
+          Correct: $h \cdot 3\, d_{\mathrm{model}} (d_{\mathrm{model}}/h) + d_{\mathrm{model}}^2 = 4\, d_{\mathrm{model}}^2 = 1\,048\,576$.
+      - text: '$8 \times 4 \times 512^2 = 8\,388\,608$'
+        feedback: >-
+          Because each head has width $d_{\mathrm{model}}/h = 64$ (not $512$), the factor $h = 8$ cancels out!
+        misconception: MC-self-attention-linear-cost
+      - text: '$3 \times 512 \times 64 = 98\,304$'
+        feedback: >-
+          That counts only $Q, K, V$ for a *single* head and omits the other $7$ heads plus $W^O$.
+      - text: '$512^2 = 262\,144$'
+        feedback: >-
+          $512^2$ counts only one of the four projection matrices ($W^Q, W^K, W^V, W^O$).
+
+  # ── OBJ-13.1-3: Permutation equivariance & sinusoidal PE ──────────────────
+  - id: Q-13.1-pe-equiv
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-13.1-3]
+    prompt: >-
+      What happens if you remove positional encodings from an unmasked Transformer encoder and permute the input token order $X \mapsto \pi(X)$?
+    choices:
+      - text: >-
+          The output token vectors are permuted by the exact same $\pi$ (strict permutation equivariance) — the encoder cannot distinguish word order.
+        correct: true
+        feedback: >-
+          Correct. Pure unmasked self-attention is a parallel set operator; positional encodings are essential to break symmetry for language.
+      - text: >-
+          The encoder still knows word order because matrix multiplication $Q K^{\top}$ preserves row indices.
+        feedback: >-
+          Permuting rows of $X$ permutes $Q, K, V$ identically, so $(P Q)(P K)^{\top} = P(Q K^{\top})P^{\top}$ and the output is just $P\,\mathrm{Attention}(Q, K, V)$ — completely order-blind!
+        misconception: MC-transformer-no-position-needed
+      - text: >-
+          All attention weights collapse to $0$.
+        feedback: >-
+          Softmax rows still sum to $1$; only positional information is lost.
+      - text: >-
+          The output becomes completely constant regardless of which words appear in the sentence.
+        feedback: >-
+          Token *content* still determines dot products and outputs; only token *order* is ignored.
+
+  - id: Q-13.1-pe-relative
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-13.1-3]
+    prompt: >-
+      Why did Vaswani et al. choose geometric-frequency sine and cosine pairs for positional encodings $\mathrm{PE}(\mathrm{pos}, 2i)$ and $\mathrm{PE}(\mathrm{pos}, 2i+1)$?
+    choices:
+      - text: >-
+          Because for any fixed offset $k$, $\mathrm{PE}(\mathrm{pos} + k)$ is a fixed linear rotation of $\mathrm{PE}(\mathrm{pos})$ independent of $\mathrm{pos}$, making relative positions easy to represent.
+        correct: true
+        feedback: >-
+          Correct. By trigonometric angle-addition identities, shifting by $k$ multiplies each $(\sin, \cos)$ pair by a $2 \times 2$ rotation matrix depending solely on $k$.
+      - text: >-
+          Because sine and cosine outputs are always strictly positive probabilities.
+        feedback: >-
+          Sine and cosine oscillate in $[-1, +1]$ and are not probabilities.
+        misconception: MC-transformer-no-position-needed
+      - text: >-
+          Because sinusoidal vectors are orthogonal to every possible word embedding.
+        feedback: >-
+          They occupy the same $\mathbb{R}^{d_{\mathrm{model}}}$ space and are added directly to word embeddings.
+      - text: >-
+          Because sinusoidal encodings prevent attention from using more than one head.
+        feedback: >-
+          Sinusoidal encodings work seamlessly with any number of attention heads.
+
+  - id: Q-13.1-pe-norm
+    type: mc
+    level: bagrut
+    objectives: [OBJ-13.1-3]
+    prompt: >-
+      For Vaswani et al.'s sinusoidal positional encoding of even dimension $d_{\mathrm{model}}$, what is the squared Euclidean norm $\|\mathrm{PE}(\mathrm{pos})\|_2^2$ at ANY position $\mathrm{pos} \ge 0$?
+    choices:
+      - text: '$d_{\mathrm{model}} / 2$'
+        correct: true
+        feedback: >-
+          Correct: each of the $d_{\mathrm{model}}/2$ pairs satisfies $\sin^2(\theta) + \cos^2(\theta) = 1$, summing to $d_{\mathrm{model}}/2$ identically for every $\mathrm{pos}$.
+      - text: '$d_{\mathrm{model}}$'
+        feedback: >-
+          Each *pair* of coordinates sums to $1$, not each individual coordinate, so the sum is $d_{\mathrm{model}}/2$.
+      - text: '$1$'
+        feedback: >-
+          Only a single $(\sin, \cos)$ pair has squared norm $1$; all $d_{\mathrm{model}}/2$ pairs sum to $d_{\mathrm{model}}/2$.
+      - text: '$\mathrm{pos} \cdot d_{\mathrm{model}}$'
+        feedback: >-
+          The norm is completely independent of $\mathrm{pos}$ — preventing distant positions from blowing up activation magnitudes!
+        misconception: MC-transformer-no-position-needed
+
+  # ── OBJ-13.1-4: Causal mask (−∞) & Layer Normalization ────────────────────
+  - id: Q-13.1-causal-inf
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-13.1-4]
+    prompt: >-
+      In an autoregressive Transformer decoder, how must future positions $j > i$ be masked inside self-attention?
+    choices:
+      - text: >-
+          Add $-\infty$ to logits at $j > i$ BEFORE $\mathrm{softmax}$ so $\exp(-\infty) = 0$ and past weights $j \le i$ automatically normalize to sum to $1$.
+        correct: true
+        feedback: >-
+          Correct. Adding $-\infty$ before softmax guarantees exact zero weight on all future tokens and clean normalization over $j \le i$.
+      - text: >-
+          Set logits at $j > i$ to $0$ BEFORE $\mathrm{softmax}$ so future positions contribute nothing.
+        feedback: >-
+          Watch out! $\exp(0) = 1 > 0$, so zeroed logits still leak massive attention weight from future tokens!
+        misconception: MC-causal-mask-zeroes-after-softmax
+      - text: >-
+          Multiply weights at $j > i$ by $0$ AFTER $\mathrm{softmax}$ without renormalizing.
+        feedback: >-
+          Zeroing after softmax breaks probability normalization (rows sum to less than $1$) and lets future logits distort the softmax denominator!
+        misconception: MC-causal-mask-zeroes-after-softmax
+      - text: >-
+          Delete the Value matrix $V$ for all positions $j > 0$.
+        feedback: >-
+          Later positions still need their own past values $V_j$ ($j \le i$) to attend to.
+
+  - id: Q-13.1-causal-count
+    type: mc
+    level: mid
+    objectives: [OBJ-13.1-4]
+    prompt: >-
+      For a decoder sequence of length $n = 10$, how many entries of the $10 \times 10$ attention score matrix are masked to $-\infty$ by the causal mask?
+    choices:
+      - text: '$45$'
+        correct: true
+        feedback: >-
+          Correct: strictly upper-triangular entries $j > i$ number $n(n - 1)/2 = 10 \times 9 / 2 = 45$.
+      - text: '$55$'
+        feedback: >-
+          $55 = n(n + 1)/2$ is the number of *visible* entries ($j \le i$, including the diagonal); $45$ are masked.
+        misconception: MC-causal-mask-zeroes-after-softmax
+      - text: '$10$'
+        feedback: >-
+          $10$ is only the diagonal; every pair $(i, j)$ with $j > i$ must be masked.
+      - text: '$50$'
+        feedback: >-
+          Remember the diagonal ($10$ entries) is visible, leaving $(100 - 10)/2 = 45$ masked entries.
+
+  - id: Q-13.1-ln-vs-bn
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-13.1-4]
+    prompt: >-
+      Why do Transformers use Layer Normalization instead of Batch Normalization?
+    choices:
+      - text: >-
+          LayerNorm computes mean and variance across the $d_{\mathrm{model}}$ features of each token independently, avoiding cross-sample coupling, variable-length padding distortion, and batch-size-$1$ failures.
+        correct: true
+        feedback: >-
+          Correct. Per-token normalization behaves identically during training and inference at any batch size or sequence length.
+      - text: >-
+          LayerNorm averages across the entire mini-batch so it does not need learned $\gamma$ and $\beta$ parameters.
+        feedback: >-
+          That describes BatchNorm (which also uses $\gamma, \beta$); LayerNorm averages across *features of one token*, not across the batch.
+        misconception: MC-layernorm-averages-across-batch
+      - text: >-
+          BatchNorm cannot be differentiated during backpropagation.
+        feedback: >-
+          BatchNorm is differentiable (Module 05), but awkward for variable-length sequences and small batches.
+      - text: >-
+          LayerNorm reduces the quadratic $O(n^2)$ attention cost to linear $O(n)$.
+        feedback: >-
+          LayerNorm stabilizes activations and gradients; it does not change attention's $O(n^2 d)$ scaling.
+        misconception: MC-self-attention-linear-cost
+
+  # ── OBJ-13.1-5: Path length, parallelism, and O(n² d) vs O(n d²) ──────────
+  - id: Q-13.1-path-len
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-13.1-5]
+    prompt: >-
+      What is the maximum path length between any two token positions (say token $1$ and token $n$) in a single Transformer self-attention layer compared to an RNN?
+    choices:
+      - text: '$O(1)$ for self-attention vs $O(n)$ for an RNN.'
+        correct: true
+        feedback: >-
+          Correct. Every token attends directly to every other token in a single hop, eliminating the $O(n)$ recurrent chain.
+      - text: '$O(n)$ for self-attention vs $O(1)$ for an RNN.'
+        feedback: >-
+          That reverses them: the RNN steps sequentially across $n$ time steps while self-attention connects all pairs in $1$ hop.
+      - text: '$O(\log n)$ for self-attention vs $O(n^2)$ for an RNN.'
+        feedback: >-
+          $O(\log_k n)$ is the path length of stacked dilated convolutions, whereas self-attention has $O(1)$ path length.
+      - text: 'Both have $O(n)$ maximum path length.'
+        feedback: >-
+          Direct all-pairs dot products give self-attention an $O(1)$ path length between any two positions.
+        misconception: MC-self-attention-linear-cost
+
+  - id: Q-13.1-crossover
+    type: mc
+    level: mid
+    objectives: [OBJ-13.1-5]
+    prompt: >-
+      Comparing per-layer leading complexity $O(n^2 d)$ for self-attention against $O(n d^2)$ for an RNN at width $d = 1024$, for which sequence lengths $n$ does self-attention require MORE leading-term operations than an RNN?
+    choices:
+      - text: '$n > 1024$'
+        correct: true
+        feedback: >-
+          Correct: $n^2 d > n d^2 \iff n > d = 1024$. Above $n = d$, quadratic $n^2$ attention cost overtakes the RNN.
+      - text: 'Never — self-attention is always cheaper than an RNN.'
+        feedback: >-
+          Because self-attention scales quadratically in $n$, it becomes more expensive in FLOPs than an RNN whenever $n > d$.
+        misconception: MC-self-attention-linear-cost
+      - text: '$n < 1024$'
+        feedback: >-
+          For $n < 1024$, $n^2 d < n d^2$, so self-attention uses *fewer* operations than an RNN.
+      - text: '$n > 32$'
+        feedback: >-
+          The crossover is $n = d = 1024$, not $\sqrt{d} = 32$.
+
+  - id: Q-13.1-parallel-train
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-13.1-5]
+    prompt: >-
+      During teacher-forced training of a causal Transformer decoder on a $2048$-token document, how many sequential time steps must the GPU execute within one layer?
+    choices:
+      - text: >-
+          $O(1)$ — all $2048$ positions are computed simultaneously via batched matrix multiplications with an upper-triangular causal mask.
+        correct: true
+        feedback: >-
+          Correct. Because all target tokens are known during teacher-forced training, the causal mask lets every position compute in parallel (only test-time autoregressive generation is sequential).
+      - text: >-
+          $O(n) = 2048$ sequential steps, because the causal mask forces token-by-token recurrence.
+        feedback: >-
+          The causal mask zeroes future logits inside one parallel $n \times n$ matrix multiply — no sequential loop is needed during training!
+        misconception: MC-causal-mask-zeroes-after-softmax
+      - text: '$O(\log n) = 11$ sequential steps.'
+        feedback: >-
+          One dense matrix multiply computes all $n \times n$ scores in $O(1)$ sequential steps.
+      - text: '$O(n^2)$ sequential steps.'
+        feedback: >-
+          $O(n^2 d)$ is the *total work*, not the sequential depth; GPUs parallelize across all $n^2$ entries in $O(1)$ depth.

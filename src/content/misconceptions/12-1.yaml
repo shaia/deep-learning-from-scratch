@@ -1,0 +1,95 @@
+# Module 12 misconception register — English and Hebrew side by side.
+- id: MC-rnn-is-permutation-invariant
+  title:
+    en: Thinking an RNN encoder becomes permutation-invariant simply by training on shuffled data
+    he: המחשבה שמקודד RNN הופך אדיש לתמורה רק בזכות אימון על נתונים מעורבבים
+  belief:
+    en: If you randomly shuffle the input set during training, an LSTM encoder will mathematically guarantee identical outputs f(π(X)) = f(X) for every permutation π.
+    he: אם מערבבים באקראי את קבוצת הקלט בזמן האימון, מקודד LSTM יבטיח מתמטית פלטים זהים ⁦f(π(X)) = f(X)⁩ לכל תמורה ⁦π⁩.
+  truth:
+    en: >-
+      An RNN composes non-commutative nonlinear updates h_t = tanh(W_x x_t + W_h h_{t-1}), so h_n(π(X)) ≠ h_n(X) structurally. Data augmentation can only approximate invariance over the n! permutations at huge sample cost, whereas Read–Process–Write guarantees f(π(X)) = f(X) identically by construction!
+    he: >-
+      RNN מרכיב עדכונים לא-לינאריים שאינם חילופיים ⁦h_t = tanh(W_x x_t + W_h h_{t-1})⁩, כך שמבנית ⁦h_n(π(X)) ≠ h_n(X)⁩. הגדלת נתונים יכולה רק לקרב אדישות על פני ⁦n!⁩ תמורות בעלות דוגמאות אדירה, ואילו ⁦Read–Process–Write⁩ מבטיח ⁦f(π(X)) = f(X)⁩ זהותית מעצם הבנייה!
+  remedy:
+    lesson: '12.1'
+    anchor: invariance-and-equivariance
+    label:
+      en: Permutation invariance, equivariance, and why RNNs break both
+      he: אדישות לתמורה, שוויון לתמורה ומדוע RNN שובר את שניהם
+
+- id: MC-input-order-never-matters
+  title:
+    en: Thinking permutation-invariant encoders should also be used on ordered sequences like English sentences
+    he: המחשבה שיש להשתמש במקודדים אדישים-לתמורה גם על רצפים סדורים כמו משפטים בשפה טבעית
+  belief:
+    en: Because permutation invariance is a desirable symmetry, throwing away word order helps language translation and natural-language understanding too.
+    he: מאחר שאדישות לתמורה היא סימטריה רצויה, ויתור על סדר המילים עוזר גם בתרגום מכונה ובהבנת שפה טבעית.
+  truth:
+    en: >-
+      Order is meaningless for an unordered point cloud or bag of objects, where permutation invariance is the exact right inductive bias — but in natural language "Dog bites man" ≠ "Man bites dog"! That is why Transformers (Module 13) use permutation-equivariant self-attention PLUS explicit positional encodings whenever order carries meaning.
+    he: >-
+      לסדר אין משמעות בענן נקודות לא-סדור או בקבוצת עצמים, שם אדישות לתמורה היא ההטיה האינדוקטיבית המדויקת — אך בשפה טבעית "כלב נשך אדם" ≠ "אדם נשך כלב"! לכן טרנספורמרים (מודול 13) משלבים קשב עצמי שווה-תמורה עם קידודי מיקום מפורשים בכל פעם שלסדר יש משמעות.
+  remedy:
+    lesson: '12.1'
+    anchor: transformer-bridge
+    label:
+      en: From DeepSets and Set2Set to Transformer self-attention
+      he: מ-DeepSets ומ-Set2Set אל הקשב העצמי בטרנספורמר
+
+- id: MC-output-order-does-not-matter
+  title:
+    en: Thinking target output order does not matter when decoding an unordered set
+    he: המחשבה שסדר הפלט אינו משנה בעת פענוח קבוצת יעד לא-סדורה
+  belief:
+    en: If the desired output is mathematically an unordered set (e.g. a set of words, graph edges, or items), training an autoregressive decoder on random target orders works just as well as a canonical sorted order.
+    he: אם הפלט הרצוי הוא מתמטית קבוצה לא-סדורה (כגון קבוצת מילים או קשתות בגרף), אימון מפענח אוטורגרסיבי על סדרי יעד אקראיים עובד טוב בדיוק כמו סדר ממוין קנוני.
+  truth:
+    en: >-
+      Vinyals, Bengio & Kudlur’s headline finding ("Order Matters!") proved the exact opposite: an autoregressive decoder factorises P(y_1,…,y_m | X) sequentially, so random target permutations force it to spread probability across m! competing orderings and hurt log-likelihood and accuracy dramatically compared to a clean canonical order!
+    he: >-
+      הממצא הראשי של ויניאלס, בנג'יו וקודלור ("Order Matters!") הוכיח בדיוק להפך: מפענח אוטורגרסיבי מפרק את ⁦P(y_1,…,y_m | X)⁩ סדרתית, ולכן תמורות יעד אקראיות מאלצות אותו לפזר הסתברות על פני ⁦m!⁩ סדרים מתחרים ופוגעות דרמטית בדיוק ובלוג-נראות לעומת סדר קנוני נקי!
+  remedy:
+    lesson: '12.1'
+    anchor: output-order-matters
+    label:
+      en: Why output order still matters dramatically for sets
+      he: מדוע סדר הפלט עדיין משנה דרמטית לקבוצות
+
+- id: MC-process-steps-are-one-pass
+  title:
+    en: Thinking Read–Process–Write always runs just one attention pass (P = 1)
+    he: המחשבה ש-Read–Process–Write מבצע תמיד מעבר קשב אחד בלבד (P = 1)
+  belief:
+    en: In Vinyals et al.’s Set2Set architecture, the Process block does a single attention sum over memory and stops immediately (P = 1).
+    he: בארכיטקטורת Set2Set של ויניאלס ועמיתיו, בלוק ה-Process מבצע סכום קשב אחד על הזיכרון ועוצר מיד (⁦P = 1⁩).
+  truth:
+    en: >-
+      The whole power of the Process block is running P > 1 iterative LSTM-with-attention "thinking steps" over the memory bank {m_1,…,m_n} before writing a single output token. On 10-number sorting, Vinyals et al. saw accuracy climb monotonically from P = 0 (single pool) through P = 1, 2, 5, 10!
+    he: >-
+      כל הכוח של בלוק ה-Process הוא הרצת ⁦P > 1⁩ צעדי "חשיבה" איטרטיביים של LSTM עם קשב על בנק הזיכרון ⁦{m_1,…,m_n}⁩ לפני פליטת אסימון פלט אחד. במיון 10 מספרים ראו ויניאלס ועמיתיו שהדיוק מטפס מונוטונית מ-⁦P = 0⁩ דרך ⁦P = 1, 2, 5, 10⁩!
+  remedy:
+    lesson: '12.1'
+    anchor: multi-step-process
+    label:
+      en: Why multi-step Process (P > 1) beats single-pass pooling
+      he: מדוע Process רב-צעדי (P > 1) מנצח איגום במעבר יחיד
+
+- id: MC-sum-pool-keeps-all-structure
+  title:
+    en: Thinking simple sum or mean pooling preserves all relational structure at small hidden width
+    he: המחשבה שאיגום סכום או ממוצע פשוט משמר את כל המבנה היחסי ברוחב נסתר קטן
+  belief:
+    en: Averaging element embeddings (1/n) ∑ m_i into a single vector preserves exact pairwise relationships and sorting order as well as multi-step attention at any hidden dimension.
+    he: מיצוע שיכוני האיברים ⁦(1/n) ∑ m_i⁩ לוקטור יחיד משמר יחסים זוגיים מדויקים וסדר מיון טוב בדיוק כמו קשב רב-צעדי בכל ממד נסתר.
+  truth:
+    en: >-
+      Single-pass pooling compresses the entire set into one fixed-width vector before any elements interact with each other (a set-level bottleneck!). Iterative Process steps (Set2Set) or pairwise self-attention (Transformers) allow elements to compare and refine representations across steps, dramatically outperforming P = 0 pooling at realistic hidden widths.
+    he: >-
+      איגום במעבר יחיד דוחס את כל הקבוצה לוקטור אחד ברוחב קבוע עוד לפני שהאיברים מקיימים אינטראקציה זה עם זה (צוואר בקבוק של קבוצה!). צעדי Process איטרטיביים (Set2Set) או קשב עצמי זוגי (טרנספורמרים) מאפשרים לאיברים להשוות ולחדד ייצוגים, ומביסים איגום ⁦P = 0⁩ ברוחבים מעשיים.
+  remedy:
+    lesson: '12.1'
+    anchor: multi-step-process
+    label:
+      en: Expressivity of multi-step Process vs single-pass pooling
+      he: כושר ההבעה של Process רב-צעדי מול איגום במעבר יחיד

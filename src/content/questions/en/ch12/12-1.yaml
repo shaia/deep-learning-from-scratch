@@ -1,0 +1,362 @@
+# Module 12 (Lesson 12.1) question bank — English.
+# Ids and answer keys are shared verbatim with src/content/questions/he/ch12/12-1.yaml.
+lang: en
+chapter: 12
+questions:
+  - id: Q-12.1-rnn-not-inv
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-12.1-1]
+    prompt: >-
+      Why does a standard sequential RNN encoder $h_t = \tanh(W_x x_t + W_h h_{t-1})$ fail to be permutation-invariant on an unordered set $X = \{x_1, \dots, x_n\}$?
+    choices:
+      - text: >-
+          Because repeated nonlinear recurrence is non-commutative: earlier elements pass through more applications of $W_h$ and $\tanh$ than later elements, so $h_n(\pi(X)) \ne h_n(X)$ structurally.
+        correct: true
+        feedback: >-
+          Correct. Even on just $n = 2$ items, $\tanh(W_x x_2 + W_h\tanh(W_x x_1)) \ne \tanh(W_x x_1 + W_h\tanh(W_x x_2))$.
+      - text: >-
+          Because training on randomly shuffled inputs guarantees exact mathematical invariance $h_n(\pi(X)) = h_n(X)$.
+        feedback: >-
+          Random shuffling only approximates invariance across $n!$ orders; an RNN remains structurally sensitive to order.
+        misconception: MC-rnn-is-permutation-invariant
+      - text: >-
+          Because an RNN can only encode inputs of fixed length $n = 6$.
+        feedback: >-
+          An RNN handles variable length $n$, but its final state depends on the arbitrary input presentation order.
+      - text: >-
+          Because $\tanh$ is not differentiable.
+        feedback: >-
+          $\tanh$ is smoothly differentiable; the failure is non-commutativity across time steps.
+
+  - id: Q-12.1-equiv-vs-inv
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-12.1-1, OBJ-12.1-5]
+    prompt: >-
+      What is the difference between a **permutation-invariant** function $f$ and a **permutation-equivariant** function $g$ on a set $X = (x_1, \dots, x_n)$?
+    choices:
+      - text: >-
+          Invariant satisfies $f(\pi(X)) = f(X)$ (the single set summary is completely unchanged by shuffling), whereas equivariant satisfies $g(\pi(X)) = \pi(g(X))$ (shuffling the inputs shuffles the per-element outputs identically).
+        correct: true
+        feedback: >-
+          Correct. For example, Set2Set attention weights $(a_{1,t}, \dots, a_{n,t})$ are equivariant, while their weighted sum $r_t = \sum_i a_{i,t} m_i$ is invariant!
+      - text: >-
+          Invariant means $f(\pi(X)) = \pi(f(X))$, whereas equivariant means $g(\pi(X)) = g(X)$.
+        feedback: >-
+          That swaps the two definitions: invariant = unchanged output; equivariant = identically permuted output.
+      - text: >-
+          Both mean the network ignores input order completely, even in English translation.
+        feedback: >-
+          They are distinct symmetries (set-level vs per-element), and neither should be used *without positional info* on ordered text where word order changes meaning!
+        misconception: MC-input-order-never-matters
+      - text: >-
+          A bidirectional LSTM is both permutation-invariant and permutation-equivariant.
+        feedback: >-
+          Even a bidirectional LSTM runs non-commutative recurrences in both directions, so it is neither invariant nor equivariant.
+        misconception: MC-rnn-is-permutation-invariant
+
+  - id: Q-12.1-perm-count-num
+    type: numeric
+    level: basic
+    objectives: [OBJ-12.1-1]
+    prompt: >-
+      How many distinct sequential input orderings ($n!$) represent the exact same unordered set of $n = 5$ elements?
+    answer: 120
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Exact: $5! = 5 \times 4 \times 3 \times 2 \times 1 = 120$ orderings — all of which map to the exact same state $q_P^*$ in Set2Set!
+    wrongFeedback: >-
+      Compute $n! = 5!$.
+    commonWrong:
+      - value: 25
+        feedback: >-
+          The number of permutations of $n$ distinct items is $n! = 5! = 120$, not $n^2 = 25$.
+
+  - id: Q-12.1-set2set-proof
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-12.1-2]
+    prompt: >-
+      Which two architectural properties guarantee that Vinyals, Bengio, and Kudlur's (2015) Read–Process–Write state $q_P^*$ is **strictly permutation-invariant** for every $P \ge 1$?
+    choices:
+      - text: >-
+          (1) The Read map $m_i = \phi(x_i)$ embeds each item independently without recurrence, and (2) each Process step reads memory via a commutative attention sum $r_t = \sum_{i=1}^n a_{i,t} m_i$ with a permutation-invariant softmax denominator.
+        correct: true
+        feedback: >-
+          Correct. By induction on $t$, every $r_t$ and $q_t^*$ is strictly identical for all $n!$ permutations $\pi \in S_n$.
+      - text: >-
+          Running a sequential LSTM over $(x_1, \dots, x_n)$ and averaging only the first and last states.
+        feedback: >-
+          Any sequential LSTM state depends on the list order, violating invariance.
+        misconception: MC-rnn-is-permutation-invariant
+      - text: >-
+          Stopping the Process block strictly at $P = 1$ because $P \ge 2$ breaks invariance.
+        feedback: >-
+          Induction proves $q_t^*$ remains strictly invariant for *every* $P \ge 1$!
+        misconception: MC-process-steps-are-one-pass
+      - text: >-
+          Sorting the input numerically before passing it into a fixed $V$-way classifier.
+        feedback: >-
+          Set2Set achieves invariance algebraically via content-addressable attention over unordered memory, even for high-dimensional vectors that have no natural scalar sort key.
+
+  - id: Q-12.1-drift-num
+    type: numeric
+    level: mid
+    objectives: [OBJ-12.1-2]
+    prompt: >-
+      A Read–Process–Write (Set2Set) encoder with $P = 5$ Process steps encodes a $6$-element set $X$ into $q_5^*(X)$ and then encodes a randomly shuffled copy $\pi(X)$ into $q_5^*(\pi(X))$. In exact real arithmetic, what is the Euclidean drift $\|q_5^*(\pi(X)) - q_5^*(X)\|_2$?
+    answer: 0
+    unit: ''
+    tolerance: 0.001
+    correctFeedback: >-
+      Exact: $0$ identically for every permutation $\pi \in S_6$ and every $P \ge 1$!
+    wrongFeedback: >-
+      Because Set2Set is strictly permutation-invariant, $q_5^*(\pi(X)) = q_5^*(X)$ identically.
+    commonWrong:
+      - value: 1
+        feedback: >-
+          In exact arithmetic the drift is identically $0$, not $1$.
+
+  - id: Q-12.1-cam-readout-num
+    type: numeric
+    level: mid
+    objectives: [OBJ-12.1-2]
+    prompt: >-
+      A Set2Set Read block outputs scalar memories $m = [0, 3, 6]$ (presented in shuffled order $[6, 0, 3]$). At Process step $t = 0$, the query assigns attention weights $a = [0.5, 0.25, 0.25]$ to the shuffled order $[6, 0, 3]$. What is the resulting content-addressable readout $r_0 = \sum_i a_i m_i$?
+    answer: 3.75
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Exact: $r_0 = 0.5(6) + 0.25(0) + 0.25(3) = 3.0 + 0 + 0.75 = 3.75$ — identical to the unshuffled order $0.25(0) + 0.25(3) + 0.5(6) = 3.75$!
+    wrongFeedback: >-
+      Compute $0.5(6) + 0.25(0) + 0.25(3)$.
+    commonWrong:
+      - value: 3
+        feedback: >-
+          $3.0$ is the unweighted average $(6 + 0 + 3)/3$; here the attention weights are $[0.5, 0.25, 0.25]$, giving $3.75$.
+
+  - id: Q-12.1-multi-step-why
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-12.1-3]
+    prompt: >-
+      Why did increasing the number of Process steps from $P = 0$ (single-pass pooling) to $P = 5$ or $P = 10$ dramatically improve $10$-number sorting accuracy in Vinyals, Bengio, and Kudlur (2015)?
+    choices:
+      - text: >-
+          Single-pass pooling compresses all $n$ elements into one vector before they interact, whereas $P > 1$ iterative attention steps let the Process LSTM perform multi-hop comparisons over content-addressable memory before writing.
+        correct: true
+        feedback: >-
+          Correct. On $n = 10$ number sorting, accuracy jumped from $\sim 45\%$ ($P = 0$) to $\sim 82\%$ ($P = 10$) while staying strictly permutation-invariant.
+      - text: >-
+          Because $P > 1$ turns Set2Set into a sequential RNN that remembers the input list order.
+        feedback: >-
+          Set2Set remains strictly permutation-invariant for *every* $P \ge 1$; the extra steps happen in thinking time over unordered memory, not along input order.
+      - text: >-
+          Because $P = 0$ (sum pooling) is not permutation-invariant.
+        feedback: >-
+          Sum pooling *is* permutation-invariant, just far less expressive at practical hidden widths than multi-step attention.
+        misconception: MC-sum-pool-keeps-all-structure
+      - text: >-
+          Read–Process–Write always uses $P = 1$; higher $P$ has zero effect on the output state.
+        feedback: >-
+          Higher $P$ updates $q_t^*$ iteratively across multiple attention glimpses and markedly improves relational reasoning.
+        misconception: MC-process-steps-are-one-pass
+
+  - id: Q-12.1-p0-bottleneck
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-12.1-3]
+    prompt: >-
+      What limitation does single-pass sum/mean pooling (DeepSets, $P = 0$) share with Module 09's plain Seq2Seq thought vector?
+    choices:
+      - text: >-
+          Both compress an arbitrary number $n$ of elements into a single fixed-dimensional vector before any pairwise comparisons or dynamic lookups take place.
+        correct: true
+        feedback: >-
+          Correct. Unless hidden dimension $H$ grows with $n$, a single fixed-width pooled summary loses fine-grained relational detail.
+      - text: >-
+          Both violate permutation invariance on unordered sets.
+        feedback: >-
+          DeepSets sum pooling *is* strictly permutation-invariant; its limitation is expressivity at fixed width $H$, not symmetry.
+      - text: >-
+          Both require $O(n^2)$ attention computation.
+        feedback: >-
+          Both run in $O(n)$ time with zero pairwise attention.
+      - text: >-
+          Neither loses any relational structure at small hidden dimension $H = 4$.
+        feedback: >-
+          At small $H$, single-pass pooling suffers a severe bottleneck on relational tasks like sorting or finding closest pairs.
+        misconception: MC-sum-pool-keeps-all-structure
+
+  - id: Q-12.1-process-flops-num
+    type: numeric
+    level: mid
+    objectives: [OBJ-12.1-3]
+    prompt: >-
+      In a Set2Set Process block running $P = 5$ iterative attention steps over a memory bank of $n = 20$ elements, how many total scalar compatibility scores $e_{i,t}$ are evaluated across all $5$ Process steps?
+    answer: 100
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Exact: $P \times n = 5 \times 20 = 100$ compatibility scores ($O(P n)$, linear in $n$ for fixed $P$).
+    wrongFeedback: >-
+      Multiply the number of Process steps $P = 5$ by the set size $n = 20$.
+    commonWrong:
+      - value: 20
+        feedback: >-
+          $20$ is the score count for $P = 1$ step only; across $P = 5$ steps it is $5 \times 20 = 100$.
+        misconception: MC-process-steps-are-one-pass
+
+  - id: Q-12.1-output-order
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-12.1-4]
+    prompt: >-
+      What was the surprising headline discovery of Vinyals, Bengio, and Kudlur's (2015) *"Order Matters"* paper regarding the **output** of a Seq2Seq model when the mathematical target is an unordered set of $m$ items?
+    choices:
+      - text: >-
+          Output order matters dramatically: training an autoregressive decoder on random target permutations adds $\ln(m!)$ nats of artificial ordering entropy and hurts performance badly compared to a clean canonical ordering.
+        correct: true
+        feedback: >-
+          Correct. Because autoregressive decoding factorises $P(y_1 \dots y_m \mid X)$ step by step, the serialisation order of a target set strongly shapes learnability.
+      - text: >-
+          Because the mathematical target is an unordered set, every output ordering gives identical training loss and test accuracy.
+        feedback: >-
+          That was the naive assumption Vinyals et al. disproved! Random orderings inject $\ln(m!)$ extra entropy and degrade accuracy sharply.
+        misconception: MC-output-order-does-not-matter
+      - text: >-
+          Output order only matters when $m = 1$.
+        feedback: >-
+          When $m = 1$, $\ln(1!) = 0$ — there is only one possible order! Output order matters precisely when $m \ge 2$.
+      - text: >-
+          Randomising output order during training always beats sorting the target set.
+        feedback: >-
+          Random target permutations are the *worst* choice because they force the decoder to guess among $m!$ equally valid next items at every step.
+        misconception: MC-output-order-does-not-matter
+
+  - id: Q-12.1-entropy-penalty-num
+    type: numeric
+    level: mid
+    objectives: [OBJ-12.1-4]
+    prompt: >-
+      Suppose an autoregressive decoder must generate an unordered set of $m = 3$ distinct items. If training serialises the target set in a uniformly random order (all $3! = 6$ permutations equally likely), how many extra **bits** ($\log_2(m!)$, to two decimal places) of irreducible ordering entropy does random serialisation inject compared to a single canonical order?
+    answer: 2.58
+    unit: 'bits'
+    tolerance: 0.02
+    correctFeedback: >-
+      Exact: $\log_2(3!) = \log_2(6) \approx 2.585\text{ bits}$ (compared to $0\text{ bits}$ under a fixed canonical order).
+    wrongFeedback: >-
+      Compute $\log_2(3!) = \log_2(6) = \frac{\ln 6}{\ln 2}$.
+    commonWrong:
+      - value: 0
+        feedback: >-
+          $0\text{ bits}$ applies only to a single deterministic canonical order; uniform random permutations inject $\log_2(m!) = \log_2(6) \approx 2.58\text{ bits}$.
+        misconception: MC-output-order-does-not-matter
+      - value: 6
+        feedback: >-
+          $6 = 3!$ is the *number* of permutations; the entropy penalty in bits is $\log_2(6) \approx 2.58$.
+
+  - id: Q-12.1-canonical-vs-random
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-12.1-4]
+    prompt: >-
+      When training a neural network to output the set of $m$ vertices of a 2D convex hull or the set of $m$ edges in a graph, which target-ordering strategy avoids the $\ln(m!)$ ordering-entropy penalty?
+    choices:
+      - text: >-
+          Pick a deterministic, geometrically natural canonical order (or search over candidate orderings during training for the minimum-loss order), so step $t$ always has one consistent target.
+        correct: true
+        feedback: >-
+          Correct. Vinyals et al. showed both well-chosen canonical orders and learned/searched orders dramatically beat random target permutations.
+      - text: >-
+          Reshuffle the target vertices randomly on every epoch so the decoder learns all $m!$ orders equally.
+        feedback: >-
+          Reshuffling targets on every epoch forces the decoder to pay the full $\ln(m!)$ entropy penalty!
+        misconception: MC-output-order-does-not-matter
+      - text: >-
+          Remove softmax from the decoder so order no longer enters cross-entropy.
+        feedback: >-
+          Autoregressive factorisation $P(y_1 \dots y_m) = \prod P(y_t \mid y_{<t})$ always depends on the sequence order $(y_1, \dots, y_m)$.
+      - text: >-
+          Feed the input through an RNN encoder, which automatically sorts the output set.
+        feedback: >-
+          An RNN encoder breaks input invariance without fixing output-order ambiguity.
+
+  - id: Q-12.1-transformer-link
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-12.1-5]
+    prompt: >-
+      What symmetry does a Transformer self-attention layer (Module 13) satisfy **when positional encodings are omitted**?
+    choices:
+      - text: >-
+          Strict **permutation equivariance**: shuffling the $n$ input tokens shuffles the $n$ output token vectors identically, making a positional-encoding-free Transformer a parallel all-pairs set encoder!
+        correct: true
+        feedback: >-
+          Correct. Adding positional encodings breaks that symmetry deliberately whenever sequence order carries meaning (such as natural language).
+      - text: >-
+          Strict order sensitivity just like an Elman RNN, even with no positional encodings.
+        feedback: >-
+          Without positional encodings, self-attention has zero recurrence and treats its inputs strictly as an unordered set!
+      - text: >-
+          Zero parameters, like uniform mean pooling.
+        feedback: >-
+          Self-attention has learned $W_Q, W_K, W_V$ projections; it is an equivariant all-pairs set interaction block.
+      - text: >-
+          It outputs only a single scalar regardless of $n$.
+        feedback: >-
+          Self-attention outputs one updated vector per input element ($n \to n$, equivariant), not a single scalar.
+
+  - id: Q-12.1-when-not-inv
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-12.1-5]
+    prompt: >-
+      For which of the following tasks would using a strictly permutation-invariant encoder (with no positional information) be **harmful**?
+    choices:
+      - text: >-
+          Translating English sentences (*"Alice gave Bob the book"* vs *"Bob gave Alice the book"*), where swapping word positions changes who did what.
+        correct: true
+        feedback: >-
+          Correct. Permutation invariance is the right symmetry for unordered sets (point clouds, molecules, bags of objects), NOT for ordered natural language!
+      - text: >-
+          Computing the 2D convex hull of an unordered list of $n$ GPS points.
+        feedback: >-
+          The convex hull is strictly invariant to how the input points are listed, so permutation invariance is the exact right inductive bias.
+      - text: >-
+          Sorting a bag of $n$ real numbers into ascending order.
+        feedback: >-
+          The sorted output depends strictly on the multiset of numbers, never on their initial input order.
+      - text: >-
+          Classifying an unordered 3D LiDAR point cloud of a chair vs a table.
+        feedback: >-
+          A 3D point cloud is an unordered geometric set, so permutation invariance is ideal here.
+
+  - id: Q-12.1-scale-match-num
+    type: numeric
+    level: bagrut
+    objectives: [OBJ-12.1-5]
+    prompt: >-
+      Compare the number of pairwise attention scores computed by Set2Set ($P \cdot n$) versus one layer of full all-pairs self-attention ($n^2$) on a set of $n = 64$ elements. At what Process step count $P$ does Set2Set compute the exact same number of attention scores as one self-attention layer?
+    answer: 64
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Exact: $P n = n^2 \implies P = n = 64$. For small fixed $P \ll n$ (e.g. $P = 5$), Set2Set is strictly linear $O(P n)$ in set size $n$!
+    wrongFeedback: >-
+      Solve $P \cdot n = n^2$ for $P$ when $n = 64$.
+    commonWrong:
+      - value: 1
+        feedback: >-
+          At $P = 1$, Set2Set evaluates only $64$ scores versus self-attention's $64^2 = 4096$; they match at $P = n = 64$.

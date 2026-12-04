@@ -1,0 +1,81 @@
+# Module 15 (GPipe & Pipeline Parallelism) glossary — English and Hebrew side by side.
+- id: model-parallelism
+  term:
+    en: Model parallelism
+    he: מקביליות מודל (Model parallelism)
+  definition:
+    en: >-
+      Partitioning a neural network's layers or weight tensors across multiple accelerators when the model's parameters and activations exceed the memory capacity of a single GPU/TPU.
+    he: >-
+      פיצול שכבות או טנסורי משקולות של רשת נוירונים על פני מספר מאיצים כאשר הפרמטרים והאקטיבציות של המודל חורגים מקיבולת הזיכרון של GPU/TPU בודד.
+  lesson: '15.1'
+
+- id: pipeline-parallelism
+  term:
+    en: Pipeline parallelism
+    he: מקביליות צינור (Pipeline parallelism)
+  symbol: '$O_{\mathrm{bubble}} = \frac{K - 1}{M + K - 1}$'
+  definition:
+    en: >-
+      Partitioning a deep network into $K$ sequential layer stages across $K$ devices and streaming $M$ micro-batches through the stages like an assembly line so multiple accelerators work simultaneously.
+    he: >-
+      חלוקת רשת עמוקה ל-$K$ שלבי שכבות עוקבים על פני $K$ מאיצים והזרמת $M$ מיקרו-אצוות דרך השלבים כמו פס ייצור כך שמספר מאיצים עובדים בו-זמנית.
+  lesson: '15.1'
+
+- id: micro-batch
+  term:
+    en: Micro-batch
+    he: מיקרו-אצווה (Micro-batch)
+  symbol: '$N_{\mathrm{micro}} = N / M$'
+  definition:
+    en: >-
+      One of $M$ equal sub-slices of size $N / M$ obtained by splitting a training mini-batch of size $N$; micro-batches flow sequentially through pipeline stages while gradients accumulate synchronously before one weight update.
+    he: >-
+      אחת מ-$M$ תת-פרוסות שוות בגודל $N / M$ המתקבלות מפיצול מיני-אצווה בגודל $N$; המיקרו-אצוות זורמות דרך שלבי הצינור בעוד הגרדיאנטים נצברים סינכרונית לפני עדכון משקולות יחיד.
+  lesson: '15.1'
+
+- id: pipeline-bubble
+  term:
+    en: Pipeline bubble
+    he: בועת צינור (Pipeline bubble)
+  symbol: '$O_{\mathrm{bubble}} = \frac{K - 1}{M + K - 1}$'
+  definition:
+    en: >-
+      Idle accelerator slots spent filling and draining the pipeline at the start and end of forward and backward sweeps; shrinking the bubble requires choosing $M \gg K$ (typically $M \ge 4 K$).
+    he: >-
+      משבצות סרק של מאיצים המבוזבזות על מילוי וריקון הצינור בתחילת ובסוף המעברים קדימה ולאחור; כיווץ הבועה דורש בחירת $M \gg K$ (בדרך כלל $M \ge 4 K$).
+  lesson: '15.1'
+
+- id: activation-recomputation
+  term:
+    en: Activation recomputation (rematerialization)
+    he: חישוב מחדש של אקטיבציות (Rematerialization)
+  symbol: '$O\!\left(N + \frac{L}{K}\frac{N}{M}\right)$'
+  definition:
+    en: >-
+      Discarding intermediate activations inside each stage during the forward pass and recomputing them from saved stage-boundary checkpoints during backpropagation — slashing peak memory in exchange for $\sim 33\%$ extra FLOPs ($6 N D \to 8 N D$).
+    he: >-
+      זריקת אקטיבציות ביניים בתוך כל שלב במהלך המעבר קדימה וחישובן מחדש מנקודות גבול שמורות בזמן הפעפוע לאחור — מה שחותך את שיא הזיכרון תמורת תוספת של כ-$33\%$ ב-FLOPs ($6 N D \to 8 N D$).
+  lesson: '15.1'
+
+- id: synchronous-pipeline
+  term:
+    en: Synchronous pipeline update
+    he: עדכון צינור סינכרוני
+  definition:
+    en: >-
+      Accumulating exact gradients across all $M$ micro-batches before applying a single synchronized parameter update at the end of the pipeline flush, guaranteeing identical optimization dynamics regardless of $K$ or $M$.
+    he: >-
+      צבירת גרדיאנטים מדויקת על פני כל $M$ המיקרו-אצוות לפני ביצוע עדכון פרמטרים מסונכרן אחד בסוף ריקון הצינור, המבטיח דינמיקת אופטימיזציה זהה ללא תלות ב-$K$ או ב-$M$.
+  lesson: '15.1'
+
+- id: batch-splitting
+  term:
+    en: Batch splitting
+    he: פיצול אצווה (Batch splitting)
+  definition:
+    en: >-
+      Dividing a global mini-batch of $N$ examples into $M$ micro-batches of $N / M$ examples so GPipe can overlap forward/backward passes across $K$ devices while preserving exact full-batch gradient semantics.
+    he: >-
+      חלוקת מיני-אצווה גלובלית של $N$ דוגמאות אל $M$ מיקרו-אצוות של $N / M$ דוגמאות כך ש-GPipe חופף מעברים קדימה ולאחור על פני $K$ מאיצים תוך שמירה על סמנטיקת גרדיאנט מלאה זהה.
+  lesson: '15.1'

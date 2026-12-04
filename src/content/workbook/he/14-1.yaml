@@ -1,0 +1,230 @@
+# חוברת תרגול לשיעור 14.1 — עברית (10 תרגילים + 2 שאלות אתגר עם מקורות).
+# המבנה וסוגי הצעדים תואמים במדויק ל-src/content/workbook/en/14-1.yaml.
+lang: he
+lesson: '14.1'
+practice:
+  - id: W-14.1-01
+    level: basic
+    qualitative: true
+    objectives: [OBJ-14.1-1]
+    prompt: >-
+      הסבירו במילים פשוטות מדוע האנטרופיה הצולבת בשפה טבעית $L(N, D)$ לעולם אינה מגיעה ל-$0$ אפילו כאשר $N \to \infty$ ו-$D \to \infty$, ומדוע חיסור $E$ חושף קו ישר בצירים לוג–לוג.
+    answer: >-
+      לטקסט אנושי יש אי-ודאות פנימית אמיתית (אנטרופיה $E > 0$), כך שגם מודל בייסיאני אינסופי מקיים $L \ge E$; חיסור $E$ מבודד את ההפסד העודף כחוק חזקה טהור $L - E \propto C^{-\gamma}$, שהלוגריתם שלו לינארי ב-$\log C$.
+    solution:
+      - kind: reasoning
+        text: >-
+          אפילו מודל אינסופי הצופה בטקסט אינסופי אינו יכול לנבא בחירות אקראיות באמת (כגון שם של דמות או מספר שרירותי), מה שמציב רצפת אנטרופיה בלתי-פריקה $E > 0$. לקיחת לוגריתם מ-$L - E = K C^{-\gamma}$ נותנת $\log(L - E) = \log K - \gamma \log C$, קו ישר בשיפוע $-\gamma$.
+      - kind: result
+        text: >-
+          $L(N, D) \to E > 0$ עקב אנטרופיית שפה טבעית; $\log(L - E)$ לינארי במדויק ב-$\log C$.
+
+  - id: W-14.1-02
+    level: basic
+    objectives: [OBJ-14.1-2]
+    prompt: >-
+      בעזרת $C \approx 6 N D$, חשבו את חישוב האימון ב-FLOPs עבור טרנספורמר בן $7\text{B}$ פרמטרים המאומן על $1.5\text{T}$ אסימונים ($N = 7 \times 10^9$, $D = 1.5 \times 10^{12}$).
+    answer: >-
+      $C = 6.3 \times 10^{22}\text{ FLOPs}$.
+    solution:
+      - kind: formula
+        text: >-
+          $C = 6 N D$.
+      - kind: substitution
+        text: >-
+          $C = 6 \times (7 \times 10^9) \times (1.5 \times 10^{12}) = 63 \times 10^{21} = 6.3 \times 10^{22}\text{ FLOPs}$.
+      - kind: result
+        text: >-
+          $C = 6.3 \times 10^{22}\text{ FLOPs}$.
+
+  - id: W-14.1-03
+    level: basic
+    objectives: [OBJ-14.1-2]
+    prompt: >-
+      למעבדה תקציב של $C = 1.2 \times 10^{22}$ FLOPs והיא רוצה לפעול לפי כלל האצבע של צ׳ינצ׳ילה $D = 20 N$. בעזרת $C = 6 N D$, מצאו את גודל המודל $N$ ואת מספר האסימונים $D$.
+    answer: >-
+      $N = 10\text{B}$ פרמטרים, $D = 200\text{B}$ אסימונים.
+    solution:
+      - kind: manipulation
+        text: >-
+          נציב $D = 20 N$ בתוך $C = 6 N D$: נקבל $C = 120 N^2 \implies N = \sqrt{C / 120}$.
+      - kind: substitution
+        text: >-
+          $N = \sqrt{1.2 \times 10^{22} / 120} = \sqrt{10^{20}} = 10^{10} = 10\text{B}$ פרמטרים; $D = 20 N = 200\text{B}$ אסימונים.
+      - kind: result
+        text: >-
+          $N = 10\text{B}$ פרמטרים ו-$D = 200\text{B}$ אסימונים.
+
+  - id: W-14.1-04
+    level: basic
+    qualitative: true
+    objectives: [OBJ-14.1-4]
+    prompt: >-
+      סכמו בשני משפטים מדוע צ׳ינצ׳ילה 70B ניצח את Gopher 280B באותו תקציב חישוב ואיזו בחירה ניסויית גרמה לקפלן ועמיתיו (2020) להמליץ על מודלים גדולים מדי.
+    answer: >-
+      Gopher 280B היה בתת-אימון חמור על $300\text{B}$ אסימונים בלבד ($D/N \approx 1.1$), ואילו צ׳ינצ׳ילה 70B איזן פרמטרים ונתונים ב-$1.4\text{T}$ אסימונים ($D/N = 20$). קפלן ועמיתיו העריכו נקודות ביניים תחת אופק דעיכת קוסינוס קבוע, שהעניש מלאכותית מודלים קטנים שאומנו זמן רב יותר.
+    solution:
+      - kind: reasoning
+        text: >-
+          Gopher בזבז כמעט את כל החישוב על גודל פרמטרים והרעיב את המודל לנתונים; צ׳ינצ׳ילה התאים את אורך דעיכת הקוסינוס לכל תקציב אסימונים $D$ וחשף סקאלה מאוזנת $N \propto C^{0.5}, D \propto C^{0.5}$ ($D \approx 20 N$).
+      - kind: result
+        text: >-
+          סקאלה מאוזנת $D \approx 20 N$ שנחשפה בעזרת התאמת אופק קצב הלמידה אפשרה לצ׳ינצ׳ילה 70B לנצח במובהק את Gopher 280B.
+
+  - id: W-14.1-05
+    level: mid
+    objectives: [OBJ-14.1-3]
+    prompt: >-
+      נניח שהתאמת קנה מידה נותנת $\alpha = 0.35$ ו-$\beta = 0.35$ (מעריכים שווים). חשבו את $a = \frac{\beta}{\alpha+\beta}$, $b = \frac{\alpha}{\alpha+\beta}$ ו-$\gamma = \frac{\alpha\beta}{\alpha+\beta}$.
+    answer: >-
+      $a = 0.50$, $b = 0.50$, $\gamma = 0.175$.
+    solution:
+      - kind: substitution
+        text: >-
+          $a = \frac{0.35}{0.70} = 0.50$, $b = \frac{0.35}{0.70} = 0.50$ ו-$\gamma = \frac{0.35 \times 0.35}{0.70} = 0.175$.
+      - kind: result
+        text: >-
+          $a = 0.50$, $b = 0.50$, $\gamma = 0.175$.
+
+  - id: W-14.1-06
+    level: mid
+    objectives: [OBJ-14.1-1]
+    prompt: >-
+      עקומה אמפירית מצייתת ל-$L(C) - E = K C^{-0.20}$. אם הגדלת החישוב מ-$C_1$ ל-$C_2$ מכפילה את $C$ פי $1000$, איזה אחוז מההפסד העודף $L - E$ נמחק?
+    answer: >-
+      $1000^{-0.20} = 10^{-0.60} \approx 0.2512$, כך שכ-$74.9\%$ מההפסד העודף נמחקים!
+    solution:
+      - kind: formula
+        text: >-
+          החלק הנותר הוא $(C_2 / C_1)^{-\gamma} = 1000^{-0.20} = (10^3)^{-0.20} = 10^{-0.60} \approx 0.2512$.
+      - kind: substitution
+        text: >-
+          החלק שנמחק הוא $1 - 0.2512 = 0.7488 \approx 74.9\%$.
+      - kind: result
+        text: >-
+          $74.9\%$ מההפסד העודף נמחקים בקפיצה של פי $1000$ בחישוב.
+
+  - id: W-14.1-07
+    level: mid
+    qualitative: true
+    objectives: [OBJ-14.1-3]
+    prompt: >-
+      הסבירו אינטואיטיבית מדוע, כאשר $\alpha > \beta$ (שגיאת הפרמטרים יורדת *מהר יותר* עם $N$ משגיאת הנתונים עם $D$), הכלל המיטבי $a = \frac{\beta}{\alpha+\beta} < \frac{\alpha}{\alpha+\beta} = b$ משקיע *יותר* מהחישוב הנוסף ב-$D$ מאשר ב-$N$.
+    answer: >-
+      מפני ש-$N$ כבר מקטין שגיאה מהר לכל צעד כפלי, בעוד $D$ הוא צוואר הבקבוק האיטי יותר — כדי לשמור על שני איברי השגיאה מאוזנים לאורך החזית, חייבים להגדיל את הציר האיטי יותר ($D$) מהר יותר!
+    solution:
+      - kind: reasoning
+        text: >-
+          באופטימום לגראנז׳ מתקיים $\alpha A N^{-\alpha} = \beta B D^{-\beta}$. מאחר ששני האיברים חייבים לדעוך באותו קצב $C^{-\gamma}$ כש-$C$ גדל, נדרש $N^{-\alpha} \propto D^{-\beta} \implies D \propto N^{\alpha / \beta}$. כאשר $\alpha > \beta$ מתקיים $\alpha/\beta > 1$, ולכן $D$ חייב לצמוח מהר יותר מ-$N$ כדי ששגיאת הנתונים לא תשתלט!
+      - kind: result
+        text: >-
+          סקאלה מיטבית מגדילה את צוואר הבקבוק האיטי יותר מהר יותר ($D \propto N^{\alpha/\beta}$) כדי שאף שגיאה לא תשתלט.
+
+  - id: W-14.1-08
+    level: mid
+    objectives: [OBJ-14.1-2]
+    prompt: >-
+      אשכול של $256$ מאיצי GPU שכל אחד מהם מקיים $300\text{ TFLOP/s}$ ($3 \times 10^{14}\text{ FLOP/s}$) מאמן מודל צ׳ינצ׳ילה-אופטימלי בן $30\text{B}$ על $600\text{B}$ אסימונים ($C = 6 N D$). כמה **ימים** נמשכת ריצת האימון (בדיוק של שתי ספרות אחרי הנקודה; $1\text{ day} = 86\,400\text{ s}$)?
+    answer: >-
+      $\approx 16.28\text{ days}$.
+    solution:
+      - kind: substitution
+        text: >-
+          סך החישוב $C = 6 \times (3 \times 10^{10}) \times (6 \times 10^{11}) = 1.08 \times 10^{23}\text{ FLOPs}$.
+      - kind: substitution
+        text: >-
+          תפוקת האשכול $= 256 \times 3 \times 10^{14} = 7.68 \times 10^{16}\text{ FLOP/s}$. זמן $= \frac{1.08 \times 10^{23}}{7.68 \times 10^{16}} = 1\,406\,250\text{ s} \approx 16.28\text{ days}$.
+      - kind: result
+        text: >-
+          $16.28$ ימים.
+
+  - id: W-14.1-09
+    level: bagrut
+    objectives: [OBJ-14.1-5]
+    prompt: >-
+      מודל בן $8\text{B}$ פרמטרים מאומן על $15\text{T}$ אסימונים ($D/N = 1875$, סקאלת LLaMA-3 8B). חשבו (א) את חישוב האימון שלו $C_{\mathrm{train}} = 6 N D$, ו-(ב) כמה אסימוני הסקה $D_{\mathrm{inf}}$ (ב-$2 N$ FLOPs לאסימון) משתווים למלוא חישוב האימון שלו!
+    answer: >-
+      (א) $C_{\mathrm{train}} = 7.2 \times 10^{23}$ FLOPs; (ב) $D_{\mathrm{inf}} = 45\text{T}$ אסימונים (רק $3 \times D_{\mathrm{train}}$!).
+    solution:
+      - kind: substitution
+        text: >-
+          (א) $C_{\mathrm{train}} = 6 \times (8 \times 10^9) \times (1.5 \times 10^{13}) = 7.2 \times 10^{23}\text{ FLOPs}$.
+      - kind: manipulation
+        text: >-
+          (ב) משווים $2 N D_{\mathrm{inf}} = 6 N D_{\mathrm{train}} \implies D_{\mathrm{inf}} = 3 D_{\mathrm{train}} = 45\text{T}$ אסימונים — שימו לב ש-$N$ מצטמצם!
+      - kind: result
+        text: >-
+          $C_{\mathrm{train}} = 7.2 \times 10^{23}$ FLOPs; חישוב ההסקה משתווה לאימון ב-$D_{\mathrm{inf}} = 45\text{T}$ אסימונים.
+
+  - id: W-14.1-10
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-14.1-5]
+    prompt: >-
+      הסבירו את הפרדוקס של "ירידה חלקה בהפסד מול קפיצות חדות במדדי משימות": כיצד האנטרופיה הצולבת יכולה לרדת כחוק חזקה חלק על פני 6 סדרי גודל בזמן שמדד דיוק חשבוני רב-שלבי קופץ לפתע מ-$0\%$ אל $60\%$ בקנה מידה מסוים?
+    answer: >-
+      אנטרופיה צולבת מודדת לוג-הסתברות רציפה לכל אסימון (המשתפרת חלק עם הסקאלה), בעוד דיוק התאמה מדויקת במשימה בת $k$ צעדים מתנהג כ-$p^k$ (ומגביר באופן לא-לינארי שיפורים חלקים ברגע שדיוק האסימון $p$ חוצה סף).
+    solution:
+      - kind: reasoning
+        text: >-
+          אם פתרון משימת חשיבה בת $k$ צעדים דורש צדק בכל אסימון בהסתברות $p$, הדיוק המדויק הוא $p^k$: כאשר $p$ עולה בחלקות מ-$0.5 \to 0.8 \to 0.95$ במשימה בת $k = 10$ צעדים, $p^{10}$ מזנק בחדות מ-$0.1\% \to 10.7\% \to 59.9\%$! כך שיפור חלק בחוק חזקה באנטרופיה הצולבת יוצר באופן טבעי קפיצות שנראות חדות במדדים בדידים לא-לינאריים (שייפר ועמיתיו, 2023).
+      - kind: result
+        text: >-
+          שיפורי חוק חזקה חלקים באנטרופיה הצולבת לאסימון מתרגמים למעברים חדים במדדי התאמה מדויקת רב-שלביים.
+
+challenge:
+  - id: W-14.1-c1
+    stars: 2
+    objectives: [OBJ-14.1-3]
+    prompt: >-
+      **הקבוע המדויק של חזית פארטו.** עבור $L(N, D) = E + A N^{-\alpha} + B D^{-\beta}$ תחת $6 N D = C$, הציבו את פתרון לגראנז׳ המדויק $N_{\mathrm{opt}}(C) = G (C/6)^a$, $D_{\mathrm{opt}}(C) = G^{-1}(C/6)^b$ (עם $G = (\frac{\alpha A}{\beta B})^{1/(\alpha+\beta)}$) חזרה ב-$L(N, D)$ כדי לגזור את הקבוע הסגור $K$ ב-$L_{\mathrm{opt}}(C) = E + K (C/6)^{-\gamma}$. אמתו עבור $A = B = 1$ ו-$\alpha = \beta = 0.5$.
+    answer: >-
+      $K = (\alpha+\beta)\left(\frac{A}{\beta}\right)^{\frac{\beta}{\alpha+\beta}}\left(\frac{B}{\alpha}\right)^{\frac{\alpha}{\alpha+\beta}}$; עבור $A=B=1, \alpha=\beta=0.5$ מתקבל $K = 2$.
+    solution:
+      - kind: formula
+        text: >-
+          באופטימום, $A N_{\mathrm{opt}}^{-\alpha} = A G^{-\alpha}(C/6)^{-\gamma}$ ומתוך $\alpha A N^{-\alpha} = \beta B D^{-\beta}$ מתקבל $B D_{\mathrm{opt}}^{-\beta} = \frac{\alpha}{\beta} A N_{\mathrm{opt}}^{-\alpha}$.
+      - kind: manipulation
+        text: >-
+          חיבור שני האיברים: $L_{\mathrm{opt}}(C) - E = \left(1 + \frac{\alpha}{\beta}\right) A \left(\frac{\beta B}{\alpha A}\right)^{\frac{\alpha}{\alpha+\beta}} (C/6)^{-\gamma} = (\alpha+\beta)\left(\frac{A}{\beta}\right)^{\frac{\beta}{\alpha+\beta}}\left(\frac{B}{\alpha}\right)^{\frac{\alpha}{\alpha+\beta}} (C/6)^{-\gamma}$.
+      - kind: limit
+        text: >-
+          בדיקת גבולות: ב-$A = B = 1, \alpha = \beta = 0.5$, $K = (1.0)(2)^{0.5}(2)^{0.5} = 2$, תואם ל-$N_{\mathrm{opt}} = D_{\mathrm{opt}} = (C/6)^{0.5} \implies N^{-0.5} + D^{-0.5} = 2 (C/6)^{-0.25}$!
+      - kind: result
+        text: >-
+          $K = (\alpha+\beta)\left(\frac{A}{\beta}\right)^{\frac{\beta}{\alpha+\beta}}\left(\frac{B}{\alpha}\right)^{\frac{\alpha}{\alpha+\beta}}$.
+    source:
+      name: 'Hoffmann et al., Training Compute-Optimal Large Language Models (NeurIPS)'
+      year: 2022
+      problem: Section 3.3 & Appendix D, Parametric Scaling Law Optimization
+      url: https://arxiv.org/abs/2203.15556
+      verified: '2026-12-04'
+      adapted: true
+
+  - id: W-14.1-c2
+    stars: 2
+    objectives: [OBJ-14.1-5]
+    prompt: >-
+      **חוקי קנה מידה מודעי-הסקה.** נניח שמודל יגיש $D_{\mathrm{inf}}$ אסימונים בהסקה ($2 N$ FLOPs לאסימון) לאחר אימון על $D_{\mathrm{train}}$ אסימונים ($6 N D_{\mathrm{train}}$ FLOPs), כך שסך חישוב מחזור החיים הוא $C_{\mathrm{tot}} = 6 N D_{\mathrm{train}} + 2 N D_{\mathrm{inf}}$. מזערו את $L(N, D_{\mathrm{train}}) = E + A N^{-\alpha} + B D_{\mathrm{train}}^{-\beta}$ תחת $C_{\mathrm{tot}}$ קבוע בעזרת כופלי לגראנז׳ כדי למצוא את משוואת האופטימליות החדשה בין $\alpha A N^{-\alpha}$ ל-$\beta B D_{\mathrm{train}}^{-\beta}$. הראו כיצד $D_{\mathrm{inf}} > 0$ מגדיל ממש את היחס המיטבי $D_{\mathrm{train}}/N$!
+    answer: >-
+      $\alpha A N^{-\alpha} = \left(1 + \frac{D_{\mathrm{inf}}}{3 D_{\mathrm{train}}}\right) \beta B D_{\mathrm{train}}^{-\beta}$; הגורם $1 + \frac{D_{\mathrm{inf}}}{3 D_{\mathrm{train}}} > 1$ כופה $D_{\mathrm{train}}$ גדול יותר ו-$N$ קטן יותר מצ׳ינצ׳ילה!
+    solution:
+      - kind: formula
+        text: >-
+          מרכיבים $\mathcal{J} = E + A N^{-\alpha} + B D^{-\beta} + \lambda(6 N D + 2 N D_{\mathrm{inf}} - C_{\mathrm{tot}})$ (כאשר $D = D_{\mathrm{train}}$).
+      - kind: manipulation
+        text: >-
+          השוואת $\partial \mathcal{J}/\partial N = 0$ ו-$\partial \mathcal{J}/\partial D = 0$ נותנת $\alpha A N^{-\alpha} = \lambda N (6 D + 2 D_{\mathrm{inf}})$ ו-$\beta B D^{-\beta} = 6 \lambda N D$. חלוקת שתי המשוואות מצמצמת את $\lambda N$: $\frac{\alpha A N^{-\alpha}}{\beta B D^{-\beta}} = 1 + \frac{D_{\mathrm{inf}}}{3 D}$.
+      - kind: limit
+        text: >-
+          בדיקת גבולות: ב-$D_{\mathrm{inf}} = 0$, המכפיל הוא $1$ ומשוחזרת משוואת צ׳ינצ׳ילה המדויקת ($\alpha A N^{-\alpha} = \beta B D^{-\beta}$); כש-$D_{\mathrm{inf}} \gg 3 D$, אגף ימין צומח בחדות וכופה $N$ קטן בהרבה ו-$D$ גדול בהרבה (אימון-יתר כבד!).
+      - kind: result
+        text: >-
+          $\alpha A N^{-\alpha} = \left(1 + \frac{D_{\mathrm{inf}}}{3 D_{\mathrm{train}}}\right) \beta B D_{\mathrm{train}}^{-\beta}$, הוכחה מתמטית לכך שביקוש להסקה מסיט מודלים מיטביים אל $N$ קטן יותר ו-$D_{\mathrm{train}}/N$ גדול יותר.
+    source:
+      name: 'Sardana et al., Beyond Chinchilla-Optimal: Accounting for Inference in Language Model Scaling Laws (ICML)'
+      year: 2024
+      problem: Section 3, Inference-Optimal Scaling Formulation
+      url: https://arxiv.org/abs/2401.00448
+      verified: '2026-12-04'
+      adapted: true

@@ -1,0 +1,250 @@
+# Lesson 12.1 workbook — English (10 practice problems + 2 sourced challenge problems).
+# Structure and solution step kinds match src/content/workbook/he/12-1.yaml.
+lang: en
+lesson: '12.1'
+practice:
+  - id: W-12.1-01
+    level: basic
+    qualitative: true
+    objectives: [OBJ-12.1-1]
+    prompt: >-
+      Define permutation invariance $f(\pi(X)) = f(X)$ and permutation equivariance $g(\pi(X)) = \pi(g(X))$, and give one concrete deep-learning layer that satisfies each property (and one that satisfies neither).
+    answer: >-
+      Invariant: $f(\pi(X)) = f(X)$ (e.g. DeepSets sum pooling or Set2Set state $q_P^*$). Equivariant: $g(\pi(X)) = \pi(g(X))$ (e.g. shared elementwise MLP or positional-encoding-free self-attention). Neither: a sequential RNN/LSTM encoder.
+    solution:
+      - kind: law
+        text: >-
+          Permutation invariance outputs an identical set summary for every reordering $\pi \in S_n$; equivariance permutes elementwise outputs identically to the input permutation.
+      - kind: reasoning
+        text: >-
+          Set2Set's $q_P^*$ and DeepSets' $\rho(\sum_i \phi(x_i))$ are strictly invariant; shared MLPs $\phi(x_i)$ and PE-free self-attention are strictly equivariant; RNNs compose non-commutative recurrences and satisfy neither.
+      - kind: result
+        text: >-
+          Invariant: Set2Set $q_P^*$; Equivariant: elementwise MLP / PE-free self-attention; Neither: RNN/LSTM.
+
+  - id: W-12.1-02
+    level: basic
+    objectives: [OBJ-12.1-1]
+    prompt: >-
+      A scalar RNN computes $h_t = 0.5\, h_{t-1} + x_t$ (linear recurrence, $h_0 = 0$) on the $2$-element set $X = \{4, 0\}$. Compute $h_2$ for order $(4, 0)$ and order $(0, 4)$, and find the drift $|h_2(4, 0) - h_2(0, 4)|$.
+    answer: >-
+      $h_2(4, 0) = 2$, $h_2(0, 4) = 4$, drift $= 2$.
+    solution:
+      - kind: substitution
+        text: >-
+          Order $(4, 0)$: $h_1 = 4$, $h_2 = 0.5(4) + 0 = 2$.
+      - kind: substitution
+        text: >-
+          Order $(0, 4)$: $h_1 = 0$, $h_2 = 0.5(0) + 4 = 4$.
+      - kind: result
+        text: >-
+          $h_2(4, 0) = 2 \ne 4 = h_2(0, 4)$, drift $= 2$ (even a *linear* RNN breaks invariance unless $w_h = 1$, which is just sum pooling!).
+
+  - id: W-12.1-03
+    level: basic
+    objectives: [OBJ-12.1-2]
+    prompt: >-
+      A Set2Set Read block embeds a $3$-element set into scalar memories $m = [0, \ln 2, \ln 5]$ (or in shuffled order $[\ln 5, 0, \ln 2]$). At Process step $t = 0$ with query $q_0 = 1$ ($e_i = m_i q_0$), compute the attention weights $a_0$ for both orders and verify that $r_0 = \sum_i a_{i,0} m_i$ is identical.
+    answer: >-
+      Original $a_0 = [\frac{1}{8}, \frac{2}{8}, \frac{5}{8}]$; shuffled $a_0^\prime = [\frac{5}{8}, \frac{1}{8}, \frac{2}{8}]$ (equivariant); both give $r_0 = \frac{2\ln 2 + 5\ln 5}{8} \approx 1.179$ (invariant).
+    solution:
+      - kind: substitution
+        text: >-
+          Exponentials are $[e^0, e^{\ln 2}, e^{\ln 5}] = [1, 2, 5]$, summing to $8$, giving $a_0 = [0.125, 0.25, 0.625]$ and $a_0^\prime = [0.625, 0.125, 0.25]$.
+      - kind: substitution
+        text: >-
+          Original: $r_0 = 0.125(0) + 0.25\ln 2 + 0.625\ln 5 \approx 0 + 0.1733 + 1.0059 = 1.1792$. Shuffled: $r_0^\prime = 0.625\ln 5 + 0.125(0) + 0.25\ln 2 \approx 1.1792 = r_0$.
+      - kind: result
+        text: >-
+          Attention weights permute equivariantly and $r_0 \approx 1.179$ is strictly invariant.
+
+  - id: W-12.1-04
+    level: basic
+    qualitative: true
+    objectives: [OBJ-12.1-4]
+    prompt: >-
+      Why did Vinyals, Bengio, and Kudlur title their paper *"Order Matters"* even though they specifically built an **order-invariant** Set2Set encoder?
+    answer: >-
+      Because while the *input* encoder should be permutation-invariant on unordered sets, they discovered that the *output* serialisation order of an autoregressive set decoder still has a massive effect on log-likelihood and accuracy (random output orders inject $\ln(m!)$ nats of artificial entropy).
+    solution:
+      - kind: reasoning
+        text: >-
+          On the input side, Read–Process–Write eliminates artificial sensitivity to how an unordered set is listed.
+      - kind: reasoning
+        text: >-
+          On the output side, however, an autoregressive decoder must emit elements one by one; choosing a clean canonical output order beats random orders dramatically by eliminating the $\ln(m!)$ ordering-entropy penalty.
+      - kind: result
+        text: >-
+          Input order should be ignored for sets, while output order matters hugely for autoregressive set generation.
+
+  - id: W-12.1-05
+    level: mid
+    objectives: [OBJ-12.1-4]
+    prompt: >-
+      Compute the ordering-entropy penalty $\ln(m!)$ (in nats) and $\log_2(m!)$ (in bits) for uniformly random target serialisations of an unordered set of size $m = 6$ (use $6! = 720$).
+    answer: >-
+      $\ln(720) \approx 6.579\text{ nats} \approx 9.492\text{ bits}$.
+    solution:
+      - kind: formula
+        text: >-
+          $\Delta \mathcal{L}_{\mathrm{random}} = \ln(m!)$ in nats, and $\log_2(m!) = \ln(m!) / \ln 2$ in bits.
+      - kind: substitution
+        text: >-
+          $6! = 720 \implies \ln(720) \approx 6.5793\text{ nats}$ and $\log_2(720) \approx 9.4919\text{ bits}$.
+      - kind: result
+        text: >-
+          $6.579\text{ nats}$ ($9.492\text{ bits}$) of artificial ordering entropy.
+
+  - id: W-12.1-06
+    level: mid
+    objectives: [OBJ-12.1-1, OBJ-12.1-2]
+    prompt: >-
+      Consider the special linear RNN $h_t = W_h h_{t-1} + \phi(x_t)$ with $h_0 = 0$. What unique choice of matrix $W_h$ makes this RNN strictly permutation-invariant for all $n \ge 2$ and arbitrary $\phi(x_i)$? What famous set architecture do you recover?
+    answer: >-
+      $W_h = I$ (the identity matrix), giving $h_n = \sum_{i=1}^n \phi(x_i)$ — which is **DeepSets** sum pooling!
+    solution:
+      - kind: manipulation
+        text: >-
+          Unrolling $h_2(x_1, x_2) = W_h \phi(x_1) + \phi(x_2)$ and requiring $h_2(x_1, x_2) = h_2(x_2, x_1) = W_h \phi(x_2) + \phi(x_1)$ gives $(W_h - I)(\phi(x_1) - \phi(x_2)) = 0$ for all $\phi(x_1), \phi(x_2)$, uniquely forcing $W_h = I$.
+      - kind: reasoning
+        text: >-
+          With $W_h = I$, $h_n = \sum_{i=1}^n \phi(x_i)$, recovering Zaheer et al.'s DeepSets sum encoder (followed by readout $\rho(h_n)$).
+      - kind: result
+        text: >-
+          $W_h = I$ uniquely yields permutation invariance, recovering DeepSets sum pooling.
+
+  - id: W-12.1-07
+    level: mid
+    objectives: [OBJ-12.1-3]
+    prompt: >-
+      In a Set2Set encoder with memory dimension $H = 64$, compare the total multiply-add operations for the attention scoring + readout across $P = 4$ Process steps on a set of $n = 100$ items versus one layer of all-pairs dot-product self-attention on the same $n = 100$ items ($H = 64$).
+    answer: >-
+      Set2Set ($P = 4$): $51\,200$ MACs ($2 P n H$); full self-attention: $1\,280\,000$ MACs ($2 n^2 H$) — $25\times$ more work ($n / P = 100 / 4 = 25$).
+    solution:
+      - kind: formula
+        text: >-
+          Set2Set attention (scores + weighted sum) takes $2 P n H$ MACs; one self-attention layer takes $2 n^2 H$ MACs.
+      - kind: substitution
+        text: >-
+          Set2Set: $2(4)(100)(64) = 51\,200$ MACs. Self-attention: $2(100^2)(64) = 1\,280\,000$ MACs.
+      - kind: result
+        text: >-
+          $51\,200$ vs $1\,280\,000$ MACs (ratio $n / P = 25$).
+
+  - id: W-12.1-08
+    level: mid
+    qualitative: true
+    objectives: [OBJ-12.1-5]
+    prompt: >-
+      Explain why a **bidirectional LSTM** is still NOT permutation-invariant on an unordered point cloud, even though it reads the points both left-to-right and right-to-left.
+    answer: >-
+      Reading both forward and backward only grants *reversal* symmetry (if summed symmetrically), NOT invariance under all $n!$ permutations: moving an interior point from slot $2$ to slot $7$ changes the sequential neighbours seen by both the forward and backward passes.
+    solution:
+      - kind: reasoning
+        text: >-
+          In a BiLSTM, $\overrightarrow{h}_n$ depends on the order $(x_1, \dots, x_n)$ and $\overleftarrow{h}_1$ depends on $(x_n, \dots, x_1)$.
+      - kind: reasoning
+        text: >-
+          For $n \ge 3$, there are $n! \ge 6$ permutations (not just forward and reverse), and non-reversal shuffles like $(x_2, x_1, x_3)$ change *both* $\overrightarrow{h}_n$ and $\overleftarrow{h}_1$.
+      - kind: result
+        text: >-
+          BiLSTMs fail invariance under arbitrary permutations $\pi \in S_n$ for all $n \ge 3$.
+
+  - id: W-12.1-09
+    level: bagrut
+    objectives: [OBJ-12.1-3]
+    prompt: >-
+      Suppose a DeepSets encoder uses scalar sum pooling $s(X) = \sum_{i=1}^n \phi(x_i)$ with a $1$-dimensional latent map $\phi : \mathbb{R} \to \mathbb{R}$ (width $H = 1$) on $2$-element sets $\{x_1, x_2\} \subset [0, 1]$. Explain why a $1$-dimensional sum cannot uniquely recover both $\{x_1, x_2\}$ (so it cannot compute $\max(x_1, x_2) - \min(x_1, x_2)$ accurately for all sets), whereas $H = 2$ with $\phi(x) = [x,\, x^2]^{\top}$ *can* uniquely recover $\{x_1, x_2\}$!
+    answer: >-
+      With $H = 1$, $s(x_1, x_2) = \phi(x_1) + \phi(x_2)$ maps a $2$-dimensional set space onto a $1$-dimensional line, colliding distinct sets; with $H = 2$ and $\phi(x) = [x, x^2]^{\top}$, we get $S_1 = x_1 + x_2$ and $S_2 = x_1^2 + x_2^2$, from which $|x_1 - x_2| = \sqrt{2 S_2 - S_1^2}$ is recovered exactly!
+    solution:
+      - kind: reasoning
+        text: >-
+          Any continuous map from the $2$-dimensional simplex $\{0 \le x_1 \le x_2 \le 1\}$ into $\mathbb{R}^1$ must collapse infinitely many distinct pairs onto the same scalar $s$, making exact recovery of $|x_1 - x_2|$ impossible.
+      - kind: manipulation
+        text: >-
+          With $\phi(x) = [x, x^2]^{\top}$, sum pooling gives $S_1 = x_1 + x_2$ and $S_2 = x_1^2 + x_2^2$. Notice $(x_1 - x_2)^2 = 2(x_1^2 + x_2^2) - (x_1 + x_2)^2 = 2 S_2 - S_1^2$, so $|x_1 - x_2| = \sqrt{2 S_2 - S_1^2}$!
+      - kind: result
+        text: >-
+          $H = 1$ collides distinct $2$-element sets, while $H = 2$ ($\phi(x) = [x, x^2]^{\top}$) recovers $|x_1 - x_2| = \sqrt{2 S_2 - S_1^2}$ exactly — illustrating Wagstaff et al.'s (2019) theorem that DeepSets needs $H \ge n$!
+
+  - id: W-12.1-10
+    level: bagrut
+    objectives: [OBJ-12.1-4]
+    prompt: >-
+      Using Stirling's approximation $\ln(m!) \approx m \ln m - m$, estimate the minimum target set size $m$ at which uniformly random target serialisation adds more than **$3.0\text{ nats/item}$** ($\approx 4.33\text{ bits/item}$) of pure artificial ordering entropy per item.
+    answer: >-
+      $m \approx e^4 \approx 55$ items (since $\frac{\ln(m!)}{m} \approx \ln m - 1 > 3 \implies \ln m > 4 \implies m > e^4 \approx 54.6$).
+    solution:
+      - kind: law
+        text: >-
+          Per-item ordering entropy penalty is $\frac{\ln(m!)}{m} \approx \ln m - 1$.
+      - kind: manipulation
+        text: >-
+          Set $\ln m - 1 > 3.0 \implies \ln m > 4.0 \implies m > e^4 \approx 54.60$.
+      - kind: result
+        text: >-
+          For $m \ge 55$ items, random serialisation wastes over $3.0\text{ nats/item}$ of pure artificial entropy!
+
+challenge:
+  - id: W-12.1-c1
+    stars: 2
+    objectives: [OBJ-12.1-2, OBJ-12.1-3]
+    prompt: >-
+      **Universal approximation on sets — why DeepSets needs width $H \ge n$ (Zaheer et al. 2017; Wagstaff et al. 2019).** For a set of $n$ real numbers $X = \{x_1, \dots, x_n\} \subset \mathbb{R}$, consider the power-sum Read map $\phi(x) = [x, x^2, \dots, x^n]^{\top} \in \mathbb{R}^n$ followed by sum pooling $S(X) = \sum_{i=1}^n \phi(x_i) = [p_1, p_2, \dots, p_n]^{\top}$. (a) Use Newton's identities (elementary symmetric polynomials $e_1, \dots, e_n$) to prove that $S(X)$ uniquely determines the monic polynomial $\prod_{i=1}^n (t - x_i) = t^n - e_1 t^{n-1} + \dots + (-1)^n e_n$ and therefore uniquely determines the unordered multiset $\{x_1, \dots, x_n\}$! (b) Explain why Wagstaff et al. (2019) proved that if $H < n$, continuous sum pooling *cannot* represent arbitrary continuous permutation-invariant functions — motivating multi-step Set2Set ($P > 1$) and self-attention (Module 13).
+    answer: >-
+      (a) Newton's identities express all elementary symmetric polynomials $e_1, \dots, e_n$ uniquely from power sums $p_1, \dots, p_n$, fixing the roots of $\prod (t - x_i)$ and hence the exact multiset $X$. (b) When $H < n$, continuous sum pooling maps an $n$-dimensional set manifold into a strictly lower-dimensional space $\mathbb{R}^H$, forcing distinct sets to collide so no readout $\rho$ can separate them!
+    solution:
+      - kind: law
+        text: >-
+          Newton's identities recursively determine $e_k$ from $p_1, \dots, p_k$: $k e_k = \sum_{j=1}^{k} (-1)^{j-1} e_{k-j} p_j$ (with $e_0 = 1$).
+      - kind: manipulation
+        text: >-
+          Thus $p_1, \dots, p_n$ uniquely fix the polynomial $Q(t) = \prod_{i=1}^n (t - x_i) = \sum_{k=0}^n (-1)^k e_k t^{n-k}$, whose roots (with multiplicities) are the exact unordered multiset $\{x_1, \dots, x_n\}$ — proving that $\rho(\sum_i \phi(x_i))$ can approximate *any* continuous set function when $H \ge n$.
+      - kind: reasoning
+        text: >-
+          Conversely, by topological invariance of domain, a continuous map from an $n$-dimensional simplex $\{x_1 \le \dots \le x_n\}$ into $\mathbb{R}^H$ with $H < n$ cannot be injective, so distinct sets collide inside $\sum_i \phi(x_i)$ — proving that single-pass pooling needs $H$ growing linearly with $n$, whereas Set2Set ($P$ steps) and Transformers keep $n$ memory slots directly accessible!
+      - kind: limit
+        text: >-
+          Limit check: for $n = 2$, $e_1 = p_1$ and $e_2 = \frac{1}{2}(p_1^2 - p_2)$, so $t^2 - p_1 t + \frac{p_1^2 - p_2}{2} = 0$ recovers $\{x_1, x_2\}$ via the quadratic formula — requiring $H = 2 = n$.
+      - kind: result
+        text: >-
+          Single-pass sum pooling requires latent width $H \ge n$ for universal set representation, explaining why Set2Set and Transformers retain the full memory bank $\{m_1, \dots, m_n\}$.
+    source:
+      name: 'Vinyals, Bengio & Kudlur, Order Matters: Sequence to Sequence for Sets (ICLR 2016) & Zaheer et al., Deep Sets (NeurIPS 2017)'
+      year: 2016
+      problem: Section 3, Read–Process–Write vs Sum Pooling Capacity
+      url: https://arxiv.org/abs/1511.06391
+      verified: '2026-12-04'
+      adapted: true
+
+  - id: W-12.1-c2
+    stars: 2
+    objectives: [OBJ-12.1-4]
+    prompt: >-
+      **Marginalising over all $m!$ output orders — and Vinyals et al.'s variational order search.** When the true target is an unordered set $Y = \{y_1, \dots, y_m\}$, the exact probability of generating the *set* $Y$ with an autoregressive decoder $P_\theta(\mathbf{y} \mid X)$ is the sum over all $m!$ permutations: $P_\theta(Y \mid X) = \sum_{\pi \in S_m} P_\theta(\pi(Y) \mid X)$. (a) Show by Jensen's inequality that for *any* distribution $q(\pi \mid X, Y)$ over permutations, $\log P_\theta(Y \mid X) \ge \mathbb{E}_{\pi \sim q}[\log P_\theta(\pi(Y) \mid X)] + H(q)$. (b) Evaluate this lower bound when $q$ is uniform over $S_m$ vs when $q$ is a sharp point mass on the model's single highest-probability ordering $\pi^* = \arg\max_{\pi} P_\theta(\pi(Y) \mid X)$ (Vinyals et al.'s training-time order search!).
+    answer: >-
+      (a) $\log \sum_\pi q(\pi) \frac{P_\theta(\pi(Y)\mid X)}{q(\pi)} \ge \sum_\pi q(\pi) \log \frac{P_\theta(\pi(Y)\mid X)}{q(\pi)} = \mathbb{E}_q[\log P_\theta(\pi(Y)\mid X)] + H(q)$. (b) Uniform $q$ adds $H(q) = \ln(m!)$ but averages over $m!$ hard random orders; point-mass $q = \delta_{\pi^*}$ has $H(q) = 0$ and yields the clean tighter bound $\log P_\theta(Y \mid X) \ge \max_\pi \log P_\theta(\pi(Y) \mid X)$, focusing all model capacity on one self-consistent canonical order!
+    solution:
+      - kind: law
+        text: >-
+          Write $P_\theta(Y \mid X) = \sum_{\pi \in S_m} q(\pi)\frac{P_\theta(\pi(Y) \mid X)}{q(\pi)}$ for any distribution $q$ over $S_m$.
+      - kind: manipulation
+        text: >-
+          By concavity of $\log$ (Jensen's inequality), $\log P_\theta(Y \mid X) \ge \sum_{\pi} q(\pi)\log P_\theta(\pi(Y) \mid X) - \sum_\pi q(\pi)\log q(\pi) = \mathbb{E}_q[\log P_\theta(\pi(Y) \mid X)] + H(q)$.
+      - kind: reasoning
+        text: >-
+          If we simply train cross-entropy on uniformly random $\pi \sim \mathrm{Unif}(S_m)$, we maximise only $\mathbb{E}_{\mathrm{Unif}}[\log P_\theta(\pi(Y) \mid X)]$ — forcing $P_\theta$ to split its probability across $m!$ orders. Setting $q = \delta_{\pi^*}$ where $\pi^* = \arg\max_\pi P_\theta(\pi(Y) \mid X)$ maximises $\max_\pi \log P_\theta(\pi(Y) \mid X)$, letting the decoder collapse onto a single high-likelihood canonical ordering (Vinyals et al.'s Section 4 algorithm).
+      - kind: limit
+        text: >-
+          Limit check: when $P_\theta$ concentrates $100\%$ of its mass onto one canonical order $\pi^*$, the inequality $\log P_\theta(Y \mid X) \ge \log P_\theta(\pi^*(Y) \mid X)$ becomes an **exact equality** (zero gap)!
+      - kind: result
+        text: >-
+          $\log P_\theta(Y \mid X) \ge \mathbb{E}_q[\log P_\theta(\pi(Y) \mid X)] + H(q)$; choosing $q = \delta_{\pi^*}$ concentrates capacity onto one canonical ordering with zero bound gap at convergence.
+    source:
+      name: 'Vinyals, Bengio & Kudlur, Order Matters: Sequence to Sequence for Sets (ICLR)'
+      year: 2016
+      problem: Section 4, Choosing an Output Ordering (Marginalising over Permutations)
+      url: https://arxiv.org/abs/1511.06391
+      verified: '2026-12-04'
+      adapted: true

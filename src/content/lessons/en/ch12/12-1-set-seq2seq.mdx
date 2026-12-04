@@ -1,0 +1,297 @@
+---
+lang: en
+id: '12.1'
+chapter: 12
+order: 1
+title: 'Order Matters: permutation-invariant Read–Process–Write and output ordering for sets'
+subtitle: 'How Vinyals, Bengio & Kudlur built the first strictly permutation-invariant Seq2Seq encoder via content-addressable attention, why iterative Process steps beat one-shot pooling, why output order still matters, and how sets led directly to Transformers'
+minutes: 70
+objectives:
+  - id: OBJ-12.1-1
+    text: 'Define permutation invariance f(π(X)) = f(X) and permutation equivariance f(π(X)) = π(f(X)), and prove why a standard RNN encoder violates permutation invariance on unordered sets.'
+  - id: OBJ-12.1-2
+    text: 'Write Vinyals, Bengio & Kudlur’s (2015) Read–Process–Write (Set2Set) equations over content-addressable memory and prove that the Process state q_P* is strictly permutation-invariant for every step count P ≥ 1.'
+  - id: OBJ-12.1-3
+    text: 'Explain why running multiple iterative attention Process steps (P > 1) is strictly more expressive than single-pass sum/mean pooling (DeepSets / P = 0) on relational tasks such as sorting.'
+  - id: OBJ-12.1-4
+    text: 'Explain why choosing a canonical output ordering matters dramatically when decoding an unordered target set autoregressively (Vinyals et al.’s “Order Matters” finding).'
+  - id: OBJ-12.1-5
+    text: 'Compare DeepSets, Read–Process–Write (Set2Set), and positional-encoding-free Transformer self-attention on invariance/equivariance guarantees and computational scaling.'
+prerequisites: ['10.1', '11.1']
+figures: [fig-12-1a]
+---
+
+import SetProcessBlock from '~/sims/SetProcessBlock.astro';
+
+<Spread
+  fig="fig-12-1a"
+  n="12.1a"
+  caption="Permutation-invariant Read–Process–Write (Set2Set) encoder versus a sequential RNN on the exact same 6-element set $X$ and its shuffled permutation $\pi(X)$. Top: cards showing the input items in their current presentation order along with attention/recency weights $\alpha_i$ (notice how Set2Set attention weights follow each element equivariantly when shuffled!). Bottom: side-by-side 4-coordinate comparison of encoded states $f(X)$ (blue) vs $f(\pi(X))$ (green/red). Toggle encoder, shuffle $\pi(X)$, and sweep Process steps $P$."
+  figure={SetProcessBlock}
+  figureProps={{ encoder: 'set2set', shuffled: true, processSteps: 3, tasks: ['shuffle-rnn', 'shuffle-set2set', 'multi-step'] }}
+>
+
+<Hook title="Shuffle a point cloud — why did the neural network change its answer?">
+
+Module 11 ended on an awkward irony. Pointer Networks finally solved geometric problems on point clouds $\mathcal{P} = \{P_1, \dots, P_n\}$ — yet their LSTM encoder read the $n$ points **one by one in an arbitrary list order**. Shuffle the exact same $10$ cities in your input file (which is mathematically the *exact same* set of cities!), and the LSTM encoder produces completely different hidden states and can emit a different convex hull or TSP tour!
+
+In **November 2015**, Oriol Vinyals, Samy Bengio, and Manjunath Kudlur (*Order Matters: Sequence to Sequence for Sets*, ICLR 2016) asked two deceptively deep questions that bridge RNNs directly to the Transformer:
+
+1. **On the input side:** How do we design a Seq2Seq encoder with exact <Term id="permutation-invariance">permutation invariance</Term> $f(\pi(X)) = f(X)$ — so shuffling an unordered input set changes the encoded representation by **exact zero**, without wasting data trying to memorise $n!$ random shuffles?
+2. **On the output side:** When the desired output itself is an unordered set (a set of objects in an image, a set of words in a sentence, or the neighbours of a graph node), does the order in which an autoregressive decoder emits them matter?
+
+Their answers reshaped deep learning. For the **input side**, they replaced the sequential RNN encoder with <Term id="read-process-write">Read–Process–Write (Set2Set)</Term>: an order-free elementwise **Read** MLP, a multi-step **Process** LSTM that queries the elements as <Term id="content-addressable-memory">content-addressable memory</Term> via attention (which is mathematically commutative!), and a **Write** Pointer Network. For the **output side**, they discovered surprising <Term id="output-order-sensitivity">output-order sensitivity</Term>: even when the mathematical target is an unordered set, **order matters hugely** — sorting targets into a clean canonical order beat random orders by massive margins!
+
+| Architecture | Input symmetry | Multi-step interaction | Complexity |
+|---|---|---|---|
+| Sequential RNN encoder | Neither invariant nor equivariant | Sequential ($O(n)$ depth) | $O(n H^2)$ |
+| DeepSets $\rho(\sum_i \phi(x_i))$ | Strictly **invariant** | None ($P = 0$ single sum) | $O(n H)$ |
+| **Read–Process–Write (Set2Set)** | Strictly **invariant** ($q_P^*$) | **$P$ iterative attention reads** | **$O(P n H)$** |
+| Transformer encoder (no pos. enc., Mod. 13) | Strictly **equivariant** | All-pairs self-attention ($L$ layers) | $O(L n^2 H)$ |
+
+</Hook>
+
+<Predict
+  id="pred-12-1"
+  prompt="You feed the exact same 6-element set X = {0.18, 0.86, 0.42, 0.94, 0.29, 0.65} twice — first in original order, then in a shuffled permutation π(X) — into (A) a standard sequential RNN encoder and (B) Vinyals et al.'s Read–Process–Write encoder with P = 3 attention steps. What is the Euclidean state drift ‖f(π(X)) − f(X)‖_2 for each encoder?"
+  choices={[
+    'Both encoders have zero drift because both read all 6 numbers.',
+    'Sequential RNN has large non-zero drift (because recurrence is non-commutative), whereas Read–Process–Write has exact 0.0000 drift for every permutation π and every P ≥ 1.',
+    'Read–Process–Write has zero drift only at P = 1, and becomes order-dependent for P ≥ 2.',
+    'Sequential RNN has zero drift while Read–Process–Write drifts because softmax depends on list order.',
+  ]}
+  answer={1}
+>
+
+Test your prediction right now in figure 12.1a: flip between **Read–Process–Write (Set2Set)** and **Sequential RNN** with **Shuffle input $\pi(X)$** enabled, and compare the side-by-side blue and green/red bars in the bottom panel!
+
+</Predict>
+
+<Explore title="Shuffle the exact same set and watch invariance hold — or shatter">
+
+<Step fig="fig-12-1a" set={{ encoder: 'rnn', shuffled: true, processSteps: 3 }} id="explore-rnn-drift">
+
+Start with **Sequential RNN** and **Shuffle input $\pi(X)$** turned on. Look at the bottom bar chart comparing $f(X)$ (blue) against $f(\pi(X))$ (red): the two encodings diverge dramatically (**non-zero state drift!**). Even though the set of $6$ numbers is *identical*, a sequential RNN treats the last element (`B = 0.86` instead of `F = 0.65`) completely differently from the first.
+
+</Step>
+
+<Step fig="fig-12-1a" set={{ encoder: 'set2set', shuffled: true, processSteps: 3 }} id="explore-set2set-zero">
+
+Now switch to **Read–Process–Write (Set2Set)** at $P = 3$ steps. Watch every single blue bar and green bar snap to **exact pixel-for-pixel equality** and the state drift readout collapse to **`0.0000`**! Now toggle **Shuffle input $\pi(X)$** off and on while watching the attention weights $\alpha_i$ beneath each card: whenever item `D (0.94)` moves from slot $4$ to slot $1$, its exact attention weight moves right with it (**permutation equivariance** of attention weights, yielding **permutation invariance** of the weighted sum $r_t$!).
+
+</Step>
+
+<Step fig="fig-12-1a" set={{ encoder: 'set2set', shuffled: true, processSteps: 1 }} id="explore-p1">
+
+Lower **Process steps $P$** down to $1$. At $P = 1$, the Process block gets only a single attention glimpse from its fixed initial query $q_0$ — still strictly permutation-invariant (`drift = 0.0000`), but limited to one coarse global readout.
+
+</Step>
+
+<Step fig="fig-12-1a" set={{ encoder: 'set2set', shuffled: true, processSteps: 6 }} id="explore-p6">
+
+Raise **Process steps $P$** to $6$. Notice two things simultaneously: (1) the encoded state vector $q_P$ evolves significantly as the Process LSTM iteratively refines its query across multiple reads of content-addressable memory, and (2) the state drift remains identically **`0.0000`** at every single step $P = 1, 2, \dots, 6$!
+
+</Step>
+
+</Explore>
+
+<Explain title="The mathematics of set invariance, Read–Process–Write, and why output order matters">
+
+<h3 id="invariance-and-equivariance">1. Permutation invariance, equivariance, and why RNNs break both</h3>
+
+Let $X = (x_1, \dots, x_n)$ be a list representation of an unordered set of $n$ elements, and let $\pi \in S_n$ be any permutation reordering its indices into $\pi(X) = (x_{\pi(1)}, \dots, x_{\pi(n)})$. Two fundamental symmetries govern neural networks on sets:
+
+<Formula tex="f\!\big(\pi(X)\big) = f(X), \qquad g\!\big(\pi(X)\big) = \pi\!\big(g(X)\big) \qquad (\forall\,\pi \in S_n)" label="Permutation invariance vs permutation equivariance for all π ∈ S_n" />
+
+- **<Term id="permutation-invariance">Permutation invariance</Term>:** appropriate when outputting a single set-level summary (a vector, a scalar property, or a decoder's initial state).
+- **<Term id="permutation-equivariance">Permutation equivariance</Term>:** appropriate when outputting one transformed representation per input element (so moving element $A$ from slot $1$ to slot $4$ moves $A$'s output representation from slot $1$ to slot $4$ unchanged).
+
+Why does a standard RNN $h_t = \tanh(W_x x_t + W_h h_{t-1})$ violate permutation invariance? Take just $n = 2$ elements $(x_1, x_2)$ starting from $h_0 = 0$:
+
+$$h_2(x_1, x_2) = \tanh\!\big(W_x x_2 + W_h \tanh(W_x x_1)\big) \;\ne\; \tanh\!\big(W_x x_1 + W_h \tanh(W_x x_2)\big) = h_2(x_2, x_1)$$
+
+Because $x_1$ is passed through $\tanh$ *twice* and multiplied by $W_h$ whereas $x_2$ enters *once* without $W_h$, the two expressions disagree for generic weights whenever $x_1 \ne x_2$. Even training with random input shuffling only teaches an RNN to *approximate* invariance across $n!$ orders — wasting capacity and still leaking order artefacts at test time.
+
+<h3 id="read-process-write-math">2. Read–Process–Write (Set2Set) equations and invariance proof</h3>
+
+Vinyals, Bengio, and Kudlur (2015) engineered strict permutation invariance directly into the architecture via three clean blocks:
+
+1. **Read block (order-free, equivariant):** embed every set element *independently* with a shared neural network $\phi$ (no recurrence across $i$!):
+   $$m_i = \phi(x_i) \qquad (i = 1, \dots, n)$$
+2. **Process block ($P$ iterative reads of <Term id="content-addressable-memory">content-addressable memory</Term>):** maintain an LSTM state $q_t^*$ that takes **no external input sequence** — instead, at each thinking step $t = 0, \dots, P - 1$, it queries $\{m_1, \dots, m_n\}$ by content via attention:
+
+<Formula tex="q_t = \mathrm{LSTM}(q_{t-1}^*), \qquad e_{i,t} = f(m_i, q_t), \qquad a_{i,t} = \frac{\exp(e_{i,t})}{\sum_{k=1}^{n}\exp(e_{k,t})}" label="Set2Set content-addressable attention query at Process step t" />
+
+<Formula tex="r_t = \sum_{i=1}^{n} a_{i,t}\, m_i, \qquad q_t^* = [q_t;\, r_t] \qquad (t = 0, \dots, P - 1)" label="Commutative attention readout and augmented Process state" />
+
+3. **Write block:** hand the final invariant state $q_{P-1}^*$ to a **Pointer Network** decoder (Module 11), which points back into the memory bank $\{m_1, \dots, m_n\}$!
+
+**Proof of exact permutation invariance by induction on $t$:**
+
+- *Base case ($t = 0$):* $q_0$ starts from a fixed initial vector (independent of $\pi$).
+- *Inductive step:* assume $q_t$ is invariant to $\pi$. Under permutation $\pi$, memory slot $i$ holds $m_{\pi(i)} = \phi(x_{\pi(i)})$, so its score is $e_{\pi(i), t} = f(m_{\pi(i)}, q_t)$. Since addition is commutative, both the softmax denominator $\sum_{k=1}^{n} \exp(e_{\pi(k), t}) = \sum_{k=1}^{n} \exp(e_{k, t})$ and the readout vector:
+  $$r_t(\pi(X)) = \sum_{i=1}^{n} a_{\pi(i), t}\, m_{\pi(i)} = \sum_{j=1}^{n} a_{j, t}\, m_j = r_t(X)$$
+  are **strictly identical** for every $\pi \in S_n$! Therefore $q_t^* = [q_t; r_t]$ and $q_{t+1} = \mathrm{LSTM}(q_t^*)$ are strictly permutation-invariant for **every** $t = 0, 1, \dots, P - 1$. $\blacksquare$
+
+<h3 id="multi-step-process">3. Why multi-step Process (P > 1) beats single-pass pooling</h3>
+
+Wait: if a commutative sum gives permutation invariance, why not skip attention altogether and just compute **DeepSets** (Zaheer et al. 2017) — a single sum-pool $\rho\!\left(\sum_{i=1}^n \phi(x_i)\right)$ (which corresponds to $P = 0$)?
+
+DeepSets is theoretically a universal approximator on fixed-size sets *if* the latent dimension of $\phi(x_i)$ is huge ($\ge n$, Wagstaff et al. 2019). At practical fixed hidden widths $H$, however, summing all $n$ elements once before any interaction creates a **set-level information bottleneck** — just like Seq2Seq's thought vector!
+
+By contrast, running $P > 1$ Process steps lets the model perform **iterative multi-hop reasoning** over the memory bank before emitting a single output: step $1$ can attend to the minimum or centroid, update $q_1^*$ with what it found, step $2$ can attend to the next extreme element conditioned on $r_0$, and so on. On Vinyals et al.'s flagship **sorting $10$ floating-point numbers** benchmark, test accuracy jumped dramatically with Process steps $P$:
+
+| Process steps $P$ | Architecture | $n = 5$ sort accuracy | $n = 10$ sort accuracy |
+|---|---|---|---|
+| $P = 0$ | Single-pass mean/sum pool | $\sim 81\%$ | $\sim 45\%$ |
+| $P = 1$ | One attention glimpse | $\sim 88\%$ | $\sim 58\%$ |
+| $P = 5$ | Five iterative Process reads | $\sim 94\%$ | $\sim 74\%$ |
+| $P = 10$ | Ten iterative Process reads | $\sim 96\%$ | $\sim 82\%$ |
+
+<Step fig="fig-12-1a" set={{ encoder: 'set2set', shuffled: false, processSteps: 5 }} id="explain-p5-refine">
+
+Watch the attention weights across items as you step $P$ from $1 \to 3 \to 5$: each additional Process step shifts the query $q_t$ to inspect different aspects of the set while keeping permutation drift identically `0.0000`.
+
+</Step>
+
+<h3 id="output-order-matters">4. The headline surprise: why OUTPUT order still matters dramatically</h3>
+
+Once the input set is encoded invariantly, suppose the **output** is *also* mathematically an unordered set — for example, listing the set of all objects in a scene, the set of neighbours of a star graph, or a multiset of words. Surely we can just pick any arbitrary order when training an autoregressive decoder $P(y_1, \dots, y_m \mid X) = \prod_{t=1}^m P(y_t \mid X, y_{<t})$?
+
+Vinyals, Bengio, and Kudlur proved **emphatically NO — order matters!**
+
+Consider a tiny unordered target set of $m = 5$ items $\{A, B, C, D, E\}$. There are $m! = 120$ valid permutations. If during training each example presents its target set in a **random** order, then at step $1$ the decoder faces irreducible $5$-way uncertainty ($\ln 5$ nats), at step $2$ $4$-way uncertainty ($\ln 4$ nats), …, adding an unavoidable entropy floor of:
+
+<Formula tex="\Delta \mathcal{L}_{\mathrm{random}} = \sum_{k=1}^{m} \ln k = \ln(m!)" label="Irreducible ordering entropy penalty under uniformly random target serialisations" />
+
+Even for a small $m = 10$ target set, $\ln(10!) \approx 15.10\text{ nats}$ ($21.8\text{ bits}$) of pure artificial confusion! Worse still, some canonical orderings are far easier for a neural network to learn than others: in Vinyals et al.'s experiments on language modelling, parsing, and star graphs, switching between two different fixed output orderings shifted test accuracy and log-likelihood dramatically — and even letting the model choose/search over output orderings during training (minimum-loss ordering) beat random orderings by huge margins.
+
+<h3 id="transformer-bridge">5. Bridge to Module 13: from Set2Set to the Transformer</h3>
+
+Pause and admire where Modules 10, 11, and 12 have quietly taken us:
+
+- **Module 10 (Attention):** let a decoder query all $n$ encoder states directly via softmax weights.
+- **Module 11 (Pointer Networks):** turned attention directly into an index pointer over $\{1, \dots, n\}$.
+- **Module 12 (Set2Set):** discarded the sequential RNN encoder completely and encoded a set purely through **content-addressable attention** over $\{m_1, \dots, m_n\}$!
+
+Only one step remains to reach the **Transformer** (Module 13): instead of one single query $q_t$ attending to $\{m_1, \dots, m_n\}$ ($O(P n H)$), let **every element $m_i$ attend to every other element $m_j$ in parallel** (**self-attention**, $O(n^2 H)$)! Notice that self-attention *without* positional encodings is **strictly permutation-equivariant** — it is literally a parallel all-pairs set processor! Add explicit **positional encodings** when order *does* matter (like English text, where *"Dog bites man"* $\ne$ *"Man bites dog"*), and you have **Attention Is All You Need**.
+
+</Explain>
+
+<Example title="Example 1 — Proving numerically that a 2-element RNN breaks permutation invariance">
+
+Consider a scalar Elman RNN $h_t = \tanh(x_t + 0.5\, h_{t-1})$ with $h_0 = 0$, given the $2$-element set $X = \{1.0, -0.5\}$. Compute the final state $h_2$ for (a) order $(1.0, -0.5)$ and (b) swapped order $(-0.5, 1.0)$, and find the absolute drift $|h_2(X) - h_2(\pi(X))|$.
+
+(a) Order $(1.0, -0.5)$:
+- $h_1 = \tanh(1.0) \approx 0.7616$.
+- $h_2 = \tanh(-0.5 + 0.5 \times 0.7616) = \tanh(-0.1192) \approx -0.1186$.
+
+(b) Swapped order $(-0.5, 1.0)$:
+- $h_1 = \tanh(-0.5) \approx -0.4621$.
+- $h_2 = \tanh(1.0 + 0.5 \times (-0.4621)) = \tanh(0.7689) \approx +0.6463$.
+
+Drift: $|-0.1186 - 0.6463| = 0.7649$ — huge, even for just $2$ numbers!
+
+**Limit check:** Setting the recurrent weight $w_h = 0$ destroys recurrence ($h_2 = \tanh(x_2)$), which *still* depends on whichever element happens to come last; only removing sequential overwriting via a commutative aggregation like $r = \sum_i a_i m_i$ restores exact invariance.
+
+</Example>
+
+<Example title="Example 2 — Verifying exact Set2Set invariance by hand on a permuted 3-element set">
+
+A Read block produces $3$ scalar memory values $m = [1.0, 2.0, 0.0]$ for set elements $(A, B, C)$, and Process step $t = 0$ uses query $q_0 = 1.0$ with dot-product score $e_i = m_i q_0$. Compute the attention weights $a$ and readout $r_0 = \sum_i a_i m_i$ for (a) original order $(A, B, C)$ and (b) reversed order $(C, B, A)$.
+
+(a) **Original order $(1.0, 2.0, 0.0)$:**
+- Scores $e = [1.0, 2.0, 0.0]$; exponentials $[e^1, e^2, 1] \approx [2.7183, 7.3891, 1.0000]$, sum $Z = 11.1073$.
+- Attention weights $a \approx [0.2447, 0.6652, 0.0900]$.
+- Readout $r_0 = 0.2447(1.0) + 0.6652(2.0) + 0.0900(0.0) \approx 1.5752$.
+
+(b) **Reversed order $(0.0, 2.0, 1.0)$:**
+- Scores $e^\prime = [0.0, 2.0, 1.0]$; same sum $Z = 11.1073$.
+- Attention weights $a^\prime \approx [0.0900, 0.6652, 0.2447]$ — exact **permutation equivariance** (every element kept its exact weight!).
+- Readout $r_0^\prime = 0.0900(0.0) + 0.6652(2.0) + 0.2447(1.0) \approx 1.5752 = r_0$ — exact **permutation invariance** (drift $= 0.0000$)!
+
+**Limit check:** Setting $q_0 = 0$ makes all scores $e_i = 0$ and $a_i = \frac{1}{3}$, reducing $r_0$ to the exact unweighted mean $\frac{1}{3}(1 + 2 + 0) = 1.0$, which is also permutation-invariant.
+
+</Example>
+
+<Example title="Example 3 — Computing the ordering-entropy penalty ln(m!)">
+
+Suppose a decoder must output an unordered target set of (a) $m = 4$ labels and (b) $m = 8$ labels. If the training data serialises the target set in a uniformly random order for every example (instead of a single canonical order), compute the extra irreducible cross-entropy penalty $\Delta \mathcal{L}_{\mathrm{random}} = \ln(m!)$ in both nats and bits ($\log_2(m!)$).
+
+(a) $m = 4$: $4! = 24$ valid permutations.
+- $\ln(24) \approx 3.178\text{ nats}$, or $\log_2(24) \approx 4.585\text{ bits}$ of pure ordering ambiguity!
+
+(b) $m = 8$: $8! = 40\,320$ valid permutations.
+- $\ln(40\,320) \approx 10.605\text{ nats}$, or $\log_2(40\,320) \approx 15.299\text{ bits}$!
+
+By contrast, fixing a single deterministic canonical target order collapses ordering entropy to **$0\text{ bits}$**!
+
+**Limit check:** At $m = 1$, $1! = 1 \implies \ln(1!) = 0$ (a $1$-element set has only one possible order, so zero ambiguity).
+
+</Example>
+
+<Example title="Example 4 — Distinguishing permutation invariance vs permutation equivariance">
+
+Classify each of the following $4$ neural operations on $X = (x_1, \dots, x_n) \in \mathbb{R}^{n \times d}$ as **permutation-invariant**, **permutation-equivariant**, or **neither**:
+
+(a) Shared elementwise MLP $y_i = \mathrm{ReLU}(W x_i + b)$ for each $i = 1 \dots n$.
+
+(b) DeepSets pooling $y = \rho\!\left(\sum_{i=1}^n \phi(x_i)\right)$.
+
+(c) Set2Set attention weights $(a_{1,t}, \dots, a_{n,t})$ at Process step $t$.
+
+(d) Bidirectional LSTM final state $[\overrightarrow{h}_n; \overleftarrow{h}_1]$.
+
+- (a) **Permutation-equivariant:** permuting the rows of $X$ permutes the output rows $y_i$ identically.
+- (b) **Permutation-invariant:** sum is commutative, so output $y$ is completely unchanged under any $\pi \in S_n$.
+- (c) **Permutation-equivariant:** each element $x_i$ keeps its exact weight $a_{i,t}$ wherever it moves in the list (while their weighted sum $r_t = \sum_i a_{i,t} m_i$ is **permutation-invariant**!).
+- (d) **Neither:** even a *bidirectional* LSTM composes non-commutative updates in both directions; shuffling $X$ changes both $\overrightarrow{h}_n$ and $\overleftarrow{h}_1$!
+
+**Limit check:** Composing an equivariant map $g$ followed by an invariant map $f$ always yields an **invariant** map: $f(g(\pi(X))) = f(\pi(g(X))) = f(g(X))$ — which is the exact algebraic theorem behind DeepSets, Set2Set, and Transformers!
+
+</Example>
+
+<Example title="Example 5 — Computational scaling: DeepSets vs Set2Set vs Transformer self-attention">
+
+Compare the asymptotic compute cost (in MACs, ignoring small constants) of encoding a set of $n = 200$ items with embedding width $H = 128$ under (a) DeepSets ($\sum_i \phi(x_i)$ with a $1$-layer MLP), (b) Set2Set with $P = 8$ Process steps (dot-product attention + Process LSTM), and (c) $L = 4$ layers of full self-attention (Transformer encoder, Module 13).
+
+- (a) **DeepSets:** $n H^2 = 200 \times 128^2 \approx 3.28 \times 10^6$ MACs ($O(n H^2)$).
+- (b) **Set2Set ($P = 8$):** Read $n H^2$ ($3.28 \times 10^6$) + $P$ steps of attention ($2 P n H \approx 4.10 \times 10^5$) + $P$ Process-LSTM steps ($8 P H^2 \approx 1.05 \times 10^6$) $\approx 4.74 \times 10^6$ MACs — still **linear in $n$** ($O(n H^2 + P n H)$)!
+- (c) **Self-attention ($L = 4$):** $L \cdot 2 n^2 H = 4 \times 2 \times 40\,000 \times 128 \approx 4.10 \times 10^7$ MACs (plus $O(L n H^2)$ projections) — **quadratic in $n$** ($O(L n^2 H)$), roughly $9\times$ heavier at $n = 200$ because every pair $(i, j)$ interacts directly!
+
+**Limit check:** When $P = n$ (as many Process steps as set elements), Set2Set's $O(P n H)$ attention work matches one layer of all-pairs self-attention's $O(n^2 H)$.
+
+</Example>
+
+<Example title="Example 6 — When should you NOT use a permutation-invariant encoder?">
+
+Consider three tasks:
+1. Finding the 2D convex hull of $n$ unordered GPS coordinates.
+2. Classifying a 3D LiDAR point cloud of a chair vs a table.
+3. Translating the English sentence *"Alice gave Bob the book"* into Hebrew.
+
+For each task, state whether the encoder should be permutation-invariant (or equivariant without positional info) and justify your answer.
+
+- **Task 1 (2D Convex Hull):** **Yes** — the convex hull of a point set depends strictly on the *set* of coordinates, never on how the rows were listed in the input array.
+- **Task 2 (3D Point Cloud):** **Yes** — permuting the $1024$ LiDAR points represents the exact same physical 3D object (PointNet / DeepSets / Set2Set).
+- **Task 3 (English → Hebrew translation):** **No!** Swapping *"Alice"* and *"Bob"* produces *"Bob gave Alice the book"* — a completely different meaning! Natural language requires order sensitivity (either via recurrence in Modules 06–10 or via **positional encodings** added to equivariant self-attention in Module 13).
+
+**Limit check:** Removing positional encodings from a Transformer turns it into a pure permutation-equivariant set network — ideal for Tasks 1–2, broken on Task 3!
+
+</Example>
+
+<Check ids={['Q-12.1-rnn-not-inv', 'Q-12.1-set2set-proof', 'Q-12.1-multi-step-why', 'Q-12.1-output-order', 'Q-12.1-equiv-vs-inv']} />
+
+<Summary title="What you now know about Seq2Seq for Sets">
+
+- **Invariance vs equivariance:** $f(\pi(X)) = f(X)$ vs $g(\pi(X)) = \pi(g(X))$; sequential RNNs violate both because repeated nonlinear recurrence is non-commutative.
+- **Read–Process–Write (Set2Set) guarantees exact invariance:** an order-free Read map $\phi(x_i)$ plus $P$ commutative content-addressable attention reads $r_t = \sum_i a_{i,t} m_i$ ensures $q_P^*(\pi(X)) = q_P^*(X)$ identically for every $\pi \in S_n$ and every $P \ge 1$.
+- **Iterative Process steps ($P > 1$) beat one-shot pooling ($P = 0$):** multi-hop attention reads let the network compare elements before emitting a single token, dramatically boosting set-sorting accuracy.
+- **Output order still matters:** random serialisations of an unordered target set inject $\ln(m!)$ nats of artificial entropy; canonical target orders unlock much stronger autoregressive decoding.
+- **Direct gateway to the Transformer (Module 13):** replacing Set2Set's single sequential query $q_t$ with parallel all-pairs self-attention yields a permutation-equivariant set processor — add positional encodings, and you have the Transformer!
+
+<Revisit id="pred-12-1" />
+
+</Summary>
+
+</Spread>

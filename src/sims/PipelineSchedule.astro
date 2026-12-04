@@ -1,0 +1,6 @@
+---
+import type { PipelineScheduleProps } from './PipelineSchedule';
+import PipelineSchedule from './PipelineSchedule';
+const props = Astro.props as PipelineScheduleProps;
+---
+<PipelineSchedule client:visible {...props} />

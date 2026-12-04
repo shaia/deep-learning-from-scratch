@@ -1,0 +1,233 @@
+# חוברת תרגול לשיעור 13.1 — עברית (10 תרגילים + 2 שאלות אתגר עם מקורות).
+# המבנה וסוגי הצעדים תואמים במדויק ל-src/content/workbook/en/13-1.yaml.
+lang: he
+lesson: '13.1'
+practice:
+  - id: W-13.1-01
+    level: basic
+    qualitative: true
+    objectives: [OBJ-13.1-1]
+    prompt: >-
+      הסבירו במילים פשוטות את התפקיד של שאילתה ($Q$), מפתח ($K$) וערך ($V$) בקשב עצמי בעזרת אנלוגיית חיפוש בספרייה או במסד נתונים.
+    answer: >-
+      $Q$ שואל מה האסימון מחפש, $K$ מפרסם מה מכיל כל אסימון לצורך התאמה במכפלה פנימית, ו-$V$ מספק את וקטור התוכן הממשי הנשלף לפי משקלי ה-$\mathrm{softmax}$.
+    solution:
+      - kind: reasoning
+        text: >-
+          כל אסימון שולח שאילתה ("איזה מידע אני מחפש?"), משווה אותה במכפלה פנימית מול המפתח של כל אסימון ("איזה סוג מידע יש לי?"), הופך את ציוני ההתאמה למשקלים דרך $\mathrm{softmax}$, וקורא תערובת משוקללת של הערכים ("הנה וקטור התוכן שלי").
+      - kind: result
+        text: >-
+          $Q$ שואל, $K$ מפרסם להתאמה ו-$V$ מספק את התוכן הנשלף.
+
+  - id: W-13.1-02
+    level: basic
+    objectives: [OBJ-13.1-1]
+    prompt: >-
+      עבור $q, k \in \mathbb{R}^{144}$ עם רכיבים בלתי-תלויים בעלי ממוצע $0$ ושונות $1$, חשבו את $\mathrm{Var}(q \cdot k)$ ואת גורם החלוקה שבו משתמשים ווסוואני ועמיתיו להשבת שונות $1$.
+    answer: >-
+      $\mathrm{Var}(q \cdot k) = 144$; מחלקים ב-$\sqrt{144} = 12$.
+    solution:
+      - kind: formula
+        text: >-
+          מאי-תלות $d_k = 144$ האיברים, $\mathrm{Var}(q \cdot k) = \sum_{c=1}^{144} \mathrm{Var}(q_c)\mathrm{Var}(k_c) = 144$.
+      - kind: substitution
+        text: >-
+          חלוקה ב-$\sqrt{d_k} = \sqrt{144} = 12$ מניבה $\mathrm{Var}(q \cdot k / 12) = 144 / 12^2 = 1$.
+      - kind: result
+        text: >-
+          $\mathrm{Var}(q \cdot k) = 144$; מחלקים ב-$12$.
+
+  - id: W-13.1-03
+    level: basic
+    objectives: [OBJ-13.1-2]
+    prompt: >-
+      למודל טרנספורמר רוחב $d_{\mathrm{model}} = 1024$ ו-$h = 16$ ראשי קשב. מצאו את $d_k = d_v$ ואת סך הפרמטרים ב-$W^Q, W^K, W^V, W^O$ (ללא הטיות).
+    answer: >-
+      $d_k = d_v = 64$; $P_{\mathrm{MHA}} = 4 \times 1024^2 = 4\,194\,304$.
+    solution:
+      - kind: formula
+        text: >-
+          $d_k = d_{\mathrm{model}} / h$ ו-$P_{\mathrm{MHA}} = h \cdot 3\,d_{\mathrm{model}} d_k + d_{\mathrm{model}}^2 = 4\, d_{\mathrm{model}}^2$.
+      - kind: substitution
+        text: >-
+          $d_k = 1024 / 16 = 64$; $P_{\mathrm{MHA}} = 4 \times 1024^2 = 4\,194\,304$.
+      - kind: result
+        text: >-
+          $d_k = 64$, $P_{\mathrm{MHA}} = 4\,194\,304$.
+
+  - id: W-13.1-04
+    level: basic
+    qualitative: true
+    objectives: [OBJ-13.1-4]
+    prompt: >-
+      הסבירו מדוע הצבת $0$ בלוגיטי העתיד $j > i$ לפני $\mathrm{softmax}$ נכשלת כמסכה סיבתית, בעוד הוספת $-\infty$ מצליחה.
+    answer: >-
+      $\exp(0) = 1 > 0$ מדליפה מסת הסתברות מהעתיד, בעוד $\exp(-\infty) = 0$ מבטיחה משקל אפס מדויק על $j > i$ תוך נרמול $j \le i$ לסכום $1$.
+    solution:
+      - kind: reasoning
+        text: >-
+          $\mathrm{softmax}$ מעלה כל לוגיט באקספוננט. הצבת $0$ בלוגיט עתידי נותנת $\exp(0) = 1 > 0$, ומדליפה משקל קשב ניכר מאסימוני עתיד! הוספת $-\infty$ נותנת $\exp(-\infty) = 0$ זהותית, ומבטיחה אפס משקל על $j > i$ ונרמול תקין על $j \le i$.
+      - kind: result
+        text: >-
+          רק $-\infty$ לפני $\mathrm{softmax}$ מבטיח $\exp(-\infty) = 0$ ואפס דליפת עתיד.
+
+  - id: W-13.1-05
+    level: mid
+    qualitative: true
+    objectives: [OBJ-13.1-3]
+    prompt: >-
+      נניח שמזינים את שני המשפטים "חתול רדף כלב" ו"כלב רדף חתול" למקודד טרנספורמר לא-ממוסך כאשר קידודי המיקום **מכובים**. כיצד משתווים וקטורי הפלט של המילה "רדף"?
+    answer: >-
+      הם זהים לחלוטין (ביט-לביט) מפני שקשב עצמי לא-ממוסך ללא קידודי מיקום הוא שווה-תמורה לחלוטין.
+    solution:
+      - kind: reasoning
+        text: >-
+          החלפת אסימון $1$ באסימון $3$ מערבבת את שורות $X$ ומשאירה את "רדף" באינדקס $2$. מאחר שכל מכפלה פנימית וסכום משוקלל על פני המפתחות והערכים אינם תלויים בסדר האינדקסים, וקטור הפלט ב"רדף" זהה בשני המשפטים — המקודד אינו יכול להבחין בין הנושא למושא ללא קידודי מיקום.
+      - kind: result
+        text: >-
+          וקטור הפלט עבור "רדף" זהה לחלוטין בשני המשפטים.
+
+  - id: W-13.1-06
+    level: mid
+    objectives: [OBJ-13.1-3]
+    prompt: >-
+      בעזרת הנוסחה הסינוסואידלית של ווסוואני ועמיתיו עבור $d_{\mathrm{model}} = 4$, חשבו את $\mathrm{PE}(2)$ בדיוק של שלוש ספרות אחרי הנקודה.
+    answer: >-
+      $\mathrm{PE}(2) \approx [0.909,\; -0.416,\; 0.020,\; 1.000]$.
+    solution:
+      - kind: formula
+        text: >-
+          עבור $d_{\mathrm{model}} = 4$, שני התדרים הם $\omega_0 = 10000^0 = 1$ ו-$\omega_1 = 10000^{-0.5} = 0.01$.
+      - kind: substitution
+        text: >-
+          $\mathrm{PE}(2) = [\sin(2), \cos(2), \sin(0.02), \cos(0.02)] \approx [0.9093, -0.4161, 0.0200, 0.9998]$.
+      - kind: result
+        text: >-
+          $\mathrm{PE}(2) \approx [0.909,\; -0.416,\; 0.020,\; 1.000]$.
+
+  - id: W-13.1-07
+    level: mid
+    objectives: [OBJ-13.1-4]
+    prompt: >-
+      חשבו את $\mathrm{LayerNorm}(x)$ עבור וקטור האסימון בן $4$ המאפיינים $x = [-2, 0, 2, 4]$ עם $\gamma = \mathbf{1}$, $\beta = \mathbf{0}$ ו-$\varepsilon = 0$.
+    answer: >-
+      $[-1.342,\; -0.447,\; 0.447,\; 1.342]$.
+    solution:
+      - kind: substitution
+        text: >-
+          ממוצע $\mu = \frac{-2+0+2+4}{4} = 1$; שונות $\sigma^2 = \frac{(-3)^2+(-1)^2+1^2+3^2}{4} = 5$, ולכן $\sigma = \sqrt{5} \approx 2.2361$.
+      - kind: substitution
+        text: >-
+          $\hat{x} = \frac{1}{\sqrt{5}}[-3, -1, 1, 3] \approx [-1.3416, -0.4472, 0.4472, 1.3416]$.
+      - kind: result
+        text: >-
+          $\mathrm{LayerNorm}(x) \approx [-1.342,\; -0.447,\; 0.447,\; 1.342]$.
+
+  - id: W-13.1-08
+    level: mid
+    objectives: [OBJ-13.1-5]
+    prompt: >-
+      כמה איברים מאוחסנים במטריצות משקלי הקשב על פני כל $h = 12$ הראשים של שכבת טרנספורמר אחת עבור רצף באורך $n = 2048$ (במיליונים, בדיוק של שתי ספרות אחרי הנקודה)?
+    answer: >-
+      $50.33\text{M}$ איברים לשכבה.
+    solution:
+      - kind: formula
+        text: >-
+          כל ראש מאחסן מטריצה בגודל $n \times n$, כלומר $N_{\mathrm{entries}} = h \cdot n^2$ לשכבה.
+      - kind: substitution
+        text: >-
+          $12 \times 2048^2 = 12 \times 4\,194\,304 = 50\,331\,648 \approx 50.33\text{M}$.
+      - kind: result
+        text: >-
+          $50.33\text{M}$ איברי קשב לשכבה.
+
+  - id: W-13.1-09
+    level: bagrut
+    objectives: [OBJ-13.1-1]
+    prompt: >-
+      לראש קשב עצמי בן $2$ אסימונים יש לוגיטים מנומלים $s = [0, 0]$ (משקלים אחידים $[0.5, 0.5]$) וערכים $v_1 = 4, v_2 = 0$. חשבו את הנגזרת $\frac{\partial o_1}{\partial s_1}$ של הפלט הסקלרי $o_1 = \alpha_1 v_1 + \alpha_2 v_2$ לפי הלוגיט הראשון $s_1$.
+    answer: >-
+      $\frac{\partial o_1}{\partial s_1} = 1.0$.
+    solution:
+      - kind: formula
+        text: >-
+          מיעקוביאן ה-softmax $\frac{\partial \alpha_j}{\partial s_1} = \alpha_j(\delta_{j1} - \alpha_1)$ מתקבל $\frac{\partial o_1}{\partial s_1} = \sum_j v_j \alpha_j(\delta_{j1} - \alpha_1) = \alpha_1(v_1 - o_1)$.
+      - kind: substitution
+        text: >-
+          מאחר ש-$o_1 = 0.5(4) + 0.5(0) = 2.0$, נקבל $\frac{\partial o_1}{\partial s_1} = 0.5(4 - 2) = 1.0$.
+      - kind: result
+        text: >-
+          $\frac{\partial o_1}{\partial s_1} = 1.0$.
+
+  - id: W-13.1-10
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-13.1-5]
+    prompt: >-
+      הסבירו מדוע מפענח טרנספורמר סיבתי רץ ב-$O(1)$ צעדים סדרתיים באימון, אך דורש $O(n)$ צעדים סדרתיים ביצירה אוטורגרסיבית (וכיצד מטמון KV מונע חישוב מחדש של מפתחות וערכי עבר).
+    answer: >-
+      אימון teacher forcing יודע מראש את כל $n$ אסימוני היעד ולכן המסכה הסיבתית מחשבת את כל המיקומים במקביל (עומק $O(1)$); בהסקה דוגמים אסימון אחד בכל פעם ($O(n)$ צעדים), ומטמון KV שומר את $K_{1:t}, V_{1:t}$ ומוריד את עבודת הקשב לצעד מ-$O(t^2 d)$ ל-$O(t d)$.
+    solution:
+      - kind: reasoning
+        text: >-
+          באימון כל $n$ אסימוני האמת זמינים בו-זמנית, כך שהוספת המסכה הסיבתית מאפשרת לכל $n$ השאילתות לרוץ בכפל מטריצות מקבילי אחד (עומק סדרתי $O(1)$). בזמן יצירה, אסימון $y_{t+1}$ אינו ידוע עד ש-$y_t$ נדגם, מה שכופה $O(n)$ צעדי פענוח סדרתיים; שמירת המפתחות $K_{1:t}$ והערכים $V_{1:t}$ שכבר הוטלו מאפשרת לצעד $t$ לחשב רק את שורת השאילתה החדשה $q_t K_{1:t}^{\top}$, ולהוריד את העבודה לצעד מ-$O(t^2 d)$ אל $O(t d)$.
+      - kind: result
+        text: >-
+          אימון teacher forcing מקבילי $O(1)$ מול יצירה סדרתית $O(n)$ המואצת בעזרת מטמון KV.
+
+challenge:
+  - id: W-13.1-c1
+    stars: 2
+    objectives: [OBJ-13.1-3]
+    prompt: >-
+      **אדישות להזזה של מכפלות פנימיות סינוסואידליות.** הוכיחו שעבור קידודי המיקום הסינוסואידליים של ווסוואני ועמיתיו, המכפלה הפנימית $\mathrm{PE}(\mathrm{pos}) \cdot \mathrm{PE}(\mathrm{pos} + k)$ תלויה *אך ורק* בהיסט היחסי $k$ (בלתי-תלויה לחלוטין ב-$\mathrm{pos}$), וכתבו את הסכום הסגור שלה על פני $i = 0, \dots, d_{\mathrm{model}}/2 - 1$.
+    answer: >-
+      $\mathrm{PE}(\mathrm{pos}) \cdot \mathrm{PE}(\mathrm{pos} + k) = \sum_{i=0}^{d_{\mathrm{model}}/2 - 1} \cos\!\left(\frac{k}{10000^{2i/d_{\mathrm{model}}}}\right)$.
+    solution:
+      - kind: formula
+        text: >-
+          קבצו כל זוג $(2i, 2i+1)$ עם תדר זוויתי $\omega_i = 10000^{-2i/d_{\mathrm{model}}}$: $\mathrm{PE}(\mathrm{pos})\cdot\mathrm{PE}(\mathrm{pos}+k) = \sum_{i=0}^{d_{\mathrm{model}}/2 - 1}[\sin(\omega_i \mathrm{pos})\sin(\omega_i(\mathrm{pos}+k)) + \cos(\omega_i \mathrm{pos})\cos(\omega_i(\mathrm{pos}+k))]$.
+      - kind: manipulation
+        text: >-
+          הפעילו $\sin A \sin B + \cos A \cos B = \cos(A - B)$ על כל מחובר: $\cos(\omega_i \mathrm{pos} - \omega_i(\mathrm{pos} + k)) = \cos(-\omega_i k) = \cos(\omega_i k)$.
+      - kind: limit
+        text: >-
+          בדיקת גבולות: ב-$k = 0$, כל איבר הוא $\cos(0) = 1$, המניב $\|\mathrm{PE}(\mathrm{pos})\|_2^2 = d_{\mathrm{model}}/2$; ככל ש-$|k|$ גדל, התדרים ההנדסיים יוצאים מפאזה והמכפלה הפנימית דועכת בצורה חלקה!
+      - kind: result
+        text: >-
+          $\mathrm{PE}(\mathrm{pos}) \cdot \mathrm{PE}(\mathrm{pos} + k) = \sum_{i=0}^{d_{\mathrm{model}}/2 - 1} \cos(\omega_i k)$, פונקציה טהורה של ההיסט היחסי $k$.
+    source:
+      name: 'Vaswani et al., Attention Is All You Need (NeurIPS)'
+      year: 2017
+      problem: Section 3.5, Sinusoidal Positional Encoding
+      url: https://arxiv.org/abs/1706.03762
+      verified: '2026-12-04'
+      adapted: true
+
+  - id: W-13.1-c2
+    stars: 2
+    objectives: [OBJ-13.1-2, OBJ-13.1-4]
+    prompt: >-
+      **כביש הגרדיאנטים של Pre-LN מול Post-LN.** הראו שבטרנספורמר Pre-LN ($x_{\ell+1} = x_\ell + F_\ell(\mathrm{LN}(x_\ell))$), היעקוביאן $\frac{\partial x_L}{\partial x_0}$ מכיל מטריצת זהות לא-מונחתת $I$ לאורך כל $L$ השכבות, בעוד שב-Post-LN המקורי של ווסוואני ועמיתיו ($x_{\ell+1} = \mathrm{LN}(x_\ell + F_\ell(x_\ell))$) כל צעד שארית עובר דרך יעקוביאן של LayerNorm. מדוע הדבר מאפשר לטרנספורמרים Pre-LN להתאמן ללא חימום קצב למידה ארוך?
+    answer: >-
+      פרישת Pre-LN נותנת $x_L = x_0 + \sum_{\ell=0}^{L-1} F_\ell(\mathrm{LN}(x_\ell))$, כך ש-$\frac{\partial x_L}{\partial x_0} = I + \sum_{\ell} \frac{\partial F_\ell}{\partial x_0}$ שומר על כביש גרדיאנטים ישיר $+I$; Post-LN מכפיל את הנתיב ב-$L$ יעקוביאני LayerNorm שגורמים לחוסר איזון גרדיאנטים בתחילת האימון ללא warmup.
+    solution:
+      - kind: manipulation
+        text: >-
+          סכימה רקורסיבית של עדכוני Pre-LN נותנת $x_L = x_0 + \sum_{\ell=0}^{L-1} F_\ell(\mathrm{LN}(x_\ell))$. גזירה לפי $x_0$ מניבה $\frac{\partial x_L}{\partial x_0} = I + \sum_{\ell=0}^{L-1} \frac{\partial F_\ell(\mathrm{LN}(x_\ell))}{\partial x_0}$.
+      - kind: reasoning
+        text: >-
+          מאחר שאיבר הזהות $I$ אינו עובר דרך שום גורם נרמול של LayerNorm, הגרדיאנטים ליד הפלט וליד הקלט נשארים מאוזנים כבר מצעד $0$. ב-Post-LN, עטיפת כל חיבור בתוך $\mathrm{LN}(\cdot)$ מכפילה את נתיב השארית ב-$L$ יעקוביאני LayerNorm (המתכווצים כ-$O(1/\sqrt{1 + \sigma_F^2})$ לשכבה), ויוצרת פער גרדיאנטים חד לאורך העומק אלא אם מייצבים באמצעות חימום קצב למידה.
+      - kind: limit
+        text: >-
+          בדיקת גבולות: הצבת כל תת-השכבות $F_\ell \equiv 0$ מצמצמת את Pre-LN לזהות המדויקת $x_L = x_0$ עם $\frac{\partial x_L}{\partial x_0} = I$ (זהה לכביש הזהות של ResNet במודול 05!).
+      - kind: result
+        text: >-
+          Pre-LN שומר על כביש גרדיאנטים חיבורי $+I$ לא-מונחת לכל עומק $L$, ומסביר את אימוצו במודלי השפה המודרניים.
+    source:
+      name: 'Xiong et al., On Layer Normalization in the Transformer Architecture (ICML)'
+      year: 2020
+      problem: Section 3, Pre-LN vs Post-LN Gradient Analysis
+      url: https://arxiv.org/abs/2002.04745
+      verified: '2026-12-04'
+      adapted: true

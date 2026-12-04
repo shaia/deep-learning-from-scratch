@@ -1,0 +1,46 @@
+---
+lang: he
+chapter: 13
+title: 'מודול 13 בעמוד אחד: הטרנספורמר'
+---
+
+## הרעיון הגדול
+
+**הטרנספורמר** (ווסוואני ועמיתיו, 2017) מוותר לחלוטין על רקורסיה וקונבולוציה ומחליף אותן בשכבות מוערמות של **קשב עצמי מנומל-ממד רב-ראשים**, רשתות הזנה-קדימה לפי מיקום, חיבורי שארית, נרמול שכבה וקידודי מיקום. כל אסימון מתקשר ישירות עם כל אסימון אחר באורך נתיב $O(1)$ וב-$O(1)$ פעולות אימון סדרתיות, ופותח מקביליות GPU בקנה מידה חסר תקדים.
+
+## מה חייבים לזכור
+
+<Formula tex="\mathrm{Attention}(Q, K, V) = \mathrm{softmax}\!\left(\frac{Q K^{\top}}{\sqrt{d_k}} + M\right) V" label="קשב עצמי מנומל-ממד עם מסכה סיבתית אופציונלית M" />
+
+<Formula tex="\mathrm{MultiHead}(Q, K, V) = \mathrm{Concat}(\mathrm{head}_1, \dots, \mathrm{head}_h)\, W^O, \qquad d_k = \frac{d_{\mathrm{model}}}{h}" label="פיצול רב-ראשים לתת-מרחבים ברוחב כולל קבוע" />
+
+<Formula tex="\mathrm{PE}(\mathrm{pos}, 2i) = \sin\!\left(\frac{\mathrm{pos}}{10000^{2i / d_{\mathrm{model}}}}\right), \qquad \mathrm{PE}(\mathrm{pos}, 2i + 1) = \cos\!\left(\frac{\mathrm{pos}}{10000^{2i / d_{\mathrm{model}}}}\right)" label="קידודי מיקום סינוסואידליים המזריקים סדר מוחלט ויחסי" />
+
+<Formula tex="\mathrm{LayerNorm}(x) = \gamma \odot \frac{x - \mu}{\sqrt{\sigma^2 + \varepsilon}} + \beta" label="נרמול שכבה לכל אסימון לאורך d_model המאפיינים" />
+
+- **הוכחת השונות של $1/\sqrt{d_k}$:** עבור רכיבים בעלי שונות $1$, $\mathrm{Var}(q \cdot k) = d_k$; חלוקה ב-$\sqrt{d_k}$ משיבה שונות $1$ ומונעת רוויית $\mathrm{softmax}$. ראו <LessonLink id="13.1" anchor="scaled-dot-product-math">קשב מכפלה פנימית מנומל</LessonLink>.
+- **חשבונאות ריבוי ראשים:** $h$ ראשים ברוחב $d_k = d_{\mathrm{model}} / h$ צורכים בדיוק אותם $4\,d_{\mathrm{model}}^2$ משקלי הטלה ו-$O(n^2 d_{\mathrm{model}})$ FLOPs כמו ראש יחיד רחב. ראו <LessonLink id="13.1" anchor="multi-head-math">קשב רב-ראשים</LessonLink>.
+- **מיסוך סיבתי:** הוסיפו $-\infty$ ללוגיטים מעל האלכסון $j > i$ *לפני* $\mathrm{softmax}$ כדי שמשקלי העתיד יהיו $0$ מדויק. ראו <LessonLink id="13.1" anchor="causal-mask-and-layernorm">מסכה סיבתית ונרמול שכבה</LessonLink>.
+- **נקודת חציית הסיבוכיות:** קשב עצמי עולה $O(n^2 d)$ מול $O(n d^2)$ ב-RNN, עם חצייה ב-$n = d$, תוך שמירה על אורך נתיב $O(1)$ ועומק סדרתי $O(1)$. ראו <LessonLink id="13.1" anchor="complexity-and-parallelism">השוואת סיבוכיות</LessonLink>.
+
+## טעויות נפוצות
+
+- **"קשב עצמי יודע אוטומטית את סדר המילים ללא קידודי מיקום."** לא נכון: קשב עצמי לא-ממוסך הוא שווה-תמורה לחלוטין עד שקידודי מיקום שוברים את הסימטריה. ראו <LessonLink id="13.1" anchor="positional-encoding-math">קידוד מיקום</LessonLink>.
+- **"מציבים $0$ בלוגיטי העתיד לפני softmax כדי לחסום הצצה לעתיד."** לא נכון: $\exp(0) = 1 > 0$ מדליף אסימוני עתיד! תמיד מוסיפים $-\infty$ לפני $\mathrm{softmax}$. ראו <LessonLink id="13.1" anchor="causal-mask-and-layernorm">מסכה סיבתית</LessonLink>.
+- **"LayerNorm ממצע על פני האצווה כמו BatchNorm."** לא נכון: LayerNorm מנרמל *אסימון אחד לאורך $d_{\mathrm{model}}$ המאפיינים שלו* — לעולם לא על פני משפטים באצווה. ראו <LessonLink id="13.1" anchor="causal-mask-and-layernorm">נרמול שכבה</LessonLink>.
+- **"קשב עצמי תמיד זול יותר מ-RNN."** לא נכון: הוא ריבועי ב-$n$ ($O(n^2 d)$) ועוקף RNN ב-FLOPs בכל פעם ש-$n > d$. ראו <LessonLink id="13.1" anchor="complexity-and-parallelism">השוואת סיבוכיות</LessonLink>.
+
+## איך פותרים
+
+1. **שאלות נרמול ו-softmax:** בדקו $\mathrm{Var}(q \cdot k) = d_k$, חלקו לוגיטים ב-$\sqrt{d_k}$, הפעילו מסכת $-\infty$ סיבתית אם אוטורגרסיבי, ואז חשבו $\mathrm{softmax}$ שורה אחר שורה.
+2. **חשבונאות ממדים ופרמטרים:** חשבו $d_k = d_{\mathrm{model}}/h$, משקלי MHA $= 4\, d_{\mathrm{model}}^2$, משקלי FFN $= 2\, d_{\mathrm{model}}\, d_{\mathrm{ff}} = 8\, d_{\mathrm{model}}^2$, ומספר תאים ממוסכים $= n(n-1)/2$.
+3. **בדיקות קידוד מיקום:** ודאו $\|\mathrm{PE}(\mathrm{pos})\|_2^2 = d_{\mathrm{model}}/2$ ו-$\mathrm{PE}(\mathrm{pos})\cdot\mathrm{PE}(\mathrm{pos}+k) = \sum_i \cos(\omega_i k)$.
+4. **שאלות סיבוכיות:** השוו $n^2 d$ מול $n d^2$ (יחס $n/d$), אורכי נתיב ($1$ מול $n$) וצעדים סדרתיים ($1$ מול $n$).
+
+## רשימת בדיקה לפני מבחן
+
+- האם אתם יודעים לגזור $\mathrm{Var}(q \cdot k / \sqrt{d_k}) = 1$ בשתי שורות ולהסביר רוויית גרדיאנטים ב-$\mathrm{softmax}$?
+- האם אתם יודעים לחשב $d_k$, פרמטרי MHA ($4 d_{\mathrm{model}}^2$) ופרמטרי FFN ($8 d_{\mathrm{model}}^2$)?
+- האם אתם יודעים להוכיח שקשב עצמי טהור הוא שווה-תמורה ולהסביר כיצד PE סינוסואידלי מקודד הזזות יחסיות?
+- האם אתם יודעים להסביר מדוע $-\infty$ לפני $\mathrm{softmax}$ (ולא $0$) אוכף סיבתיות ומדוע LayerNorm עדיף על BatchNorm בטרנספורמרים?
+- האם אתם יודעים לצטט את טבלה 1 של ווסוואני ועמיתיו ($O(n^2 d)$, $O(1)$ פעולות סדרתיות, $O(1)$ אורך נתיב) ולמצוא את נקודת החצייה $n = d$?

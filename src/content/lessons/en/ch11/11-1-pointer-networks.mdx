@@ -1,0 +1,279 @@
+---
+lang: en
+id: '11.1'
+chapter: 11
+order: 1
+title: 'Pointer Networks: attention as an output pointer over variable-sized inputs'
+subtitle: 'How Vinyals, Fortunato & Jaitly turned Bahdanau’s attention weights into an output distribution over input indices {1,…,n}, conquering variable output vocabularies, convex hulls, and TSP tours'
+minutes: 70
+objectives:
+  - id: OBJ-11.1-1
+    text: 'Explain why a standard Seq2Seq softmax over a fixed dictionary of size V cannot handle problems whose output vocabulary is the set of input indices {1,…,n} varying with every example.'
+  - id: OBJ-11.1-2
+    text: 'Write Vinyals, Fortunato & Jaitly’s (2015) Pointer Network equations u_j^i = v^⊤ tanh(W_1 e_j + W_2 d_i) and P(C_i = j | C_{<i}, P) = softmax(u^i)_j, contrasting pointer probabilities with Bahdanau’s weighted context sum.'
+  - id: OBJ-11.1-3
+    text: 'Explain why a trained Pointer Network generalises zero-shot to input sizes n_test ≠ n_train with zero architectural change, and apply logit masking (−∞) to enforce valid permutations.'
+  - id: OBJ-11.1-4
+    text: 'Formulate geometric combinatorial problems (2D convex hull, Delaunay triangulation, and the Travelling Salesperson Problem) as pointer sequences over an input point set P = {P_1,…,P_n}.'
+  - id: OBJ-11.1-5
+    text: 'Evaluate Pointer Network strengths and limits on combinatorial optimisation, distinguishing approximate neural heuristics from exact NP-hard solvers.'
+prerequisites: ['10.1']
+figures: [fig-11-1a]
+---
+
+import PointerHull from '~/sims/PointerHull.astro';
+
+<Spread
+  fig="fig-11-1a"
+  n="11.1a"
+  caption="Pointer Network decoding a 2D Convex Hull or TSP tour over $n$ input points. Left: input points $P_1 \dots P_n$ with emitted pointer edges, visited vertices (green), and glowing probability ring on the next pointed index $P_{j^*}$ (red). Right: the live pointer distribution $P(C_i = j \mid C_{<i}, \mathcal{P})$ whose output vocabulary size automatically resizes to $n$. Slide $n$ up to $18$, step through the sequence, or toggle visited-index masking ($-\infty$)."
+  figure={PointerHull}
+  figureProps={{ task: 'hull', n: 10, step: 2, maskVisited: true, tasks: ['step-hull', 'generalise-n', 'tsp-mask'] }}
+>
+
+<Hook title="What if the output dictionary is the input itself?">
+
+In Module 10, Bahdanau's attention broke the input-length bottleneck for machine translation — yet its output layer was still a **fixed-size $V$-way softmax** over a static French dictionary ($V = 30\,000$ hardcoded words).
+
+Now try to train a neural network on three classic computer-science tasks:
+
+1. Given $n$ points $\mathcal{P} = \{P_1, \dots, P_n\}$ in the 2D plane, output the ordered vertices of their <Term id="convex-hull">planar convex hull</Term>.
+2. Given $n$ points, output their **Delaunay triangulation** (a list of triangles $(a_k, b_k, c_k)$).
+3. Given $n$ cities, output a short **Travelling Salesperson (TSP)** tour visiting every city once.
+
+Immediately you hit a brand-new wall: **the output vocabulary is $\{1, \dots, n\}$ — it changes size with every single example!** A network with a fixed $20$-way output layer literally cannot output vertex index $21$ when handed a $50$-point cloud.
+
+In **2015**, Oriol Vinyals, Meire Fortunato, and Navdeep Jaitly (*Pointer Networks*, NeurIPS 2015) solved this <Term id="variable-output-vocab">variable-sized output vocabulary</Term> wall with one of the cleanest architectural ideas in deep learning: <Term id="pointer-network">Pointer Networks (Ptr-Net)</Term>. Look back at Module 10's attention weights $\alpha_{ij} = \mathrm{softmax}(u^i)_j$: they *already* form a probability distribution over the $n$ input elements $\{1, \dots, n\}$! Instead of using $\alpha_{ij}$ to blend encoder states into a context vector $c_i = \sum_j \alpha_{ij} e_j$, a Pointer Network simply uses <Term id="attention-as-pointer">attention as a pointer</Term> — outputting $\mathrm{softmax}(u^i)$ **directly as the probability of pointing to input index $j$** to build any <Term id="combinatorial-sequence">combinatorial pointer sequence</Term>, with an optional <Term id="index-distribution">masked index distribution</Term> ($-\infty$) to prevent revisiting points.
+
+| Model | Output layer | Output vocabulary | Generalises to $n_{\mathrm{test}} > n_{\mathrm{train}}$? |
+|---|---|---|---|
+| Plain Seq2Seq (Mod. 09) | Fixed softmax $W_o \in \mathbb{R}^{V \times H}$ | Fixed $V$ | No (cannot emit index $> V$) |
+| Seq2Seq + Attention (Mod. 10) | Context $c_i = \sum_j \alpha_{ij} e_j \to$ fixed $W_o$ | Fixed $V$ | No (still bounded by $V$) |
+| **Pointer Network (Mod. 11)** | **Direct pointer $\mathrm{softmax}(u^i)$ over $e_1 \dots e_n$** | **Dynamic $\{1, \dots, n\}$** | **Yes — zero new parameters!** |
+
+</Hook>
+
+<Predict
+  id="pred-11-1"
+  prompt="You train a Pointer Network with hidden size H = 256 on 2D Convex Hull instances containing between n = 5 and n = 20 points. At test time, you hand it a brand-new cloud of n = 50 points. How many new output-layer parameters must you add before running inference, and what is the shape of the decoder's output probability vector at step i?"
+  choices={[
+    'You must add 30 × 256 = 7,680 new weights to W_o so the softmax can handle indices 21…50.',
+    'Zero new parameters: the same (W_1, W_2, v) matrices score all 50 encoder states dynamically, producing a 50-element softmax probability vector over {1,…,50}.',
+    'Zero new parameters, because the network always outputs a 2-element continuous (x, y) coordinate vector.',
+    'You must retrain from scratch because softmax cannot run on more than 20 elements.',
+  ]}
+  answer={1}
+>
+
+Test your prediction right now in figure 11.1a: drag **Input points $n$** from $10$ up to $18$, step around the Convex Hull or TSP tour, and watch the output distribution bar chart on the right resize dynamically to length $n$!
+
+</Predict>
+
+<Explore title="Watch attention point directly at vertices as input size n changes">
+
+<Step fig="fig-11-1a" set={{ task: 'hull', n: 10, step: 1, maskVisited: true }} id="explore-hull-1">
+
+Start on **2D Convex Hull** with $n = 10$ points at pointer step $i = 2$. Look at both panels side by side: on the left, the red pointer arrow connects the first boundary vertex to the next counter-clockwise hull vertex; on the right, the softmax bar chart outputs a probability distribution directly over the **$n = 10$ input indices** $P_1 \dots P_{10}$ — with zero fixed-dictionary layer in between!
+
+</Step>
+
+<Step fig="fig-11-1a" set={{ task: 'hull', n: 10, step: 4, maskVisited: true }} id="explore-hull-walk">
+
+Advance **Pointer step $i$** to step $5$. Notice that already-visited vertices (green circles on the left) carry **exact $0\%$ probability** in the right-hand bar chart because their logits were masked to $-\infty$, forcing the pointer strictly onto unvisited hull candidates.
+
+</Step>
+
+<Step fig="fig-11-1a" set={{ task: 'hull', n: 18, step: 3, maskVisited: true }} id="explore-generalise-n">
+
+Now drag **Input points $n$** up to **$18$**. Watch the right-hand probability distribution resize seamlessly from $10$ bars to **$18$ bars** — representing an $18$-class output vocabulary using the exact same parameter matrices $(W_1, W_2, v)$!
+
+</Step>
+
+<Step fig="fig-11-1a" set={{ task: 'tsp', n: 10, step: 5, maskVisited: false }} id="explore-tsp-unmasked">
+
+Switch to **TSP Tour** ($n = 10$, step $6$) and turn **Mask visited ($-\infty$)** *off* first — notice how previously visited nearby cities still leak non-zero probability mass (risking illegal duplicate visits!). Now toggle **Mask visited ($-\infty$)** back *on* to guarantee a valid permutation visiting every city once.
+
+</Step>
+
+</Explore>
+
+<Explain title="The mathematics of Pointer Networks, variable vocabularies, and combinatorial sequences">
+
+<h3 id="variable-vocab-wall">1. The variable-output-vocabulary wall</h3>
+
+In Modules 09–10, every decoder ended with a fixed affine projection $W_o \in \mathbb{R}^{V \times H}$ mapping hidden state $d_i \in \mathbb{R}^H$ to $V$ logits for a static dictionary of $V$ words. That design breaks completely whenever the output symbols are **pointers into the input itself**:
+
+- For an input point set $\mathcal{P} = \{P_1, \dots, P_n\}$ of size $n$, each output token is an index $C_i \in \{1, \dots, n\}$ (plus an `<eos>` stop index).
+- If $n = 5$, only indices $1 \dots 5$ exist; if $n = 50$, indices $1 \dots 50$ exist.
+- Worse still, even if you padded every input up to $n_{\max} = 50$ and trained a $50$-way classifier $W_o$, row $37$ of $W_o$ would never even receive a training gradient if training examples had $n \le 20$ — and could never run on $n = 51$!
+
+Notice also why regressing continuous coordinates $(\hat{x}_i, \hat{y}_i) \in \mathbb{R}^2$ with MSE loss fails: a neural regressor produces blurry, slightly off-vertex points that do not match any exact input $P_j \in \mathcal{P}$, breaking discrete combinatorial constraints. We need a **discrete categorical distribution over $\{1, \dots, n\}$** whose size adapts automatically to $n$.
+
+<h3 id="pointer-equations">2. Pointer Network equations vs Bahdanau attention</h3>
+
+Let an encoder RNN (or LSTM) map input elements $(P_1, \dots, P_n)$ to encoder hidden states $(e_1, \dots, e_n)$ with $e_j \in \mathbb{R}^H$, and let a decoder RNN maintain hidden state $d_i \in \mathbb{R}^H$ at output step $i$ (taking the embedding/coordinates of the previously pointed element $P_{C_{i-1}}$ as input).
+
+Recall Bahdanau attention (Module 10):
+$$u_j^i = v^{\top}\tanh(W_1 e_j + W_2 d_i), \qquad a_j^i = \mathrm{softmax}(u^i)_j, \qquad c_i = \sum_{j=1}^{n} a_j^i\, e_j \;\longrightarrow\; W_o \in \mathbb{R}^{V \times H}$$
+
+Vinyals, Fortunato, and Jaitly (2015) simply **delete the weighted sum $c_i$ and the fixed output layer $W_o$**, turning the attention weights $a_j^i$ directly into the output pointer probability:
+
+<Formula tex="u_j^i = v^{\top}\tanh\!\big(W_1 e_j + W_2 d_i\big) \qquad (j = 1, \dots, n)" label="Pointer Network compatibility logit for input element j at step i" />
+
+<Formula tex="P\!\big(C_i = j \mid C_1, \dots, C_{i-1},\, \mathcal{P}\big) = \mathrm{softmax}(u^i)_j = \frac{\exp(u_j^i)}{\sum_{k=1}^{n} \exp(u_k^i)}" label="Pointer Network output distribution over variable input indices {1,…,n}" />
+
+Training uses standard teacher-forced sequence cross-entropy against the ground-truth pointer sequence $(C_1^*, \dots, C_m^*)$:
+
+<Formula tex="\mathcal{L}(\theta) = -\sum_{i=1}^{m} \log P_\theta\!\big(C_i^* \mid C_{<i}^*,\, \mathcal{P}\big)" label="Pointer Network sequence cross-entropy loss" />
+
+Notice how clean the difference from Module 10 is:
+
+- **Bahdanau attention** uses $\alpha_{ij}$ internally to mix a continuous context vector $c_i = \sum_j \alpha_{ij} e_j$, then projects $c_i$ onto a fixed $V$-word vocabulary.
+- **Pointer Networks** output $\mathrm{softmax}(u^i)_j$ **itself** as the discrete prediction over input indices $j \in \{1, \dots, n\}$, guaranteeing that every predicted token points to an exact element $P_j \in \mathcal{P}$.
+
+<h3 id="generalisation-and-masking">3. Zero-shot size generalisation and −∞ permutation masking</h3>
+
+Count the trainable parameters of the pointer head $(W_1, W_2, v)$ when $e_j, d_i \in \mathbb{R}^H$ and alignment width is $d_a$:
+$$P_{\mathrm{ptr}} = d_a H + d_a H + d_a = d_a(2H + 1)$$
+
+**$n$ does not appear anywhere in that formula!** Whether the input cloud has $n = 5$ points or $n = 500$ points, the exact same $(W_1, W_2, v)$ matrices score every encoder state $e_1, \dots, e_n$ and feed the resulting $n$-vector $u^i \in \mathbb{R}^n$ into softmax. In Vinyals et al. (2015), a Pointer Network trained strictly on $n = 5 \dots 50$ convex-hull clouds generalised zero-shot to **$n = 500$ points** with $99.9\%$ hull area coverage!
+
+For combinatorial tasks that require a valid **permutation** or **simple cycle** without repeating vertices (such as TSP or sorting), unconstrained decoding can occasionally point twice to the same index $j$. The fix is exact **logit masking**: let $\mathcal{V}_i = \{C_1, \dots, C_{i-1}\}$ be the set of already-visited indices before step $i$, and define:
+
+<Formula tex="\tilde{u}_j^i = \begin{cases} -\infty & j \in \mathcal{V}_i, \\ u_j^i & j \notin \mathcal{V}_i, \end{cases} \qquad P\!\big(C_i = j \mid C_{<i},\, \mathcal{P}\big) = \frac{\exp(\tilde{u}_j^i)}{\sum_{k=1}^{n} \exp(\tilde{u}_k^i)}" label="Feasibility masking for valid permutations and tours" />
+
+Because $\exp(-\infty) = 0$ identically, every already-visited city receives **exact $0$ probability**, and the remaining unvisited cities automatically re-normalise to sum to $1$ — guaranteeing $100\%$ syntactically valid tours when combined with greedy decoding or beam search!
+
+<Step fig="fig-11-1a" set={{ task: 'tsp', n: 12, step: 6, maskVisited: true }} id="explain-tsp-masked">
+
+Inspect TSP with $n = 12$ and **Mask visited ($-\infty$)** enabled: all $6$ visited cities drop to zero bar height, concentrating $100\%$ of pointer mass strictly onto the $6$ remaining unvisited cities.
+
+</Step>
+
+<h3 id="combinatorial-formulations">4. Formulating geometric combinatorial problems as pointer sequences</h3>
+
+How do we encode each benchmark from Vinyals et al. (2015) as a pointer sequence over $\mathcal{P} = \{P_1, \dots, P_n\}$?
+
+1. **Planar Convex Hull:** input is $n$ 2D coordinate pairs $(x_j, y_j)$; output is the counter-clockwise sequence of hull-vertex indices $(C_1, \dots, C_m, \langle\mathrm{eos}\rangle)$ starting from the lowest-$y$ (or leftmost) vertex so the target representation is unique. Note $m \le n$ varies with the geometry!
+2. **Delaunay Triangulation:** output is a sequence of $3$-index triples $(a_1, b_1, c_1, a_2, b_2, c_2, \dots, \langle\mathrm{eos}\rangle)$ ordered canonically by triangle incenter coordinates, where each index points into $\{1, \dots, n\}$.
+3. **Euclidean Travelling Salesperson Problem (TSP):** input is $n$ city coordinates $(x_j, y_j)$; output is a permutation $(C_1, \dots, C_n)$ of $\{1, \dots, n\}$ minimising closed tour length $\sum_{i=1}^{n} \|P_{C_i} - P_{C_{i+1}}\|_2$ (with $C_{n+1} = C_1$).
+
+<h3 id="combinatorial-limits">5. Neural combinatorial heuristics vs exact solvers — and the copy mechanism</h3>
+
+Pointer Networks trained on $n \le 20$ Euclidean TSP tours achieved tour lengths within $\sim 1\%$ of optimal and even generalised reasonably to $n = 40$ — running in $O(n^2)$ forward time! Yet it is vital to keep their theoretical limits crystal clear:
+
+- **Approximate heuristic, NOT an exact NP-hard solver:** TSP is NP-hard; a fixed-depth $O(n^2)$ neural network cannot guarantee globally optimal tours for arbitrary $n$, and optimality gaps widen rapidly when extrapolating far beyond training sizes ($n \gg n_{\mathrm{train}}$).
+- **Autoregressive error compounding:** pointing to a wrong interior point early on a large hull or tour alters the decoder state and can cascade into suboptimal later choices (beam search + feasibility masking helps substantially).
+- **Order-sensitivity of the RNN encoder:** feeding the exact same set of points $\mathcal{P}$ in a shuffled order changes the RNN encoder states $(e_1, \dots, e_n)$ — the exact flaw tackled next in **Module 12 (Order Matters: Seq2Seq for Sets)**!
+- **Lasting legacy in NLP:** blending a Pointer Network with a standard vocabulary softmax yields **copy / pointer-generator networks** (Gu et al. 2016; See et al. 2017) that copy rare names, numbers, and code identifiers straight from the input document instead of outputting `<unk>`.
+
+<Step fig="fig-11-1a" set={{ task: 'hull', n: 15, step: 2, maskVisited: true }} id="explain-hull-15">
+
+At $n = 15$ on Convex Hull, notice how interior points receive near-zero pointer probability while the boundary vertices light up sequentially around the hull.
+
+</Step>
+
+</Explain>
+
+<Example title="Example 1 — Computing a masked Pointer Network distribution by hand">
+
+At step $i = 3$ of a $5$-city TSP tour, cities $P_1$ and $P_4$ have already been visited ($\mathcal{V}_3 = \{1, 4\}$). The pointer head produces raw logits $u^3 = [5.0,\, 2.0,\, 1.0,\, 4.5,\, 2.0]$ over all $5$ cities. Compute the pointer probability distribution $P(C_3 = j \mid C_{1:2}, \mathcal{P})$ (a) without visited masking and (b) with $-\infty$ visited masking.
+
+(a) **Without masking:** notice the danger! Already-visited $P_1$ ($5.0$) and $P_4$ ($4.5$) dominate the softmax ($\sum e^{u_j} = e^5 + e^2 + e^1 + e^{4.5} + e^2 \approx 148.41 + 7.39 + 2.72 + 90.02 + 7.39 = 255.93$), giving $P(C_3 = 1) \approx 58.0\%$ and $P(C_3 = 4) \approx 35.2\%$ — over **$93\%$ probability of an illegal repeat**!
+
+(b) **With $-\infty$ masking:** set $\tilde{u}_1^3 = \tilde{u}_4^3 = -\infty$, leaving unvisited logits $[2.0, 1.0, 2.0]$ on $\{P_2, P_3, P_5\}$. Subtracting $\max = 2.0$ gives $[0, -1, 0]$ with exponentials $[1, e^{-1}, 1] \approx [1, 0.3679, 1]$, summing to $2.3679$:
+- $P(C_3 = 1) = P(C_3 = 4) = 0$ (exact!).
+- $P(C_3 = 2) = P(C_3 = 5) = \frac{1}{2.3679} \approx 0.4223$ ($42.2\%$).
+- $P(C_3 = 3) = \frac{0.3679}{2.3679} \approx 0.1554$ ($15.5\%$).
+
+Check sum: $0 + 0.4223 + 0.1554 + 0 + 0.4223 = 1.000$.
+
+**Limit check:** When only one unvisited city $j^*$ remains ($|\mathcal{V}_n| = n - 1$), masking all other $n - 1$ cities to $-\infty$ forces $P(C_n = j^*) = \frac{e^{u_{j^*}}}{e^{u_{j^*}}} = 1.0$ identically, regardless of the logit value $u_{j^*}$.
+
+</Example>
+
+<Example title="Example 2 — Counting parameters: Pointer Network vs fixed-vocabulary Seq2Seq">
+
+Compare the output-head parameter count of (a) a Pointer Network with hidden size $H = 256$ and alignment width $d_a = 256$ on input sizes $n = 10$, $n = 50$, and $n = 500$, versus (b) a fixed-vocabulary Seq2Seq softmax head $W_o \in \mathbb{R}^{V \times H}$ sized for $V = 500$ indices (without bias).
+
+(a) **Pointer Network head** $(W_1 \in \mathbb{R}^{d_a \times H}, W_2 \in \mathbb{R}^{d_a \times H}, v \in \mathbb{R}^{d_a})$:
+$$P_{\mathrm{ptr}} = d_a(2H + 1) = 256(512 + 1) = 131\,328 \text{ parameters}$$
+Crucially, this count is **$131\,328$ for $n = 10$, $131\,328$ for $n = 50$, and $131\,328$ for $n = 500$** — completely independent of $n$!
+
+(b) **Fixed-vocabulary head** $W_o \in \mathbb{R}^{500 \times 256}$: $128\,000$ parameters — yet it *still* cannot emit index $501$, and if trained only on $n \le 20$, rows $21 \dots 500$ ($122\,880$ weights) remain completely untrained random noise!
+
+**Limit check:** As $n \to \infty$, a fixed-vocabulary output head requires $O(n H) \to \infty$ parameters, whereas a Pointer Network head stays strictly $O(H d_a) = O(1)$ with respect to $n$.
+
+</Example>
+
+<Example title="Example 3 — Tracing a 2D Convex Hull pointer sequence">
+
+Consider $n = 5$ planar points: $P_1 = (0, 0)$, $P_2 = (4, 0)$, $P_3 = (4, 3)$, $P_4 = (0, 3)$, and $P_5 = (2, 1)$. (a) Write the canonical counter-clockwise convex-hull pointer sequence starting from the leftmost-lowest vertex $P_1$. (b) Why is $P_5$ omitted, and what is the output sequence length $m$ (including `<eos>`)?
+
+(a) Walking counter-clockwise around the outer rectangle boundary from $P_1(0, 0)$:
+$$C^* = \big(1,\, 2,\, 3,\, 4,\, \langle\mathrm{eos}\rangle\big)$$
+
+(b) $P_5 = (2, 1)$ lies strictly inside the rectangle ($\frac{1}{2}(0+4)=2$, $0 < 1 < 3$), so it is a convex combination of $\{P_1, P_2, P_3, P_4\}$ and not a hull vertex. Thus the output has $m = 5$ steps ($4$ vertex pointers + `<eos>`), strictly shorter than $n + 1 = 6$.
+
+**Limit check:** If all $n$ points lie on a circle, every point is a hull vertex ($m = n + 1$ including `<eos>`); if $n - 3$ points lie inside a large outer triangle, the hull has only $3$ vertices ($m = 4$ regardless of how large $n$ is!).
+
+</Example>
+
+<Example title="Example 4 — Euclidean TSP tour length and optimality gap">
+
+Four cities lie at the corners of a $3 \times 4$ rectangle: $P_1 = (0, 0)$, $P_2 = (4, 0)$, $P_3 = (4, 3)$, $P_4 = (0, 3)$. Compare the closed tour length of (a) the perimeter tour $(1, 2, 3, 4)$ and (b) a self-crossing tour $(1, 3, 2, 4)$ produced by an imperfect neural heuristic, and compute the percentage optimality gap.
+
+(a) Perimeter tour $(1 \to 2 \to 3 \to 4 \to 1)$:
+$$L_{\mathrm{opt}} = 4 + 3 + 4 + 3 = 14.0$$
+
+(b) Crossing tour $(1 \to 3 \to 2 \to 4 \to 1)$ (note diagonals have length $\sqrt{4^2 + 3^2} = 5$):
+$$L_{\mathrm{cross}} = 5 + 3 + 5 + 3 = 16.0$$
+
+Optimality gap: $\frac{L_{\mathrm{cross}} - L_{\mathrm{opt}}}{L_{\mathrm{opt}}} = \frac{16 - 14}{14} = \frac{1}{7} \approx +14.3\%$ worse than optimal.
+
+**Limit check:** By the triangle inequality in Euclidean 2D space, uncrossing any two intersecting edges strictly shortens a TSP tour, so an optimal Euclidean tour is always a simple non-crossing polygon.
+
+</Example>
+
+<Example title="Example 5 — Time complexity of decoding a Pointer Network">
+
+A Pointer Network with hidden width $H$ and alignment width $d_a$ decodes an $n$-city TSP tour (producing $m = n$ pointer outputs). Count the dominant asymptotic time complexity of (a) encoding the $n$ cities, (b) precomputing $W_1 e_j$ for all $j = 1 \dots n$, and (c) scoring all $n$ encoder states across all $n$ decoding steps.
+
+- (a) Encoding $n$ cities with an LSTM: $O(n H^2)$.
+- (b) Precomputing $W_1 e_j$ once for all $j = 1 \dots n$: $O(n d_a H)$.
+- (c) At each decoding step $i = 1 \dots n$, computing $W_2 d_i$ costs $O(d_a H)$, adding to all $n$ precomputed $W_1 e_j$, applying $\tanh$, and dotting with $v$ costs $O(n d_a)$ — summed over $n$ steps gives **$O(n^2 d_a)$**!
+
+Total forward complexity is $O(n H^2 + n^2 d_a)$ — strictly polynomial in $n$, vastly faster than brute-force TSP ($O(n!)$) or Held–Karp dynamic programming ($O(n^2 2^n)$), because it is an approximate learned heuristic rather than an exact exponential solver.
+
+**Limit check:** For small $n$ (say $n = 10, H = d_a = 256$), the $O(n H^2)$ LSTM term dominates; as $n$ grows past $H$ ($n \gg H$), the $O(n^2 d_a)$ quadratic pointer-scoring matrix becomes the bottleneck.
+
+</Example>
+
+<Example title="Example 6 — Pointer-Generator copy gate in NLP">
+
+In a pointer-generator summarisation model (See et al. 2017), a scalar gate $p_{\mathrm{gen}} \in [0, 1]$ mixes a fixed-vocabulary distribution $P_{\mathrm{vocab}}(w)$ with a Pointer Network copy distribution $\sum_{j : x_j = w} a_j^i$:
+$$P(w) = p_{\mathrm{gen}}\, P_{\mathrm{vocab}}(w) + (1 - p_{\mathrm{gen}})\sum_{j : x_j = w} a_j^i$$
+Suppose an out-of-vocabulary proper noun `Krizhevsky` appears at source position $j = 7$ ($P_{\mathrm{vocab}}(\text{Krizhevsky}) = 0$). If $p_{\mathrm{gen}} = 0.25$ and pointer weight $a_7^i = 0.80$, compute $P(\text{Krizhevsky})$ and check the total probability sum over all words.
+
+- $P(\text{Krizhevsky}) = 0.25(0) + (1 - 0.25)(0.80) = 0.75 \times 0.80 = 0.60$ ($60\%$) — cleanly copying an unseen OOV name that plain Seq2Seq could never generate!
+- Total probability sum: $\sum_w P(w) = p_{\mathrm{gen}} \sum_w P_{\mathrm{vocab}}(w) + (1 - p_{\mathrm{gen}}) \sum_{j=1}^n a_j^i = p_{\mathrm{gen}}(1) + (1 - p_{\mathrm{gen}})(1) = 1$ identically!
+
+**Limit check:** Setting $p_{\mathrm{gen}} = 1$ recovers standard Seq2Seq + Attention (Module 10, no copying); setting $p_{\mathrm{gen}} = 0$ recovers a pure Pointer Network (Module 11, strictly pointing into the input).
+
+</Example>
+
+<Check ids={['Q-11.1-fixed-vocab-fail', 'Q-11.1-ptr-vs-bahdanau', 'Q-11.1-zeroshot-params', 'Q-11.1-masked-softmax-num', 'Q-11.1-np-heuristic']} />
+
+<Summary title="What you now know about Pointer Networks">
+
+- **Variable output vocabularies break fixed $V$-way softmaxes:** when outputs are indices $\{1, \dots, n\}$ into the input itself, a static projection $W_o \in \mathbb{R}^{V \times H}$ cannot represent unseen lengths $n > V$.
+- **Attention becomes the output pointer:** Pointer Networks drop $c_i = \sum_j \alpha_{ij} e_j$ and $W_o$, outputting $P(C_i = j \mid C_{<i}, \mathcal{P}) = \mathrm{softmax}(v^{\top}\tanh(W_1 e_j + W_2 d_i))_j$ directly over $\{1, \dots, n\}$.
+- **Zero-shot size generalisation + $-\infty$ masking:** $(W_1, W_2, v)$ depend only on hidden width $H$, never on $n$; setting visited logits to $-\infty$ enforces valid permutations with exact $0$ repeat probability.
+- **Combinatorial problems as pointer sequences:** 2D convex hull, Delaunay triangulation, and Euclidean TSP all reduce cleanly to cross-entropy over pointer sequences.
+- **Fast approximate heuristic, not an exact NP-hard solver:** Pointer Networks run in $O(n H^2 + n^2 d_a)$ time without optimality guarantees — and their order-sensitive RNN encoder motivates **Seq2Seq for Sets** in Module 12!
+
+<Revisit id="pred-11-1" />
+
+</Summary>
+
+</Spread>

@@ -1,0 +1,262 @@
+# Lesson 11.1 workbook — Hebrew (10 practice problems + 2 sourced challenge problems).
+# Structure and solution step kinds match src/content/workbook/en/11-1.yaml.
+lang: he
+lesson: '11.1'
+practice:
+  - id: W-11.1-01
+    level: basic
+    qualitative: true
+    objectives: [OBJ-11.1-1]
+    prompt: >-
+      הסבירו במילים פשוטות מדוע מודל Seq2Seq רגיל עם קשב בהדנאו עדיין נכשל בקמור דו-ממדי כשהוא נבדק על ענני נקודות גדולים מגודל האימון המרבי $n_{\max}$, וכיצד רשת מצביע מסירה חסם זה.
+    answer: >-
+      Seq2Seq + קשב רגיל מסתיים במטריצת softmax קבועה בגודל $V$, $W_o \in \mathbb{R}^{V \times H}$, שאינה יכולה לפלוט אינדקסים $j > V$; רשת מצביע מסירה את $W_o$ ופולטת את $\mathrm{softmax}(u^i)$ ישירות על כל $n$ מצבי המקודד $e_1 \dots e_n$, ומתאימה עצמה דינמית לכל $n$.
+    solution:
+      - kind: law
+        text: >-
+          שכבת מילון קבועה $W_o \in \mathbb{R}^{V \times H}$ מקבעת $V$ מחלקות פלט בדידות ללא תלות בגודל הקלט $n$.
+      - kind: reasoning
+        text: >-
+          רשתות מצביע מנקדות את מצב המפענח $d_i$ מול כל מצב מקודד $e_1 \dots e_n$ דרך $u_j^i = v^{\top}\tanh(W_1 e_j + W_2 d_i)$ ומפעילות softmax על $j = 1 \dots n$ ישירות כהתפלגות ההסתברות בפלט.
+      - kind: result
+        text: >-
+          הסרת $W_o$ הופכת את אוצר הפלט ל-$\{1, \dots, n\}$ אוטומטית עם אפס פרמטרים חדשים.
+
+  - id: W-11.1-02
+    level: basic
+    objectives: [OBJ-11.1-2]
+    prompt: >-
+      בצעד $i = 1$, רשת מצביע מפיקה לוגיטים $u^1 = [\ln 2, 0, \ln 4, 0]$ על $n = 4$ נקודות קלט. חשבו את התפלגות המצביע המדויקת $P(C_1 = j \mid \mathcal{P})$ עבור $j = 1, 2, 3, 4$.
+    answer: >-
+      $P(C_1) = [0.25, 0.125, 0.50, 0.125]$.
+    solution:
+      - kind: formula
+        text: >-
+          $P(C_1 = j \mid \mathcal{P}) = \frac{e^{u_j^1}}{\sum_{k=1}^4 e^{u_k^1}}$.
+      - kind: substitution
+        text: >-
+          האקספוננטים הם $[2, 1, 4, 1]$, סכומם $8$.
+      - kind: substitution
+        text: >-
+          חלוקה ב-$8$ נותנת $[\frac{2}{8}, \frac{1}{8}, \frac{4}{8}, \frac{1}{8}] = [0.25, 0.125, 0.50, 0.125]$.
+      - kind: result
+        text: >-
+          $P(C_1) = [0.25, 0.125, 0.50, 0.125]$.
+
+  - id: W-11.1-03
+    level: basic
+    objectives: [OBJ-11.1-3]
+    prompt: >-
+      ספרו את הפרמטרים המאומנים בראש המצביע $(W_1, W_2, v)$ (ללא הטיות) עבור רוחב נסתר $H = 256$ ורוחב יישור $d_a = 128$, וציינו כיצד ספירה זו משתנה במעבר מ-$n = 10$ אל $n = 500$ נקודות קלט.
+    answer: >-
+      $P_{\mathrm{ptr}} = 65\,664$ פרמטרים; המספר **אינו משתנה כלל** ($0$ פרמטרים חדשים) בין $n = 10$ ל-$n = 500$.
+    solution:
+      - kind: formula
+        text: >-
+          $P_{\mathrm{ptr}} = d_a H + d_a H + d_a = d_a(2H + 1)$.
+      - kind: substitution
+        text: >-
+          $P_{\mathrm{ptr}} = 128(512 + 1) = 128 \times 513 = 65\,664$.
+      - kind: result
+        text: >-
+          $65\,664$ פרמטרים לכל $n \ge 1$.
+
+  - id: W-11.1-04
+    level: basic
+    qualitative: true
+    objectives: [OBJ-11.1-2]
+    prompt: >-
+      סטודנט אומר: „רשתות מצביע הן פשוט קשב בהדנאו שבו פולטים את הסכום המשוקלל $c_i = \sum_j a_j^i P_j$ של הקואורדינטות הדו-ממדיות.” זהו את שתי הטעויות באמירה זו.
+    answer: >-
+      ראשית, רשתות מצביע כלל אינן מחשבות סכום משוקלל $c_i$ — הן פולטות את וקטור ההסתברויות הבדיד $a^i = \mathrm{softmax}(u^i)$ על האינדקסים $\{1, \dots, n\}$. שנית, פליטת ממוצע משוקלל $\sum_j a_j^i P_j$ של קואורדינטות תפיק נקודה פנימית מאינטרפולציה במקום קודקוד קלט בדיד מדויק $P_j$.
+    solution:
+      - kind: reasoning
+        text: >-
+          רשת מצביע מוותרת לגמרי על שלב הסכום המשוקלל $c_i = \sum_j a_j^i e_j$ ומתייחסת ל-$a_j^i$ עצמו כ-$P(C_i = j \mid C_{<i}, \mathcal{P})$.
+      - kind: reasoning
+        text: >-
+          מיצוע קואורדינטות $P_j$ יוצר נקודות בתוך הקמור ולא קודקודים מדויקים על השפה, ומפר את השייכות הקומבינטורית הבדידה.
+      - kind: result
+        text: >-
+          רשתות מצביע פולטות התפלגויות אינדקסים בדידות על $\{1, \dots, n\}$, לעולם לא ממוצעי קואורדינטות ממוזגים.
+
+  - id: W-11.1-05
+    level: mid
+    objectives: [OBJ-11.1-3]
+    prompt: >-
+      בצעד $3$ של מסלול TSP בן $5$ ערים, כבר ביקרנו בערים $\{2, 5\}$ ($\mathcal{V}_3 = \{2, 5\}$). לוגיטי המצביע הגולמיים הם $u^3 = [0, 8.0, \ln 2, \ln 5, 7.0]$. חשבו את התפלגות המצביע הממוסכת המדויקת על כל $5$ הערים לאחר הצבת הלוגיטים המבוקרים ל-$-\infty$.
+    answer: >-
+      $P(C_3) = [0.125, 0, 0.25, 0.625, 0]$.
+    solution:
+      - kind: substitution
+        text: >-
+          מיסוך $j \in \{2, 5\}$ ל-$-\infty$ נותן $\exp(-\infty) = 0$ על ערים $2$ ו-$5$.
+      - kind: substitution
+        text: >-
+          האקספוננטים הלא-מבוקרים על $\{1, 3, 4\}$ הם $[e^0, e^{\ln 2}, e^{\ln 5}] = [1, 2, 5]$, סכומם $8$.
+      - kind: substitution
+        text: >-
+          נרמול נותן $P(C_3 = 1) = \frac{1}{8} = 0.125$, $P(C_3 = 3) = \frac{2}{8} = 0.25$, $P(C_3 = 4) = \frac{5}{8} = 0.625$.
+      - kind: result
+        text: >-
+          $P(C_3) = [0.125, 0, 0.25, 0.625, 0]$.
+
+  - id: W-11.1-06
+    level: mid
+    objectives: [OBJ-11.1-4]
+    prompt: >-
+      נתונות $n = 5$ נקודות במישור: $P_1 = (0, 0)$, $P_2 = (4, 0)$, $P_3 = (2, 3)$, $P_4 = (2, 1)$ ו-$P_5 = (1, 1)$. קבעו (א) את רצף המצביעים הקנוני של הקמור נגד כיוון השעון החל מ-$P_1$ (כולל `<eos>`), ו-(ב) את ההיקף הסגור המדויק של הקמור.
+    answer: >-
+      (א) $(1, 2, 3, \langle\mathrm{eos}\rangle)$; (ב) $4 + 2\sqrt{13} \approx 11.211$.
+    solution:
+      - kind: reasoning
+        text: >-
+          הנקודות $P_1(0,0), P_2(4,0), P_3(2,3)$ יוצרות משולש שווה-שוקיים המכיל ממש בתוכו גם את $P_4(2,1)$ וגם את $P_5(1,1)$.
+      - kind: substitution
+        text: >-
+          אורכי הצלעות הם $\|P_1 - P_2\| = 4$, $\|P_2 - P_3\| = \sqrt{2^2 + 3^2} = \sqrt{13} \approx 3.6056$ ו-$\|P_3 - P_1\| = \sqrt{13} \approx 3.6056$.
+      - kind: result
+        text: >-
+          רצף קמור קנוני $(1, 2, 3, \langle\mathrm{eos}\rangle)$ בהיקף $4 + 2\sqrt{13} \approx 11.211$.
+
+  - id: W-11.1-07
+    level: mid
+    objectives: [OBJ-11.1-4]
+    prompt: >-
+      רשת מצביע ממיינת מקבלת $n = 4$ מספרים ממשיים $[7.2, -1.5, 3.0, 3.0]$ באינדקסים $(1, 2, 3, 4)$ ופולטת מצביעים בסדר עולה (בשבירת שוויון לפי אינדקס קטן יותר). כתבו את רצף המצביעים האמיתי $(C_1^*, C_2^*, C_3^*, C_4^*)$, והסבירו מדוע מיון במצביעים מכליל למספרים ממשיים שרירותיים ללא צורך במילון מספרי בפלט.
+    answer: >-
+      $(2, 3, 4, 1)$; מאחר שהרשת מצביעה לאינדקסי קלט $\{1, \dots, n\}$ ולא חוזה מספרים ממשיים ממילון קבוע, אפשר למיין בצורה נקייה כל רצף קלט ממשי.
+    solution:
+      - kind: substitution
+        text: >-
+          הערכים הממוינים הם $-1.5$ (אינדקס $2$), $3.0$ (אינדקס $3$), $3.0$ (אינדקס $4$, שבירת שוויון), $7.2$ (אינדקס $1$), כלומר $(2, 3, 4, 1)$.
+      - kind: reasoning
+        text: >-
+          softmax קבוע אינו יכול לייצג מספרים ממשיים שרירותיים, ואילו רשת מצביע פשוט פולטת אינדקסים אל המספרים שמופיעים בקלט.
+      - kind: result
+        text: >-
+          רצף מצביעי היעד $(2, 3, 4, 1)$; הצבעה עוקפת לחלוטין מילוני פלט רציפים.
+
+  - id: W-11.1-08
+    level: mid
+    qualitative: true
+    objectives: [OBJ-11.1-5]
+    prompt: >-
+      הסבירו מדוע רשת מצביע שאומנה על מסלולי TSP עד $n \le 20$ רצה בזמן פולינומי $O(n H^2 + n^2 d_a)$ בהסקה, ובכל זאת אינה סותרת את היותה של TSP בעיה NP-קשה.
+    answer: >-
+      היותה NP-קשה מתייחסת למציאת מסלול *אופטימלי גלובלית במדויק* לכל מופע; רשת מצביע היא *היוריסטיקה מקורבת* מהירה ללא הבטחת אופטימליות שפער האופטימליות שלה גדל במופעים גדולים או מחוץ להתפלגות.
+    solution:
+      - kind: reasoning
+        text: >-
+          פותרי TSP מדויקים דורשים זמן על-פולינומי במקרה הגרוע (בהנחת $\mathrm{P} \ne \mathrm{NP}$), ואילו אלגוריתמים מקורבים והיוריסטיים (כגון שכן קרוב, כריסטופידס או רשת מצביע) רצים בשגרה בזמן פולינומי $O(n^2)$ או $O(n^3)$.
+      - kind: reasoning
+        text: >-
+          ויניאלס ועמיתיו (2015) הראו ש-Ptr-Net משיגה מסלולים מקורבים חזקים סביב גדלי האימון ($n \le 20$–$40$), לא אופטימום גלובלי מדויק לכל $n$.
+      - kind: result
+        text: >-
+          רשתות מצביע הן היוריסטיקות נלמדות בזמן פולינומי, בהתאמה מלאה לקושי ה-NP של TSP.
+
+  - id: W-11.1-09
+    level: bagrut
+    objectives: [OBJ-11.1-4, OBJ-11.1-5]
+    prompt: >-
+      ארבע ערים יושבות ב-$P_1 = (0, 0)$, $P_2 = (1, 0)$, $P_3 = (1, 1)$ ו-$P_4 = (0, 1)$. חשבו את אורכי המסלולים הסגורים של (א) המסלול האופטימלי הלא-נחתך $(1, 2, 3, 4)$ ו-(ב) המסלול החותך-עצמו $(1, 3, 2, 4)$, וחשבו את פער האופטימליות באחוזים של המסלול החותך.
+    answer: >-
+      $L_{\mathrm{opt}} = 4.0$, $L_{\mathrm{cross}} = 2 + 2\sqrt{2} \approx 4.828$, פער אופטימליות $= \frac{\sqrt{2} - 1}{2} \approx +20.7\%$.
+    solution:
+      - kind: substitution
+        text: >-
+          מסלול ההיקף $(1 \to 2 \to 3 \to 4 \to 1)$: $1 + 1 + 1 + 1 = 4.0$.
+      - kind: substitution
+        text: >-
+          מסלול חותך $(1 \to 3 \to 2 \to 4 \to 1)$: $\sqrt{2} + 1 + \sqrt{2} + 1 = 2 + 2\sqrt{2} \approx 4.8284$.
+      - kind: manipulation
+        text: >-
+          פער יחסי: $\frac{4.8284 - 4.0}{4.0} = \frac{2\sqrt{2} - 2}{4} = \frac{\sqrt{2} - 1}{2} \approx 0.2071$ ($+20.7\%$).
+      - kind: result
+        text: >-
+          $L_{\mathrm{opt}} = 4.0$, $L_{\mathrm{cross}} \approx 4.828$, פער $+20.7\%$.
+
+  - id: W-11.1-10
+    level: bagrut
+    objectives: [OBJ-11.1-2, OBJ-11.1-3]
+    prompt: >-
+      ברשת מצביע המפענחת מסלול TSP בן $n$ ערים ברוחב אלומה $B$, רוחב יישור $d_a$ ורוחב נסתר $H$, נניח שמחשבים מראש את $W_1 e_j$ פעם אחת לכל $j = 1 \dots n$ לפני הפענוח. ספרו את סך פעולות הכפל-חיבור (MACs) עבור (א) חישוב מראש של $W_1 e_j$, (ב) חישוב $W_2 d_i$ לאורך $n$ צעדים ו-$B$ אלומות, ו-(ג) ניקוד $v^{\top}\tanh(W_1 e_j + W_2 d_i)$ על פני כל $n$ הצעדים, $B$ האלומות ו-$n$ הערים. איזה איבר שולט כש-$n \gg H$?
+    answer: >-
+      (א) $n d_a H$, (ב) $B n d_a H$, (ג) $B n^2 d_a$ (למכפלה ב-$v$). כאשר $n \gg H$, איבר הניקוד הריבועי $B n^2 d_a$ שולט בשני איברי ההטלה הלינאריים ב-$n$.
+    solution:
+      - kind: formula
+        text: >-
+          כל כפל מטריצה-וקטור $W_1 e_j$ עולה $d_a H$ MACs; כל $W_2 d_i$ עולה $d_a H$ MACs; כל $v^{\top} \tanh(\cdot)$ עולה $d_a$ MACs.
+      - kind: substitution
+        text: >-
+          (א) $n \cdot d_a H$; (ב) $B \cdot n \cdot d_a H$; (ג) $B \cdot n \cdot n \cdot d_a = B n^2 d_a$.
+      - kind: manipulation
+        text: >-
+          היחס בין (ג) ל-(ב) הוא $\frac{B n^2 d_a}{B n d_a H} = \frac{n}{H}$, שעובר את $1$ בכל פעם ש-$n > H$.
+      - kind: result
+        text: >-
+          חישוב מראש $n d_a H$, הטלת מפענח $B n d_a H$, ניקוד $B n^2 d_a$ — הניקוד הריבועי שולט כאשר $n \gg H$.
+
+challenge:
+  - id: W-11.1-c1
+    stars: 2
+    objectives: [OBJ-11.1-2, OBJ-11.1-3]
+    prompt: >-
+      **אימון רשתות מצביע בלמידת חיזוק (אופטימיזציה קומבינטורית נוירונית, בלו ועמיתיו 2016).** ויניאלס ועמיתיו (2015) אימנו רשתות מצביע ב-TSP באמצעות אנטרופיה צולבת *מונחית* על מסלולים אופטימליים שחושבו על ידי פותר מדויק יקר — משימה בלתי אפשרית ב-$n = 100$ ערים. הראו כיצד בלו ועמיתיו (2016) החליפו תוויות מונחות בגרדיאנט מדיניות RL הממזער ישירות את תוחלת אורך המסלול $J(\theta) = \mathbb{E}_{\pi \sim P_\theta(\cdot \mid \mathcal{P})}[L(\pi \mid \mathcal{P})]$: (א) כתבו את גרדיאנט REINFORCE המדויק $\nabla_\theta J(\theta)$ עם קו בסיס $b(\mathcal{P})$ באמצעות הפירוק האוטורגרסיבי $P_\theta(\pi \mid \mathcal{P}) = \prod_{i=1}^n P_\theta(C_i \mid C_{<i}, \mathcal{P})$; (ב) הוכיחו שחיסור כל קו בסיס $b(\mathcal{P})$ הבלתי-תלוי ב-$\pi$ משאיר את הגרדיאנט חסר הטיה תוך הקטנת שונות.
+    answer: >-
+      (א) $\nabla_\theta J(\theta) = \mathbb{E}_{\pi \sim P_\theta}\!\left[\big(L(\pi \mid \mathcal{P}) - b(\mathcal{P})\big)\sum_{i=1}^n \nabla_\theta \log P_\theta(C_i \mid C_{<i}, \mathcal{P})\right]$. (ב) מאחר ש-$\sum_\pi \nabla_\theta P_\theta(\pi \mid \mathcal{P}) = \nabla_\theta(1) = 0$, האיבר הנוסף $-b(\mathcal{P})\mathbb{E}[\nabla_\theta \log P_\theta(\pi)] = 0$ זהותית!
+    solution:
+      - kind: law
+        text: >-
+          מתעלול נגזרת הלוגריתם $\nabla_\theta P_\theta(\pi) = P_\theta(\pi)\nabla_\theta \log P_\theta(\pi)$ מתקבל $\nabla_\theta J(\theta) = \mathbb{E}_{\pi \sim P_\theta}\!\big[L(\pi \mid \mathcal{P})\,\nabla_\theta \log P_\theta(\pi \mid \mathcal{P})\big]$.
+      - kind: manipulation
+        text: >-
+          מאחר ש-$\log P_\theta(\pi \mid \mathcal{P}) = \sum_{i=1}^n \log P_\theta(C_i \mid C_{<i}, \mathcal{P})$, חיסור $b(\mathcal{P})$ נותן $\nabla_\theta J(\theta) = \mathbb{E}_{\pi}\!\left[\big(L(\pi \mid \mathcal{P}) - b(\mathcal{P})\big)\sum_{i=1}^n \nabla_\theta \log P_\theta(C_i \mid C_{<i}, \mathcal{P})\right]$.
+      - kind: manipulation
+        text: >-
+          בדיקת אפס הטיה: $\mathbb{E}_\pi[b(\mathcal{P})\nabla_\theta \log P_\theta(\pi)] = b(\mathcal{P})\sum_\pi P_\theta(\pi)\frac{\nabla_\theta P_\theta(\pi)}{P_\theta(\pi)} = b(\mathcal{P})\nabla_\theta\big(\sum_\pi P_\theta(\pi)\big) = b(\mathcal{P})\nabla_\theta(1) = 0$.
+      - kind: limit
+        text: >-
+          בדיקת גבולות: אם המבקר חוזה את תוחלת אורך המסלול $b(\mathcal{P}) = \mathbb{E}[L(\pi \mid \mathcal{P})]$, מסלולים קצרים מהממוצע מקבלים משקל שלילי (הדוחף את $\log P_\theta$ *מעלה* בירידת גרדיאנט) ומסלולים ארוכים נדחפים *מטה*, בלי אף תווית TSP אופטימלית!
+      - kind: result
+        text: >-
+          REINFORCE עם קו בסיס נלמד מאמן רשתות מצביע ישירות על אורך המסלול $L(\pi)$ ללא צורך בפיקוח מדויק של בעיה NP-קשה.
+    source:
+      name: Vinyals, Fortunato & Jaitly, Pointer Networks (NeurIPS 2015) & Bello et al. (ICLR 2017)
+      year: 2015
+      problem: Section 3.3, Travelling Salesman Problem & Unsupervised RL Extension
+      url: https://arxiv.org/abs/1506.03134
+      verified: '2026-12-04'
+      adapted: true
+
+  - id: W-11.1-c2
+    stars: 2
+    objectives: [OBJ-11.1-4, OBJ-11.1-5]
+    prompt: >-
+      **תוחלת גודל הקמור ומדוע רשתות מצביע מכלילות היטב בקמור דו-ממדי.** עבור $n$ נקודות הנדגמות באחידות בריבוע היחידה $[0, 1]^2$, משפט קלאסי של רני וסולנקה (1963) מוכיח שתוחלת מספר קודקודי הקמור גדלה רק לוגריתמית: $\mathbb{E}[m(n)] \sim \frac{8}{3}\ln n$. (א) העריכו את $\mathbb{E}[m(n)]$ עבור $n = 50$ ו-$n = 500$. (ב) השתמשו בתוצאה זו כדי להסביר מדוע רשת המצביע של ויניאלס ועמיתיו (2015) שאומנה על $n \le 50$ הכלילה אל **$n = 500$** בקמור ($99.9\%$ שטח) בקלות רבה בהרבה מאקסטרפולציה פי $10$ בגודל ב-TSP אוקלידי!
+    answer: >-
+      (א) $\frac{8}{3}\ln 50 \approx 10.4$ קודקודים ב-$n = 50$, העולה רק ל-$\frac{8}{3}\ln 500 \approx 16.6$ קודקודים ב-$n = 500$. (ב) אורך רצף הפענוח $m$ כמעט אינו גדל ($10 \to 17$ צעדים!) על קמור גדול פי $10$, בעוד שב-TSP אורך הפענוח גדל לינארית ($50 \to 500$ צעדים!) וצובר שגיאות אוטורגרסיביות באופן מעריכי!
+    solution:
+      - kind: substitution
+        text: >-
+          ב-$n = 50$: $\frac{8}{3}\ln(50) \approx 2.667 \times 3.912 \approx 10.4$ קודקודי קמור. ב-$n = 500$: $\frac{8}{3}\ln(500) \approx 2.667 \times 6.215 \approx 16.6$ קודקודים.
+      - kind: reasoning
+        text: >-
+          גם כש-$n$ גדל פי $10$, מפענח רשת המצביע בקמור רץ רק פי $\sim 1.6$ צעדים ($\sim 17$ מול $\sim 10$), ושומר על הטיית חשיפה וסחף מצב זעירים.
+      - kind: reasoning
+        text: >-
+          לעומת זאת, ב-TSP בן $n$ ערים המפענח חייב לפלוט $m = n$ מצביעים ($500$ צעדים מול $50$ צעדים — קפיצה של פי $10$ באופק האוטורגרסיבי!), הגורמת להצטברות מהירה של הטיית חשיפה ולפערי אופטימליות גדולים בהרבה ב-$n = 500$.
+      - kind: limit
+        text: >-
+          בדיקת גבולות: אילו כל $n$ הנקודות היו נדגמות *על היקף מעגל*, אז $m(n) = n$ לינארית בדיוק כמו ב-TSP, והיתרון הלוגריתמי בקמור היה נעלם!
+      - kind: result
+        text: >-
+          גידול קמור לוגריתמי $O(\ln n)$ שומר על אופק פענוח קצר ($10 \to 17$), ומסביר מדוע Ptr-Net מכלילה פי $10$ ב-$n$ בצורה נקייה בקמור אך מתקשה באקסטרפולציה פי $10$ ב-TSP בעל אופק $O(n)$.
+    source:
+      name: Vinyals, Fortunato & Jaitly, Pointer Networks (NeurIPS)
+      year: 2015
+      problem: Section 3.1, Planar Convex Hull Generalisation to n = 500
+      url: https://arxiv.org/abs/1506.03134
+      verified: '2026-12-04'
+      adapted: true

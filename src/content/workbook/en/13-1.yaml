@@ -1,0 +1,233 @@
+# Lesson 13.1 workbook — English (10 practice problems + 2 sourced challenge problems).
+# Structure and solution step kinds match src/content/workbook/he/13-1.yaml.
+lang: en
+lesson: '13.1'
+practice:
+  - id: W-13.1-01
+    level: basic
+    qualitative: true
+    objectives: [OBJ-13.1-1]
+    prompt: >-
+      In plain words, explain the role of Query ($Q$), Key ($K$), and Value ($V$) in self-attention using a library or database search analogy.
+    answer: >-
+      $Q$ asks what a token is looking for, $K$ advertises what each token contains for dot-product matching, and $V$ supplies the actual content vector retrieved via the softmax weights.
+    solution:
+      - kind: reasoning
+        text: >-
+          Each token sends out a Query ("what information am I looking for?"), compares it via dot product against every token's Key ("what kind of information do I hold?"), turns those compatibility scores into weights with $\mathrm{softmax}$, and reads a weighted mixture of the Values ("here is my content vector").
+      - kind: result
+        text: >-
+          $Q$ queries, $K$ advertises for matching, and $V$ supplies the retrieved content.
+
+  - id: W-13.1-02
+    level: basic
+    objectives: [OBJ-13.1-1]
+    prompt: >-
+      For $q, k \in \mathbb{R}^{144}$ with independent mean-$0$, variance-$1$ entries, compute $\mathrm{Var}(q \cdot k)$ and the scaling factor Vaswani et al. divide by to restore variance $1$.
+    answer: >-
+      $\mathrm{Var}(q \cdot k) = 144$; divide by $\sqrt{144} = 12$.
+    solution:
+      - kind: formula
+        text: >-
+          By independence of the $d_k = 144$ terms, $\mathrm{Var}(q \cdot k) = \sum_{c=1}^{144} \mathrm{Var}(q_c)\mathrm{Var}(k_c) = 144$.
+      - kind: substitution
+        text: >-
+          Dividing by $\sqrt{d_k} = \sqrt{144} = 12$ yields $\mathrm{Var}(q \cdot k / 12) = 144 / 12^2 = 1$.
+      - kind: result
+        text: >-
+          $\mathrm{Var}(q \cdot k) = 144$; divide by $12$.
+
+  - id: W-13.1-03
+    level: basic
+    objectives: [OBJ-13.1-2]
+    prompt: >-
+      A Transformer model has $d_{\mathrm{model}} = 1024$ and $h = 16$ attention heads. Find $d_k = d_v$ and the total parameter count of $W^Q, W^K, W^V, W^O$ (ignoring biases).
+    answer: >-
+      $d_k = d_v = 64$; $P_{\mathrm{MHA}} = 4 \times 1024^2 = 4\,194\,304$.
+    solution:
+      - kind: formula
+        text: >-
+          $d_k = d_{\mathrm{model}} / h$ and $P_{\mathrm{MHA}} = h \cdot 3\,d_{\mathrm{model}} d_k + d_{\mathrm{model}}^2 = 4\, d_{\mathrm{model}}^2$.
+      - kind: substitution
+        text: >-
+          $d_k = 1024 / 16 = 64$; $P_{\mathrm{MHA}} = 4 \times 1024^2 = 4\,194\,304$.
+      - kind: result
+        text: >-
+          $d_k = 64$, $P_{\mathrm{MHA}} = 4\,194\,304$.
+
+  - id: W-13.1-04
+    level: basic
+    qualitative: true
+    objectives: [OBJ-13.1-4]
+    prompt: >-
+      Explain why setting future logits $j > i$ to $0$ before softmax fails as a causal mask, whereas adding $-\infty$ succeeds.
+    answer: >-
+      $\exp(0) = 1 > 0$ leaks future probability mass, whereas $\exp(-\infty) = 0$ guarantees exact zero weight on $j > i$ while normalizing $j \le i$ to sum to $1$.
+    solution:
+      - kind: reasoning
+        text: >-
+          Softmax exponentiates every logit. Setting a future logit to $0$ gives $\exp(0) = 1 > 0$, leaking substantial attention weight from future tokens! Adding $-\infty$ gives $\exp(-\infty) = 0$ identically, guaranteeing zero weight on $j > i$ and valid normalization over $j \le i$.
+      - kind: result
+        text: >-
+          Only $-\infty$ before softmax guarantees $\exp(-\infty) = 0$ and zero future leakage.
+
+  - id: W-13.1-05
+    level: mid
+    qualitative: true
+    objectives: [OBJ-13.1-3]
+    prompt: >-
+      Suppose you feed the two sentences "cat chased dog" and "dog chased cat" into an unmasked Transformer encoder with positional encodings DISABLED. How do the output vectors for "chased" compare?
+    answer: >-
+      They are bit-for-bit identical because unmasked self-attention without positional encodings is strictly permutation-equivariant.
+    solution:
+      - kind: reasoning
+        text: >-
+          Swapping token $1$ and token $3$ permutes the rows of $X$ while leaving "chased" at index $2$. Because every dot product and weighted sum over keys/values is completely independent of index order, the output vector at "chased" is identical in both sentences — the encoder cannot distinguish subject from object without positional encodings.
+      - kind: result
+        text: >-
+          The output vector for "chased" is bit-for-bit identical in both sentences.
+
+  - id: W-13.1-06
+    level: mid
+    objectives: [OBJ-13.1-3]
+    prompt: >-
+      Using Vaswani et al.'s sinusoidal formula for $d_{\mathrm{model}} = 4$, compute $\mathrm{PE}(2)$ to three decimal places.
+    answer: >-
+      $\mathrm{PE}(2) \approx [0.909,\; -0.416,\; 0.020,\; 1.000]$.
+    solution:
+      - kind: formula
+        text: >-
+          For $d_{\mathrm{model}} = 4$, the two frequencies are $\omega_0 = 10000^0 = 1$ and $\omega_1 = 10000^{-0.5} = 0.01$.
+      - kind: substitution
+        text: >-
+          $\mathrm{PE}(2) = [\sin(2), \cos(2), \sin(0.02), \cos(0.02)] \approx [0.9093, -0.4161, 0.0200, 0.9998]$.
+      - kind: result
+        text: >-
+          $\mathrm{PE}(2) \approx [0.909,\; -0.416,\; 0.020,\; 1.000]$.
+
+  - id: W-13.1-07
+    level: mid
+    objectives: [OBJ-13.1-4]
+    prompt: >-
+      Compute $\mathrm{LayerNorm}(x)$ for the $4$-feature token vector $x = [-2, 0, 2, 4]$ with $\gamma = \mathbf{1}$, $\beta = \mathbf{0}$, and $\varepsilon = 0$.
+    answer: >-
+      $[-1.342,\; -0.447,\; 0.447,\; 1.342]$.
+    solution:
+      - kind: substitution
+        text: >-
+          Mean $\mu = \frac{-2+0+2+4}{4} = 1$; variance $\sigma^2 = \frac{(-3)^2+(-1)^2+1^2+3^2}{4} = 5$, so $\sigma = \sqrt{5} \approx 2.2361$.
+      - kind: substitution
+        text: >-
+          $\hat{x} = \frac{1}{\sqrt{5}}[-3, -1, 1, 3] \approx [-1.3416, -0.4472, 0.4472, 1.3416]$.
+      - kind: result
+        text: >-
+          $\mathrm{LayerNorm}(x) \approx [-1.342,\; -0.447,\; 0.447,\; 1.342]$.
+
+  - id: W-13.1-08
+    level: mid
+    objectives: [OBJ-13.1-5]
+    prompt: >-
+      How many entries are stored in the attention weight matrices across all $h = 12$ heads of a single Transformer layer for a sequence of length $n = 2048$ (in millions, to two decimal places)?
+    answer: >-
+      $50.33\text{M}$ entries per layer.
+    solution:
+      - kind: formula
+        text: >-
+          Each head stores an $n \times n$ matrix, giving $N_{\mathrm{entries}} = h \cdot n^2$ per layer.
+      - kind: substitution
+        text: >-
+          $12 \times 2048^2 = 12 \times 4\,194\,304 = 50\,331\,648 \approx 50.33\text{M}$.
+      - kind: result
+        text: >-
+          $50.33\text{M}$ attention entries per layer.
+
+  - id: W-13.1-09
+    level: bagrut
+    objectives: [OBJ-13.1-1]
+    prompt: >-
+      A $2$-token self-attention head has scaled logits $s = [0, 0]$ (uniform weights $[0.5, 0.5]$) and values $v_1 = 4, v_2 = 0$. Compute the derivative $\frac{\partial o_1}{\partial s_1}$ of the scalar output $o_1 = \alpha_1 v_1 + \alpha_2 v_2$ with respect to the first logit $s_1$.
+    answer: >-
+      $\frac{\partial o_1}{\partial s_1} = 1.0$.
+    solution:
+      - kind: formula
+        text: >-
+          By the softmax Jacobian $\frac{\partial \alpha_j}{\partial s_1} = \alpha_j(\delta_{j1} - \alpha_1)$, we get $\frac{\partial o_1}{\partial s_1} = \sum_j v_j \alpha_j(\delta_{j1} - \alpha_1) = \alpha_1(v_1 - o_1)$.
+      - kind: substitution
+        text: >-
+          Since $o_1 = 0.5(4) + 0.5(0) = 2.0$, we obtain $\frac{\partial o_1}{\partial s_1} = 0.5(4 - 2) = 1.0$.
+      - kind: result
+        text: >-
+          $\frac{\partial o_1}{\partial s_1} = 1.0$.
+
+  - id: W-13.1-10
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-13.1-5]
+    prompt: >-
+      Explain why a causal Transformer decoder runs in $O(1)$ sequential steps during training, yet requires $O(n)$ sequential steps during autoregressive generation (and how KV caching avoids recomputing past keys and values).
+    answer: >-
+      Teacher-forced training knows all $n$ target tokens up front so the causal mask computes all positions in parallel ($O(1)$ depth); test-time generation samples one token at a time ($O(n)$ steps), where KV caching stores $K_{1:t}, V_{1:t}$ to drop per-step attention cost from $O(t^2 d)$ to $O(t d)$.
+    solution:
+      - kind: reasoning
+        text: >-
+          During training, all $n$ ground-truth tokens are available simultaneously, so adding the upper-triangular causal mask lets all $n$ queries execute in one parallel matrix multiply ($O(1)$ sequential depth). At generation time, token $y_{t+1}$ is unknown until $y_t$ is sampled, forcing $O(n)$ sequential decoding steps; caching previously projected $K_{1:t}$ and $V_{1:t}$ lets step $t$ compute only the single new query row $q_t K_{1:t}^{\top}$, reducing per-step work from $O(t^2 d)$ to $O(t d)$.
+      - kind: result
+        text: >-
+          Parallel $O(1)$ teacher-forced training versus sequential $O(n)$ generation accelerated by KV caching.
+
+challenge:
+  - id: W-13.1-c1
+    stars: 2
+    objectives: [OBJ-13.1-3]
+    prompt: >-
+      **Translation invariance of sinusoidal inner products.** Prove that for Vaswani et al.'s sinusoidal positional encodings, the dot product $\mathrm{PE}(\mathrm{pos}) \cdot \mathrm{PE}(\mathrm{pos} + k)$ depends *only* on the relative offset $k$ (completely independent of $\mathrm{pos}$), and write its closed-form sum over $i = 0, \dots, d_{\mathrm{model}}/2 - 1$.
+    answer: >-
+      $\mathrm{PE}(\mathrm{pos}) \cdot \mathrm{PE}(\mathrm{pos} + k) = \sum_{i=0}^{d_{\mathrm{model}}/2 - 1} \cos\!\left(\frac{k}{10000^{2i/d_{\mathrm{model}}}}\right)$.
+    solution:
+      - kind: formula
+        text: >-
+          Group each $(2i, 2i+1)$ pair with angular frequency $\omega_i = 10000^{-2i/d_{\mathrm{model}}}$: $\mathrm{PE}(\mathrm{pos})\cdot\mathrm{PE}(\mathrm{pos}+k) = \sum_{i=0}^{d_{\mathrm{model}}/2 - 1}[\sin(\omega_i \mathrm{pos})\sin(\omega_i(\mathrm{pos}+k)) + \cos(\omega_i \mathrm{pos})\cos(\omega_i(\mathrm{pos}+k))]$.
+      - kind: manipulation
+        text: >-
+          Apply $\sin A \sin B + \cos A \cos B = \cos(A - B)$ to each term: $\cos(\omega_i \mathrm{pos} - \omega_i(\mathrm{pos} + k)) = \cos(-\omega_i k) = \cos(\omega_i k)$.
+      - kind: limit
+        text: >-
+          Limit check: at $k = 0$, every term is $\cos(0) = 1$, giving $\|\mathrm{PE}(\mathrm{pos})\|_2^2 = d_{\mathrm{model}}/2$; as $|k|$ increases, the geometric frequencies dephase and the inner product decays smoothly!
+      - kind: result
+        text: >-
+          $\mathrm{PE}(\mathrm{pos}) \cdot \mathrm{PE}(\mathrm{pos} + k) = \sum_{i=0}^{d_{\mathrm{model}}/2 - 1} \cos(\omega_i k)$, strictly a function of relative offset $k$.
+    source:
+      name: 'Vaswani et al., Attention Is All You Need (NeurIPS)'
+      year: 2017
+      problem: Section 3.5, Sinusoidal Positional Encoding
+      url: https://arxiv.org/abs/1706.03762
+      verified: '2026-12-04'
+      adapted: true
+
+  - id: W-13.1-c2
+    stars: 2
+    objectives: [OBJ-13.1-2, OBJ-13.1-4]
+    prompt: >-
+      **Pre-LN vs Post-LN gradient highway.** Show that in a Pre-LN Transformer ($x_{\ell+1} = x_\ell + F_\ell(\mathrm{LN}(x_\ell))$), the Jacobian $\frac{\partial x_L}{\partial x_0}$ contains an unattenuated identity matrix $I$ across all $L$ layers, whereas in Vaswani et al.'s original Post-LN ($x_{\ell+1} = \mathrm{LN}(x_\ell + F_\ell(x_\ell))$) every residual step passes through a LayerNorm Jacobian. Why does this allow Pre-LN Transformers to train without long learning-rate warmups?
+    answer: >-
+      Unrolling Pre-LN gives $x_L = x_0 + \sum_{\ell=0}^{L-1} F_\ell(\mathrm{LN}(x_\ell))$, so $\frac{\partial x_L}{\partial x_0} = I + \sum_{\ell} \frac{\partial F_\ell}{\partial x_0}$ preserves a direct $+I$ gradient highway; Post-LN multiplies the highway by $L$ LayerNorm Jacobians whose shrinking scale causes large initial gradient imbalance without warmup.
+    solution:
+      - kind: manipulation
+        text: >-
+          Recursively summing Pre-LN updates gives $x_L = x_0 + \sum_{\ell=0}^{L-1} F_\ell(\mathrm{LN}(x_\ell))$. Differentiating with respect to $x_0$ yields $\frac{\partial x_L}{\partial x_0} = I + \sum_{\ell=0}^{L-1} \frac{\partial F_\ell(\mathrm{LN}(x_\ell))}{\partial x_0}$.
+      - kind: reasoning
+        text: >-
+          Because the identity term $I$ never passes through any LayerNorm scaling factor, gradients near the output and near the input remain well-balanced right from step $0$. In Post-LN, wrapping each addition inside $\mathrm{LN}(\cdot)$ multiplies the residual path by $L$ LayerNorm Jacobians (scaling roughly as $O(1/\sqrt{1 + \sigma_F^2})$ per layer), creating severe gradient mismatch across depth unless stabilized by a learning-rate warmup.
+      - kind: limit
+        text: >-
+          Limit check: setting all sub-layer outputs $F_\ell \equiv 0$, Pre-LN reduces to the exact identity $x_L = x_0$ with $\frac{\partial x_L}{\partial x_0} = I$ (identical to ResNet's identity highway in Module 05!).
+      - kind: result
+        text: >-
+          Pre-LN preserves an unattenuated $+I$ gradient highway across arbitrary depth $L$, eliminating sensitivity to warmup schedules in modern LLMs.
+    source:
+      name: 'Xiong et al., On Layer Normalization in the Transformer Architecture (ICML)'
+      year: 2020
+      problem: Section 3, Pre-LN vs Post-LN Gradient Analysis
+      url: https://arxiv.org/abs/2002.04745
+      verified: '2026-12-04'
+      adapted: true

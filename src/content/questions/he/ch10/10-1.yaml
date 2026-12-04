@@ -1,0 +1,363 @@
+# Module 10 (Lesson 10.1) question bank — Hebrew.
+# Ids and answer keys match src/content/questions/en/ch10/10-1.yaml verbatim.
+lang: he
+chapter: 10
+questions:
+  - id: Q-10.1-break-bottleneck
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-10.1-1]
+    prompt: >-
+      כיצד מנגנון הקשב של בהדנאו, צ'ו ובנג'יו (2014) שובר את צוואר הבקבוק של הוקטור הקבוע ב-Seq2Seq בסיסי?
+    choices:
+      - text: >-
+          הוא שומר את כל $T$ ייצוגי המקודד $\{h_1, \dots, h_T\}$ (זיכרון כולל $O(T d)$) ומחשב וקטור הקשר דינמי רענן $c_i = \sum_{j=1}^T \alpha_{ij} h_j$ בכל צעד פענוח $i$.
+        correct: true
+        feedback: >-
+          נכון. מאחר שהזיכרון גדל לינארית עם אורך המקור $T$ וכל צעד פענוח מרכיב $c_i$ משלו, משפטים ארוכים אינם סובלים עוד מדחיסה ברוחב קבוע.
+      - text: >-
+          הוא משליך את $h_1, \dots, h_{T-1}$ ופשוט מרחיב את וקטור המחשבה היחיד $v = h_T$ ב-$10\%$.
+        feedback: >-
+          הרחבת וקטור יחיד $v$ עדיין משאירה צוואר בקבוק בגודל קבוע; הקשב שומר את כל $T$ הייצוגים $\{h_1, \dots, h_T\}$.
+        misconception: MC-attention-replaces-bottleneck-with-fixed-size
+      - text: >-
+          הוא כופה לקטום כל משפט מקור ל-$20$ מילים כדי שלא ייווצר צוואר בקבוק.
+        feedback: >-
+          מנגנון הקשב מטפל במשפטים בני $50+$ מילים בצורה חלקה ללא קיטום.
+      - text: >-
+          הוא מחשב וקטור הקשר סטטי אחד $c$ ב-$i = 1$ וממחזר אותו ללא שינוי בכל הצעדים $i = 1 \dots T^\prime$.
+        feedback: >-
+          מחזור של $c$ סטטי אחד יהיה פשוט Seq2Seq בסיסי! קשב מחשב מחדש $c_i$ *שונה* בכל צעד $i$.
+        misconception: MC-attention-replaces-bottleneck-with-fixed-size
+
+  - id: Q-10.1-memory-ratio-num
+    type: numeric
+    level: basic
+    objectives: [OBJ-10.1-1]
+    prompt: >-
+      בהשוואה למקודד Seq2Seq פשוט המעביר וקטור $1$ בלבד $h_T \in \mathbb{R}^{d}$, פי כמה גדל גודל הייצוג העובר מהמקודד למפענח כאשר מודל קשב שומר את כל מצבי המקודד $\{h_1, \dots, h_T\}$ באותו ממד $d$ עבור משפט בן $T = 40$ מילים?
+    answer: 40
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      מדויק: שמירת כל $T = 40$ המצבים מאחסנת $40 d$ מספרים במקום $1 d$ — גידול של פי $40$ הצומח לינארית עם $T$.
+    wrongFeedback: >-
+      השוו $T \cdot d$ ייצוגים שמורים מול $1 \cdot d$ וקטור מחשבה.
+    commonWrong:
+      - value: 1
+        feedback: >-
+          רק Seq2Seq פשוט מעביר וקטור $1$ ללא תלות ב-$T$; הקשב שומר את כל $T = 40$ ייצוגי המקודד.
+        misconception: MC-attention-replaces-bottleneck-with-fixed-size
+
+  - id: Q-10.1-long-bleu
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-10.1-1]
+    prompt: >-
+      במאמר של בהדנאו ועמיתיו (2014), מה קרה ל-`RNNsearch` (עם קשב) מול `RNNencdec` (Seq2Seq פשוט) כאשר אורך משפט המקור גדל מ-$20$ אל $50+$ מילים ב-WMT'14?
+    choices:
+      - text: >-
+          ה-BLEU של `RNNencdec` צנח בחדות מעבר ל-$20$–$30$ מילים, ואילו `RNNsearch` נשאר שטוח וחזק גם מעבר ל-$50$ מילים.
+        correct: true
+        feedback: >-
+          נכון. הסרת צוואר הבקבוק של הוקטור הקבוע ביטלה את קריסת התרגום במשפטים ארוכים.
+      - text: >-
+          שני המודלים הידרדרו בצורה זהה מעבר ל-$20$ מילים כי לכל $c_i$ עדיין יש ממד קבוע $d$.
+        feedback: >-
+          אף שלכל $c_i$ יש ממד $d$, המפענח בונה $c_i$ רענן מתוך כל $T$ הייצוגים השמורים בכל צעד $i$, מה ששומר על BLEU יציב במשפטים ארוכים.
+        misconception: MC-attention-replaces-bottleneck-with-fixed-size
+      - text: >-
+          `RNNsearch` עבד רק על משפטים קצרים ($T < 10$) כי softmax נכשל עבור $T > 20$.
+        feedback: >-
+          softmax מנרמל בצורה נקייה לכל אורך $T$; היתרון הגדול ביותר של `RNNsearch` הופיע דווקא במשפטים *ארוכים*.
+      - text: >-
+          `RNNsearch` יכול היה לתרגם רק משפטים שבהם אורך היעד שווה לאורך המקור ($T = T^\prime$).
+        feedback: >-
+          קשב עובד לכל $T$ ו-$T^\prime$ שרירותיים — מטריצת היישור $\alpha$ היא פשוט בגודל $T^\prime \times T$.
+
+  - id: Q-10.1-softmax-sum
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-10.1-2]
+    prompt: >-
+      בצעד פענוח נתון $i$, מה חייב תמיד להתקיים עבור משקלי הקשב הרך $\alpha_{i1}, \dots, \alpha_{iT}$ המתקבלים מ-softmax על ציוני היישור $e_{i1}, \dots, e_{iT}$?
+    choices:
+      - text: >-
+          כל $\alpha_{ij} \in (0, 1)$ ו-$\sum_{j=1}^{T} \alpha_{ij} = 1$, כך ש-$c_i = \sum_{j=1}^{T} \alpha_{ij} h_j$ הוא צירוף קמור של ייצוגי המקודד.
+        correct: true
+        feedback: >-
+          נכון. softmax הופך אנרגיות ממשיות לא-מוגבלות $e_{ij}$ להתפלגות הסתברות תקנית על $T$ מיקומי המקור.
+      - text: >-
+          $\alpha_{ij}$ שווה ישירות לציון היישור הגולמי $e_{ij}$ ויכול להיות שלילי או להסתכם לכל מספר.
+        feedback: >-
+          ציונים גולמיים $e_{ij}$ עלולים להיות שליליים ולא מנורמלים, וזו בדיוק הסיבה שמפעילים softmax לקבלת $\alpha_{ij}$.
+        misconception: MC-attention-weights-unnormalized
+      - text: >-
+          כל עמודה $\sum_{i=1}^{T^\prime} \alpha_{ij}$ חייבת להסתכם ל-$1$, ואילו שורות יכולות להסתכם לכל ערך.
+        feedback: >-
+          ה-softmax מופעל על פני מיקומי המקור $j = 1 \dots T$ לכל צעד מפענח $i$, כך ש**השורות** מסתכמות ל-$1$ (עמודות אינן חייבות להסתכם ל-$1$ — אפשר להתמקד במילת מקור אחת מספר פעמים או לדלג עליה).
+      - text: >-
+          בדיוק $\alpha_{ij}$ אחד שווה ל-$1$ וכל השאר שווים ל-$0$ מדויק.
+        feedback: >-
+          זהו קשב *קשיח* (argmax חד-חם); קשב רך דרך softmax מעניק הסתברות חיובית ממש לכל מיקום.
+        misconception: MC-hard-attention-differentiable
+
+  - id: Q-10.1-context-num
+    type: numeric
+    level: basic
+    objectives: [OBJ-10.1-2]
+    prompt: >-
+      נניח ש-$T = 3$ ייצוגי מקודד סקלריים הם $h_1 = 4.0$, $h_2 = -2.0$ ו-$h_3 = 6.0$, ו-softmax מפיק משקלי קשב $\alpha_i = [0.25, 0.50, 0.25]$. מהו ערך ההקשר המתקבל $c_i = \sum_{j=1}^3 \alpha_{ij} h_j$?
+    answer: 1.5
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      מדויק: $c_i = 0.25(4.0) + 0.50(-2.0) + 0.25(6.0) = 1.0 - 1.0 + 1.5 = 1.5$.
+    wrongFeedback: >-
+      חשבו את הסכום המשוקלל $\alpha_{i1} h_1 + \alpha_{i2} h_2 + \alpha_{i3} h_3$.
+    commonWrong:
+      - value: 8
+        feedback: >-
+          $8$ הוא הסכום הלא-משוקלל $4 - 2 + 6$; הכפילו כל $h_j$ במשקל הקשב שלו $\alpha_{ij}$.
+        misconception: MC-attention-weights-unnormalized
+
+  - id: Q-10.1-grad-sum-num
+    type: numeric
+    level: bagrut
+    objectives: [OBJ-10.1-2]
+    prompt: >-
+      בקשב רך $\alpha_i = \mathrm{softmax}(e_i)$, אם $\frac{\partial \mathcal{L}}{\partial e_{i1}} = +0.72$ ו-$\frac{\partial \mathcal{L}}{\partial e_{i2}} = -0.30$ במשפט מקור בן $T = 3$ מילים, למה חייב להיות שווה $\frac{\partial \mathcal{L}}{\partial e_{i3}}$?
+    answer: -0.42
+    unit: ''
+    tolerance: 0.005
+    correctFeedback: >-
+      מדויק: מאחר שהזזת כל $e_{ij}$ בקבוע אינה משנה את ה-softmax, מתקיים זהותית $\sum_{j=1}^{T} \frac{\partial \mathcal{L}}{\partial e_{ij}} = 0$, ולכן $0.72 - 0.30 + g_3 = 0 \implies g_3 = -0.42$.
+    wrongFeedback: >-
+      השתמשו בזהות ה-softmax $\sum_{j=1}^{T} \frac{\partial \mathcal{L}}{\partial e_{ij}} = 0$.
+    commonWrong:
+      - value: 0.42
+        feedback: >-
+          שימו לב לסימן: שלושת גרדיאנטי הציונים חייבים להסתכם ל-$0$, ולכן $0.72 + (-0.30) + (-0.42) = 0$.
+
+  - id: Q-10.1-add-vs-dot
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-10.1-3]
+    prompt: >-
+      כיצד קשב המכפלה הפנימית של לואונג $e_{ij} = s_i^{\top} h_j$ משתווה לקשב החיבורי של בהדנאו $e_{ij} = v_a^{\top}\tanh(W_a s_{i-1} + U_a h_j)$?
+    choices:
+      - text: >-
+          מכפלה פנימית דורשת $d_s = d_h$ ומוסיפה אפס פרמטרי ניקוד נוספים, ורצה מהר יותר ככפל מטריצות ישיר; קשב חיבורי מטפל ב-$d_s \ne d_h$ דרך הטלות נלמדות $W_a, U_a, v_a$.
+        correct: true
+        feedback: >-
+          נכון. מהירות ופשטות כפל המטריצות הן הסיבה שהטרנספורמר אימץ קשב מכפלה פנימית מנורמלת.
+      - text: >-
+          קשב מכפלה פנימית מדלג על נרמול softmax ומכפיל את $h_j$ ישירות ב-$e_{ij}$.
+        feedback: >-
+          גם קשב חיבורי וגם מכפלה פנימית מפעילים softmax על $j = 1 \dots T$ לקבלת משקלים מנורמלים $\alpha_{ij}$.
+        misconception: MC-attention-weights-unnormalized
+      - text: >-
+          לקשב חיבורי יש עלות יישור $O(T)$ ואילו למכפלה פנימית יש עלות $O(T^3)$.
+        feedback: >-
+          שניהם מנקדים את כל $T^\prime \times T$ זוגות היעד–מקור בעלות $O(T T^\prime)$ ציונים.
+      - text: >-
+          קשב מכפלה פנימית עובד רק לתרגומים מונוטוניים משמאל לימין.
+        feedback: >-
+          שני המנקדים ניגשים באופן סימטרי לכל $T$ מיקומי המקור ומטפלים בכל היפוך סדר מילים.
+        misconception: MC-attention-requires-same-order
+
+  - id: Q-10.1-scores-count-num
+    type: numeric
+    level: mid
+    objectives: [OBJ-10.1-3]
+    prompt: >-
+      מתרגם מבוסס-קשב מתרגם משפט מקור באורך $T = 30$ מילים למשפט יעד באורך $T^\prime = 25$ מילים. כמה ציוני יישור סקלריים $e_{ij}$ מחושבים לאורך כל התרגום?
+    answer: 750
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      מדויק: $T^\prime \times T = 25 \times 30 = 750$ ציוני יישור (מטריצת היישור בגודל $25 \times 30$).
+    wrongFeedback: >-
+      הכפילו את מספר צעדי המפענח $T^\prime$ במספר ייצוגי המקור $T$.
+    commonWrong:
+      - value: 55
+        feedback: >-
+          כל אחד מ-$T^\prime = 25$ צעדי היעד מנקד את כל $T = 30$ מילות המקור: $25 \times 30 = 750$, לא $25 + 30$.
+
+  - id: Q-10.1-temp-limit-num
+    type: numeric
+    level: mid
+    objectives: [OBJ-10.1-3]
+    prompt: >-
+      כאשר טמפרטורת ה-softmax שואפת ל-$\tau \to \infty$ במשפט מקור בן $T = 5$ מילים עם ציונים סופיים $e_i$, לאיזה ערך מתכנס כל משקל קשב $\alpha_{ij}$?
+    answer: 0.2
+    unit: ''
+    tolerance: 0.005
+    correctFeedback: >-
+      מדויק: $e_{ij} / \tau \to 0 \implies \exp(0) = 1$, ולכן $\alpha_{ij} \to \frac{1}{T} = \frac{1}{5} = 0.2$ (ממוצע אחיד).
+    wrongFeedback: >-
+      חשבו $\lim_{\tau \to \infty} \frac{\exp(e_{ij}/\tau)}{\sum_{k=1}^5 \exp(e_{ik}/\tau)} = \frac{1}{T}$.
+    commonWrong:
+      - value: 1
+        feedback: >-
+          התכנסות ל-$1$ על ה-argmax (ו-$0$ בשאר) היא גבול $\tau \to 0^+$, לא $\tau \to \infty$!
+
+  - id: Q-10.1-birnn-why
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-10.1-4]
+    prompt: >-
+      מדוע המקודד של בהדנאו ועמיתיו (2014) משתמש ב-**RNN דו-כיווני** $h_j = [\overrightarrow{h}_j; \overleftarrow{h}_j]$ במקום RNN חד-כיווני רגיל משמאל לימין?
+    choices:
+      - text: >-
+          כדי שכל ייצוג $h_j$ יסכם הן מילים קודמות ($x_1 \dots x_j$) והן מילים עוקבות ($x_j \dots x_T$) סביב מיקום $j$, וילכוד הקשר מלא ליישור והפגת עמימות.
+        correct: true
+        feedback: >-
+          נכון. מאחר שמשפט המקור כולו ידוע מראש, קריאה בשני הכיוונים מעשירה כל ייצוג $h_j$.
+      - text: >-
+          מפני ש-RNN חד-כיווני אינו מסוגל לפלוט $T$ מצבים נסתרים נפרדים.
+        feedback: >-
+          גם RNN חד-כיווני מפיק $T$ מצבים, אך לכל $\overrightarrow{h}_j$ חסר מידע על המילים שמימינו ($x_{j+1} \dots x_T$).
+      - text: >-
+          כדי שגם המפענח יוכל לרוץ דו-כיוונית מימין לשמאל בזמן הבדיקה.
+        feedback: >-
+          המפענח חייב להישאר חד-כיווני משמאל לימין (סיבתי) בבדיקה כי מילות היעד העתידיות טרם נוצרו!
+      - text: >-
+          כדי לכווץ את ממד הייצוג מ-$H$ אל $H / 2$.
+        feedback: >-
+          שרשור המצבים קדימה ואחורה *מכפיל* את ממד הייצוג ל-$2H$.
+
+  - id: Q-10.1-birnn-dim-num
+    type: numeric
+    level: basic
+    objectives: [OBJ-10.1-4]
+    prompt: >-
+      מקודד דו-כיווני של בהדנאו מריץ GRU קדימה ברוחב $H = 256$ ו-GRU אחורה ברוחב $H = 256$, ומשרשר $h_j = [\overrightarrow{h}_j; \overleftarrow{h}_j]$. מהו הממד של וקטור ההקשר הדינמי המתקבל $c_i = \sum_{j=1}^T \alpha_{ij} h_j$?
+    answer: 512
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      מדויק: כל $h_j \in \mathbb{R}^{2H} = \mathbb{R}^{512}$, ולכן כל סכום משוקלל $c_i = \sum_j \alpha_{ij} h_j$ נמצא גם הוא ב-$\mathbb{R}^{512}$.
+    wrongFeedback: >-
+      שרשור שני וקטורים מממד $256$ נותן $h_j \in \mathbb{R}^{512}$, ול-$c_i$ יש בדיוק אותו ממד כמו ל-$h_j$.
+    commonWrong:
+      - value: 256
+        feedback: >-
+          $256$ הוא הגודל של כיוון אחד בלבד; שרשור $[\overrightarrow{h}_j; \overleftarrow{h}_j]$ מכפיל את הממד ל-$512$.
+
+  - id: Q-10.1-decoder-causal
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-10.1-4]
+    prompt: >-
+      במודל תרגום מבוסס-קשב, מדוע מותר למקודד להיות דו-כיווני ואילו המפענח חייב להישאר חד-כיווני (משמאל לימין)?
+    choices:
+      - text: >-
+          כל משפט המקור $x_{1:T}$ נתון מראש בזמן הבדיקה, ואילו המפענח מפיק את $y_1, y_2, \dots, y_{T^\prime}$ באופן סדרתי ואינו יכול לראות מילות יעד עתידיות $y_{>i}$ לפני פליטתן.
+        correct: true
+        feedback: >-
+          נכון. אילוץ הסיבתיות חל על רצף היעד האוטורגרסיבי המופק, לא על משפט המקור שכבר נצפה במלואו.
+      - text: >-
+          מפני שקשב softmax עובד רק עם מפענח חד-כיווני ונכשל מתמטית עם מקודד דו-כיווני.
+        feedback: >-
+          המקודד של בהדנאו *הוא* דו-כיווני; האילוץ על המפענח הוא סיבתיות בזמן ההסקה, לא מתמטיקה של softmax.
+      - text: >-
+          מפני שמפענח חד-כיווני מבטיח יישור מונוטוני מילה-מול-מילה.
+        feedback: >-
+          הקשב מאפשר יישורים לא-מונוטוניים (כמו *European Economic Area* $\leftrightarrow$ *zone économique européenne*) גם עם מפענח סיבתי.
+        misconception: MC-attention-requires-same-order
+      - text: >-
+          מפני שמפענח דו-כיווני מכפיל את אורך הרצף $T^\prime$.
+        feedback: >-
+          דו-כיווניות מכפילה את רוחב המצב הנסתר, לא את אורך הרצף, ואינה אפשרית ביצירה אוטורגרסיבית כי אסימוני העתיד אינם ידועים.
+
+  - id: Q-10.1-soft-vs-hard
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-10.1-5]
+    prompt: >-
+      מהו הבדל האימון המרכזי בין **קשב רך** ($c_i = \sum_{j=1}^T \alpha_{ij} h_j$) לבין **קשב קשיח** (בחירת אינדקס בדיד אחד $j^* \sim \mathrm{Cat}(\alpha_i)$)?
+    choices:
+      - text: >-
+          קשב רך גזיר חלקה מקצה לקצה בפיעפוע לאחור רגיל, ואילו קשב קשיח משתמש בבחירה בדידה שנגזרתה אפס/לא מוגדרת כמעט בכל מקום ודורש אימון ב-REINFORCE / גרדיאנטי מדיניות.
+        correct: true
+        feedback: >-
+          נכון. גזירות חלקה מקצה לקצה עם גרדיאנטים בעלי שונות נמוכה היא הסיבה שקשב רך שולט במודלי רצפים מודרניים.
+      - text: >-
+          קשב קשיח גזיר ישירות בפיעפוע לאחור רגיל ופשוט רץ מהר יותר מקשב רך.
+        feedback: >-
+          דגימה בדידה / argmax שוברת פיעפוע לאחור רגיל ומחייבת אומדי REINFORCE עתירי שונות.
+        misconception: MC-hard-attention-differentiable
+      - text: >-
+          קשב רך אינו מסוגל לשנות סדר מילים, ואילו קשב קשיח כן מסוגל.
+        feedback: >-
+          קשב רך מטפל בכל שינוי סדר לא-מונוטוני בקלות בקפיצת $O(1)$.
+        misconception: MC-attention-requires-same-order
+      - text: >-
+          קשב קשיח מסכם משקלים ל-$1$ ואילו קשב רך משאיר את הציונים לא מנורמלים.
+        feedback: >-
+          קשב רך משתמש ב-softmax כך ש-$\sum_j \alpha_{ij} = 1$ זהותית.
+        misconception: MC-attention-weights-unnormalized
+
+  - id: Q-10.1-reorder-heatmap
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-10.1-5]
+    prompt: >-
+      במפת היישור של בהדנאו ועמיתיו (2014) המתרגמת את *"European Economic Area"* לצרפתית *"zone économique européenne"*, איזו תבנית חזותית יוצרים משקלי השיא $\alpha_{ij}$ בתת-הבלוק $3 \times 3$ הזה?
+    choices:
+      - text: >-
+          **אנטי-אלכסון** חד (`zone` $\to$ `Area`, `économique` $\to$ `Economic`, `européenne` $\to$ `European`), המדגים שקשב רך הופך ביטויים לא-מונוטוניים בקפיצה ישירה אחת.
+        correct: true
+        feedback: >-
+          נכון. מאחר שהקשב מנקד את כל $T$ ייצוגי המקור באופן סימטרי בכל צעד, היפוך סדר ביטוי נעשה ללא מאמץ.
+      - text: >-
+          אלכסון ראשי קשיח (`zone` $\to$ `European`, `européenne` $\to$ `Area`) כי קשב ב-RNN חייב להישאר מונוטוני.
+        feedback: >-
+          לקשב אין שום אילוץ מונוטוניות; הוא לומד את היפוך שם-העצם והתואר הצרפתי המדויק מקצה לקצה.
+        misconception: MC-attention-requires-same-order
+      - text: >-
+          משקלים אחידים $1/3$ בכל $9$ התאים כי קשב רך מטשטש ביטויים הפוכים.
+        feedback: >-
+          קשב רך מאומן מרכז שיאים חדים ($\approx 0.7$–$0.95$) על מילות המקור המדויקות גם כשהן הפוכות.
+      - text: >-
+          כל המשקלים מרוכזים אך ורק במילת המקור האחרונה `Area` עבור כל מילת יעד.
+        feedback: >-
+          ריכוז הכול ב-$h_T$ יהיה Seq2Seq פשוט בלי קשב!
+
+  - id: Q-10.1-not-explanation
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-10.1-5]
+    prompt: >-
+      מדוע יש להיזהר מלטעון *"המפענח חזה את המילה $y_i$ אך ורק בגלל מילת המקור $x_{j^*}$, כי $\alpha_{i, j^*} = 0.85$ הוא המשקל הגדול ביותר בשורה $i$"*?
+    choices:
+      - text: >-
+          מפני שהייצוג הדו-כיווני $h_{j^*}$ כבר מערבב מידע ממילות מקור שכנות, והמפענח מותנה גם ב-$s_{i-1}$ וב-$y_{i-1}$; לכן $\alpha_{ij}$ מצביע על ניתוב ולא על הוכחה סיבתית מוחלטת.
+        correct: true
+        feedback: >-
+          נכון (ג'יין וואלאס 2019; ויגרפה ופינטר 2019): משקלי קשב הם כלי אבחון מועיל לניתוב, לא הסבר סיבתי יחיד מובטח.
+      - text: >-
+          מפני שמשקלי הקשב $\alpha_{ij}$ אינם מנורמלים ועלולים להיות שליליים.
+        feedback: >-
+          softmax מבטיח $\alpha_{ij} \in (0, 1)$ ו-$\sum_j \alpha_{ij} = 1$; הדקות נובעת מערבוב הקשרי ב-$h_{j^*}$ וממסלולי ניתוב חלופיים.
+        misconception: MC-attention-weights-unnormalized
+      - text: >-
+          מפני שקשב רך מתעלם מ-$\alpha_{ij}$ לחלוטין בזמן ההסקה.
+        feedback: >-
+          קשב רך בהחלט משתמש ב-$\alpha_{ij}$ לבניית $c_i = \sum_j \alpha_{ij} h_j$ בהסקה; הזהירות היא לגבי *יחידות סיבתית* של ההסבר.
+        misconception: MC-attention-equals-explanation
+      - text: >-
+          מפני ש-$\alpha_{ij}$ גבוה תמיד מוכיח ב-$100\%$ ש-$x_j$ גרם ל-$y_i$.
+        feedback: >-
+          זו בדיוק התפיסה השגויה: ערבוב הקשרי במצבי BiRNN פירושו ש-$\alpha_{ij}$ גבוה אינו מוכיח אוטומטית סיבתיות בלעדית.
+        misconception: MC-attention-equals-explanation

@@ -1,0 +1,236 @@
+# Lesson 16.1 workbook — English (10 practice problems + 2 sourced challenge problems).
+# Structure and solution step kinds match src/content/workbook/he/16-1.yaml.
+lang: en
+lesson: '16.1'
+practice:
+  - id: W-16.1-01
+    level: basic
+    qualitative: true
+    objectives: [OBJ-16.1-1]
+    prompt: >-
+      Explain in plain words the key difference between a deterministic autoencoder and a Variational Autoencoder (VAE), and why random sampling $z \sim \mathcal{N}(0, I)$ works cleanly in a VAE but fails in a deterministic autoencoder.
+    answer: >-
+      A deterministic autoencoder maps $x$ to a single unregularized point $z = f(x)$, leaving giant empty holes in latent space where random prior draws decode to nonsense; a VAE maps $x$ to a distribution $q_\phi(z\mid x) = \mathcal{N}(\mu, \sigma^2)$ regularized by $D_{\mathrm{KL}}(q\,\|\,\mathcal{N}(0, I))$ so posteriors pack smoothly across the prior with no holes.
+    solution:
+      - kind: reasoning
+        text: >-
+          Because the VAE's KL term penalizes every posterior that drifts far from $\mathcal{N}(0, I)$ or collapses to $\sigma \to 0$, the aggregate encoded distribution overlaps smoothly across the standard normal prior, ensuring random draws $z \sim \mathcal{N}(0, I)$ land in well-trained regions of the decoder.
+      - kind: result
+        text: >-
+          KL regularization fills latent holes so random prior samples decode cleanly.
+
+  - id: W-16.1-02
+    level: basic
+    objectives: [OBJ-16.1-2]
+    prompt: >-
+      Compute $D_{\mathrm{KL}}\!\big(\mathcal{N}(\mu, \sigma^2) \,\|\, \mathcal{N}(0, 1)\big)$ for a 1D encoder outputting $\mu = 0$ and $\sigma^2 = e$ ($\log \sigma^2 = 1$, $e \approx 2.7183$).
+    answer: >-
+      $D_{\mathrm{KL}} = \frac{e - 2}{2} \approx 0.359\text{ nats}$.
+    solution:
+      - kind: formula
+        text: >-
+          $D_{\mathrm{KL}} = -\frac{1}{2}(1 + \log\sigma^2 - \mu^2 - \sigma^2)$.
+      - kind: substitution
+        text: >-
+          $-\frac{1}{2}(1 + 1 - 0 - e) = \frac{e - 2}{2} \approx \frac{0.7183}{2} \approx 0.359\text{ nats}$.
+      - kind: result
+        text: >-
+          $D_{\mathrm{KL}} \approx 0.359\text{ nats}$.
+
+  - id: W-16.1-03
+    level: basic
+    objectives: [OBJ-16.1-3]
+    prompt: >-
+      A 2D VAE encoder outputs $\mu = [0.5, -1.0]$ and $\sigma = [0.2, 0.5]$. Given standard normal noise $\varepsilon = [1.5, -2.0]$, compute the reparameterized sample $z = \mu + \sigma \odot \varepsilon$.
+    answer: >-
+      $z = [0.8, -2.0]$.
+    solution:
+      - kind: substitution
+        text: >-
+          $z_1 = 0.5 + 0.2(1.5) = 0.8$; $z_2 = -1.0 + 0.5(-2.0) = -2.0$.
+      - kind: result
+        text: >-
+          $z = [0.8, -2.0]$.
+
+  - id: W-16.1-04
+    level: basic
+    qualitative: true
+    objectives: [OBJ-16.1-4]
+    prompt: >-
+      Why is $D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p(z)) = 0$ a *failure* (posterior collapse) rather than an ideal success when training a VAE for representation learning?
+    answer: >-
+      Because $D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p(z)) = 0$ iff $q_\phi(z\mid x) = p(z)$ for every $x$, forcing mutual information $I(X; Z) = 0$ — the latent variable $z$ carries zero information about the input $x$!
+    solution:
+      - kind: reasoning
+        text: >-
+          If the encoder ignores $x$ and always outputs the prior $\mathcal{N}(0, I)$, then $z$ is pure independent noise. A useful representation requires positive KL rate $R > 0$ so $z$ actually encodes semantic properties of $x$.
+      - kind: result
+        text: >-
+          $D_{\mathrm{KL}} = 0$ means $I(X; Z) = 0$ (complete posterior collapse).
+
+  - id: W-16.1-05
+    level: mid
+    objectives: [OBJ-16.1-2]
+    prompt: >-
+      A VAE has $\log p_\theta(x) = -120.0\text{ nats}$, $\mathbb{E}_q[\log p_\theta(x\mid z)] = -112.0\text{ nats}$, and $D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p(z)) = 15.0\text{ nats}$. Find $\mathcal{L}_{\mathrm{ELBO}}(x)$ and the exact posterior approximation gap $D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p_\theta(z\mid x))$.
+    answer: >-
+      $\mathcal{L}_{\mathrm{ELBO}}(x) = -127.0\text{ nats}$; posterior gap $= +7.0\text{ nats}$.
+    solution:
+      - kind: substitution
+        text: >-
+          $\mathcal{L}_{\mathrm{ELBO}}(x) = -112.0 - 15.0 = -127.0\text{ nats}$.
+      - kind: substitution
+        text: >-
+          Gap $= \log p_\theta(x) - \mathcal{L}_{\mathrm{ELBO}}(x) = -120.0 - (-127.0) = +7.0\text{ nats}$.
+      - kind: result
+        text: >-
+          $\mathcal{L}_{\mathrm{ELBO}} = -127.0$ nats; gap $= 7.0$ nats.
+
+  - id: W-16.1-06
+    level: mid
+    objectives: [OBJ-16.1-3]
+    prompt: >-
+      For $z = \mu + \sigma \varepsilon$ with $\mu = 0, \sigma = 2, \varepsilon = -1.5$, and loss $f(z) = z^2$, compute $\frac{\partial f}{\partial \mu}$ and $\frac{\partial f}{\partial \sigma}$.
+    answer: >-
+      $z = -3.0$, $\frac{\partial f}{\partial \mu} = -6.0$, $\frac{\partial f}{\partial \sigma} = +9.0$.
+    solution:
+      - kind: substitution
+        text: >-
+          $z = 0 + 2(-1.5) = -3.0$, so $\frac{\partial f}{\partial z} = 2 z = -6.0$.
+      - kind: substitution
+        text: >-
+          $\frac{\partial f}{\partial \mu} = (-6.0)(1) = -6.0$; $\frac{\partial f}{\partial \sigma} = (-6.0)(-1.5) = +9.0$.
+      - kind: result
+        text: >-
+          $\frac{\partial f}{\partial \mu} = -6.0$, $\frac{\partial f}{\partial \sigma} = +9.0$.
+
+  - id: W-16.1-07
+    level: mid
+    qualitative: true
+    objectives: [OBJ-16.1-5]
+    prompt: >-
+      Suppose you are designing a Variational Lossy Autoencoder (VLAE) for speech waveforms, and you want the latent code $z$ to capture **speaker identity and spoken words** while discarding fine microphone background hiss. How should you design the autoregressive decoder's receptive field?
+    answer: >-
+      Give the autoregressive decoder a very short temporal receptive field (just a few milliseconds) so it absorbs local acoustic hiss and waveform smoothness, while words and speaker identity span hundreds of milliseconds and are forced into the lossy latent code $z$!
+    solution:
+      - kind: reasoning
+        text: >-
+          By Chen et al.'s bits-back principle, anything predictable within the decoder's short local window (microsecond/millisecond phase and hiss) moves into the decoder to save KL bits, while longer-range structure exceeding the receptive field (phonemes, words, speaker timbre) MUST be encoded in $z$ to minimize $D + R$!
+      - kind: result
+        text: >-
+          Restrict the decoder's receptive field to a few milliseconds so local hiss stays in the decoder and global speech semantics live in $z$.
+
+  - id: W-16.1-08
+    level: mid
+    objectives: [OBJ-16.1-5]
+    prompt: >-
+      A generative model on $64 \times 64 \times 3$ RGB images ($D_{\mathrm{pix}} = 12\,288$) achieves $-\mathcal{L}_{\mathrm{ELBO}} = 25\,550\text{ nats/image}$. Compute its upper bound in bits per dimension (bpd, to two decimal places; $\ln 2 \approx 0.69315$).
+    answer: >-
+      $3.00\text{ bpd}$.
+    solution:
+      - kind: substitution
+        text: >-
+          $\mathrm{bpd} = \frac{25\,550}{12\,288 \times 0.69315} = \frac{25\,550}{8517.4} \approx 3.00\text{ bits/dim}$.
+      - kind: result
+        text: >-
+          $3.00\text{ bpd}$.
+
+  - id: W-16.1-09
+    level: bagrut
+    objectives: [OBJ-16.1-2]
+    prompt: >-
+      Compute the exact gradient of $D_{\mathrm{KL}}\!\big(\mathcal{N}(\mu, \mathrm{diag}(\sigma^2)) \,\|\, \mathcal{N}(0, I)\big)$ with respect to $\mu_j$ and $s_j = \log \sigma_j^2$, and evaluate both derivatives at $\mu_j = -1.5, s_j = \ln 4$ ($\sigma_j^2 = 4$).
+    answer: >-
+      $\frac{\partial D_{\mathrm{KL}}}{\partial \mu_j} = \mu_j = -1.5$; $\frac{\partial D_{\mathrm{KL}}}{\partial s_j} = \frac{1}{2}(e^{s_j} - 1) = +1.5$.
+    solution:
+      - kind: formula
+        text: >-
+          Differentiate $D_{\mathrm{KL}, j} = -\frac{1}{2}(1 + s_j - \mu_j^2 - e^{s_j})$: $\frac{\partial}{\partial \mu_j} = \mu_j$ and $\frac{\partial}{\partial s_j} = \frac{1}{2}(e^{s_j} - 1)$.
+      - kind: substitution
+        text: >-
+          At $\mu_j = -1.5, e^{s_j} = 4$: $\frac{\partial D_{\mathrm{KL}}}{\partial \mu_j} = -1.5$ and $\frac{\partial D_{\mathrm{KL}}}{\partial s_j} = \frac{1}{2}(4 - 1) = +1.5$.
+      - kind: result
+        text: >-
+          $\frac{\partial D_{\mathrm{KL}}}{\partial \mu_j} = -1.5$, $\frac{\partial D_{\mathrm{KL}}}{\partial s_j} = +1.5$.
+
+  - id: W-16.1-10
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-16.1-4]
+    prompt: >-
+      Why is KL annealing (slowly ramping $\beta$ from $0 \to 1$ over early training epochs) a common trick to mitigate posterior collapse, and why is VLAE's receptive-field restriction a more fundamental solution?
+    answer: >-
+      KL annealing temporarily lets the encoder encode useful info into $z$ early before the KL penalty turns on, avoiding early optimization collapse — yet once $\beta$ reaches $1$, an unrestricted AR decoder STILL has its global ELBO optimum at $D_{\mathrm{KL}} = 0$! VLAE changes the global optimum itself so $z$ is structurally indispensable even at $\beta = 1$.
+    solution:
+      - kind: reasoning
+        text: >-
+          With an unrestricted AR decoder, collapse ($q(z\mid x) = p(z)$) is not merely a bad local minimum — it is often a *global* optimum of the $\beta = 1$ ELBO! KL annealing only delays collapse via optimization dynamics, whereas VLAE restricts the decoder's capacity so global information *cannot* be modeled without $z$ at the global optimum.
+      - kind: result
+        text: >-
+          KL annealing is an optimization heuristic; VLAE fixes the global ELBO optimum structurally by limiting the decoder's receptive field.
+
+challenge:
+  - id: W-16.1-c1
+    stars: 2
+    objectives: [OBJ-16.1-2]
+    prompt: >-
+      **Closed-form proof of Gaussian KL divergence.** Derive Kingma & Welling's (2013) Appendix B closed form $D_{\mathrm{KL}}\!\big(\mathcal{N}(\mu, \sigma^2) \,\|\, \mathcal{N}(0, 1)\big) = -\frac{1}{2}(1 + \log \sigma^2 - \mu^2 - \sigma^2)$ directly from the integral $\int q(z)\log\frac{q(z)}{p(z)}\,dz$ using $\mathbb{E}_q[(z - \mu)^2] = \sigma^2$ and $\mathbb{E}_q[z^2] = \mu^2 + \sigma^2$.
+    answer: >-
+      $-\frac{1}{2}\log(2\pi e \sigma^2) + \frac{1}{2}\log(2\pi) + \frac{1}{2}(\mu^2 + \sigma^2) = -\frac{1}{2}(1 + \log\sigma^2 - \mu^2 - \sigma^2)$.
+    solution:
+      - kind: formula
+        text: >-
+          Write $D_{\mathrm{KL}}(q\,\|\,p) = \mathbb{E}_q[\log q(z)] - \mathbb{E}_q[\log p(z)]$.
+      - kind: manipulation
+        text: >-
+          First term (negative differential entropy of $q$): $\mathbb{E}_q\!\left[-\frac{1}{2}\log(2\pi\sigma^2) - \frac{(z-\mu)^2}{2\sigma^2}\right] = -\frac{1}{2}\log(2\pi\sigma^2) - \frac{1}{2}$.
+      - kind: manipulation
+        text: >-
+          Second term: $-\mathbb{E}_q\!\left[-\frac{1}{2}\log(2\pi) - \frac{z^2}{2}\right] = +\frac{1}{2}\log(2\pi) + \frac{\mu^2 + \sigma^2}{2}$.
+      - kind: manipulation
+        text: >-
+          Sum both terms ($\frac{1}{2}\log(2\pi)$ cancels!): $-\frac{1}{2}\log\sigma^2 - \frac{1}{2} + \frac{\mu^2 + \sigma^2}{2} = -\frac{1}{2}(1 + \log\sigma^2 - \mu^2 - \sigma^2)$.
+      - kind: limit
+        text: >-
+          Limit check: at $\mu = 0, \sigma = 1$, $-\frac{1}{2}(1 + 0 - 0 - 1) = 0$ identically!
+      - kind: result
+        text: >-
+          $D_{\mathrm{KL}}\!\big(\mathcal{N}(\mu, \sigma^2)\,\|\,\mathcal{N}(0, 1)\big) = -\frac{1}{2}(1 + \log\sigma^2 - \mu^2 - \sigma^2)$.
+    source:
+      name: 'Kingma & Welling, Auto-Encoding Variational Bayes (ICLR)'
+      year: 2014
+      problem: Appendix B, Solution of −D_KL(q_φ(z) ‖ p_θ(z)), Gaussian Case
+      url: https://arxiv.org/abs/1312.6114
+      verified: '2026-12-04'
+      adapted: true
+
+  - id: W-16.1-c2
+    stars: 2
+    objectives: [OBJ-16.1-4, OBJ-16.1-5]
+    prompt: >-
+      **The exact Rate–Mutual Information decomposition.** Define the aggregate posterior $q_\phi(z) = \mathbb{E}_{p_{\mathrm{data}}(x)}[q_\phi(z\mid x)]$. Prove algebraically that the dataset-averaged KL rate decomposes into two non-negative terms: $\mathbb{E}_{p_{\mathrm{data}}(x)}\!\big[D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p(z))\big] = I_q(X; Z) + D_{\mathrm{KL}}(q_\phi(z)\,\|\,p(z))$, where $I_q(X; Z) = \mathbb{E}_{p_{\mathrm{data}}(x)}\!\big[D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,q_\phi(z))\big]$. Explain what each term means for generation quality and representation learning!
+    answer: >-
+      Insert $\frac{q_\phi(z)}{q_\phi(z)}$ inside $\log \frac{q_\phi(z\mid x)}{p(z)}$ and split expectations; $I_q(X; Z)$ measures information stored in $z$ about $x$, while $D_{\mathrm{KL}}(q_\phi(z)\,\|\,p(z))$ measures how well the aggregate latent cloud matches the prior $p(z)$ (hole penalty!).
+    solution:
+      - kind: manipulation
+        text: >-
+          Multiply and divide inside the logarithm by the aggregate posterior $q_\phi(z)$: $\mathbb{E}_{x, z\sim q_\phi(z\mid x)}\!\left[\log \frac{q_\phi(z\mid x)}{p(z)}\right] = \mathbb{E}_{x, z}\!\left[\log \frac{q_\phi(z\mid x)}{q_\phi(z)}\right] + \mathbb{E}_{x, z}\!\left[\log \frac{q_\phi(z)}{p(z)}\right]$.
+      - kind: manipulation
+        text: >-
+          The first term is by definition mutual information $I_q(X; Z)$; in the second term $\log \frac{q_\phi(z)}{p(z)}$ depends only on $z$, so integrating out $x$ replaces $q_\phi(z\mid x)$ by its marginal $q_\phi(z)$, yielding $D_{\mathrm{KL}}(q_\phi(z)\,\|\,p(z))$!
+      - kind: reasoning
+        text: >-
+          Both terms are $\ge 0$! Pushing $D_{\mathrm{KL}}(q_\phi(z)\,\|\,p(z)) \to 0$ eliminates latent holes for clean sampling, while keeping $I_q(X; Z) > 0$ avoids posterior collapse and ensures $z$ encodes rich global semantics!
+      - kind: limit
+        text: >-
+          Limit check: if average KL $= 0$, then BOTH non-negative terms must be $0$, proving $I_q(X; Z) = 0$ (total posterior collapse)!
+      - kind: result
+        text: >-
+          $\mathbb{E}_x[D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p(z))] = I_q(X; Z) + D_{\mathrm{KL}}(q_\phi(z)\,\|\,p(z))$, unifying mutual information and prior matching.
+    source:
+      name: 'Hoffman & Johnson, ELBO Surgery (NeurIPS Workshop) & Chen et al., Variational Lossy Autoencoder (ICLR 2017)'
+      year: 2016
+      problem: Section 2, ELBO KL Decomposition & Bits-Back Analysis
+      url: https://arxiv.org/abs/1611.02731
+      verified: '2026-12-04'
+      adapted: true

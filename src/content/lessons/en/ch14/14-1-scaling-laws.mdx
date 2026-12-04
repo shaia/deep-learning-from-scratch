@@ -1,0 +1,255 @@
+---
+lang: en
+id: '14.1'
+chapter: 14
+order: 1
+title: 'Scaling Laws: power-law loss, compute-optimal allocation, and Kaplan vs Chinchilla'
+subtitle: 'How Kaplan et al. and Hoffmann et al. (Chinchilla) turned deep learning from guesswork into a predictable science of power laws, C ≈ 6 N D FLOPs, Lagrange-optimal compute allocation, and inference-aware overtraining'
+minutes: 70
+objectives:
+  - id: OBJ-14.1-1
+    text: 'Explain empirical neural scaling laws L(N, D) = E + A N^(−α) + B D^(−β), interpret power-law straight lines on log–log axes, and explain the irreducible entropy floor E.'
+  - id: OBJ-14.1-2
+    text: 'Derive the standard Transformer training compute estimate C ≈ 6 N D FLOPs (2 N per token forward, 4 N backward) and distinguish model parameters N, training tokens D, and total compute budget C.'
+  - id: OBJ-14.1-3
+    text: 'Use Lagrange multipliers to minimize L(N, D) = E + A N^(−α) + B D^(−β) subject to C = 6 N D, obtaining compute-optimal exponents N_opt ∝ C^a and D_opt ∝ C^b with a = β/(α+β) and b = α/(α+β).'
+  - id: OBJ-14.1-4
+    text: 'Contrast Kaplan et al. (2020) (N ∝ C^0.73, D ∝ C^0.27 — favoring huge undertrained models) against Hoffmann et al. (2022) Chinchilla (N ∝ C^0.5, D ∝ C^0.5, D ≈ 20 N), and explain how learning-rate schedule horizon drove the difference.'
+  - id: OBJ-14.1-5
+    text: 'Analyze practical trade-offs beyond training-compute optimality: inference-optimal overtraining (D ≫ 20 N), data bottlenecks, and why scaling laws predict smooth cross-entropy loss across orders of magnitude.'
+prerequisites: ['13.1']
+figures: [fig-14-1a]
+---
+
+import ScalingLawsLab from '~/sims/ScalingLawsLab.astro';
+
+<Spread
+  fig="fig-14-1a"
+  n="14.1a"
+  caption="Neural scaling laws and isoFLOP valley using Hoffmann et al.’s (2022) Chinchilla fit $L(N, D) = 1.69 + 406.4\, N^{-0.34} + 410.7\, D^{-0.28}$. Left: Pareto frontier across $10^{19}$–$10^{25}$ FLOPs (toggle floor subtraction to see the exact straight log–log power law!). Right: U-shaped isoFLOP valley at fixed compute $C = 6 N D$ contrasting Chinchilla optimal ($D/N \approx 20$), Kaplan oversized ($D/N \approx 2$), and your chosen ratio."
+  figure={ScalingLawsLab}
+  figureProps={{ log10C: 23, tokensPerParam: 20, subtractFloor: false, tasks: ['chinchilla-opt', 'kaplan-over', 'loglog-straight'] }}
+>
+
+<Hook title="You have $10 million of GPU FLOPs — should you train a giant model briefly or a smaller model longer?">
+
+Module 13 gave us the Transformer: an architecture so cleanly parallelizable that you can scale its parameters $N$ and training tokens $D$ across thousands of GPUs. Immediately, every AI lab faced a ten-million-dollar engineering question:
+
+> Given a fixed <Term id="compute-budget">compute budget</Term> $C$ (say $C = 5 \times 10^{23}$ FLOPs — weeks on thousands of accelerators), should you build a **280-billion-parameter giant** and train it on **300 billion tokens**, or a **70-billion-parameter model** trained on **1.4 trillion tokens**?
+
+Notice both runs spend the **exact same number of FLOPs** ($6 \times 280\text{B} \times 300\text{B} \approx 6 \times 70\text{B} \times 1.4\text{T}$)! Yet in 2022, DeepMind’s **70B Chinchilla** crushed their own **280B Gopher** on almost every benchmark — while being **$4\times$ smaller and cheaper to serve**! Behind that stunning reversal lies one of the most remarkable empirical discoveries in modern machine learning: **<Term id="scaling-law">neural scaling laws</Term>**.
+
+</Hook>
+
+<Predict
+  id="pred-14-1"
+  prompt="You have a fixed training compute budget C = 6 N D = 5.76 × 10^23 FLOPs and Chinchilla’s loss law L(N, D) = 1.69 + 406.4 N^(−0.34) + 410.7 D^(−0.28). Between (A) N = 280B params on D = 343B tokens (D/N ≈ 1.2) and (B) N = 70B params on D = 1.37T tokens (D/N ≈ 20), which achieves LOWER validation loss?"
+  choices={[
+    'Model A (280B), because larger parameter count always wins regardless of training tokens.',
+    'Both achieve identical loss because C = 6 N D is identical.',
+    'Model B (70B on 1.37T tokens), because balancing parameter error and data error at D ≈ 20 N sits near the bottom of the isoFLOP valley.',
+    'Neither can improve because cross-entropy loss drops linearly to 0 once C exceeds 10^22 FLOPs.',
+  ]}
+  answer={2}
+>
+
+Commit to your prediction before sliding $D/N$ across the isoFLOP valley in Figure 14.1a.
+
+</Predict>
+
+<Explore>
+
+<Step fig="fig-14-1a" set={{ log10C: 23, tokensPerParam: 2, subtractFloor: false }} id="step-kaplan-valley">
+
+Move the ratio down to **Kaplan-style ($D/N = 2$)** at $C = 10^{23}$ FLOPs. On the right-hand isoFLOP curve, your black diamond climbs sharply up the right wall — an oversized, undertrained model wasting significant validation loss ($\Delta L > +0.05$ nats) at the *exact same* FLOP budget!
+
+</Step>
+
+<Step fig="fig-14-1a" set={{ log10C: 23, tokensPerParam: 20, subtractFloor: true }} id="step-chinchilla-loglog">
+
+Now snap back to **Chinchilla ($D/N \approx 20$)** and toggle **ON** *Subtract floor $E$*. Your diamond drops right into the bottom of the isoFLOP valley ($\Delta L \approx 0.000$), and on the left-hand log–log plot the curved loss snaps into a **razor-straight power-law line** spanning 6 orders of magnitude of compute!
+
+</Step>
+
+</Explore>
+
+<Explain>
+
+<h3 id="power-law-foundations">1. Empirical power laws and the irreducible entropy floor E</h3>
+
+In 2020 (Kaplan et al., OpenAI) and 2022 (Hoffmann et al., DeepMind), researchers trained hundreds of autoregressive Transformers spanning more than **six orders of magnitude** in model size $N$, dataset size $D$, and compute $C$. Across every single scale, validation cross-entropy loss obeyed a breathtakingly smooth additive **<Term id="power-law">power law</Term>**:
+
+<Formula tex="L(N, D) = E + \frac{A}{N^{\alpha}} + \frac{B}{D^{\beta}}" label="Chinchilla parametric neural scaling law (Hoffmann et al., 2022)" />
+
+With Hoffmann et al.’s canonical Approach 3 fit on MassiveText:
+$$E = 1.69, \qquad A = 406.4, \qquad B = 410.7, \qquad \alpha = 0.34, \qquad \beta = 0.28$$
+
+Every single term has a crisp physical meaning:
+1. **<Term id="irreducible-entropy">Irreducible entropy floor</Term> $E \approx 1.69\text{ nats/token}$:** Even an infinitely large oracle model trained on infinite text cannot predict whether the next word in a novel is *"red"* or *"blue"*. Therefore $L(N, D) > E$ always — loss *never* goes to $0$!
+2. **Capacity-limited excess loss $A N^{-\alpha}$:** Error from having finite model parameters $N$.
+3. **Data-limited excess loss $B D^{-\beta}$:** Error from observing only $D$ finite training tokens.
+
+Take logarithms of the excess loss $L - E$ along a single bottleneck (say fixed huge $D$): $\log(L - E) = \log A - \alpha \log N$ — an **exact straight line** of slope $-\alpha$ on log–log axes!
+
+<h3 id="compute-accounting-6nd">2. Where does C ≈ 6 N D FLOPs come from?</h3>
+
+To optimize compute allocation, we need to link $N$ and $D$ to the total training FLOPs $C$. For a single linear layer with $P$ weight parameters processing one token vector $x$:
+- **Forward pass ($y = W x$):** $P$ multiplications + $P$ additions $= \mathbf{2 P}$ **FLOPs per token**.
+- **Backward pass:** computing the activation gradient ($\nabla_x = W^{\top} \nabla_y$, $2 P$ FLOPs) **plus** the weight gradient ($\nabla_W = \nabla_y x^{\top}$, $2 P$ FLOPs) $= \mathbf{4 P}$ **FLOPs per token**.
+
+Summing across all $N$ non-embedding parameters (and neglecting the smaller $O(n^2 d)$ attention term when context length $n$ is modest compared to $d_{\mathrm{model}}$) gives the universal back-of-the-envelope compute law for dense Transformers:
+
+<Formula tex="C \approx (2 N + 4 N)\, D = 6 N D\text{ FLOPs}" label="Standard dense Transformer training compute estimate (2N forward + 4N backward per token)" />
+
+*(Note: if you use activation checkpointing — Module 15 — you recompute the forward pass during backward, turning $6 N D$ into $8 N D$.)*
+
+<h3 id="lagrange-compute-optimal">3. Lagrange-multiplier derivation of compute-optimal N_opt and D_opt</h3>
+
+Now solve the ten-million-dollar optimization problem analytically! Minimize $L(N, D) = E + A N^{-\alpha} + B D^{-\beta}$ subject to the <Term id="compute-optimal">compute-optimal</Term> constraint $6 N D = C$ (equivalently $D = C / (6 N)$).
+
+Form the Lagrangian $\mathcal{J}(N, D, \lambda) = E + A N^{-\alpha} + B D^{-\beta} + \lambda(6 N D - C)$ and set $\partial \mathcal{J}/\partial N = 0$ and $\partial \mathcal{J}/\partial D = 0$:
+
+$$-\alpha A N^{-\alpha - 1} + 6\lambda D = 0, \qquad -\beta B D^{-\beta - 1} + 6\lambda N = 0$$
+
+Multiply the first equation by $N$ and the second by $D$: both equal $6\lambda N D = \lambda C$! That yields the gorgeous **marginal-balance law**:
+
+<Formula tex="\alpha A N_{\mathrm{opt}}^{-\alpha} = \beta B D_{\mathrm{opt}}^{-\beta} \quad\Longleftrightarrow\quad \frac{\text{Param excess loss}}{\text{Data excess loss}} = \frac{\beta}{\alpha}" label="First-order optimality condition balancing marginal returns of N and D" />
+
+Substitute $D = \frac{C}{6 N}$ into $\alpha A N^{-\alpha} = \beta B \left(\frac{C}{6 N}\right)^{-\beta}$ and solve directly for $N_{\mathrm{opt}}(C)$ and $D_{\mathrm{opt}}(C)$:
+
+<Formula tex="N_{\mathrm{opt}}(C) = G \left(\frac{C}{6}\right)^{a}, \qquad D_{\mathrm{opt}}(C) = G^{-1} \left(\frac{C}{6}\right)^{b}, \qquad a = \frac{\beta}{\alpha + \beta}, \qquad b = \frac{\alpha}{\alpha + \beta}" label="Closed-form compute-optimal scaling exponents from Lagrange multipliers" />
+
+where $G = \left(\frac{\alpha A}{\beta B}\right)^{\frac{1}{\alpha + \beta}}$. Notice immediately that **$a + b = 1$** (so $6 N_{\mathrm{opt}} D_{\mathrm{opt}} = C$ identically!), and plugging $N_{\mathrm{opt}}, D_{\mathrm{opt}}$ back into $L(N, D)$ gives the **<Term id="pareto-frontier">Pareto frontier</Term>** excess loss:
+
+<Formula tex="L_{\mathrm{opt}}(C) - E \;\propto\; C^{-\gamma}, \qquad \gamma = \frac{\alpha \beta}{\alpha + \beta}" label="Compute-optimal Pareto frontier exponent γ = αβ/(α+β)" />
+
+With Chinchilla’s $\alpha = 0.34, \beta = 0.28$:
+- $a = \frac{0.28}{0.62} \approx 0.452$, $b = \frac{0.34}{0.62} \approx 0.548$ (and Hoffmann et al.’s Approach 1 & 2 isoFLOP fits found $a \approx 0.50, b \approx 0.50$!).
+- $\gamma = \frac{0.34 \times 0.28}{0.62} \approx 0.154$: a $10\times$ jump in compute shrinks excess loss $L - E$ by $10^{-0.154} \approx 0.70$ (about a $30\%$ reduction!).
+
+<h3 id="kaplan-vs-chinchilla">4. Kaplan (2020) vs Chinchilla (2022): why did two famous papers disagree?</h3>
+
+Look at the historic contrast between the two landmark papers:
+
+| Scaling study | Optimal parameter scaling $N_{\mathrm{opt}}(C)$ | Optimal data scaling $D_{\mathrm{opt}}(C)$ | Prediction at $C \approx 5.7 \times 10^{23}$ FLOPs | Empirical outcome |
+|---|---|---|---|---|
+| **Kaplan et al. (2020)** | $\propto C^{0.73}$ (grow $N$ fast!) | $\propto C^{0.27}$ (grow $D$ slowly) | **Gopher:** $280\text{B}$ params, $300\text{B}$ tokens ($D/N \approx 1.1$) | Severely **undertrained** |
+| **Hoffmann et al. (2022) Chinchilla** | $\propto C^{0.50}$ (balanced!) | $\propto C^{0.50}$ (balanced!) | **Chinchilla:** $70\text{B}$ params, $1.4\text{T}$ tokens (**$D/N \approx 20$**) | Lower loss + **$4\times$ cheaper inference!** |
+
+Why did Kaplan et al. miss the balanced **<Term id="chinchilla-ratio">Chinchilla ratio</Term>** ($D \approx 20 N$)? Two subtle experimental differences explained the entire gap:
+1. **Cosine learning-rate horizon:** Kaplan et al. used a single fixed cosine decay horizon for *all* token counts, evaluating intermediate checkpoints whose learning rate had not yet decayed to zero — artificially penalizing longer runs on smaller models! Hoffmann et al. tuned the cosine decay length to match *each* run’s exact token budget $D$, unlocking far lower loss for smaller models trained longer.
+2. **Embedding parameter counting:** Kaplan et al. excluded embedding matrices from $N$ at small model scales, distorting the fitted small-$N$ slope.
+
+<Step fig="fig-14-1a" set={{ log10C: 23.5, tokensPerParam: 100, subtractFloor: false }} id="explain-overtrain">
+
+Click **Inference-overtrained ($D/N = 100$)** in Figure 14.1a. Notice that moving $5\times$ past Chinchilla’s $20N$ ratio raises training loss slightly on the left side of the isoFLOP valley — *yet* shrinks model size $N$ by $\sqrt{5} \approx 2.24\times$, cutting serving memory and inference latency in half!
+
+</Step>
+
+<h3 id="beyond-training-optimality">5. Beyond training-compute optimality: inference overtraining & data walls</h3>
+
+Chinchilla optimizes **training FLOPs $C$ only** — assuming you train a model once and never care how much it costs to serve! Modern frontier models (such as LLaMA-3 8B trained on **15 trillion tokens** — $D/N \approx 1\,875$, nearly $100\times$ past Chinchilla!) deliberately **overtrain** smaller models because:
+1. **Inference cost scales with $N$:** A $4\times$ smaller model serves billions of user queries at $4\times$ lower latency and GPU memory, rapidly paying back the extra upfront training FLOPs.
+2. **The <Term id="data-bottleneck">data bottleneck</Term>:** High-quality public human text on the entire internet totals only on the order of $10^{13}$–$10^{14}$ tokens. Once $D_{\mathrm{opt}}(C)$ exceeds available clean tokens, repeating data yields diminishing returns (Muennighoff et al. 2023), pushing research toward synthetic data, multimodal tokens, and test-time compute scaling!
+
+</Explain>
+
+<Example title="Example 1 — Computing training FLOPs C = 6 N D for Gopher vs Chinchilla">
+
+Verify that DeepMind’s **Gopher** ($N = 280 \times 10^9$ parameters, $D = 300 \times 10^9$ tokens) and **Chinchilla** ($N = 70 \times 10^9$ parameters, $D = 1.4 \times 10^{12}$ tokens) spent comparable compute budgets $C \approx 6 N D$, and compare their tokens-per-parameter ratios $D/N$.
+
+- **Gopher:** $C_{\mathrm{Gopher}} = 6 \times (2.8 \times 10^{11}) \times (3.0 \times 10^{11}) = 5.04 \times 10^{23}\text{ FLOPs}$; ratio $D/N = 300 / 280 \approx 1.07$ tokens/param.
+- **Chinchilla:** $C_{\mathrm{Chinchilla}} = 6 \times (7.0 \times 10^{10}) \times (1.4 \times 10^{12}) = 5.88 \times 10^{23}\text{ FLOPs}$; ratio $D/N = 1400 / 70 = 20.0$ tokens/param!
+
+At virtually the same training compute, Chinchilla used $4\times$ fewer parameters, $4.7\times$ more tokens, beat Gopher across benchmarks, and required $4\times$ less GPU memory at inference.
+
+**Limit check:** Setting $D = 0$ gives $C = 0$ FLOPs (no tokens processed); doubling both $N$ and $D$ multiplies compute $C$ by $2 \times 2 = 4\times$.
+
+</Example>
+
+<Example title="Example 2 — Evaluating Chinchilla’s parametric loss L(N, D) directly">
+
+Using $L(N, D) = 1.69 + 406.4\, N^{-0.34} + 410.7\, D^{-0.28}$, compare the predicted validation loss at fixed compute $C = 5.88 \times 10^{23}$ FLOPs for:
+
+(a) **Chinchilla-like:** $N = 70\text{B}$, $D = 1.4\text{T}$.
+
+(b) **Oversized Kaplan-like:** $N = 280\text{B}$, $D = 350\text{B}$ (same $6 N D = 5.88 \times 10^{23}$ FLOPs!).
+
+- (a) **70B on 1.4T:** $N^{-0.34} = (7 \times 10^{10})^{-0.34} \approx 2.04 \times 10^{-4} \implies A N^{-0.34} \approx 0.083$; $D^{-0.28} = (1.4 \times 10^{12})^{-0.28} \approx 4.21 \times 10^{-4} \implies B D^{-0.28} \approx 0.173$. Total $L \approx 1.69 + 0.083 + 0.173 = \mathbf{1.946\text{ nats}}$.
+- (b) **280B on 350B:** $A N^{-0.34} \approx 406.4 \times (2.8 \times 10^{11})^{-0.34} \approx 0.052$; $B D^{-0.28} \approx 410.7 \times (3.5 \times 10^{11})^{-0.28} \approx 0.255$. Total $L \approx 1.69 + 0.052 + 0.255 = \mathbf{1.997\text{ nats}}$ ($+0.051$ nats worse!).
+
+Notice why Model B lost: saving $0.031$ nats of parameter error cost **$0.082$ nats** of extra data error!
+
+**Limit check:** As $N \to \infty$ with $D = 350\text{B}$ fixed, $L(\infty, D) = 1.69 + 0.255 = 1.945$ — even an *infinite* model on $350\text{B}$ tokens barely matches finite $70\text{B}$ Chinchilla on $1.4\text{T}$ tokens!
+
+</Example>
+
+<Example title="Example 3 — Deriving compute-optimal exponents for a toy scaling law">
+
+Suppose a vision–language model obeys $L(N, D) = E + A N^{-0.40} + B D^{-0.60}$ with compute $C = 6 N D$. Find the compute-optimal exponents $a, b$ ($N_{\mathrm{opt}} \propto C^a, D_{\mathrm{opt}} \propto C^b$) and the Pareto frontier exponent $\gamma$ ($L_{\mathrm{opt}}(C) - E \propto C^{-\gamma}$).
+
+- Here $\alpha = 0.40$, $\beta = 0.60$, so $\alpha + \beta = 1.00$.
+- $a = \frac{\beta}{\alpha + \beta} = \frac{0.60}{1.00} = \mathbf{0.60}$, and $b = \frac{\alpha}{\alpha + \beta} = \frac{0.40}{1.00} = \mathbf{0.40}$.
+- Pareto exponent: $\gamma = \frac{\alpha \beta}{\alpha + \beta} = \frac{0.40 \times 0.60}{1.00} = \mathbf{0.24}$.
+
+Notice the counter-intuitive insight: the **larger** $\beta$ is (data error drops faster), the **larger** $a = \frac{\beta}{\alpha+\beta}$ becomes — you should invest *more* of your extra compute into the slower-improving bottleneck ($N$)!
+
+**Limit check:** Verify $a + b = 0.60 + 0.40 = 1.00$, and check $\alpha a = 0.40(0.60) = 0.24 = \beta b = 0.60(0.40) = \gamma$!
+
+</Example>
+
+<Example title="Example 4 — How much more compute is needed to halve excess loss?">
+
+On Chinchilla’s Pareto frontier, excess loss scales as $L_{\mathrm{opt}}(C) - E \propto C^{-\gamma}$ with $\gamma \approx 0.154$. By what factor must you multiply your training compute $C$ to cut the excess loss $L_{\mathrm{opt}}(C) - E$ in **half**?
+
+We need $(C_2 / C_1)^{-0.154} = \frac{1}{2}$, so:
+$$\frac{C_2}{C_1} = 2^{1 / 0.154} = 2^{6.494} \approx \mathbf{90\times}$$
+
+Cutting excess cross-entropy loss in half requires nearly **$90\times$ more FLOPs** (nearly two full orders of magnitude of GPU clusters!), illustrating why small algorithmic efficiency gains (like a $2\times$ better architecture or cleaner data) are worth millions of dollars at frontier scale.
+
+**Limit check:** If $\gamma = 1$ (linear inverse decay), halving loss would take only $2^{1/1} = 2\times$ compute; smaller $\gamma$ explodes the required compute multiplier exponentially as $2^{1/\gamma}$.
+
+</Example>
+
+<Example title="Example 5 — Chinchilla rule-of-thumb sizing for a 10× compute increase">
+
+A lab currently trains a Chinchilla-optimal $7\text{B}$-parameter model on $140\text{B}$ tokens ($D/N = 20$). Next quarter they get a **$16\times$ larger** training compute budget. Under balanced Chinchilla scaling ($N \propto C^{0.5}, D \propto C^{0.5}$), what are the new optimal $N'$ and $D'$?
+
+- Since $N_{\mathrm{opt}} \propto C^{0.5}$ and $D_{\mathrm{opt}} \propto C^{0.5}$, multiplying $C$ by $16$ multiplies *both* $N$ and $D$ by $\sqrt{16} = \mathbf{4}$!
+- New model size: $N' = 4 \times 7\text{B} = \mathbf{28\text{B}}$ parameters.
+- New dataset size: $D' = 4 \times 140\text{B} = \mathbf{560\text{B}}$ tokens (preserving $D'/N' = 20$ and $6 N' D' = 16 \times 6 N D$!).
+
+**Limit check:** Under Kaplan’s $N \propto C^{0.73}, D \propto C^{0.27}$, the same $16\times$ compute jump would multiply $N$ by $16^{0.73} \approx 7.6\times$ ($53\text{B}$) and $D$ by only $16^{0.27} \approx 2.1\times$ ($296\text{B}$), drifting toward undertraining.
+
+</Example>
+
+<Example title="Example 6 — Training vs inference FLOPs: why LLaMA-3 overtrains past 20 N">
+
+Compare total lifecycle FLOPs (training + serving $10^{13}$ generated user tokens at $2 N$ FLOPs/token for inference) for two models reaching comparable quality:
+
+(a) A Chinchilla-optimal $70\text{B}$ model trained on $1.4\text{T}$ tokens.
+
+(b) An overtrained $14\text{B}$ model ($5\times$ smaller) trained on $10\text{T}$ tokens ($D/N \approx 714$).
+
+- (a) **70B Chinchilla:** Training $= 6(70\text{B})(1.4\text{T}) = 5.88 \times 10^{23}$ FLOPs; Inference $= 2(70\text{B})(10\text{T}) = 1.40 \times 10^{24}$ FLOPs. **Total $= 1.99 \times 10^{24}$ FLOPs.**
+- (b) **14B Overtrained:** Training $= 6(14\text{B})(10\text{T}) = 8.40 \times 10^{23}$ FLOPs ($1.43\times$ pricier to train!); Inference $= 2(14\text{B})(10\text{T}) = 2.80 \times 10^{23}$ FLOPs ($5\times$ cheaper!). **Total $= 1.12 \times 10^{24}$ FLOPs** — saving **$44\%$ total compute**!
+
+**Limit check:** When inference volume $D_{\mathrm{inf}} = 0$ (research run never deployed), Chinchilla’s $D \approx 20 N$ minimizes total cost; as $D_{\mathrm{inf}} \to \infty$, optimal $D_{\mathrm{train}}/N$ shifts far above $20$.
+
+</Example>
+
+<Check ids={['Q-14.1-floor-E', 'Q-14.1-6nd-flops', 'Q-14.1-lagrange-exp', 'Q-14.1-kaplan-vs-chin', 'Q-14.1-overtrain-why']} />
+
+<Summary title="What you now know about Scaling Laws">
+
+- **Power-law scaling & floor $E$:** $L(N, D) = E + A N^{-\alpha} + B D^{-\beta}$; only the *excess* loss $L - E$ is linear on log–log axes because natural language has irreducible entropy $E > 0$.
+- **Compute accounting:** Dense Transformer training costs $C \approx 6 N D$ FLOPs ($2N$ forward + $4N$ backward per token), while inference costs $\approx 2 N$ FLOPs/token.
+- **Lagrange compute-optimal law:** Minimizing $L(N, D)$ subject to $6 N D = C$ balances $\alpha A N^{-\alpha} = \beta B D^{-\beta}$, yielding $N_{\mathrm{opt}} \propto C^{\beta/(\alpha+\beta)}$, $D_{\mathrm{opt}} \propto C^{\alpha/(\alpha+\beta)}$, and Pareto exponent $\gamma = \frac{\alpha\beta}{\alpha+\beta}$.
+- **Kaplan vs Chinchilla:** Matching the cosine learning-rate decay horizon to each token budget overturned Kaplan’s $N \propto C^{0.73}$ rule in favor of balanced scaling $N \propto C^{0.5}, D \propto C^{0.5}$ ($D \approx 20 N$).
+- **Beyond training optimality:** Serving billions of users justifies heavy overtraining ($D \gg 20 N$), and scaling $N$ to hundreds of billions of parameters soon outgrows a single GPU’s memory — leading directly to **GPipe & Pipeline Parallelism (Module 15)**!
+
+<Revisit id="pred-14-1" />
+
+</Summary>
+
+</Spread>

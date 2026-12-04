@@ -1,0 +1,42 @@
+---
+lang: en
+chapter: 15
+title: 'Module 15 in one page: GPipe & Pipeline Parallelism'
+---
+
+## The big idea
+
+When giant models outgrow a single GPU’s memory, naive layer-wise model parallelism wastes $(K - 1)/K$ of all $K$ accelerators sitting idle. **GPipe** (Huang et al., 2018) turns sequential stages into a synchronous assembly line by splitting each mini-batch of size $N$ into $M$ **micro-batches**, shrinking the idle **pipeline bubble** to $\frac{K-1}{M+K-1}$, preserving exact full-batch gradient semantics, and pairing micro-batching with **activation recomputation** to slash peak memory.
+
+## What to remember
+
+<Formula tex="O_{\mathrm{bubble}} = \frac{K - 1}{M + K - 1}, \qquad U = \frac{M}{M + K - 1}" label="Exact GPipe pipeline bubble overhead and hardware utilization" />
+
+<Formula tex="M_{\mathrm{peak, rec}} = O\!\left(N + \frac{L}{K}\cdot\frac{N}{M}\right) \qquad\text{vs}\qquad M_{\mathrm{peak, std}} = O\!\left(\frac{L}{K}\cdot N\right)" label="Per-stage peak activation memory with vs without rematerialization" />
+
+<Formula tex="\nabla_\theta \mathcal{L}(\mathcal{B}) = \frac{1}{M}\sum_{m=1}^{M} \nabla_\theta \mathcal{L}(\mathcal{B}_m)" label="Exact synchronous gradient accumulation across M micro-batches" />
+
+- **GPipe sweet spot ($M \ge 4 K$):** Choosing $M \ge 4 K$ forces $O_{\mathrm{bubble}} = \frac{K-1}{5K-1} < 20\%$ and GPU utilization $U > 80\%$ for any number of stages $K$. See <LessonLink id="15.1" anchor="gpipe-schedule-bubble">GPipe bubble formula</LessonLink>.
+- **Recomputation FLOP cost:** Recomputing discarded internal activations during backward adds one extra forward pass ($6 N D \to 8 N D$, a $33\%$ FLOP overhead) for $5\times$–$10\times$ activation memory savings. See <LessonLink id="15.1" anchor="activation-recomputation-math">activation recomputation</LessonLink>.
+- **1F1B upgrade & 3D parallelism:** Interleaving 1-forward-1-backward (1F1B) keeps the same $\frac{K-1}{M+K-1}$ bubble while capping in-flight boundary checkpoints at $K$ instead of $M$; production clusters combine Data + Tensor + Pipeline parallelism. See <LessonLink id="15.1" anchor="parallelism-landscape">3D parallelism comparison</LessonLink>.
+
+## Common mistakes
+
+- **"Naive layer splitting across $K$ GPUs speeds up training by $K\times$."** False: with $M = 1$, only $1$ GPU works at any instant, leaving $(K-1)/K$ idle! See <LessonLink id="15.1" anchor="naive-parallel-bottleneck">naive splitting bottleneck</LessonLink>.
+- **"Micro-batching introduces small-batch SGD noise."** False: GPipe accumulates gradients synchronously across all $M$ micro-batches before one update, matching full batch size $N$ identically (with LayerNorm). See <LessonLink id="15.1" anchor="synchronous-equivalence">synchronous equivalence</LessonLink>.
+- **"Activation recomputation doubles training FLOPs ($6 N D \to 12 N D$)."** False: only the forward pass ($2 N D$) is recomputed, not backward ($4 N D$), so FLOPs rise by $33\%$ ($6 N D \to 8 N D$). See <LessonLink id="15.1" anchor="activation-recomputation-math">activation recomputation</LessonLink>.
+- **"Pipeline parallelism eliminates inter-GPU communication."** False: boundary activations and gradients still cross stage links (though far lighter than Tensor Parallelism’s per-layer AllReduce). See <LessonLink id="15.1" anchor="parallelism-landscape">parallelism landscape</LessonLink>.
+
+## How to solve
+
+1. **Bubble & utilization:** Plug $K$ and $M$ directly into $O_{\mathrm{bubble}} = \frac{K-1}{M+K-1}$ and $U = \frac{M}{M+K-1}$; to hit target bubble $\le \varepsilon$, solve $M \ge \frac{1-\varepsilon}{\varepsilon}(K - 1)$.
+2. **Activation memory:** Compare standard $\frac{L}{K} N$ against recomputed $N + \frac{L}{K}\frac{N}{M}$ (and for 1F1B, replace boundary buffer $N = M(N/M)$ by $K(N/M)$ when $M > K$).
+3. **Static model memory:** Mixed-precision Adam training costs $\approx 16$ bytes/param ($2$ BF16 weights + $2$ BF16 grads + $12$ FP32 master/Adam states); inference BF16 weights cost $2$ bytes/param.
+
+## Checklist before an exam
+
+- Can you draw a GPipe Gantt chart for $K = 4, M = 4$ and count busy ($2M$) vs bubble ($2(K-1)$) slots per stage?
+- Can you derive $O_{\mathrm{bubble}} = \frac{K-1}{M+K-1}$ and solve for the minimum $M$ achieving a given utilization $U$?
+- Can you prove synchronous micro-batch gradient equivalence and explain why LayerNorm preserves it while BatchNorm requires care?
+- Can you derive the recomputation memory formula $O(N + \frac{L}{K}\frac{N}{M})$ and explain why the FLOP cost is $+33\%$ ($8 N D$)?
+- Can you contrast Data, Tensor, GPipe, and 1F1B parallelism on memory, communication, and bubble overhead?

@@ -1,0 +1,95 @@
+# Module 11 misconception register — English and Hebrew side by side.
+- id: MC-pointer-uses-fixed-vocab
+  title:
+    en: Thinking Pointer Networks use a fixed V-way output softmax layer like standard Seq2Seq
+    he: המחשבה שרשתות מצביע משתמשות בשכבת softmax קבועה בגודל V כמו Seq2Seq רגיל
+  belief:
+    en: A Pointer Network predicts vertices using a fixed linear projection W_o ∈ ℝ^{V × H} whose rows correspond to hardcoded point numbers 1…V.
+    he: רשת מצביע חוזה קודקודים בעזרת הטלה לינארית קבועה ⁦W_o ∈ ℝ^{V × H}⁩ ששורותיה תואמות למספרי נקודות קבועים ⁦1…V⁩.
+  truth:
+    en: >-
+      A Pointer Network has NO fixed vocabulary projection W_o at all: its output logits u_j^i = v^⊤ tanh(W_1 e_j + W_2 d_i) are scored dynamically against the n encoder states e_1…e_n, so the softmax size automatically equals the current input length n.
+    he: >-
+      לרשת מצביע אין כלל מטריצת הטלה למילון קבוע ⁦W_o⁩: לוגיטי הפלט ⁦u_j^i = v^⊤ tanh(W_1 e_j + W_2 d_i)⁩ מחושבים דינמית מול ⁦n⁩ מצבי המקודד ⁦e_1…e_n⁩, כך שגודל ה-softmax שווה אוטומטית לאורך הקלט הנוכחי ⁦n⁩.
+  remedy:
+    lesson: '11.1'
+    anchor: variable-vocab-wall
+    label:
+      en: Why fixed-vocabulary softmax fails when output size depends on n
+      he: מדוע softmax בעל מילון קבוע נכשל כשגודל הפלט תלוי ב-n
+
+- id: MC-pointer-computes-weighted-sum
+  title:
+    en: Confusing Pointer Network output with Bahdanau’s weighted context sum c_i = ∑ α_{ij} e_j
+    he: בלבול בין פלט רשת המצביע לבין סכום ההקשר המשוקלל של בהדנאו c_i = ∑ α_{ij} e_j
+  belief:
+    en: Just like Bahdanau attention, a Pointer Network outputs a blended vector c_i = ∑_j α_{ij} e_j and passes it to a separate classifier head.
+    he: בדיוק כמו קשב בהדנאו, רשת מצביע פולטת וקטור ממוזג ⁦c_i = ∑_j α_{ij} e_j⁩ ומעבירה אותו לראש מסווג נפרד.
+  truth:
+    en: >-
+      That is the exact simplification Vinyals et al. (2015) made: Pointer Networks do NOT blend e_j into a context vector c_i for classification — instead, softmax(u^i) IS the output distribution P(C_i = j | C_{<i}, P) directly selecting an input index j ∈ {1,…,n}!
+    he: >-
+      זהו בדיוק הפישוט שעשו ויניאלס ועמיתיו (2015): רשתות מצביע אינן ממזגות את ⁦e_j⁩ לוקטור הקשר ⁦c_i⁩ לסיווג — במקום זאת, ⁦softmax(u^i)⁩ היא עצמה התפלגות הפלט ⁦P(C_i = j | C_{<i}, P)⁩ הבוחרת ישירות אינדקס קלט ⁦j ∈ {1,…,n}⁩!
+  remedy:
+    lesson: '11.1'
+    anchor: pointer-equations
+    label:
+      en: Pointer Network equations vs Bahdanau attention
+      he: משוואות רשת המצביע מול קשב בהדנאו
+
+- id: MC-pointer-needs-retraining-for-n
+  title:
+    en: Thinking a Pointer Network must be rebuilt or retrained whenever input size n changes
+    he: המחשבה שצריך לבנות מחדש או לאמן מחדש רשת מצביע בכל פעם שגודל הקלט n משתנה
+  belief:
+    en: A Pointer Network trained on n = 20 points cannot even be run on n = 50 points without adding 30 new output weights and retraining.
+    he: רשת מצביע שאומנה על ⁦n = 20⁩ נקודות אינה יכולה כלל לרוץ על ⁦n = 50⁩ נקודות בלי להוסיף 30 משקולות פלט חדשות ולאמן מחדש.
+  truth:
+    en: >-
+      The parameters (W_1, W_2, v) depend ONLY on hidden dimension H, completely independent of n! Thus a Pointer Network trained on n = 5…50 points runs immediately zero-shot on n = 100 or n = 500 points with zero new parameters.
+    he: >-
+      הפרמטרים ⁦(W_1, W_2, v)⁩ תלויים אך ורק בממד הנסתר ⁦H⁩, ללא שום תלות ב-⁦n⁩! לכן רשת מצביע שאומנה על ⁦n = 5…50⁩ נקודות רצה מיד ללא אימון מחדש גם על ⁦n = 100⁩ או ⁦n = 500⁩ נקודות עם אפס פרמטרים חדשים.
+  remedy:
+    lesson: '11.1'
+    anchor: generalisation-and-masking
+    label:
+      en: Zero-shot size generalisation and −∞ permutation masking
+      he: הכללה בגדלי קלט חדשים ומיסוך תמורות עם −∞
+
+- id: MC-pointer-copies-values-not-indices
+  title:
+    en: Thinking a Pointer Network regresses raw (x, y) coordinates instead of discrete input indices
+    he: המחשבה שרשת מצביע מנבאת ישירות קואורדינטות (x, y) ברציפות במקום אינדקסי קלט בדידים
+  belief:
+    en: To output a convex hull, a Pointer Network predicts continuous 2D coordinates (x̂, ŷ) via MSE loss.
+    he: כדי לפלוט קמור, רשת מצביע חוזה קואורדינטות דו-ממדיות רציפות ⁦(x̂, ŷ)⁩ באמצעות הפסד ⁦MSE⁩.
+  truth:
+    en: >-
+      Pointer Networks predict a discrete categorical distribution over input indices j ∈ {1,…,n} trained with cross-entropy loss, guaranteeing every emitted vertex is an exact element P_j from the input set rather than a blurry interpolated coordinate.
+    he: >-
+      רשתות מצביע חוזות התפלגות קטגוריאלית בדידה על אינדקסי הקלט ⁦j ∈ {1,…,n}⁩ ומאומנות באנטרופיה צולבת, מה שמבטיח שכל קודקוד נפלט הוא איבר מדויק ⁦P_j⁩ מתוך הקלט ולא קואורדינטה מטושטשת באינטרפולציה.
+  remedy:
+    lesson: '11.1'
+    anchor: pointer-equations
+    label:
+      en: Discrete index pointers vs coordinate regression
+      he: מצביעי אינדקס בדידים מול רגרסיית קואורדינטות
+
+- id: MC-pointer-solves-np-exact
+  title:
+    en: Thinking Pointer Networks solve NP-hard problems like TSP exactly in polynomial time
+    he: המחשבה שרשתות מצביע פותרות בעיות NP-קשות כמו TSP בצורה מדויקת בזמן פולינומי
+  belief:
+    en: Because a Pointer Network decodes an n-city TSP tour in O(n²) time, it finds the guaranteed globally optimal TSP tour for every n.
+    he: מאחר שרשת מצביע מפענחת מסלול ⁦TSP⁩ בן ⁦n⁩ ערים בזמן ⁦O(n²)⁩, היא מוצאת בוודאות את המסלול הגלובלי האופטימלי לכל ⁦n⁩.
+  truth:
+    en: >-
+      Pointer Networks are fast, learned approximate heuristics — NOT exact NP-hard solvers. On Euclidean TSP they produce near-optimal tours for small/medium n (e.g. n ≤ 50), but accuracy degrades on much larger n and they offer no optimality guarantee (P ≠ NP is very much safe!).
+    he: >-
+      רשתות מצביע הן היוריסטיקות נלמדות ומקורבות מהירות — לא פותרים מדויקים לבעיות ⁦NP⁩-קשות. ב-⁦TSP⁩ אוקלידי הן מפיקות מסלולים קרובים לאופטימום ל-⁦n⁩ קטן/בינוני (כגון ⁦n ≤ 50⁩), אך הדיוק יורד ב-⁦n⁩ גדול ואין להן שום הבטחת אופטימליות.
+  remedy:
+    lesson: '11.1'
+    anchor: combinatorial-limits
+    label:
+      en: Neural combinatorial heuristics vs exact solvers
+      he: היוריסטיקות קומבינטוריות נוירוניות מול פותרים מדויקים

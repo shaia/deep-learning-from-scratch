@@ -1,0 +1,70 @@
+# Module 11 (Pointer Networks) glossary — English and Hebrew side by side.
+- id: pointer-network
+  term:
+    en: Pointer Network (Ptr-Net)
+    he: רשת מצביע (Pointer Network)
+  symbol: '$P(C_i = j \mid C_{<i}, \mathcal{P}) = \mathrm{softmax}(u^i)_j$'
+  definition:
+    en: >-
+      An encoder–decoder architecture introduced by Vinyals, Fortunato, and Jaitly (2015) that repurposes attention weights directly as an output probability distribution over input indices $\{1, \dots, n\}$, enabling neural networks to solve combinatorial problems with variable-sized output vocabularies.
+    he: >-
+      ארכיטקטורת מקודד-מפענח שהציגו ויניאלס, פורטונאטו וג'ייטלי (2015), הממירה ישירות את משקלי הקשב להתפלגות הסתברות פלט על אינדקסי הקלט $\{1, \dots, n\}$, ומאפשרת לרשתות נוירונים לפתור בעיות קומבינטוריות בעלות אוצר מילים פלט בגודל משתנה.
+  lesson: '11.1'
+
+- id: variable-output-vocab
+  term:
+    en: Variable-sized output vocabulary
+    he: אוצר מילים פלט בגודל משתנה
+  symbol: '$C_i \in \{1, \dots, n\}$'
+  definition:
+    en: >-
+      An output space whose discrete symbols depend on the length $n$ of the input instance itself — such as selecting vertices of an $n$-point convex hull or cities in an $n$-city TSP tour — which a fixed $V$-way softmax layer cannot represent for arbitrary $n$.
+    he: >-
+      מרחב פלט שהסמלים הבדידים בו תלויים באורך $n$ של דוגמת הקלט עצמה — כגון בחירת קודקודי קמור של $n$ נקודות או ערים במסלול סוכן נוסע בן $n$ ערים — שאותו שכבת softmax קבועה בגודל $V$ אינה יכולה לייצג לכל $n$.
+  lesson: '11.1'
+
+- id: attention-as-pointer
+  term:
+    en: Attention as a pointer
+    he: קשב כמצביע
+  symbol: '$u_j^i = v^{\top}\tanh(W_1 e_j + W_2 d_i)$'
+  definition:
+    en: >-
+      Instead of blending encoder states into a context vector $c_i = \sum_j \alpha_{ij} e_j$, a Pointer Network stops right at $\mathrm{softmax}(u^i)$ and outputs the attention weights themselves as pointers to input positions $j \in \{1, \dots, n\}$.
+    he: >-
+      במקום למזג את מצבי המקודד לוקטור הקשר $c_i = \sum_j \alpha_{ij} e_j$, רשת מצביע עוצרת מיד ב-$\mathrm{softmax}(u^i)$ ופולטת את משקלי הקשב עצמם כמצביעים אל מיקומי הקלט $j \in \{1, \dots, n\}$.
+  lesson: '11.1'
+
+- id: index-distribution
+  term:
+    en: Masked index distribution
+    he: התפלגות אינדקסים ממוסכת
+  symbol: '$u_j^i = -\infty \implies P(C_i = j) = 0$'
+  definition:
+    en: >-
+      Setting the pointer logits $u_j^i$ of already-visited or infeasible input indices to $-\infty$ before softmax, guaranteeing exact zero probability on illegal repetitions when decoding permutations or tours.
+    he: >-
+      הצבת לוגיטי המצביע $u_j^i$ של אינדקסי קלט שכבר ביקרנו בהם או שאינם חוקיים ל-$-\infty$ לפני ה-softmax, כדי להבטיח הסתברות אפס מדויקת לחזרות לא חוקיות בפענוח תמורות ומסלולים.
+  lesson: '11.1'
+
+- id: convex-hull
+  term:
+    en: Planar convex hull
+    he: קמור דו-ממדי (Convex Hull)
+  definition:
+    en: >-
+      The smallest convex polygon enclosing a finite 2D point set $\mathcal{P} = \{P_1, \dots, P_n\}$, uniquely represented (up to starting vertex) as an ordered cycle of indices $(C_1, \dots, C_m)$ pointing to the boundary vertices.
+    he: >-
+      המצולע הקמור הקטן ביותר המכיל קבוצת נקודות סופית דו-ממדית $\mathcal{P} = \{P_1, \dots, P_n\}$, המיוצג באופן יחיד (עד כדי קודקוד התחלה) כמעגל סדור של אינדקסים $(C_1, \dots, C_m)$ המצביעים אל קודקודי השפה.
+  lesson: '11.1'
+
+- id: combinatorial-sequence
+  term:
+    en: Combinatorial pointer sequence
+    he: רצף מצביעים קומבינטורי
+  definition:
+    en: >-
+      Formulating a discrete geometric or graph optimisation solution (convex hull, Delaunay triangulation, TSP tour, sorting) as a variable-length sequence of integer pointers $(C_1, \dots, C_{m})$ into the input elements.
+    he: >-
+      ניסוח פתרון של בעיית אופטימיזציה גאומטרית או גרפית בדידה (קמור, טריאנגולציית דלוניי, מסלול סוכן נוסע, מיון) כרצף באורך משתנה של מצביעים שלמים $(C_1, \dots, C_{m})$ אל איברי הקלט.
+  lesson: '11.1'

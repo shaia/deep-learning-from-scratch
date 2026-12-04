@@ -1,0 +1,6 @@
+---
+import type { SelfAttentionLabProps } from './SelfAttentionLab';
+import SelfAttentionLab from './SelfAttentionLab';
+const props = Astro.props as SelfAttentionLabProps;
+---
+<SelfAttentionLab client:visible {...props} />

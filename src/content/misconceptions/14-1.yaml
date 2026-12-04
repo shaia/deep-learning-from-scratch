@@ -1,0 +1,95 @@
+# Module 14 misconception register — English and Hebrew side by side.
+- id: MC-loss-drops-linearly-with-compute
+  title:
+    en: Thinking doubling compute cuts cross-entropy loss in half (linear rather than power-law improvement)
+    he: המחשבה שהכפלת החישוב חוצה את ההפסד לשניים (שיפור לינארי במקום חוק חזקה)
+  belief:
+    en: If a 10× increase in FLOPs reduced loss by 0.5 nats, doubling compute again should cut the remaining loss in half linearly.
+    he: אם הגדלת החישוב פי 10 הקטינה את ההפסד ב-0.5 nats, הכפלת החישוב שוב תחצה את ההפסד הנותר בצורה לינארית.
+  truth:
+    en: >-
+      Neural scaling follows a slow power law L(C) − E ∝ C^(−γ) with γ ≈ 0.15 (since αβ/(α+β) ≈ 0.15). That means you must multiply compute by roughly 10× (not 2×!) just to reduce excess loss by about 30%!
+    he: >-
+      חוקי קנה מידה מצייתים לחוק חזקה איטי ⁦L(C) − E ∝ C^(−γ)⁩ עם ⁦γ ≈ 0.15⁩. משמעות הדבר היא שנדרשת הכפלת חישוב פי 10 (לא פי 2!) רק כדי להקטין את ההפסד העודף בכ-30%!
+  remedy:
+    lesson: '14.1'
+    anchor: power-law-foundations
+    label:
+      en: Empirical power laws and the irreducible entropy floor E
+      he: חוקי חזקה אמפיריים ורצפת האנטרופיה הבלתי-פריקה E
+
+- id: MC-always-train-to-convergence
+  title:
+    en: Assuming compute-optimal training means training a small model all the way to full convergence
+    he: ההנחה שאימון מיטבי לחישוב פירושו לאמן מודל קטן עד להתכנסות מלאה
+  belief:
+    en: To get the lowest loss for a fixed FLOP budget C, you should pick a small model and train it for many epochs until its training curve completely flattens out.
+    he: כדי להשיג את ההפסד הנמוך ביותר בתקציב ⁦C⁩ קבוע, כדאי לבחור מודל קטן ולאמן אותו הרבה אפוקים עד שעקומת ההפסד משתטחת לחלוטין.
+  truth:
+    en: >-
+      Both Kaplan and Chinchilla proved that training a fixed model to flat convergence wastes compute on diminishing returns; the Pareto-optimal frontier is reached by stopping each model well before full convergence and instead scaling N and D together (D ≈ 20 N under Chinchilla).
+    he: >-
+      גם קפלן וגם צ׳ינצ׳ילה הוכיחו שאימון מודל קבוע עד השתטחות מוחלטת מבזבז חישוב על תמורה פוחתת; חזית פארטו מושגת באמצעות עצירה לפני התכנסות מלאה והגדלת ⁦N⁩ ו-⁦D⁩ יחד (⁦D ≈ 20 N⁩ לפי צ׳ינצ׳ילה).
+  remedy:
+    lesson: '14.1'
+    anchor: lagrange-compute-optimal
+    label:
+      en: Lagrange derivation of compute-optimal N_opt and D_opt
+      he: גזירת N_opt ו-D_opt המיטביים בעזרת כופלי לגראנז׳
+
+- id: MC-loss-goes-to-zero
+  title:
+    en: Believing cross-entropy loss approaches 0 as N and D go to infinity
+    he: האמונה שהאנטרופיה הצולבת שואפת ל-0 כאשר N ו-D שואפים לאינסוף
+  belief:
+    en: With enough parameters and training tokens, a language model will eventually predict every next token with 100% certainty (loss → 0).
+    he: עם מספיק פרמטרים ואסימוני אימון, מודל שפה יחזה בסופו של דבר כל אסימון הבא בוודאות של 100% (הפסד → 0).
+  truth:
+    en: >-
+      Natural language has genuine intrinsic unpredictability (the entropy of the true data distribution H(p) = E > 0, roughly 1.69 nats/token on Chinchilla's tokenizer). Even an infinite Bayes-optimal model cannot push cross-entropy below E, which is why only the EXCESS loss L − E forms a straight line on log–log axes!
+    he: >-
+      לשפה טבעית יש אי-ודאות פנימית אמיתית (אנטרופיית התפלגות האמת ⁦E > 0⁩, כ-1.69 nats לאסימון בטוקנייזר של צ׳ינצ׳ילה). גם מודל בייסיאני אינסופי לא יוכל לרדת מתחת ל-⁦E⁩, ולכן רק ההפסד העודף ⁦L − E⁩ יוצר קו ישר בצירים לוגריתמיים!
+  remedy:
+    lesson: '14.1'
+    anchor: power-law-foundations
+    label:
+      en: Empirical power laws and the irreducible entropy floor E
+      he: חוקי חזקה אמפיריים ורצפת האנטרופיה הבלתי-פריקה E
+
+- id: MC-kaplan-equals-chinchilla
+  title:
+    en: Thinking Kaplan (2020) and Chinchilla (2022) recommend the same balance of parameters and tokens
+    he: המחשבה שקפלן (2020) וצ׳ינצ׳ילה (2022) ממליצים על אותו איזון בין פרמטרים לאסימונים
+  belief:
+    en: Both papers say to grow model parameters N much faster than dataset size D as compute increases.
+    he: שני המאמרים ממליצים להגדיל את מספר הפרמטרים ⁦N⁩ מהר הרבה יותר מכמות הנתונים ⁦D⁩ עם העלייה בחישוב.
+  truth:
+    en: >-
+      Kaplan et al. used a fixed learning-rate schedule horizon and concluded N ∝ C^0.73, D ∝ C^0.27 (leading to oversized, undertrained models like 280B Gopher on 300B tokens). Hoffmann et al. (Chinchilla) matched the cosine LR decay to each run's token budget and discovered N ∝ C^0.5, D ∝ C^0.5 (D ≈ 20 N): 70B Chinchilla on 1.4T tokens decisively beat 280B Gopher at the exact same compute!
+    he: >-
+      קפלן ועמיתיו השתמשו באופק קצב למידה קבוע והסיקו ⁦N ∝ C^0.73, D ∝ C^0.27⁩ (שהוביל למודלים ענקיים בתת-אימון כמו Gopher 280B על 300B אסימונים). הופמן ועמיתיו (צ׳ינצ׳ילה) התאימו את דעיכת הקוסינוס לתקציב האסימונים של כל ריצה וגילו ⁦N ∝ C^0.5, D ∝ C^0.5⁩ (⁦D ≈ 20 N⁩): צ׳ינצ׳ילה 70B על 1.4T אסימונים ניצח את Gopher 280B באותו תקציב חישוב!
+  remedy:
+    lesson: '14.1'
+    anchor: kaplan-vs-chinchilla
+    label:
+      en: Kaplan (2020) vs Chinchilla (2022) and the cosine-schedule discovery
+      he: קפלן (2020) מול צ׳ינצ׳ילה (2022) ותגלית אופק קצב הלמידה
+
+- id: MC-architecture-beats-scale-always
+  title:
+    en: Assuming architectural tweaks routinely change the scaling exponent α rather than shifting a constant factor
+    he: ההנחה ששינויי ארכיטקטורה משנים לרוב את מעריך החזקה α ולא רק קבוע כפלי
+  belief:
+    en: Small hyperparameter or architecture tweaks (like changing aspect ratio or depth-to-width) usually double the power-law exponent α and beat 10× more compute.
+    he: שינויים קטנים בהיפר-פרמטרים או ביחס רוחב-עומק מכפילים בדרך כלל את מעריך החזקה ⁦α⁩ ומנצחים פי 10 יותר חישוב.
+  truth:
+    en: >-
+      Kaplan et al. found that across wide ranges of Transformer depth/width aspect ratios and head counts, loss depends strongly on scale (N, D, C) and only weakly on shape — most architectural improvements shift the curve by a constant compute multiplier (e.g. 1.5×–2×) rather than changing the slope α, though major paradigm leaps (like LSTM → Transformer) do shift both intercept and slope.
+    he: >-
+      קפלן ועמיתיו מצאו שעל פני טווחים רחבים של יחסי עומק-רוחב ומספרי ראשים בטרנספורמר, ההפסד תלוי חזק בקנה המידה (⁦N, D, C⁩) ורק חלש בצורה — רוב השיפורים הארכיטקטוניים מזיזים את העקומה בגורם כפלי קבוע של חישוב ולא משנים את השיפוע ⁦α⁩, אף שקפיצות פרדיגמה (כמו LSTM ← טרנספורמר) משפרות משמעותית את העקומה.
+  remedy:
+    lesson: '14.1'
+    anchor: beyond-training-optimality
+    label:
+      en: 'Beyond training-compute optimality: inference overtraining and data walls'
+      he: 'מעבר לאופטימליות אימון: אימון-יתר להסקה וצווארי בקבוק נתונים'

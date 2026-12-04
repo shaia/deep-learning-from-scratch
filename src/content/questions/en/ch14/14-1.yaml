@@ -1,0 +1,383 @@
+# Module 14 (Lesson 14.1) question bank — English.
+# Ids and answer keys are shared verbatim with src/content/questions/he/ch14/14-1.yaml.
+lang: en
+chapter: 14
+questions:
+  # ── OBJ-14.1-1: Power laws & irreducible entropy floor E ──────────────────
+  - id: Q-14.1-floor-E
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-14.1-1]
+    prompt: >-
+      In Hoffmann et al.'s scaling law $L(N, D) = E + A N^{-\alpha} + B D^{-\beta}$, what does the positive constant $E \approx 1.69$ nats represent?
+    choices:
+      - text: >-
+          The irreducible entropy floor of natural language — even an infinite model trained on infinite data cannot push cross-entropy below $E$.
+        correct: true
+        feedback: >-
+          Correct. Natural text has intrinsic uncertainty, so $L(N, D) > E > 0$ always, and only the excess loss $L - E$ forms a straight line on log–log axes.
+      - text: >-
+          The optimization error of Adam that disappears once $N \to \infty$, letting loss reach $0$.
+        feedback: >-
+          Even a Bayes-optimal infinite model cannot lower cross-entropy below the true entropy $E$ of the data distribution.
+        misconception: MC-loss-goes-to-zero
+      - text: >-
+          The number of training epochs needed for convergence.
+        feedback: >-
+          $E$ is measured in nats/token (cross-entropy floor), not epochs.
+      - text: >-
+          The memory overhead of storing attention matrices.
+        feedback: >-
+          $E$ is a property of the data distribution's intrinsic entropy, independent of hardware memory.
+
+  - id: Q-14.1-loglog-slope
+    type: mc
+    level: mid
+    objectives: [OBJ-14.1-1]
+    prompt: >-
+      If the excess loss obeys $L(C) - E = K C^{-\gamma}$ with $\gamma = 0.25$, by what factor does $L(C) - E$ shrink when compute $C$ is multiplied by $16$?
+    choices:
+      - text: 'It shrinks by a factor of $2$ (multiplied by $0.5$).'
+        correct: true
+        feedback: >-
+          Correct: $16^{-0.25} = (2^4)^{-1/4} = 2^{-1} = 0.5$. A $16\times$ increase in compute halves excess loss!
+      - text: 'It shrinks by a factor of $16$.'
+        feedback: >-
+          That assumes linear inverse scaling ($\gamma = 1$); power-law scaling shrinks by $16^{-\gamma} = 16^{-0.25} = 0.5$.
+        misconception: MC-loss-drops-linearly-with-compute
+      - text: 'It shrinks by a factor of $4$.'
+        feedback: >-
+          $16^{-0.5} = 0.25$ would correspond to $\gamma = 0.5$; here $\gamma = 0.25$ gives $16^{-0.25} = 0.5$.
+      - text: 'It drops straight to $0$.'
+        feedback: >-
+          A power law approaches $0$ asymptotically as $C \to \infty$ and never hits $0$ at finite $C$.
+        misconception: MC-loss-goes-to-zero
+
+  - id: Q-14.1-straight-line
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-14.1-1]
+    prompt: >-
+      When you plot raw loss $L(C)$ versus compute $C$ on log–log axes over 6 orders of magnitude, the curve bends flatter at huge $C$. Why does plotting $\log(L(C) - E)$ versus $\log C$ turn it back into a straight line?
+    choices:
+      - text: >-
+          Because subtracting the irreducible floor $E$ isolates the pure power-law term $K C^{-\gamma}$, whose logarithm $\log K - \gamma \log C$ is strictly linear in $\log C$ with slope $-\gamma$.
+        correct: true
+        feedback: >-
+          Correct. As $K C^{-\gamma}$ becomes small compared to $E$, $\log(E + K C^{-\gamma})$ flattens toward $\log E$, whereas $\log(L - E)$ remains an exact straight line!
+      - text: >-
+          Because $L(C)$ approaches $0$ linearly once $C > 10^{22}$ FLOPs.
+        feedback: >-
+          $L(C)$ approaches $E > 0$ (not $0$), following a power law rather than linear decay.
+        misconception: MC-loss-goes-to-zero
+      - text: >-
+          Because subtracting $E$ changes the optimizer from SGD to Adam.
+        feedback: >-
+          Subtracting $E$ is purely a mathematical diagnostic of the power-law form $L = E + K C^{-\gamma}$.
+      - text: >-
+          Because $E$ equals the training FLOPs $6 N D$.
+        feedback: >-
+          $E$ is an entropy in nats/token, completely distinct from FLOPs $C$.
+
+  # ── OBJ-14.1-2: Compute estimate C ≈ 6 N D ────────────────────────────────
+  - id: Q-14.1-6nd-flops
+    type: mc
+    level: basic
+    objectives: [OBJ-14.1-2]
+    prompt: >-
+      Using the standard dense Transformer compute estimate $C \approx 6 N D$, approximately how many training FLOPs are required to train a $10\text{B}$-parameter model ($N = 10^{10}$) on $200\text{B}$ tokens ($D = 2 \times 10^{11}$)?
+    choices:
+      - text: '$1.2 \times 10^{22}\text{ FLOPs}$'
+        correct: true
+        feedback: >-
+          Correct: $6 \times 10^{10} \times 2 \times 10^{11} = 1.2 \times 10^{22}$ FLOPs.
+      - text: '$2.0 \times 10^{21}\text{ FLOPs}$'
+        feedback: >-
+          $2 \times 10^{21} = N D$ omits the factor of $6$ ($2$ FLOPs/param forward + $4$ FLOPs/param backward).
+      - text: '$4.0 \times 10^{21}\text{ FLOPs}$'
+        feedback: >-
+          $2 N D = 4 \times 10^{21}$ counts only the forward pass; backpropagation adds $4 N D$ for $6 N D$ total!
+      - text: '$6.0 \times 10^{20}\text{ FLOPs}$'
+        feedback: >-
+          Check the powers of ten: $10^{10} \times 2 \times 10^{11} = 2 \times 10^{21}$, times $6$ gives $1.2 \times 10^{22}$.
+
+  - id: Q-14.1-why-6
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-14.1-2]
+    prompt: >-
+      Where does the factor of $6$ in $C \approx 6 N D$ FLOPs come from for a dense Transformer during standard training (without activation recomputation)?
+    choices:
+      - text: >-
+          Each weight parameter performs $1$ multiply + $1$ add ($2$ FLOPs) in the forward pass, plus $2$ FLOPs for the activation gradient and $2$ FLOPs for the weight gradient in the backward pass ($2 + 4 = 6$ FLOPs per parameter per token).
+        correct: true
+        feedback: >-
+          Correct. Forward costs $2 N$ per token and backward costs $4 N$ per token ($2 N$ for $\nabla_x$ and $2 N$ for $\nabla_W$), totaling $6 N D$.
+      - text: >-
+          Each Transformer block always has exactly $6$ layers.
+        feedback: >-
+          The factor of $6$ comes from multiply-adds in forward ($2$) and backward ($4$), independent of layer count!
+      - text: >-
+          Adam stores $6$ copies of every parameter in GPU memory.
+        feedback: >-
+          Optimizer state affects memory, not the $6 N D$ matrix-multiply FLOP count.
+      - text: >-
+          Multi-head attention always uses $6$ heads.
+        feedback: >-
+          Head count does not set the factor of $6$; it is $2$ forward + $4$ backward FLOPs per weight per token.
+
+  - id: Q-14.1-checkpoint-flops
+    type: mc
+    level: bagrut
+    objectives: [OBJ-14.1-2]
+    prompt: >-
+      If you enable full activation checkpointing (recomputing the forward pass during backpropagation to save memory, Module 15), what does the training compute estimate $C \approx 6 N D$ become?
+    choices:
+      - text: '$C \approx 8 N D$'
+        correct: true
+        feedback: >-
+          Correct: forward ($2 N$) + recomputed forward ($2 N$) + backward ($4 N$) $= 8 N D$ (a $33\%$ FLOP overhead for huge memory savings).
+      - text: '$C \approx 12 N D$'
+        feedback: >-
+          Only the forward pass ($2 N$) is recomputed, not the backward pass ($4 N$), so $6 N D + 2 N D = 8 N D$.
+      - text: '$C \approx 4 N D$'
+        feedback: >-
+          Recomputation *adds* FLOPs to save memory; it cannot reduce FLOPs below $6 N D$.
+      - text: '$C \approx 6 N D$ (unchanged)'
+        feedback: >-
+          Recomputing discarded activations during backward requires one extra forward pass ($+2 N D$).
+
+  # ── OBJ-14.1-3: Lagrange derivation of a, b, γ ────────────────────────────
+  - id: Q-14.1-lagrange-exp
+    type: mc
+    level: basic
+    objectives: [OBJ-14.1-3]
+    prompt: >-
+      When minimizing $L(N, D) = E + A N^{-\alpha} + B D^{-\beta}$ subject to $C = 6 N D$, what are the exact compute-optimal exponents $a$ and $b$ in $N_{\mathrm{opt}} \propto C^a$ and $D_{\mathrm{opt}} \propto C^b$?
+    choices:
+      - text: '$a = \frac{\beta}{\alpha + \beta}$ and $b = \frac{\alpha}{\alpha + \beta}$'
+        correct: true
+        feedback: >-
+          Correct. Notice $a + b = 1$ so $6 N_{\mathrm{opt}} D_{\mathrm{opt}} = C$, and more compute flows to the parameter/data axis with the *smaller* exponent!
+      - text: '$a = \frac{\alpha}{\alpha + \beta}$ and $b = \frac{\beta}{\alpha + \beta}$'
+        feedback: >-
+          Careful — those are swapped! From $\alpha A N^{-\alpha} = \beta B (C/6N)^{-\beta}$, collecting powers of $N$ gives $N^{\alpha+\beta} \propto C^{\beta}$, so $a = \beta/(\alpha+\beta)$.
+      - text: '$a = \alpha$ and $b = \beta$'
+        feedback: >-
+          $\alpha + \beta \ne 1$ in general, so $N \propto C^{\alpha}, D \propto C^{\beta}$ would violate $6 N D = C$!
+      - text: '$a = 1$ and $b = 0$'
+        feedback: >-
+          Fixing $D$ constant while growing $N \propto C$ hits the data floor $B D^{-\beta}$ immediately!
+        misconception: MC-always-train-to-convergence
+
+  - id: Q-14.1-marginal-balance
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-14.1-3]
+    prompt: >-
+      At the Lagrange-multiplier optimum $(N_{\mathrm{opt}}, D_{\mathrm{opt}})$ for fixed compute $C = 6 N D$, what exact ratio links the capacity excess loss $A N_{\mathrm{opt}}^{-\alpha}$ and the data excess loss $B D_{\mathrm{opt}}^{-\beta}$?
+    choices:
+      - text: '$\frac{A N_{\mathrm{opt}}^{-\alpha}}{B D_{\mathrm{opt}}^{-\beta}} = \frac{\beta}{\alpha}$'
+        correct: true
+        feedback: >-
+          Correct: setting $\partial \mathcal{J}/\partial N = 0$ and $\partial \mathcal{J}/\partial D = 0$ yields $\alpha A N^{-\alpha} = \beta B D^{-\beta}$.
+      - text: '$\frac{A N_{\mathrm{opt}}^{-\alpha}}{B D_{\mathrm{opt}}^{-\beta}} = 0$'
+        feedback: >-
+          Neither excess loss term is zero at finite compute $C$; the optimum balances their marginal reductions.
+        misconception: MC-always-train-to-convergence
+      - text: '$\frac{A N_{\mathrm{opt}}^{-\alpha}}{B D_{\mathrm{opt}}^{-\beta}} = \frac{\alpha}{\beta}$'
+        feedback: >-
+          Since $\alpha A N^{-\alpha} = \beta B D^{-\beta}$, dividing both sides by $\alpha B D^{-\beta}$ gives $\beta / \alpha$ (not $\alpha / \beta$).
+      - text: '$\frac{A N_{\mathrm{opt}}^{-\alpha}}{B D_{\mathrm{opt}}^{-\beta}} = C$'
+        feedback: >-
+          The ratio depends solely on the exponents $\beta / \alpha$ and is completely independent of $C$!
+
+  - id: Q-14.1-pareto-gamma
+    type: mc
+    level: bagrut
+    objectives: [OBJ-14.1-3]
+    prompt: >-
+      If a model family obeys $L(N, D) = E + A N^{-0.5} + B D^{-0.5}$ with $C = 6 N D$, what is the compute-optimal Pareto frontier exponent $\gamma$ in $L_{\mathrm{opt}}(C) - E \propto C^{-\gamma}$?
+    choices:
+      - text: '$0.25$'
+        correct: true
+        feedback: >-
+          Correct: $\gamma = \frac{\alpha \beta}{\alpha + \beta} = \frac{0.5 \times 0.5}{0.5 + 0.5} = 0.25$.
+      - text: '$0.50$'
+        feedback: >-
+          Because $N$ and $D$ must share the compute budget ($N \propto C^{0.5}, D \propto C^{0.5}$), $N^{-0.5} \propto (C^{0.5})^{-0.5} = C^{-0.25}$, not $C^{-0.50}$!
+        misconception: MC-loss-drops-linearly-with-compute
+      - text: '$1.00$'
+        feedback: >-
+          $1.00 = \alpha + \beta$, whereas $\gamma = \frac{\alpha\beta}{\alpha+\beta} = 0.25$.
+      - text: '$0.125$'
+        feedback: >-
+          Check $\frac{0.5 \times 0.5}{1.0} = 0.25$.
+
+  # ── OBJ-14.1-4: Kaplan (2020) vs Chinchilla (2022) ────────────────────────
+  - id: Q-14.1-kaplan-vs-chin
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-14.1-4]
+    prompt: >-
+      How did Hoffmann et al.'s (2022) Chinchilla scaling law change the compute-optimal recipe compared to Kaplan et al. (2020)?
+    choices:
+      - text: >-
+          Chinchilla showed $N$ and $D$ should scale roughly equally ($N \propto C^{0.5}, D \propto C^{0.5}$, roughly $20$ tokens per parameter), overturning Kaplan's recipe ($N \propto C^{0.73}, D \propto C^{0.27}$) which produced oversized, undertrained models.
+        correct: true
+        feedback: >-
+          Correct. That is why $70\text{B}$ Chinchilla trained on $1.4\text{T}$ tokens beat $280\text{B}$ Gopher trained on $300\text{B}$ tokens at the same compute!
+      - text: >-
+          Both Kaplan and Chinchilla recommended scaling $N$ three times faster than $D$.
+        feedback: >-
+          That was Kaplan's result only; Chinchilla discovered balanced scaling ($N \propto C^{0.5}, D \propto C^{0.5}$).
+        misconception: MC-kaplan-equals-chinchilla
+      - text: >-
+          Chinchilla proved that small $100\text{M}$ models trained to full convergence beat $70\text{B}$ models at $C = 5 \times 10^{23}$ FLOPs.
+        feedback: >-
+          Training a tiny model to full convergence hits its capacity floor $A N^{-\alpha}$; Chinchilla still scales $N$ as $C^{0.5}$!
+        misconception: MC-always-train-to-convergence
+      - text: >-
+          Chinchilla proved that Transformers no longer obey power laws above $10^{22}$ FLOPs.
+        feedback: >-
+          Chinchilla confirmed smooth power-law scaling all the way past $10^{23}$ FLOPs, just with balanced exponents!
+
+  - id: Q-14.1-cosine-bug
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-14.1-4]
+    prompt: >-
+      What experimental factor primarily caused Kaplan et al. (2020) to underestimate how much training data $D$ compute-optimal models need?
+    choices:
+      - text: >-
+          Kaplan et al. used a fixed learning-rate decay horizon across runs (evaluating mid-schedule checkpoints whose LR hadn't decayed yet) and excluded embeddings from $N$, penalizing longer runs on smaller models.
+        correct: true
+        feedback: >-
+          Correct. Matching the cosine LR decay horizon to each run's exact token budget $D$ revealed how much better smaller models perform when trained longer!
+      - text: >-
+          Kaplan et al. trained RNNs instead of Transformers.
+        feedback: >-
+          Both Kaplan et al. and Hoffmann et al. trained autoregressive decoder-only Transformers.
+        misconception: MC-kaplan-equals-chinchilla
+      - text: >-
+          Kaplan et al. forgot to apply the causal mask during training.
+        feedback: >-
+          Both studies trained properly masked causal language models.
+      - text: >-
+          Kaplan et al. used $E = 0$ as the true entropy of English.
+        feedback: >-
+          While functional forms differed slightly, the decisive empirical shift came from tuning the cosine LR schedule length to each token horizon $D$.
+
+  - id: Q-14.1-scale-16x
+    type: mc
+    level: bagrut
+    objectives: [OBJ-14.1-4]
+    prompt: >-
+      Under balanced Chinchilla scaling ($N_{\mathrm{opt}} \propto C^{0.5}$, $D_{\mathrm{opt}} \propto C^{0.5}$), if your compute budget increases by $100\times$, how should you scale $N$ and $D$?
+    choices:
+      - text: 'Multiply $N$ by $10\times$ and multiply $D$ by $10\times$.'
+        correct: true
+        feedback: >-
+          Correct: $100^{0.5} = 10$ for both $N$ and $D$, keeping $D/N \approx 20$ and multiplying $6 N D$ by $10 \times 10 = 100$.
+      - text: 'Multiply $N$ by $100\times$ and keep $D$ fixed.'
+        feedback: >-
+          Fixing $D$ starves the model of data and falls far off the isoFLOP optimum.
+        misconception: MC-kaplan-equals-chinchilla
+      - text: 'Multiply $N$ by $50\times$ and multiply $D$ by $2\times$.'
+        feedback: >-
+          $50 \times 2 = 100$, but that breaks Chinchilla balance ($D/N$ drops $25\times$!) toward severe undertraining.
+        misconception: MC-kaplan-equals-chinchilla
+      - text: 'Keep $N$ fixed and multiply $D$ by $100\times$.'
+        feedback: >-
+          Fixing $N$ hits the capacity floor $A N^{-\alpha}$ and wastes training compute on diminishing returns.
+        misconception: MC-always-train-to-convergence
+
+  # ── OBJ-14.1-5: Inference overtraining, data walls, architecture vs scale ─
+  - id: Q-14.1-overtrain-why
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-14.1-5]
+    prompt: >-
+      Why do modern open-weight LLMs (such as LLaMA-3 8B trained on $15\text{T}$ tokens, $D/N \approx 1875$) deliberately train far beyond Chinchilla's $D \approx 20 N$ rule of thumb?
+    choices:
+      - text: >-
+          Because Chinchilla minimizes training FLOPs only; paying extra upfront training compute to overtrain a smaller model slashes memory, latency, and total lifecycle FLOPs across billions of inference queries.
+        correct: true
+        feedback: >-
+          Correct. Inference costs $\approx 2 N$ FLOPs per generated token, so a smaller overtrained model pays back its extra training cost many times over in deployment!
+      - text: >-
+          Because Chinchilla's $6 N D$ formula is mathematically wrong for models under $10\text{B}$ parameters.
+        feedback: >-
+          $C \approx 6 N D$ still holds; LLaMA-3 simply optimizes *training + inference* total cost rather than training cost alone.
+      - text: >-
+          Because training longer past $20 N$ reduces the training compute $C$ to zero.
+        feedback: >-
+          Training on more tokens *increases* upfront training compute $C = 6 N D$ in exchange for cheaper serving.
+        misconception: MC-always-train-to-convergence
+      - text: >-
+          Because loss drops to $0$ once $D > 1000 N$.
+        feedback: >-
+          Loss still approaches the non-zero entropy floor $E > 0$ (plus model-capacity floor $A N^{-\alpha}$).
+        misconception: MC-loss-goes-to-zero
+
+  - id: Q-14.1-arch-vs-scale
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-14.1-5]
+    prompt: >-
+      According to Kaplan et al.'s empirical findings across Transformer aspect ratios, how do minor architectural tweaks (such as moderate depth-to-width or head-count variations) typically compare to scaling $(N, D, C)$?
+    choices:
+      - text: >-
+          Within broad healthy ranges, loss depends strongly on scale $(N, D, C)$ and only weakly on shape; most architectural tweaks act as a modest constant compute multiplier rather than steepening the power-law exponent $\alpha$.
+        correct: true
+        feedback: >-
+          Correct. That scale invariance is why small-scale pilot sweeps predict huge-run loss so reliably!
+      - text: >-
+          Tweaking the head count from $8$ to $12$ typically doubles the scaling exponent $\alpha$ and beats $100\times$ more compute.
+        feedback: >-
+          Minor shape tweaks barely change the power-law slope $\alpha$; scale $(N, D, C)$ dominates over wide aspect-ratio ranges.
+        misconception: MC-architecture-beats-scale-always
+      - text: >-
+          Architectural choices never matter at all — even an LSTM matches a Transformer at every scale.
+        feedback: >-
+          Major paradigm shifts (like LSTM $\to$ Transformer) *do* yield huge constant multipliers and better scaling; only *minor* within-family shape tweaks are weak.
+      - text: >-
+          Scaling laws only hold for models with exactly $h = 8$ heads.
+        feedback: >-
+          Smooth power laws hold across a wide span of widths, depths, and head counts.
+
+  - id: Q-14.1-data-wall
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-14.1-5]
+    prompt: >-
+      What happens when desired compute-optimal tokens $D_{\mathrm{opt}}(C)$ exceed the total supply of unique high-quality text tokens $D_{\mathrm{unique}}$ and you simply repeat the same corpus for $50$ epochs?
+    choices:
+      - text: >-
+          Repeated tokens provide rapidly diminishing returns compared to fresh data, causing effective data scaling to saturate (a data bottleneck) and motivating synthetic data, multimodal corpora, and test-time compute.
+        correct: true
+        feedback: >-
+          Correct. Muennighoff et al. (2023) showed that up to ~4 epochs behave nearly like fresh data, but heavy repetition decays exponentially in effective value.
+      - text: >-
+          Repeating the same $10\text{B}$ tokens $100$ times gives the exact same test loss as $1\text{T}$ unique tokens.
+        feedback: >-
+          The model memorizes repeated text rather than seeing new coverage of the true distribution, causing severe diminishing returns.
+        misconception: MC-always-train-to-convergence
+      - text: >-
+          Repeating data lowers the irreducible entropy floor $E$ to $0$.
+        feedback: >-
+          $E$ is fixed by the true test distribution; repetition cannot lower test entropy below $E$.
+        misconception: MC-loss-goes-to-zero
+      - text: >-
+          Repeating data reduces FLOPs from $6 N D$ to $0$.
+        feedback: >-
+          Every pass over repeated tokens still costs $6 N$ FLOPs per token!
