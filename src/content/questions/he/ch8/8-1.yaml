@@ -1,0 +1,385 @@
+# Module 08 (Lesson 8.1) question bank — Hebrew.
+# Ids and answer keys match src/content/questions/en/ch8/8-1.yaml verbatim.
+lang: he
+chapter: 8
+questions:
+  - id: Q-8.1-naive-decay
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-8.1-1]
+    prompt: >-
+      מדוע החלת מסכות Dropout חדשות ובלתי-תלויות ($p = 0.5$) על החיבורים החוזרים האופקיים $h_{t-1}^{(l)} \to h_t^{(l)}$ בכל צעד זמן הורסת למידת רצפים ארוכי-טווח?
+    choices:
+      - text: >-
+          כל צעד מאפס באופן בלתי-תלוי כל קואורדינטת זיכרון בהסתברות $p$, כך שהשרידות לאורך $\Delta t$ צעדים דועכת מעריכית כמו $(1 - p)^{\Delta t} \to 0$ ושונות האות מתפוצצת.
+        correct: true
+        feedback: >-
+          נכון. לאחר $\Delta t = 20$ צעדים ב-$p = 0.5$, $(0.5)^{20} \approx 10^{-6}$ — כמעט כל זיכרון מאוחסן נמחק לפני שאפשר לקרוא אותו.
+      - text: >-
+          משום שלחיבורים חוזרים אופקיים אין משקולות מאומנות, Dropout אינו מוגדר עליהם.
+        feedback: >-
+          לחיבורים חוזרים יש בהחלט משקולות מאומנות ($W_{hh}$); הבעיה היא הצטברות מסכות אקראיות בלתי-תלויות לאורך הזמן.
+        misconception: MC-dropout-everywhere-in-rnn
+      - text: >-
+          היא עובדת בדיוק כמו Dropout ברשת הזנה קדימה ולמעשה משפרת שימור זיכרון ארוך-טווח.
+        feedback: >-
+          Dropout ברשת הזנה קדימה פועל לאורך עומק קבוע $L$, בעוד Dropout חוזר נאיבי מצטבר לאורך זמן שרירותי $\Delta t$ והורס זיכרון כמו $(1 - p)^{\Delta t}$.
+        misconception: MC-dropout-everywhere-in-rnn
+      - text: >-
+          היא מוחקת לצמיתות מחצית מהפרמטרים של $W_{hh}$ בכל אצווה עד שלא נשארות משקולות.
+        feedback: >-
+          Dropout מאפס אקטיבציות באופן זמני במעבר קדימה ואינו מוחק משקולות מהמודל.
+        misconception: MC-dropout-reduces-param-count
+
+  - id: Q-8.1-naive-surv-num
+    type: numeric
+    level: basic
+    objectives: [OBJ-8.1-1]
+    prompt: >-
+      תחת Dropout חוזר נאיבי בכל צעד בהסתברות השמטה $p = 0.5$, איזה אחוז ($\%$) מקואורדינטות הזיכרון שורד ללא פגע לאחר $\Delta t = 4$ צעדי זמן אופקיים?
+    answer: 6.25
+    unit: '%'
+    tolerance: 0.05
+    correctFeedback: >-
+      מדויק: $(1 - 0.5)^4 = 0.5^4 = 0.0625 = 6.25\%$.
+    wrongFeedback: >-
+      חשבו $(1 - p)^{\Delta t}$ והמירו לאחוזים.
+    commonWrong:
+      - value: 50
+        feedback: >-
+          $50\%$ היא השרידות אחרי צעד אחד ($\Delta t = 1$) או תחת מסכה וריאציונית נעולה, לא אחרי $4$ צעדים נאיביים בלתי-תלויים.
+        misconception: MC-variational-resamples-every-step
+      - value: 100
+        feedback: >-
+          $100\%$ שרידות אופקית מתקיימת ב-Dropout הלא-חוזר של זרמבה, לא ב-Dropout חוזר נאיבי.
+        misconception: MC-dropout-everywhere-in-rnn
+
+  - id: Q-8.1-naive-var-num
+    type: numeric
+    level: mid
+    objectives: [OBJ-8.1-1]
+    prompt: >-
+      אות זיכרון סקלרי עובר דרך $\Delta t = 3$ מסכות inverted dropout נאיביות ובלתי-תלויות עם $p = 0.5$ (כל גורם הוא $0$ או $2$). מהי השונות $\mathrm{Var}\!\left(\prod_{k=1}^{3} \frac{m_k}{1 - p}\right)$ של המכפיל המתקבל?
+    answer: 7
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      מדויק: $\mathrm{Var} = (1 - p)^{-\Delta t} - 1 = 2^3 - 1 = 7$.
+    wrongFeedback: >-
+      השתמשו ב-$\mathrm{Var}\!\left(\prod_{k=1}^{\Delta t} \frac{m_k}{1 - p}\right) = \frac{1}{(1 - p)^{\Delta t}} - 1$.
+    commonWrong:
+      - value: 1
+        feedback: >-
+          $1$ היא השונות אחרי צעד יחיד ($\Delta t = 1$); כפלים בלתי-תלויים מגדילים את המומנט השני מעריכית כמו $2^{\Delta t}$.
+      - value: 8
+        feedback: >-
+          $8 = 2^3$ הוא המומנט השני $\mathbb{E}[X^2]$; חסרו $(\mathbb{E}[X])^2 = 1$ כדי לקבל $\mathrm{Var}(X) = 7$.
+
+  - id: Q-8.1-zaremba-edges
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-8.1-2]
+    prompt: >-
+      ב-LSTM המוערם של זרמבה, סוטסקבר וויניאלס (2014), אילו חיבורים מקבלים את אופרטור ה-Dropout $\mathbf{D}(\cdot)$?
+    choices:
+      - text: >-
+          רק הקלטים האנכיים הלא-חוזרים $h_t^{(l-1)}$ הנכנסים לכל שכבה $l$ (כולל $x_t \to h_t^{(1)}$ ו-$h_t^{(L)} \to y_t$), ולעולם לא הקשתות החוזרות האופקיות $h_{t-1}^{(l)}$ או $c_{t-1}^{(l)}$.
+        correct: true
+        feedback: >-
+          נכון. החצים האנכיים עוברים רגולריזציה בעוד אוטוסטרדת הזיכרון החוזרת האופקית נשארת נקייה ב-$100\%$.
+      - text: >-
+          הן הקלטים האנכיים $h_t^{(l-1)}$ והן המצבים החוזרים האופקיים $h_{t-1}^{(l)}, c_{t-1}^{(l)}$ עם מסכות חדשות בכל צעד.
+        feedback: >-
+          מיסוך $h_{t-1}^{(l)}$ או $c_{t-1}^{(l)}$ במסכות חדשות בכל צעד הוא Dropout נאיבי שהורס זיכרון ארוך-טווח.
+        misconception: MC-dropout-everywhere-in-rnn
+      - text: >-
+          רק מצב התא $c_{t-1}^{(l)}$ לאורך קרוסלת השגיאה הקבועה האופקית, תוך השארת הקשתות האנכיות ללא מגע.
+        feedback: >-
+          מיסוך $c_{t-1}^{(l)}$ שובר ישירות את קרוסלת השגיאה הקבועה — ההפך הגמור מהעיצוב של זרמבה.
+        misconception: MC-dropout-everywhere-in-rnn
+      - text: >-
+          נשמרות רק מחצית משורות מטריצת המשקולות, וכך מספר הפרמטרים של $T_{2n, 4n}$ נחתך בחצי לצמיתות.
+        feedback: >-
+          ה-Dropout של זרמבה ממסך אקטיבציות באופן זמני בזמן אימון ואינו מוחק אף פרמטר.
+        misconception: MC-dropout-reduces-param-count
+
+  - id: Q-8.1-zaremba-params
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-8.1-2]
+    prompt: >-
+      השוו בין שני מודלי LSTM מוערמים דו-שכבתיים בעלי רוחב נסתר זהה $H = 650$: מודל A ללא Dropout ($p = 0$), ומודל B עם Dropout לא-חוזר של זרמבה ($p = 0.5$). כיצד משתווה מספר הפרמטרים המאומנים שלהם?
+    choices:
+      - text: >-
+          יש להם בדיוק אותו מספר פרמטרים מאומנים; Dropout מאפס אקטיבציות בזמן האימון מבלי להסיר משקולות.
+        correct: true
+        feedback: >-
+          נכון. Dropout הוא רגולריזציה סטוכסטית על אקטיבציות, לא שיטה לקיצוץ פרמטרים.
+      - text: >-
+          למודל B יש מחצית ממספר הפרמטרים המאומנים כי $p = 0.5$ משמיט $50\%$ מהמשקולות לצמיתות.
+        feedback: >-
+          המסכות משתנות בכל אצווה וכל משקולת עדיין מתעדכנת ומשמשת בבדיקה; מספר הפרמטרים אינו משתנה.
+        misconception: MC-dropout-reduces-param-count
+      - text: >-
+          למודל B יש פי שניים פרמטרים מאומנים כי הוא שומר מטריצת משקולות נפרדת לכל מסכת Dropout.
+        feedback: >-
+          כל תתי-הרשתות הנדגמות משתפות את אותה מערכת משקולות יחידה $T_{2n, 4n}$.
+      - text: >-
+          למודל B יש אפס פרמטרים על החיבורים האופקיים כי Dropout מסיר קשרים חוזרים.
+        feedback: >-
+          ה-Dropout של זרמבה כלל אינו נוגע בחיבורים החוזרים האופקיים, ובוודאי שאינו מסיר את משקולותיהם.
+
+  - id: Q-8.1-zaremba-step-num
+    type: numeric
+    level: mid
+    objectives: [OBJ-8.1-2]
+    prompt: >-
+      בשכבת LSTM סקלרית של זרמבה ($p = 0.5$), הקלט האנכי $h_t^{(l-1)} = 1.5$ נשמר ($m = 1$) בעוד המצב האופקי $h_{t-1}^{(l)} = 0.9$ נכנס ישירות. אם שתי המשקולות הן $w_x = 1.0, w_h = 1.0$ וההטיה $b = 0$, מהו קדם-האקטיבציה של השער $z = w_x \mathbf{D}(h_t^{(l-1)}) + w_h h_{t-1}^{(l)}$ בזמן אימון?
+    answer: 3.9
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      מדויק: $\mathbf{D}(1.5) = \frac{1}{1 - 0.5}(1.5) = 3.0$, בעוד $h_{t-1}^{(l)} = 0.9$ אינו מוכפל בסקאלה, ולכן $z = 3.0 + 0.9 = 3.9$.
+    wrongFeedback: >-
+      הכפילו ב-$1/(1 - p) = 2$ רק את הקלט האנכי; השאירו את המצב האופקי $h_{t-1}^{(l)}$ ללא מגע.
+    commonWrong:
+      - value: 4.8
+        feedback: >-
+          הכפלתם ב-$2$ גם את $h_{t-1}^{(l)}$! ב-Dropout של זרמבה, $\mathbf{D}$ פועל רק על הקלט האנכי $h_t^{(l-1)}$, לעולם לא על $h_{t-1}^{(l)}$.
+        misconception: MC-dropout-everywhere-in-rnn
+      - value: 2.4
+        feedback: >-
+          שכחתם את גורם ה-inverted dropout $1/(1 - p) = 2$ על הקלט האנכי שנשמר $h_t^{(l-1)}$.
+        misconception: MC-rnn-dropout-at-eval
+
+  - id: Q-8.1-mask-count-num
+    type: numeric
+    level: basic
+    objectives: [OBJ-8.1-3]
+    prompt: >-
+      ב-LSTM מוערם בן $4$ שכבות ($L = 4$) הרץ על רצף באורך $T = 35$ אסימונים, כמה מסכות Dropout בלתי-תלויות חוצה נתיב מהקלט $x_0$ לפלט $y_{34}$ תחת Dropout לא-חוזר של זרמבה?
+    answer: 5
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      מדויק: $N_{\mathrm{Zaremba}} = L + 1 = 4 + 1 = 5$ מסכות אנכיות, ללא שום תלות ב-$T = 35$.
+    wrongFeedback: >-
+      תחת Dropout של זרמבה, רק $L + 1$ הקשתות האנכיות בין השכבות נושאות מסכות.
+    commonWrong:
+      - value: 39
+        feedback: >-
+          $L + T = 39$ הוא מספר המסכות של Dropout *נאיבי* על קשתות אנכיות ואופקיות יחד, לא של זרמבה.
+        misconception: MC-mask-noise-scales-with-depth-not-time
+      - value: 35
+        feedback: >-
+          ב-Dropout של זרמבה המסכות יושבות על $L + 1$ החצים האנכיים, לא על $T = 35$ צעדי הזמן.
+        misconception: MC-mask-noise-scales-with-depth-not-time
+
+  - id: Q-8.1-mask-count-naive-num
+    type: numeric
+    level: mid
+    objectives: [OBJ-8.1-3]
+    prompt: >-
+      באותו LSTM מוערם בן $4$ שכבות ($L = 4$) על $T = 35$ אסימונים ($\Delta t = 34$ צעדים אופקיים), כמה מסכות Dropout בלתי-תלויות חוצה הנתיב מ-$x_0$ ל-$y_{34}$ תחת **Dropout נאיבי** בכל צעד על כל הקשתות?
+    answer: 39
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      מדויק: $N_{\mathrm{Naive}} = (L + 1) + (T - 1) = L + T = 4 + 35 = 39$ מסכות.
+    wrongFeedback: >-
+      חברו את $L + 1$ המסכות האנכיות ואת $\Delta t = T - 1$ המסכות האופקיות: $N_{\mathrm{Naive}} = L + T$.
+    commonWrong:
+      - value: 5
+        feedback: >-
+          $5 = L + 1$ היא הספירה של זרמבה; Dropout נאיבי מוסיף $T - 1 = 34$ מסכות אופקיות בדרך.
+      - value: 40
+        feedback: >-
+          זהירות מעמודי הגדר: ברצף בן $T = 35$ אסימונים יש $\Delta t = T - 1 = 34$ מעברים אופקיים, ולכן $(L + 1) + (T - 1) = L + T = 39$.
+
+  - id: Q-8.1-mask-scaling-qual
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-8.1-3]
+    prompt: >-
+      אם מכפילים את חלון ה-BPTT הקטום מ-$T = 20$ ל-$T = 40$ ב-LSTM מוערם קבוע בן $L = 2$ שכבות, כיצד משתנה מספר מסכות ה-Dropout שחוצה נתיב מלא ($x_0 \to y_{T-1}$) תחת זרמבה מול נאיבי?
+    choices:
+      - text: >-
+          בזרמבה המספר נשאר קבוע על $L + 1 = 3$ מסכות, ואילו בנאיבי הוא עולה ב-$20$ (מ-$22$ ל-$42$ מסכות).
+        correct: true
+        feedback: >-
+          נכון. $N_{\mathrm{Zaremba}} = L + 1$ הוא $O(L)$ בלבד ואינו תלוי ב-$T$, ואילו $N_{\mathrm{Naive}} = L + T$ גדל לינארית עם $T$.
+      - text: >-
+          שניהם מוכפלים מ-$22$ ל-$44$ מסכות כי כל אסימון מוסיף מסכת Dropout בשתי השיטות.
+        feedback: >-
+          זרמבה אינו שם אף מסכה על החצים החוזרים האופקיים, כך שהארכת החלון מוסיפה אפס מסכות לאורך הנתיב.
+        misconception: MC-mask-noise-scales-with-depth-not-time
+      - text: >-
+          בזרמבה המספר מוכפל מ-$3$ ל-$6$ מסכות ואילו בנאיבי הוא נשאר קבוע על $22$.
+        feedback: >-
+          זה הופך בין שתי השיטות: זרמבה תלוי רק ב-$L$, ואילו הנאיבי גדל עם $T$.
+        misconception: MC-mask-noise-scales-with-depth-not-time
+      - text: >-
+          שניהם נשארים קבועים על $3$ מסכות כי $L = 2$ לא השתנה.
+        feedback: >-
+          Dropout נאיבי דוגם מחדש בכל קשת אופקית, כך ש-$20$ צעדי זמן נוספים מוסיפים $20$ מסכות נוספות.
+        misconception: MC-dropout-everywhere-in-rnn
+
+  - id: Q-8.1-variational-vs-naive
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-8.1-4]
+    prompt: >-
+      כיצד ה-Dropout החוזר הווריאציוני של גל וגהרמני (2016) מבצע רגולריזציה למטריצה החוזרת $W_{hh}$ בלי לסבול מקריסת זיכרון מעריכית $(1 - p)^{\Delta t}$?
+    choices:
+      - text: >-
+          הוא דוגם מסכה בינארית אחת לכל רצף (לכל שכבה) ונועל בדיוק את אותה מסכה בכל צעדי הזמן $t = 1, \dots, T$, כך שהשרידות נשארת שטוחה על $1 - p$.
+        correct: true
+        feedback: >-
+          נכון. מאחר שהמסכה לעולם אינה נדגמת מחדש באמצע הרצף, כל יחידה שנשמרת בצעד $1$ נשארת שלמה בכל $T$ הצעדים.
+      - text: >-
+          הוא דוגם מסכה אקראית חדשה בכל צעד זמן, רק עם קצב למידה קטן יותר.
+        feedback: >-
+          דגימה מחדש בכל צעד היא Dropout נאיבי ועדיין גורמת לשרידות לדעוך כמו $(1 - p)^{\Delta t}$ ללא תלות בקצב הלמידה.
+        misconception: MC-variational-resamples-every-step
+      - text: >-
+          הוא מחיל Dropout רק על שכבת הפלט ואינו ממסך את $W_{hh}$ כלל.
+        feedback: >-
+          כל המטרה של Dropout וריאציוני היא *כן* לבצע רגולריזציה למשקולות החוזרות $W_{hh}$ בבטחה באמצעות מסכה נעולה בזמן.
+      - text: >-
+          הוא מפעיל Dropout רק בזמן אימות כדי שזיכרון האימון לא ייפגע.
+        feedback: >-
+          Dropout הוא כלי רגולריזציה לזמן אימון; הפעלתו רק באימות הייתה מוסיפה רעש להערכה בלי לרגלר את האימון.
+        misconception: MC-rnn-dropout-at-eval
+
+  - id: Q-8.1-variational-surv-num
+    type: numeric
+    level: mid
+    objectives: [OBJ-8.1-4]
+    prompt: >-
+      תחת Dropout וריאציוני בעל מסכה נעולה של גל וגהרמני בשיעור השמטה חוזר $p = 0.3$, איזה אחוז ($\%$) מקואורדינטות הזיכרון נשאר שלם לאחר $\Delta t = 50$ צעדי זמן חוזרים?
+    answer: 70
+    unit: '%'
+    tolerance: 0.1
+    correctFeedback: >-
+      מדויק: מאחר שהמסכה נעולה ב-$t = 0$, השרידות קבועה ושווה $1 - p = 0.70 = 70\%$ לכל $\Delta t \ge 1$.
+    wrongFeedback: >-
+      במסכה נעולה, קואורדינטה שורדת את כל $50$ הצעדים אם ורק אם נשמרה בדגימה ההתחלתית היחידה ($1 - p$).
+    commonWrong:
+      - value: 100
+        feedback: >-
+          $100\%$ שרידות אופקית מתקבלת בזרמבה (קשתות אופקיות לא ממוסכות); Dropout וריאציוני ממסך $30\%$ מהיחידות החוזרות לאורך הרצף.
+      - value: 0
+        feedback: >-
+          $0.7^{50} \approx 1.8 \times 10^{-8} \approx 0\%$ שייך ל-Dropout נאיבי בכל צעד, לא ל-Dropout וריאציוני עם מסכה נעולה!
+        misconception: MC-variational-resamples-every-step
+
+  - id: Q-8.1-zaremba-vs-var-tradeoff
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-8.1-4]
+    prompt: >-
+      איזו טענה משווה בצורה מדויקת בין Dropout לא-חוזר של זרמבה לבין Dropout וריאציוני של גל וגהרמני במודל שפה של LSTM חד-שכבתי ($L = 1$)?
+    choices:
+      - text: >-
+          זרמבה ממסך רק את $x_t$ ואת $h_t^{(1)} \to y_t$ ומשאיר את $W_{hh}$ ללא רגולריזציה כלל; Dropout וריאציוני מוסיף מסכה נעולה על $h_{t-1}^{(1)}$ כך שגם $W_{hh}$ עובר רגולריזציה תוך שמירת שרידות קבועה של $1 - p$.
+        correct: true
+        feedback: >-
+          נכון. רגולריזציה נוספת זו של המשקולות החוזרות היא הסיבה ש-LSTM וריאציוני שיפר את ה-Test PPL ב-Penn Treebank עוד יותר (מ-$78.4$ ל-$73.4$).
+      - text: >-
+          אי אפשר להשתמש בזרמבה כש-$L = 1$ כי $L + 1 = 0$.
+        feedback: >-
+          כאשר $L = 1$, $L + 1 = 2$ קשתות אנכיות ($x_t \to h_t^{(1)}$ ו-$h_t^{(1)} \to y_t$) עדיין מקבלות Dropout של זרמבה.
+      - text: >-
+          Dropout וריאציוני דוגם מחדש מסכות $W_{hh}$ בכל צעד, ולכן הוא גרוע מזרמבה בהשהיות ארוכות.
+        feedback: >-
+          Dropout וריאציוני נועל מסכה אחת לאורך כל צעדי הזמן בדיוק כדי שהשרידות בהשהיות ארוכות תישאר שטוחה על $1 - p$.
+        misconception: MC-variational-resamples-every-step
+      - text: >-
+          ה-Dropout של זרמבה חוצה את מספר הפרמטרים בעוד Dropout וריאציוני שומר על כל הפרמטרים.
+        feedback: >-
+          אף אחת משתי השיטות אינה משנה את מספר הפרמטרים של המודל.
+        misconception: MC-dropout-reduces-param-count
+
+  - id: Q-8.1-eval-mode
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-8.1-5]
+    prompt: >-
+      רשת ה-LSTM המוערמת שלכם אומנה עם inverted Zaremba dropout ($p = 0.5$, המכפיל אקטיבציות אנכיות שנשמרו ב-$2$). מה צריכה שכבת ה-Dropout לעשות בעת מדידת ה-perplexity על קבוצת האימות?
+    choices:
+      - text: >-
+          להיכבות לחלוטין ($\mathbf{D}(u) = u$, ללא מסכה וללא שינוי סקאלה), משום שהאימון כבר התאים את תוחלת האקטיבציות דרך $\frac{1}{1 - p}$.
+        correct: true
+        feedback: >-
+          נכון. זהו כל היתרון הנוח של inverted dropout: ההסקה היא העתקת זהות טהורה.
+      - text: >-
+          להמשיך לדגום מסכות אקראיות חדשות ב-$p = 0.5$ בזמן האימות כדי שהאימות יתאים לרעש האימון.
+        feedback: >-
+          השארת Dropout אקראי פעיל בהערכה סטנדרטית פוגעת בתחזיות ומוסיפה שונות מיותרת.
+        misconception: MC-rnn-dropout-at-eval
+      - text: >-
+          לכבות את המסכה האקראית, ולהכפיל כל אקטיבציה ב-$0.5$ בזמן האימות.
+        feedback: >-
+          הכפלה ב-$1 - p$ בזמן בדיקה מיועדת ל-Dropout *לא-הפוך*; ביצועה אחרי *inverted* dropout חוצה בטעות כל אקטיבציה!
+        misconception: MC-rnn-dropout-at-eval
+      - text: >-
+          להכפיל את שיעור ה-Dropout ל-$p = 1.0$ כדי למנוע התאמת יתר על קבוצת האימות.
+        feedback: >-
+          קביעת $p = 1.0$ משמיטה $100\%$ מהאקטיבציות ומפיקה רעש הטיה טהור.
+        misconception: MC-rnn-dropout-at-eval
+
+  - id: Q-8.1-inv-dropout-grad-num
+    type: numeric
+    level: mid
+    objectives: [OBJ-8.1-5]
+    prompt: >-
+      אקטיבציה אנכית סקלרית $u = 1.5$ עוברת דרך inverted dropout עם $p = 0.6$ ונשמרת ($m = 1$). אם הגרדיאנט הנכנס מלמעלה הוא $\frac{\partial L}{\partial \mathbf{D}(u)} = 0.8$, מהו הגרדיאנט לאחור $\frac{\partial L}{\partial u}$?
+    answer: 2.0
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      מדויק: סקאלת ה-inverted dropout היא $\frac{1}{1 - 0.6} = 2.5$, ולכן $\frac{\partial L}{\partial u} = 2.5 \times 0.8 = 2.0$.
+    wrongFeedback: >-
+      הכפילו את הגרדיאנט הנכנס באותה סקאלת $\frac{1}{1 - p}$ ששימשה במעבר קדימה.
+    commonWrong:
+      - value: 0.8
+        feedback: >-
+          זכרו את כלל השרשרת דרך $\mathbf{D}(u) = \frac{1}{1 - p} u$: גם המעבר לאחור חייב להכפיל יחידות שנשמרו ב-$\frac{1}{1 - p} = 2.5$.
+        misconception: MC-rnn-dropout-at-eval
+      - value: 0.32
+        feedback: >-
+          הכפלתם ב-$(1 - p) = 0.4$ במקום לחלק ב-$(1 - p)$!
+
+  - id: Q-8.1-ppl-diagnose
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-8.1-5]
+    prompt: >-
+      רשת LSTM דו-שכבתית ללא רגולריזציה ($p = 0$) משיגה Train PPL $= 38$ ו-Validation PPL $= 120$ על Penn Treebank. לאחר הוספת Dropout של זרמבה ($p = 0.5$), Train PPL עולה ל-$68$ ואילו Validation PPL יורד ל-$84$. כיצד יש לפרש שינוי זה?
+    choices:
+      - text: >-
+          רגולריזציה מוצלחת: Train PPL גבוה יותר פירושו שהרשת הפסיקה לשנן את רצפי האימון, סגרה את פער ההכללה והורידה את Validation PPL ב-$36$ נקודות.
+        correct: true
+        feedback: >-
+          נכון. הכללה טובה יותר מגיעה כמעט תמיד עם הפסד אימון מעט גבוה יותר והפסד אימות נמוך בהרבה.
+      - text: >-
+          באג במעבר לאחור של ה-Dropout, כי רגולריזציה תקינה חייבת להוריד בו-זמנית גם את Train PPL וגם את Validation PPL.
+        feedback: >-
+          רגולריזציה מגבילה במכוון את שינון קבוצת האימון, ולכן Train PPL עולה בעוד Validation PPL יורד.
+      - text: >-
+          תת-התאמה חמורה, ולכן יש להחזיר את $p$ מיד חזרה ל-$0$.
+        feedback: >-
+          תת-התאמה הייתה מעלה *גם* את Train PPL וגם את Validation PPL מעל קו הבסיס; כאן Validation PPL צנח דרמטית מ-$120$ ל-$84$.
+      - text: >-
+          ראיה לכך שצריך להפעיל Dropout גם בזמן האימות כדי להוריד את Validation PPL ל-$68$.
+        feedback: >-
+          הפעלת Dropout באימות מוסיפה רעש והופכת את Validation PPL ל*גרוע* יותר, לא לטוב יותר.
+        misconception: MC-rnn-dropout-at-eval

@@ -1,0 +1,335 @@
+# Module 08 review problems (25 points each, ≥ 13 open points, last part open with limit check) — Hebrew.
+# Ids and structure match src/content/questions/en/ch8/bagrut.yaml.
+lang: he
+chapter: 8
+questions:
+  - id: Q-8-bagrut-1
+    type: bagrut
+    title: >-
+      השחתת זיכרון מעריכית והתפוצצות שונות תחת Dropout נאיבי ב-RNN
+    prompt: >-
+      תא זיכרון סקלרי שומר את ערכו ההתחלתי $c_0 = 1$ באופן זהה לאורך הזמן ($c_t = c_{t-1}$), פרט לכך שמופעל inverted dropout נאיבי בכל צעד בשיעור השמטה $p = 0.5$ על הקשת החוזרת בכל צעד זמן $k = 1, \dots, \Delta t$. בכל צעד מסכה בלתי-תלויה $m_k \sim \mathrm{Bernoulli}(1 - p)$ מכפילה את המצב ב-$s_k = \frac{m_k}{1 - p}$.
+    parts:
+      - label: א
+        type: numeric
+        points: 5
+        objectives: [OBJ-8.1-1]
+        prompt: >-
+          חשבו את ההסתברות (ב-$\%$) שהזיכרון המאוחסן ישרוד ללא פגע לאחר $\Delta t = 5$ צעדים ($m_1 = m_2 = m_3 = m_4 = m_5 = 1$).
+        answer: 3.125
+        unit: '%'
+        tolerance: 0.02
+        correctFeedback: >-
+          מדויק: $(1 - 0.5)^5 = 0.5^5 = 0.03125 = 3.125\%$.
+        wrongFeedback: >-
+          חשבו $(1 - p)^{\Delta t}$ ובטאו באחוזים.
+        commonWrong:
+          - value: 50
+            feedback: >-
+              $50\%$ היא השרידות לצעד אחד או למסכה וריאציונית נעולה, לא ל-$5$ צעדים נאיביים בלתי-תלויים.
+            misconception: MC-variational-resamples-every-step
+          - value: 100
+            feedback: >-
+              $100\%$ שרידות היא האוטוסטרדה החוזרת הנקייה של זרמבה, לא Dropout נאיבי בכל צעד.
+            misconception: MC-dropout-everywhere-in-rnn
+      - label: ב
+        type: mc
+        points: 5
+        objectives: [OBJ-8.1-1]
+        prompt: >-
+          לאחר $\Delta t = 10$ צעדי inverted dropout נאיבי ב-$p = 0.5$, מה קורה לתוחלת $\mathbb{E}[c_{10}]$ ולשונות $\mathrm{Var}(c_{10})$ של המצב החוזר?
+        choices:
+          - text: >-
+              $\mathbb{E}[c_{10}] = 1$ נשארת חסרת הטיה, אך $\mathrm{Var}(c_{10}) = 2^{10} - 1 = 1023$ מתפוצצת מעריכית בעוד $99.9\%$ מהמימושים קורסים ל-$0$ מדויק.
+            correct: true
+            feedback: >-
+              נכון: חוסר הטיה בתוחלת מסתיר התפוצצות שונות מעריכית קטסטרופלית ומחיקה כמעט ודאית.
+          - text: >-
+              גם $\mathbb{E}[c_{10}] = 1$ וגם $\mathrm{Var}(c_{10}) = 1$ נשארות קבועות כי inverted dropout משמר את כל המומנטים.
+            feedback: >-
+              inverted dropout משמר רק את המומנט הראשון (התוחלת); מכפלות בלתי-תלויות מכפילות מומנטים שניים מעריכית כמו $(1 - p)^{-\Delta t}$.
+            misconception: MC-dropout-everywhere-in-rnn
+          - text: >-
+              $\mathbb{E}[c_{10}] = 0.5^{10}$ מתכווצת לאפס בעוד $\mathrm{Var}(c_{10}) \to 0$.
+            feedback: >-
+              ללא סקאלת $1/(1-p)$ התוחלת אכן הייתה מתכווצת, אך ב-*inverted* dropout כל צעד שנשמר מוכפל ב-$2$ ושומר $\mathbb{E}[c_{10}] = 1$.
+          - text: >-
+              לא התוחלת ולא השונות משתנות כי Dropout פועל רק בזמן ההערכה.
+            feedback: >-
+              Dropout פועל בזמן האימון ונכבה בזמן ההערכה.
+            misconception: MC-rnn-dropout-at-eval
+      - label: ג
+        type: open
+        points: 15
+        objectives: [OBJ-8.1-1, OBJ-8.1-2]
+        prompt: >-
+          גזרו ביטויים סגורים עבור הסתברות השרידות $S_{\mathrm{naive}}(\Delta t)$, התוחלת $\mathbb{E}\!\left[\prod_{k=1}^{\Delta t} s_k\right]$ והשונות $\mathrm{Var}\!\left(\prod_{k=1}^{\Delta t} s_k\right)$ כפונקציות של $p$ ו-$\Delta t$. לאחר מכן הסבירו כיצד זרמבה ועמיתיו (2014) מבטלים אופן כשל זה ב-LSTM מוערם, ובצעו בדיקות גבולות עבור $p \to 0^+$, $\Delta t = 0$, ו-$\Delta t \to \infty$ (כאשר $p > 0$).
+        solution:
+          - kind: law
+            text: >-
+              עבור כל דגימה בלתי-תלויה $m_k \sim \mathrm{Bernoulli}(1 - p)$ ו-$s_k = \frac{m_k}{1 - p}$, הקואורדינטה שורדת $\Delta t$ צעדים אם ורק אם $m_1 = \dots = m_{\Delta t} = 1$, ולכן $S_{\mathrm{naive}}(\Delta t) = (1 - p)^{\Delta t}$.
+          - kind: manipulation
+            text: >-
+              עבור גורם יחיד, $\mathbb{E}[s_k] = \frac{1 - p}{1 - p} = 1$ ו-$\mathbb{E}[s_k^2] = \frac{1 - p}{(1 - p)^2} = \frac{1}{1 - p}$. מאי-תלות לאורך $k = 1 \dots \Delta t$, $\mathbb{E}\!\left[\prod_{k=1}^{\Delta t} s_k\right] = 1$ ו-$\mathbb{E}\!\left[\left(\prod_{k=1}^{\Delta t} s_k\right)^2\right] = \frac{1}{(1 - p)^{\Delta t}}$.
+          - kind: manipulation
+            text: >-
+              לכן $\mathrm{Var}\!\left(\prod_{k=1}^{\Delta t} s_k\right) = \mathbb{E}[X^2] - (\mathbb{E}[X])^2 = \frac{1}{(1 - p)^{\Delta t}} - 1$. זרמבה ועמיתיו מבטלים זאת לחלוטין בהצבת $\mathbf{D}$ אך ורק על קלטים אנכיים לא-חוזרים $h_t^{(l-1)}$ ולעולם לא על $h_{t-1}^{(l)}$ או $c_{t-1}^{(l)}$, כך ש-$S_{\mathrm{Zaremba}}(\Delta t) = 1$ והשונות האופקית היא $0$.
+          - kind: limit
+            text: >-
+              בדיקת גבולות: כאשר $p \to 0^+$, $S_{\mathrm{naive}} \to 1$ ו-$\mathrm{Var} \to 0$ (אין Dropout); ב-$\Delta t = 0$, $S_{\mathrm{naive}} = 1$ ו-$\mathrm{Var} = 0$ (אין מעברים חוזרים); כאשר $\Delta t \to \infty$ עם $p > 0$, $S_{\mathrm{naive}} \to 0$ בעוד $\mathrm{Var} \to +\infty$, המאשרים אובדן זיכרון קטסטרופלי.
+          - kind: result
+            text: >-
+              $S_{\mathrm{naive}}(\Delta t) = (1 - p)^{\Delta t}$, תוחלת $= 1$, $\mathrm{Var} = (1 - p)^{-\Delta t} - 1$; זרמבה מגביל את $\mathbf{D}$ לקשתות אנכיות לא-חוזרות כך ששרידות הזיכרון האופקי נשארת $100\%$.
+        rubric:
+          - text: >-
+              גוזר נכונה את $S_{\mathrm{naive}}(\Delta t) = (1 - p)^{\Delta t}$, תוחלת $1$ ושונות $(1 - p)^{-\Delta t} - 1$ באמצעות אי-תלות בזמן.
+            weight: 2
+          - text: >-
+              מסביר את המיקום האנכי-בלבד של $\mathbf{D}$ אצל זרמבה המשאיר את $h_{t-1}^{(l)}, c_{t-1}^{(l)}$ נקיים.
+            weight: 2
+          - text: >-
+              משלים בדיקות גבולות תקפות עבור $p \to 0^+$, $\Delta t = 0$ ו-$\Delta t \to \infty$.
+
+  - id: Q-8-bagrut-2
+    type: bagrut
+    title: >-
+      ספירת מסכות לאורך נתיבי מרחב-זמן ב-LSTM מוערם
+    prompt: >-
+      נתון LSTM מוערם בן $L$ שכבות המעבד חלון BPTT קטום בן $T$ צעדי זמן ($t = 0, 1, \dots, T - 1$). נתיב מידע נע מאסימון הקלט $x_0$ בשכבה $0$ מעלה דרך שכבות $1, \dots, L$ ולאורך הזמן אל הפלט $\hat{y}_{T-1}$ בשכבה $L + 1$.
+    parts:
+      - label: א
+        type: numeric
+        points: 5
+        objectives: [OBJ-8.1-3]
+        prompt: >-
+          עבור $L = 3$ שכבות ו-$T = 20$ צעדים, כמה מסכות Dropout חוצה נתיב זה תחת Dropout לא-חוזר של זרמבה?
+        answer: 4
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          מדויק: $N_{\mathrm{Zaremba}} = L + 1 = 3 + 1 = 4$ מסכות אנכיות.
+        wrongFeedback: >-
+          ספרו רק את המעברים האנכיים $x \to h^{(1)} \to \dots \to h^{(L)} \to y$: בסך הכול $L + 1$.
+        commonWrong:
+          - value: 23
+            feedback: >-
+              $L + T = 23$ היא הספירה של Dropout נאיבי גם על הקשתות האופקיות.
+            misconception: MC-mask-noise-scales-with-depth-not-time
+      - label: ב
+        type: numeric
+        points: 5
+        objectives: [OBJ-8.1-3]
+        prompt: >-
+          עבור אותם $L = 3, T = 20$, כמה מסכות Dropout חוצה הנתיב תחת Dropout נאיבי על כל הקשתות?
+        answer: 23
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          מדויק: $N_{\mathrm{Naive}} = (L + 1) + (T - 1) = L + T = 3 + 20 = 23$ מסכות.
+        wrongFeedback: >-
+          חברו $L + 1$ מסכות אנכיות עם $\Delta t = T - 1$ מסכות אופקיות: $L + T$.
+        commonWrong:
+          - value: 24
+            feedback: >-
+              זהירות מבעיית עמודי הגדר: ב-$T = 20$ אסימונים יש $T - 1 = 19$ צעדים אופקיים, ולכן $4 + 19 = 23$.
+      - label: ג
+        type: open
+        points: 15
+        objectives: [OBJ-8.1-2, OBJ-8.1-3]
+        prompt: >-
+          כתבו את משוואות העדכון המלאות של זרמבה ועמיתיו (2014) עבור שכבה $l \in \{1, \dots, L\}$ ועבור ראש הפלט $\hat{y}_t$. הוכיחו ש*כל* נתיב מכוון מ-$x_{t_0}$ אל $\hat{y}_{t_0 + \Delta t}$ (ללא תלות באילו שכבות הוא מתקדם אופקית) חוצה בדיוק $L + 1$ מסכות זרמבה לעומת $L + 1 + \Delta t$ מסכות נאיביות, ובדקו את הגבולות $\Delta t = 0$ ($T = 1$) ו-$T \gg L$.
+        solution:
+          - kind: law
+            text: >-
+              משוואת השערים של זרמבה בשכבה $l$ היא $(i_t^{(l)}, f_t^{(l)}, o_t^{(l)}, g_t^{(l)})^{\top} = (\sigma, \sigma, \sigma, \tanh)^{\top} T_{2n, 4n}[\mathbf{D}(h_t^{(l-1)});\, h_{t-1}^{(l)}]$ עם $c_t^{(l)} = f_t^{(l)} \odot c_{t-1}^{(l)} + i_t^{(l)} \odot g_t^{(l)}$, $h_t^{(l)} = o_t^{(l)} \odot \tanh(c_t^{(l)})$ ו-$\hat{y}_t = \mathrm{softmax}(W_y \mathbf{D}(h_t^{(L)}) + b_y)$.
+          - kind: manipulation
+            text: >-
+              ברשת המכוונת הפרושה $(L+2) \times T$, קשתות אנכיות מקדמות את אינדקס השכבה $l \mapsto l + 1$ ב-$+1$ ואילו קשתות אופקיות משאירות את $l$ קבוע ומקדמות את $t \mapsto t + 1$ ב-$+1$.
+          - kind: manipulation
+            text: >-
+              לכן כל נתיב מ-$(0, t_0)$ אל $(L + 1, t_0 + \Delta t)$ חייב להכיל *בדיוק* $L + 1$ קשתות אנכיות ו*בדיוק* $\Delta t = T - 1$ קשתות אופקיות, בלי תלות במיקום הטיפוס. בזרמבה רק קשתות אנכיות נושאות $\mathbf{D}$ ולכן $N_{\mathrm{Zaremba}} = L + 1$; בנאיבי שתיהן נושאות $\mathbf{D}$ ולכן $N_{\mathrm{Naive}} = (L + 1) + \Delta t = L + T$.
+          - kind: limit
+            text: >-
+              בדיקת גבולות: ב-$\Delta t = 0$ ($T = 1$, רשת הזנה קדימה טהורה), $N_{\mathrm{Naive}} = L + 1 = N_{\mathrm{Zaremba}}$; כאשר $T \gg L$, $N_{\mathrm{Naive}} / N_{\mathrm{Zaremba}} = (L + T)/(L + 1) \to \infty$ בעוד $N_{\mathrm{Zaremba}}$ נשאר חסום בעומק $L + 1$.
+          - kind: result
+            text: >-
+              כל נתיב מ-$x_{t_0}$ אל $\hat{y}_{t_0 + \Delta t}$ חוצה בדיוק $L + 1$ מסכות תחת זרמבה ו-$L + 1 + \Delta t = L + T$ מסכות תחת Dropout נאיבי.
+        rubric:
+          - text: >-
+              כותב נכונה את משוואות ה-LSTM המוערם של זרמבה עם $\mathbf{D}$ אך ורק על $h_t^{(l-1)}$ ועל $h_t^{(L)}$.
+            weight: 2
+          - text: >-
+              מוכיח אי-תלות בנתיב של מספר הקשתות האנכיות ($L + 1$) והאופקיות ($\Delta t$).
+            weight: 2
+          - text: >-
+              בודק את שני הגבולות $\Delta t = 0$ ו-$T \gg L$.
+
+  - id: Q-8-bagrut-3
+    type: bagrut
+    title: >-
+      השוואה בין Dropout לא-חוזר של זרמבה ל-Dropout וריאציוני של גל וגהרמני
+    prompt: >-
+      שני צוותים מבצעים רגולריזציה ל-LSTM מוערם דו-שכבתי בעל $H = 1500$ יחידות נסתרות בכל שכבה על Penn Treebank ($T = 35$). צוות Z משתמש ב-Dropout לא-חוזר של זרמבה ($p = 0.65$). צוות V משתמש ב-Dropout וריאציוני של גל וגהרמני עם שיעור אנכי $p_v = 0.50$ ושיעור חוזר $p_r = 0.30$.
+    parts:
+      - label: א
+        type: numeric
+        points: 5
+        objectives: [OBJ-8.1-4]
+        prompt: >-
+          תחת ה-Dropout הווריאציוני של צוות V ($p_r = 0.30$), כמה מתוך $H = 1500$ היחידות הנסתרות בשכבה $1$ נשארות פעילות לאורך כל $T = 35$ צעדי הזמן של הרצף בתוחלת?
+        answer: 1050
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          מדויק: $(1 - p_r) H = 0.70 \times 1500 = 1050$ יחידות פעילות, נעולות לכל אורך הרצף.
+        wrongFeedback: >-
+          חשבו $(1 - p_r) H$ באמצעות הסתברות השמירה החוזרת הנעולה $1 - p_r$.
+        commonWrong:
+          - value: 450
+            feedback: >-
+              $450 = p_r H$ הוא מספר היחידות ה*מושמטות*; $(1 - p_r)H = 1050$ נשארות פעילות.
+          - value: 0
+            feedback: >-
+              $0.7^{35} \times 1500 \approx 0.006$ מתקבל רק בדגימה מחדש נאיבית בכל צעד, לא ב-Dropout וריאציוני בעל מסכה נעולה.
+            misconception: MC-variational-resamples-every-step
+      - label: ב
+        type: mc
+        points: 5
+        objectives: [OBJ-8.1-4]
+        prompt: >-
+          מדוע ה-LSTM הווריאציוני של צוות V מסוגל להשיג Test PPL נמוך יותר על Penn Treebank ($73.4$) מה-LSTM הלא-חוזר של צוות Z ($78.4$) באותו רוחב נסתר $H = 1500$?
+        choices:
+          - text: >-
+              צוות V מבצע רגולריזציה למטריצות החוזרות הגדולות $W_{hh}^{(l)}$ דרך מסכות נעולות בזמן בלי לגרום לדעיכת זיכרון מעריכית, וכך סוגר את התאמת היתר הנותרת במשקולות החוזרות.
+            correct: true
+            feedback: >-
+              נכון: נעילת המסכה מאפשרת ל-Dropout לפעול בבטחה על $W_{hh}$, ולרגלר פרמטרים שזרמבה משאיר ללא מגע כלל.
+          - text: >-
+              צוות V משתמש בפי שניים פרמטרים מאומנים מצוות Z.
+            feedback: >-
+              שני המודלים הם LSTM דו-שכבתי ברוחב $H = 1500$ בעלי מספר פרמטרים זהה.
+            misconception: MC-dropout-reduces-param-count
+          - text: >-
+              צוות V דוגם מחדש מסכה חוזרת בכל צעד כדי להזריק רעש חזק יותר ל-$c_t$.
+            feedback: >-
+              דגימה מחדש בכל צעד הורסת זיכרון; Dropout וריאציוני מצליח דווקא כי הוא *נועל* מסכה אחת לכל רצף.
+            misconception: MC-variational-resamples-every-step
+          - text: >-
+              צוות V משאיר Dropout פעיל בזמן הבדיקה בעת חישוב perplexity של מודל יחיד.
+            feedback: >-
+              הערכה סטנדרטית מכבה את ה-Dropout (אלא אם מחשבים במפורש ממוצע אנסמבל מונטה-קרלו).
+            misconception: MC-rnn-dropout-at-eval
+      - label: ג
+        type: open
+        points: 15
+        objectives: [OBJ-8.1-4, OBJ-8.1-2]
+        prompt: >-
+          השוו בין Dropout של זרמבה, Dropout נאיבי בכל צעד ו-Dropout וריאציוני של גל וגהרמני לפי (1) אילו קשתות ממוסכות, (2) האם המסכות נעולות בזמן, (3) שרידות הזיכרון $S(\Delta t)$ עבור $\Delta t \ge 1$, ו-(4) האם $W_{hh}$ מקבלת רגולריזציית Dropout ישירה. כללו בדיקות גבולות ב-$p_r = 0$ וב-$p_r \to 1^-$.
+        solution:
+          - kind: law
+            text: >-
+              זרמבה ממסך רק קשתות אנכיות לא-חוזרות במסכות חדשות בכל צעד ($S = 1$, $W_{hh}$ ללא רגולריזציה). נאיבי ממסך גם אנכיות וגם אופקיות במסכות חדשות בכל צעד ($S = (1 - p)^{\Delta t}$, $W_{hh}$ ממוסכת אך הזיכרון קורס). וריאציוני ממסך גם אנכיות וגם אופקיות במסכה אחת נעולה לכל רצף ($S = 1 - p_r$, $W_{hh}$ מרוגלרת בבטחה).
+          - kind: manipulation
+            text: >-
+              בפרשנות הווריאציונית של גל וגהרמני, שיתוף $W_{hh}$ לאורך הזמן מתאים לשיתוף דגימה אפוסטריורית מקורבת אחת $\widehat{W}_{hh}$ לאורך כל הרצף הפרוש, מה שמחייב מתמטית לנעול את המסכה הבינארית $m_h^{(l)}$ בכל $t = 1 \dots T$.
+          - kind: manipulation
+            text: >-
+              מאחר שאותן $(1 - p_r)H$ יחידות נשארות חיות בכל צעד $t$, תת-רשת חוזרת שלמה נושאת זיכרון ארוך-טווח לאורך כל השהיה $\Delta t$ עם שרידות שטוחה $1 - p_r$.
+          - kind: limit
+            text: >-
+              בדיקת גבולות: הצבת $p_r = 0$ ב-Dropout וריאציוני משאירה את החיבורים האופקיים נקיים ($S = 1$), ומשחזרת Dropout אנכי-בלבד בסגנון זרמבה (עם מסכות אנכיות נעולות); כאשר $p_r \to 1^-$, $(1 - p_r)H \to 0$ והנתיב החוזר נסגר לחלוטין, מה שמקריס את ה-LSTM לשכבת הזנה קדימה חסרת זיכרון.
+          - kind: result
+            text: >-
+              זרמבה משיג $S = 1$ כשהוא משאיר את $W_{hh}$ ללא מיסוך; Dropout וריאציוני משיג שרידות שטוחה $S = 1 - p_r$ תוך רגולריזציה של $W_{hh}$ במסכה נעולה; Dropout נאיבי קורס כמו $(1 - p)^{\Delta t}$.
+        rubric:
+          - text: >-
+              משווה במדויק בין שלוש השיטות בקשתות הממוסכות, נעילה בזמן, $S(\Delta t)$ ורגולריזציה של $W_{hh}$.
+            weight: 2
+          - text: >-
+              מסביר מדוע שיתוף משקולות בזמן מחייב מסכה נעולה אחת לכל רצף.
+            weight: 2
+          - text: >-
+              מספק בדיקות גבולות תקפות ב-$p_r = 0$ וב-$p_r \to 1^-$.
+
+  - id: Q-8-bagrut-4
+    type: bagrut
+    title: >-
+      גרדיאנטים של inverted dropout, אימות מספרי ואבחון perplexity
+    prompt: >-
+      וקטור אקטיבציה אנכי $u = [2.0, -1.0, 3.0, 0.5]$ הנכנס לשכבה $2$ של LSTM מוערם עובר דרך inverted Zaremba dropout בשיעור השמטה $p = 0.25$ ובמסכה בינארית $m = [1, 1, 0, 1]$. גרדיאנט ההפסד הנכנס מלמעלה הוא $g_{\mathrm{out}} = \frac{\partial L}{\partial \mathbf{D}(u)} = [0.6, -1.2, 4.5, 0.9]$.
+    parts:
+      - label: א
+        type: numeric
+        points: 5
+        objectives: [OBJ-8.1-5]
+        prompt: >-
+          מהו גורם הסקאלה של inverted dropout $\frac{1}{1 - p}$ המופעל על הקואורדינטות שנשמרו (עד שלוש ספרות אחרי הנקודה)?
+        answer: 1.333
+        unit: ''
+        tolerance: 0.005
+        correctFeedback: >-
+          מדויק: $\frac{1}{1 - 0.25} = \frac{1}{0.75} = \frac{4}{3} \approx 1.333$.
+        wrongFeedback: >-
+          חשבו $\frac{1}{1 - p}$ עבור $p = 0.25$.
+        commonWrong:
+          - value: 0.75
+            feedback: >-
+              $0.75 = 1 - p$ היא הסתברות השמירה; inverted dropout *מחלק* ב-$1 - p$ בזמן האימון כדי לשמר את התוחלת.
+            misconception: MC-rnn-dropout-at-eval
+          - value: 4
+            feedback: >-
+              $4 = 1/p$; inverted dropout מחלק ב-$1 - p = 0.75$, לא ב-$p = 0.25$.
+      - label: ב
+        type: numeric
+        points: 5
+        objectives: [OBJ-8.1-5]
+        prompt: >-
+          חשבו את הרכיב השלישי $\left(\frac{\partial L}{\partial u}\right)_3$ של הגרדיאנט לאחור (המתאים ל-$u_3 = 3.0$ שבו $m_3 = 0$ ו-$g_{\mathrm{out}, 3} = 4.5$).
+        answer: 0
+        unit: ''
+        tolerance: 0.001
+        correctFeedback: >-
+          מדויק: $m_3 = 0 \implies s_3 = 0 \implies (\partial L / \partial u)_3 = 0 \times 4.5 = 0$.
+        wrongFeedback: >-
+          הכפילו את $g_{\mathrm{out}, 3}$ במסכה המוכפלת השמורה מהמעבר קדימה $s_3 = m_3 / (1 - p)$.
+        commonWrong:
+          - value: 6
+            feedback: >-
+              $6 = \frac{4}{3}(4.5)$ היה מתקבל אילו $m_3 = 1$, אך כאן יחידה $3$ הושמטה ($m_3 = 0$), מה שחוסם את הגרדיאנט שלה לגמרי.
+          - value: 4.5
+            feedback: >-
+              אקטיבציות שהושמטו חוסמות את זרימת הגרדיאנט במעבר לאחור: $s_3 = 0$.
+      - label: ג
+        type: open
+        points: 15
+        objectives: [OBJ-8.1-5]
+        prompt: >-
+          חשבו את וקטור הפלט המלא $\mathbf{D}(u)$ ואת וקטור הגרדיאנט המלא $\frac{\partial L}{\partial u}$. לאחר מכן הסבירו (1) מדוע בדיקת גרדיאנט בהפרשים סופיים מרכזיים נכשלת אם דוגמים מחדש את מסכת ה-Dropout בין $L(u + \varepsilon)$ ל-$L(u - \varepsilon)$, (2) מה קורה ל-Validation PPL אם באג משאיר inverted dropout פעיל בזמן הבדיקה, ו-(3) בצעו בדיקות גבולות ב-$p = 0$ וב-$p \to 1^-$.
+        solution:
+          - kind: substitution
+            text: >-
+              עם $s = \frac{4}{3}[1, 1, 0, 1] = [\frac{4}{3}, \frac{4}{3}, 0, \frac{4}{3}]$, הפלט קדימה הוא $\mathbf{D}(u) = [\frac{8}{3}, -\frac{4}{3}, 0, \frac{2}{3}] \approx [2.667, -1.333, 0, 0.667]$.
+          - kind: substitution
+            text: >-
+              הכפלת $g_{\mathrm{out}} = [0.6, -1.2, 4.5, 0.9]$ בדיוק באותה מסכה שמורה $s$ נותנת $\frac{\partial L}{\partial u} = [0.8, -1.6, 0, 1.2]$.
+          - kind: law
+            text: >-
+              (1) אם דוגמים מסכה אקראית חדשה עבור $L(u + \varepsilon)$ ועבור $L(u - \varepsilon)$, המונה $L(u + \varepsilon; m^+) - L(u - \varepsilon; m^-)$ מכיל רעש הפרש-מסכות מסדר $O(1)$; חלוקה ב-$2\varepsilon \sim 10^{-5}$ מפוצצת את הנגזרת המספרית ב-$O(1/\varepsilon) \sim 10^5$. הקפאת $m$ הופכת את $L(u; m)$ לחלקה כך שהפרשים מרכזיים מסכימים עד $O(\varepsilon^2)$.
+          - kind: manipulation
+            text: >-
+              (2) השארת inverted dropout פעיל בזמן ההערכה מאפסת באקראי שיעור $p$ מהמאפיינים האנכיים בכל אסימון בדיקה ומנפחת את שונות התחזית, מה שמעלה את האנטרופיה הצולבת $H$ ואת $\mathrm{PPL} = e^H$ ללא צורך; מצב הערכה חייב לקבוע $\mathbf{D}_{\mathrm{eval}}(u) = u$.
+          - kind: limit
+            text: >-
+              בדיקת גבולות: ב-$p = 0$, $s = [1, 1, 1, 1]$ כך ש-$\mathbf{D}(u) = u$ ו-$\partial L / \partial u = g_{\mathrm{out}}$ (אימון והערכה מתלכדים); כאשר $p \to 1^-$, יחידות שנשמרו מוכפלות ב-$1/(1-p) \to \infty$ בהסתברות $1 - p \to 0$, שונות הגרדיאנט מתבדרת ומתקבלת תת-התאמה חמורה.
+          - kind: result
+            text: >-
+              $\mathbf{D}(u) = [\frac{8}{3}, -\frac{4}{3}, 0, \frac{2}{3}]$, $\frac{\partial L}{\partial u} = [0.8, -1.6, 0, 1.2]$; בדיקות הפרשים סופיים חייבות להקפיא את $m$, והערכה חייבת לכבות Dropout ($\mathbf{D}_{\mathrm{eval}}(u) = u$).
+        rubric:
+          - text: >-
+              מחשב במדויק גם את $\mathbf{D}(u)$ וגם את $\frac{\partial L}{\partial u}$ עם סקאלת $\frac{4}{3}$ ואפס באינדקס 3.
+            weight: 2
+          - text: >-
+              מסביר הן את כשל $O(1/\varepsilon)$ בהפרשים סופיים ללא הקפאת מסכה והן מדוע מצב הערכה חייב לקבוע $\mathbf{D}_{\mathrm{eval}}(u) = u$.
+            weight: 2
+          - text: >-
+              מספק בדיקות גבולות תקפות ב-$p = 0$ וב-$p \to 1^-$.
