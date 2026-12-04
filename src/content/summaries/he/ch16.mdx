@@ -1,0 +1,42 @@
+---
+lang: he
+chapter: 16
+title: 'מודול 16 בעמוד אחד: VAE ← מקודד אוטומטי וריאציוני מאבד-מידע'
+---
+
+## הרעיון הגדול
+
+מקודד אוטומטי דטרמיניסטי משאיר חורים לא-מרוגלרים במרחב החבוי ואינו יכול לדגום נתונים חדשים מציאותיים. **מקודדים אוטומטיים וריאציוניים (VAE)** (קינגמה וולינג, 2013) מרגלרים מקודד $q_\phi(z\mid x)$ לעבר פריור $p(z) = \mathcal{N}(0, I)$ על ידי מקסום **החסם התחתון לראיה (ELBO)** בעזרת **טריק הפרמטריזציה מחדש** $z = \mu + \sigma \odot \varepsilon$. כשהם מוצמדים למפענחים אוטורגרסיביים חזקים, רשתות VAE סובלות מ**קריסת פוסטריור** ($D_{\mathrm{KL}} \to 0$) — ש**המקודד האוטומטי הווריאציוני מאבד-המידע (VLAE)** (צ׳ן ועמיתיו, 2016) פותר באמצעות הגבלת שדה הקליטה של המפענח כך שמרקם מקומי נשאר במפענח ומבנה גלובלי נשמר ב-$z$.
+
+## מה חייבים לזכור
+
+<Formula tex="\log p_\theta(x) = \mathcal{L}_{\mathrm{ELBO}}(x) + D_{\mathrm{KL}}\!\big(q_\phi(z \mid x) \,\|\, p_\theta(z \mid x)\big) \;\ge\; \mathbb{E}_{q_\phi(z\mid x)}\!\big[\log p_\theta(x \mid z)\big] - D_{\mathrm{KL}}\!\big(q_\phi(z \mid x) \,\|\, p(z)\big)" label="זהות לוג-הנראות השולית המדויקת וה-ELBO של VAE" />
+
+<Formula tex="D_{\mathrm{KL}}\!\big(\mathcal{N}(\mu, \mathrm{diag}(\sigma^2)) \,\|\, \mathcal{N}(0, I)\big) = -\frac{1}{2}\sum_{j=1}^{d}\!\big(1 + \log \sigma_j^2 - \mu_j^2 - \sigma_j^2\big)" label="סטיית KL גאוסית אלכסונית בצורה סגורה" />
+
+<Formula tex="z = \mu_\phi(x) + \sigma_\phi(x) \odot \varepsilon, \qquad \varepsilon \sim \mathcal{N}(0, I), \qquad \frac{\partial z}{\partial \mu} = 1, \qquad \frac{\partial z}{\partial \sigma} = \varepsilon" label="טריק הפרמטריזציה מחדש המאפשר גרדיאנטים מסלוליים בעלי שונות נמוכה" />
+
+- **AE דטרמיניסטי מול VAE:** השמטת איבר ה-KL ($\beta = 0$) מפזרת קודים עם חורים ענקיים; שמירת $D_{\mathrm{KL}}(q\,\|\,p)$ דוחסת פוסטריורים חלק תחת $\mathcal{N}(0, I)$. ראו <LessonLink id="16.1" anchor="ae-holes-and-intractability">חורי AE ואי-ישימות</LessonLink>.
+- **אבחון קריסת פוסטריור:** $D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p(z)) \to 0$ חוסם את המידע ההדדי $I(X; Z) \to 0$ — כלומר המפענח האוטורגרסיבי החזק מתעלם מ-$z$. ראו <LessonLink id="16.1" anchor="posterior-collapse-vlae">קריסת פוסטריור ו-VLAE</LessonLink>.
+- **תכנון bits-back ב-VLAE:** $-\mathcal{L}_{\mathrm{ELBO}} = \text{Distortion } D + \text{Rate } R$; הגבלת שדה הקליטה של המפענח האוטורגרסיבי סופגת פרטים מקומיים ומאלצת סמנטיקה גלובלית להישמר בקוד המאבד-מידע $z$. ראו <LessonLink id="16.1" anchor="posterior-collapse-vlae">שדה הקליטה ב-VLAE</LessonLink>.
+
+## טעויות נפוצות
+
+- **"פעפוע לאחור זורם ישירות דרך דגימה אקראית $z \sim \mathcal{N}(\mu, \sigma^2)$."** לא נכון: חובה לבודד את הרעש החוצה דרך $z = \mu + \sigma \odot \varepsilon$ ($\varepsilon \sim \mathcal{N}(0, I)$) כדי לקבל גרדיאנטים מסלוליים אל $\phi$. ראו <LessonLink id="16.1" anchor="reparameterization-trick-math">טריק הפרמטריזציה מחדש</LessonLink>.
+- **"$D_{\mathrm{KL}} = 0$ היא המטרה האידאלית של אימון VAE."** לא נכון: $D_{\mathrm{KL}} = 0 \iff q_\phi(z\mid x) = p(z)$ בכל מקום, כלומר $z$ נושא אפס מידע על $x$ (קריסת פוסטריור!). ראו <LessonLink id="16.1" anchor="posterior-collapse-vlae">קריסת פוסטריור</LessonLink>.
+- **"ה-ELBO שווה במדויק ללוג-הנראות השולית $\log p_\theta(x)$."** לא נכון: $\mathcal{L}_{\mathrm{ELBO}} \le \log p_\theta(x)$, עם פער מדויק $D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p_\theta(z\mid x)) \ge 0$. ראו <LessonLink id="16.1" anchor="elbo-and-kl-derivation">גזירת ה-ELBO</LessonLink>.
+- **"מפענח אוטורגרסיבי חזק בלתי-מוגבל הופך את $z$ לאינפורמטיבי יותר."** לא נכון: הוא גורם לקריסת פוסטריור; רק מפענח AR מקומי *מוגבל שדה קליטה* (VLAE) מכריח מבנה גלובלי לעבור דרך $z$. ראו <LessonLink id="16.1" anchor="posterior-collapse-vlae">VLAE</LessonLink>.
+
+## איך פותרים
+
+1. **שאלות KL גאוסי:** הציבו $\mu_j$ ו-$\sigma_j^2$ ישירות ב-$-\frac{1}{2}\sum_j(1 + \log\sigma_j^2 - \mu_j^2 - \sigma_j^2)$; ודאו ש-$D_{\mathrm{KL}} \ge 0$ ושווה $0$ אם ורק אם $\mu = 0, \sigma = 1$.
+2. **גרדיאנטי פרמטריזציה מחדש:** כתבו $z = \mu + e^{\frac{1}{2}\log\sigma^2}\varepsilon$, חשבו $\frac{\partial \mathcal{L}}{\partial z}$ והפעילו $\frac{\partial z}{\partial \mu} = 1$, $\frac{\partial z}{\partial \sigma} = \varepsilon$ ו-$\frac{\partial z}{\partial (\log \sigma^2)} = \frac{1}{2}\sigma\varepsilon$.
+3. **ELBO וביטים לממד:** השתמשו ב-$\mathcal{L}_{\mathrm{ELBO}} = \mathbb{E}_q[\log p(x\mid z)] - D_{\mathrm{KL}}$, פער $= \log p_\theta(x) - \mathcal{L}_{\mathrm{ELBO}}$ ו-$\mathrm{bpd} = \frac{-\mathcal{L}_{\mathrm{ELBO}}}{D_{\mathrm{pix}}\ln 2}$.
+
+## רשימת בדיקה לפני מבחן
+
+- האם אתם יודעים לגזור $\log p_\theta(x) = \mathcal{L}_{\mathrm{ELBO}}(x) + D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p_\theta(z\mid x))$ בשלוש שורות?
+- האם אתם יודעים לחשב את סטיית ה-KL הגאוסית הסגורה ולאמת את המינימום שלה ב-$\mu = 0, \sigma = 1$?
+- האם אתם יודעים להסביר מדוע דגימה ישירה חוסמת פעפוע לאחור ולחשב גרדיאנטים דרך $z = \mu + \sigma \odot \varepsilon$?
+- האם אתם יודעים לאבחן קריסת פוסטריור מיומני $(D, R)$ ולהסביר מדוע $I(X; Z) \le \mathbb{E}[D_{\mathrm{KL}}]$?
+- האם אתם יודעים להסביר את תובנת ה-bits-back של צ׳ן ועמיתיו ב-VLAE ומדוע מפענח AR מקומי מפריד מבנה גלובלי ($z$) ממרקם מקומי (מפענח)?

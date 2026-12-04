@@ -1,0 +1,394 @@
+# בנק שאלות מודול 16 (שיעור 16.1) — עברית.
+# מזהים ומפתחות תשובה תואמים במדויק ל-src/content/questions/en/ch16/16-1.yaml.
+lang: he
+chapter: 16
+questions:
+  # ── OBJ-16.1-1: חורי AE דטרמיניסטי ואי-ישימות p(x) ──────────────────────
+  - id: Q-16.1-ae-holes
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-16.1-1]
+    prompt: >-
+      מדוע דגימת $z \sim \mathcal{N}(0, I)$ והזנתו למפענח של **מקודד אוטומטי דטרמיניסטי** רגיל מפיקה בדרך כלל תוצאות חסרות פשר?
+    choices:
+      - text: >-
+          מפני שמקודד אוטומטי ללא רגולריזציה מפזר את נקודות האימון באופן שרירותי במרחב החבוי ומשאיר חורים ריקים עצומים שבהם המפענח מעולם לא אומן.
+        correct: true
+        feedback: >-
+          נכון. ללא איבר ה-KL של ה-VAE הדוחס פוסטריורים תחת $\mathcal{N}(0, I)$, דגימות פריור אקראיות נוחתות בחורים ריקים!
+      - text: >-
+          מפני שמקודדים אוטומטיים דטרמיניסטיים אינם יכולים לשחזר תמונות אימון במדויק.
+        feedback: >-
+          מקודדים אוטומטיים דטרמיניסטיים משחזרים נתוני אימון היטב; הם נכשלים דווקא ב*יצירת נתונים חדשים* מ-$z$ אקראי.
+        misconception: MC-ae-generates-smoothly
+      - text: >-
+          מפני שלמפענח של מקודד אוטומטי אין פונקציות אקטיבציה.
+        feedback: >-
+          מפענחי מקודדים אוטומטיים כוללים שכבות לא-לינאריות; הבעיה היא גאומטריית המרחב החבוי הלא-מרוגלרת.
+      - text: >-
+          מפני שאי אפשר לדגום מ-$\mathcal{N}(0, I)$ במחשב.
+        feedback: >-
+          Box–Muller דוגם בקלות מ-$\mathcal{N}(0, I)$; הבעיה היא שהקודים של ה-AE אינם תואמים ל-$\mathcal{N}(0, I)$.
+
+  - id: Q-16.1-intractable-px
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-16.1-1]
+    prompt: >-
+      מדוע מקסום לוג-הנראות השולית המדויקת $\log p_\theta(x) = \log \int p_\theta(x \mid z)\, p(z)\, dz$ אינו ישים במודל משתנים חבויים עמוק?
+    choices:
+      - text: >-
+          מפני ש-$p_\theta(x \mid z)$ היא רשת נוירונים עמוקה ולא-לינארית על $z \in \mathbb{R}^d$ רב-ממדי, כך שאין לאינטגרל צורה סגורה וכמעט כל דגימת פריור $z \sim p(z)$ נותנת $p_\theta(x \mid z) \approx 0$.
+        correct: true
+        feedback: >-
+          נכון. אי-ישימות זו מניעה הכנסת מקודד וריאציוני $q_\phi(z \mid x)$ הממקד את הדגימה היכן ש-$p_\theta(x \mid z)$ גדול!
+      - text: >-
+          מפני שלפריור $p(z) = \mathcal{N}(0, I)$ יש קבוע נרמול בלתי ידוע.
+        feedback: >-
+          לפריור הגאוסי $(2\pi)^{-d/2} \exp(-\|z\|^2/2)$ יש קבוע נרמול סגור פשוט; אי-הישימות נובעת מהאינטגרציה דרך המפענח הנוירוני $p_\theta(x \mid z)$.
+      - text: >-
+          מפני ש-$\log p_\theta(x)$ תמיד חיובי ממש ולא חסום מלמעלה.
+        feedback: >-
+          לנתונים בדידים $\log p_\theta(x) \le 0$; החסם הוא חישוב האינטגרל הרב-ממדי על $z$.
+      - text: >-
+          מפני ש-$z$ חייב להיות מספר שלם ולא וקטור ממשי.
+        feedback: >-
+          רשתות VAE משתמשות בווקטורים חבויים ממשיים רציפים $z \in \mathbb{R}^d$.
+
+  - id: Q-16.1-ae-limit
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-16.1-1]
+    prompt: >-
+      ב-$\beta$-VAE הממזער $-\mathbb{E}_{q_\phi}[\log p_\theta(x \mid z)] + \beta\, D_{\mathrm{KL}}(q_\phi(z \mid x) \,\|\, p(z))$, מה קורה בגבול $\beta \to 0^+$?
+    choices:
+      - text: >-
+          המקודד מכווץ $\sigma_\phi(x) \to 0$ ומפזר את $\mu_\phi(x)$ בחופשיות למקסום דיוק השחזור, ומתנוון למקודד אוטומטי דטרמיניסטי עם חורים במרחב החבוי.
+        correct: true
+        feedback: >-
+          נכון. הסרת עונש ה-KL מסירה כל לחץ ליישר את $q_\phi(z \mid x)$ עם $p(z) = \mathcal{N}(0, I)$!
+      - text: >-
+          המודל סובל מקריסת פוסטריור עם $D_{\mathrm{KL}} = 0$.
+        feedback: >-
+          קריסת פוסטריור מתרחשת ב-$\beta$ גדול (או במפענח AR חזק), לא ב-$\beta \to 0^+$ שבו $D_{\mathrm{KL}} \to +\infty$!
+        misconception: MC-kl-zero-is-ideal
+      - text: >-
+          המרחב החבוי הופך חלק לגמרי כ-$\mathcal{N}(0, I)$ ללא חורים.
+        feedback: >-
+          כיסוי חלק של $\mathcal{N}(0, I)$ מחייב את איבר ה-KL ($\beta > 0$); הצבת $\beta = 0$ יוצרת חורים!
+        misconception: MC-ae-generates-smoothly
+      - text: >-
+          $\mathcal{L}_{\mathrm{ELBO}}(x)$ הופך גדול ממש מ-$\log p_\theta(x)$.
+        feedback: >-
+          ב-$\beta = 0$ המטרה כבר אינה ה-ELBO, וה-ELBO האמיתי לעולם אינו יכול לעבור את $\log p_\theta(x)$.
+        misconception: MC-elbo-equals-exact-log-likelihood
+
+  # ── OBJ-16.1-2: גזירת ה-ELBO וסטיית KL הגאוסית הסגורה ────────────────────
+  - id: Q-16.1-elbo-gap
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-16.1-2]
+    prompt: >-
+      מהו הפער המתמטי המדויק $\log p_\theta(x) - \mathcal{L}_{\mathrm{ELBO}}(x)$ בין לוג-הנראות השולית האמיתית לבין ה-ELBO של ה-VAE?
+    choices:
+      - text: '$D_{\mathrm{KL}}\!\big(q_\phi(z \mid x) \,\|\, p_\theta(z \mid x)\big) \ge 0$'
+        correct: true
+        feedback: >-
+          נכון. מאחר שסטיית KL אי-שלילית תמיד, $\mathcal{L}_{\mathrm{ELBO}}(x) \le \log p_\theta(x)$ עם שוויון אם ורק אם $q_\phi(z \mid x) = p_\theta(z \mid x)$!
+      - text: '$0$ מדויק לכל מקודד וריאציוני $q_\phi(z \mid x)$.'
+        feedback: >-
+          הפער הוא $0$ *אך ורק* כש-$q_\phi(z\mid x)$ זהה לפוסטריור האמיתי הבלתי-ישים $p_\theta(z\mid x)$!
+        misconception: MC-elbo-equals-exact-log-likelihood
+      - text: '$D_{\mathrm{KL}}\!\big(q_\phi(z \mid x) \,\|\, p(z)\big)$'
+        feedback: >-
+          זהירות! $D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p(z))$ הוא עונש הפריור *בתוך* ה-ELBO; הפער מול $\log p_\theta(x)$ הוא ה-KL מול *הפוסטריור האמיתי* $p_\theta(z\mid x)$!
+      - text: 'תמיד שלילי ממש, כך ש-$\mathcal{L}_{\mathrm{ELBO}}(x) > \log p_\theta(x)$.'
+        feedback: >-
+          ELBO פירושו חסם **תחתון** לראיה: $\mathcal{L}_{\mathrm{ELBO}}(x) \le \log p_\theta(x)$ תמיד.
+
+  - id: Q-16.1-gauss-kl-calc
+    type: mc
+    level: mid
+    objectives: [OBJ-16.1-2]
+    prompt: >-
+      עבור פוסטריור גאוסי חד-ממדי $q(z \mid x) = \mathcal{N}(\mu = 2, \sigma^2 = 1)$ ופריור $p(z) = \mathcal{N}(0, 1)$, מהי סטיית ה-KL המדויקת $D_{\mathrm{KL}}(q \,\|\, p) = -\frac{1}{2}(1 + \log \sigma^2 - \mu^2 - \sigma^2)$?
+    choices:
+      - text: '$2.0\text{ nats}$'
+        correct: true
+        feedback: >-
+          נכון: $-\frac{1}{2}(1 + \ln 1 - 2^2 - 1) = -\frac{1}{2}(-4) = 2.0$ nats!
+      - text: '$0.0\text{ nats}$'
+        feedback: >-
+          KL שווה $0$ רק ב-$\mu = 0$ ו-$\sigma^2 = 1$; הזזת הממוצע ל-$\mu = 2$ עולה $\frac{1}{2}\mu^2 = 2.0$ nats.
+        misconception: MC-kl-zero-is-ideal
+      - text: '$4.0\text{ nats}$'
+        feedback: >-
+          אל תשכחו את הגורם $\frac{1}{2}$: $\frac{1}{2}\mu^2 = \frac{4}{2} = 2.0$ nats.
+      - text: '$-2.0\text{ nats}$'
+        feedback: >-
+          סטיית KL אי-שלילית תמיד ($\ge 0$); שימו לב למינוס המוביל ב-$-\frac{1}{2}(1 + \log\sigma^2 - \mu^2 - \sigma^2)$.
+
+  - id: Q-16.1-elbo-calc
+    type: mc
+    level: bagrut
+    objectives: [OBJ-16.1-2]
+    prompt: >-
+      אם VAE משיג $\mathbb{E}_{q_\phi}[\log p_\theta(x \mid z)] = -50.0$ nats ו-$D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p(z)) = 8.0$ nats על תמונה $x$, מהו $\mathcal{L}_{\mathrm{ELBO}}(x)$ ומה הוא מבטיח על $\log p_\theta(x)$?
+    choices:
+      - text: '$\mathcal{L}_{\mathrm{ELBO}}(x) = -58.0$ nats, המבטיח $\log p_\theta(x) \ge -58.0$ nats.'
+        correct: true
+        feedback: >-
+          נכון: $\mathcal{L}_{\mathrm{ELBO}} = -50.0 - 8.0 = -58.0$, ומאחר ש-$\log p_\theta(x) = \mathcal{L}_{\mathrm{ELBO}} + D_{\mathrm{KL}}(q\,\|\,p_\theta(z\mid x)) \ge \mathcal{L}_{\mathrm{ELBO}}$, לוג-הנראות האמיתית היא לפחות $-58.0$.
+      - text: '$\mathcal{L}_{\mathrm{ELBO}}(x) = -58.0$ nats, המבטיח $\log p_\theta(x) = -58.0$ nats במדויק.'
+        feedback: >-
+          $-58.0$ הוא *חסם תחתון* על $\log p_\theta(x)$, לא שוויון מדויק אלא אם $q_\phi(z\mid x) = p_\theta(z\mid x)$.
+        misconception: MC-elbo-equals-exact-log-likelihood
+      - text: '$\mathcal{L}_{\mathrm{ELBO}}(x) = -42.0$ nats, המבטיח $\log p_\theta(x) \le -42.0$ nats.'
+        feedback: >-
+          בדקו סימן: $\mathcal{L}_{\mathrm{ELBO}}$ *מחסר* את $D_{\mathrm{KL}} \ge 0$, כלומר $-50.0 - 8.0 = -58.0$, וחוסם את $\log p_\theta(x)$ מל*מטה*.
+      - text: '$\mathcal{L}_{\mathrm{ELBO}}(x) = +58.0$ nats.'
+        feedback: >-
+          שני האיברים שליליים/מוחסרים, כך שמתקבל $-58.0$ nats (הפסד *מינוס* ה-ELBO הוא $+58.0$).
+
+  # ── OBJ-16.1-3: טריק הפרמטריזציה מחדש ────────────────────────────────────
+  - id: Q-16.1-reparam-why
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-16.1-3]
+    prompt: >-
+      מדוע רשתות VAE מחשבות $z = \mu_\phi(x) + \sigma_\phi(x) \odot \varepsilon$ עם $\varepsilon \sim \mathcal{N}(0, I)$ במקום לדגום ישירות $z \sim \mathcal{N}(\mu_\phi(x), \sigma_\phi^2(x))$?
+    choices:
+      - text: >-
+          מפני שדגימה ישירה מהתפלגות התלויה ב-$\phi$ חוסמת פעפוע לאחור דטרמיניסטי דרך $z$; העברת הרעש אל $\varepsilon$ חסר-פרמטרים הופכת את $z$ לגזיר בצורה חלקה לפי $\mu_\phi$ ו-$\sigma_\phi$.
+        correct: true
+        feedback: >-
+          נכון. עם $z = \mu + \sigma \odot \varepsilon$, הגרדיאנטים $\partial z/\partial \mu = 1$ ו-$\partial z/\partial \sigma = \varepsilon$ זורמים ישירות חזרה אל משקולות המקודד $\phi$!
+      - text: >-
+          מפני של-$z = \mu + \sigma \odot \varepsilon$ התפלגות הסתברותית שונה לגמרי מ-$\mathcal{N}(\mu, \sigma^2)$.
+        feedback: >-
+          יש להם *בדיוק אותה* התפלגות גאוסית $\mathcal{N}(\mu, \mathrm{diag}(\sigma^2))$! רק גרף החישוב משתנה כדי לאפשר גזירה אוטומטית.
+      - text: >-
+          מפני שגזירה אוטומטית רגילה כבר גוזרת ישירות דרך דגימה אקראית, ופרמטריזציה מחדש רק חוסכת זיכרון.
+        feedback: >-
+          גזירה אוטומטית רגילה אינה יכולה לגזור ישירות דרך צומת דגימה אקראית $z \sim \mathcal{N}(\mu_\phi, \sigma_\phi^2)$!
+        misconception: MC-vae-samples-directly-differentiable
+      - text: >-
+          מפני שפרמטריזציה מחדש כופה $D_{\mathrm{KL}}(q \,\|\, p) = 0$.
+        feedback: >-
+          פרמטריזציה מחדש מאפשרת גרדיאנטים באיבר השחזור; ה-KL מחושב אנליטית ונשאר חיובי כש-$z$ נושא מידע.
+        misconception: MC-kl-zero-is-ideal
+
+  - id: Q-16.1-reparam-grad
+    type: mc
+    level: mid
+    objectives: [OBJ-16.1-3]
+    prompt: >-
+      תחת הפרמטריזציה $z = \mu + \sigma \varepsilon$ עם $\varepsilon = 2.0$, אם להפסד המפענח יש גרדיאנט $\frac{\partial \mathcal{L}}{\partial z} = -3.0$, מהם $\frac{\partial \mathcal{L}}{\partial \mu}$ ו-$\frac{\partial \mathcal{L}}{\partial \sigma}$?
+    choices:
+      - text: '$\frac{\partial \mathcal{L}}{\partial \mu} = -3.0$ ו-$\frac{\partial \mathcal{L}}{\partial \sigma} = -6.0$'
+        correct: true
+        feedback: >-
+          נכון: $\frac{\partial \mathcal{L}}{\partial \mu} = (-3.0)(1) = -3.0$ ו-$\frac{\partial \mathcal{L}}{\partial \sigma} = (-3.0)(\varepsilon) = (-3.0)(2.0) = -6.0$.
+      - text: '$\frac{\partial \mathcal{L}}{\partial \mu} = -6.0$ ו-$\frac{\partial \mathcal{L}}{\partial \sigma} = -3.0$'
+        feedback: >-
+          הם הפוכים: $\partial z/\partial \mu = 1$ ו-$\partial z/\partial \sigma = \varepsilon = 2.0$.
+      - text: '$\frac{\partial \mathcal{L}}{\partial \mu} = 0$ ו-$\frac{\partial \mathcal{L}}{\partial \sigma} = 0$'
+        feedback: >-
+          פרמטריזציה מחדש נותנת גרדיאנטים לא-אפסיים בעלי שונות נמוכה: $-3.0$ ו-$-6.0$!
+        misconception: MC-vae-samples-directly-differentiable
+      - text: '$\frac{\partial \mathcal{L}}{\partial \mu} = -3.0$ ו-$\frac{\partial \mathcal{L}}{\partial \sigma} = -3.0$'
+        feedback: >-
+          יש להכפיל ב-$\frac{\partial z}{\partial \sigma} = \varepsilon = 2.0$ לקבלת $-6.0$.
+
+  - id: Q-16.1-logvar-param
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-16.1-3]
+    prompt: >-
+      מדוע מקודדי VAE מעשיים פולטים $\log \sigma_\phi^2(x)$ (לוג-שונות) במקום לחזות ישירות את $\sigma_\phi(x)$ בעזרת שכבה לינארית?
+    choices:
+      - text: >-
+          מפני שפלט ממשי לא-מוגבל $\log \sigma^2 \in (-\infty, +\infty)$ מבטיח אוטומטית שונות חיובית ממש $\sigma^2 = \exp(\log \sigma^2) > 0$ ויציבות נומרית בנוסחת ה-KL.
+        correct: true
+        feedback: >-
+          נכון. חיזוי $\log \sigma^2$ מונע שונויות שליליות ו-$\log(0) = -\infty$, ומתחבר ישירות לנוסחת ה-KL הסגורה!
+      - text: >-
+          מפני שחיזוי $\log \sigma^2$ מבטל את הצורך בטריק הפרמטריזציה מחדש.
+        feedback: >-
+          עדיין מחשבים $z = \mu + \exp(\frac{1}{2}\log \sigma^2) \odot \varepsilon$ באמצעות פרמטריזציה מחדש.
+        misconception: MC-vae-samples-directly-differentiable
+      - text: >-
+          מפני ש-$\log \sigma^2$ כופה $\sigma^2 = 1$ זהותית.
+        feedback: >-
+          $\log \sigma^2$ יכול לקבל כל ערך ממשי, ומאפשר ל-$\sigma^2$ להסתגל לכל קלט $x$.
+      - text: >-
+          מפני שאי אפשר להכפיל את $\sigma$ ב-$\varepsilon$.
+        feedback: >-
+          מכפילים את $\sigma = \exp(\frac{1}{2}\log \sigma^2)$ ב-$\varepsilon$; חיזוי $\log \sigma^2$ נועד לחיוביות ויציבות נומרית.
+
+  # ── OBJ-16.1-4: קריסת פוסטריור עם מפענח אוטורגרסיבי חזק ──────────────────
+  - id: Q-16.1-collapse-diag
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-16.1-4]
+    prompt: >-
+      באימון VAE עם מפענח אוטורגרסיבי חזק, אתם רואים $D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p(z)) \approx 0.001$ nats בעוד סך $-\mathcal{L}_{\mathrm{ELBO}}$ נראה מצוין. מה קרה?
+    choices:
+      - text: >-
+          **קריסת פוסטריור:** $q_\phi(z\mid x) \approx p(z)$ לכל $x$, כלומר המפענח האוטורגרסיבי ממדל את $p(x)$ לבדו ומתעלם לחלוטין מהקוד החבוי $z$!
+        correct: true
+        feedback: >-
+          נכון. $D_{\mathrm{KL}} \approx 0$ כופה מידע הדדי $I(X; Z) \approx 0$: $z$ כמעט אינו נושא מידע על $x$!
+      - text: >-
+          התכנסות אידאלית: $D_{\mathrm{KL}} \to 0$ מוכיח שהקוד החבוי $z$ אינפורמטיבי באופן מרבי.
+        feedback: >-
+          בדיוק להפך! $D_{\mathrm{KL}} = 0$ פירושו $q(z\mid x) = p(z)$ ללא תלות ב-$x$ — ל-$z$ יש אפס מידע על $x$!
+        misconception: MC-kl-zero-is-ideal
+      - text: >-
+          נוצרו חורים של מקודד אוטומטי דטרמיניסטי במרחב החבוי.
+        feedback: >-
+          חורי AE יוצרים $D_{\mathrm{KL}}$ *עצום* ($\sigma \to 0$); $D_{\mathrm{KL}} \to 0$ היא קריסת פוסטריור!
+      - text: >-
+          טריק הפרמטריזציה מחדש נכשל בחישוב גרדיאנטים.
+        feedback: >-
+          הגרדיאנטים עבדו היטב — אופטימייזר ה-ELBO כיבה במכוון את $z$ כי המפענח החזק לא נזקק לו!
+        misconception: MC-strong-decoder-uses-latent
+
+  - id: Q-16.1-collapse-why
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-16.1-4]
+    prompt: >-
+      מדוע החלפת מפענח מפורק פשוט $p_\theta(x\mid z) = \prod_i p_\theta(x_i\mid z)$ במפענח אוטורגרסיבי בלתי-מוגבל (PixelCNN / טרנספורמר) גורמת לקריסת פוסטריור?
+    choices:
+      - text: >-
+          מפני שמפענח אוטורגרסיבי בלתי-מוגבל כבר משיג $\log p_\theta(x)$ גבוה מתוך $x_{<t}$ בלבד, ולכן אופטימייזר ה-ELBO נמנע מתשלום עונש KL על ידי הצבת $q_\phi(z\mid x) = p(z)$.
+        correct: true
+        feedback: >-
+          נכון. בכל פעם שהמפענח מסוגל למדל את $p(x)$ בלי $z$, כל $D_{\mathrm{KL}}(q\,\|\,p)$ חיובי רק פוגע ב-ELBO!
+      - text: >-
+          מפני שמפענח אוטורגרסיבי חזק יותר תמיד גורם ל-$z$ לאחסן יותר ביטים.
+        feedback: >-
+          מפענח אוטורגרסיבי בלתי-מוגבל גורם בפועל ל-$z$ לאחסן *אפס* ביטים (קריסת פוסטריור)!
+        misconception: MC-strong-decoder-uses-latent
+      - text: >-
+          מפני שמפענחים אוטורגרסיביים אינם יכולים לקבל וקטור התניה $z$.
+        feedback: >-
+          מפענחים אוטורגרסיביים מתנים בקלות ב-$z$, אך בוחרים להתעלם ממנו כשזה חוסך עלות KL בלי לפגוע ב-$\log p(x)$.
+      - text: >-
+          מפני של-PixelCNN אין משקולות נלמדות.
+        feedback: >-
+          PixelCNN הוא מודל קונבולוציה אוטורגרסיבי עמוק ורב-עוצמה — דווקא כוחו הרב הוא שגורם לקריסת הפוסטריור!
+
+  - id: Q-16.1-mi-bound
+    type: mc
+    level: bagrut
+    objectives: [OBJ-16.1-4]
+    prompt: >-
+      לפי הזהות המדויקת $\mathbb{E}_{p_{\mathrm{data}}(x)}\!\big[D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p(z))\big] = I_q(X; Z) + D_{\mathrm{KL}}(q_\phi(z)\,\|\,p(z))$, אם ממוצע ה-KL על המאגר הוא $0.05$ nats, מהו החסם העליון המדויק על המידע ההדדי $I_q(X; Z)$ בין הקלט $X$ לקוד החבוי $Z$?
+    choices:
+      - text: '$I_q(X; Z) \le 0.05\text{ nats}$'
+        correct: true
+        feedback: >-
+          נכון: מאחר ש-$D_{\mathrm{KL}}(q_\phi(z)\,\|\,p(z)) \ge 0$, ממוצע ה-KL חוסם מלמעלה את $I_q(X; Z)$ — ומוכיח מדוע $D_{\mathrm{KL}} \to 0$ מחסל מידע חבוי!
+      - text: '$I_q(X; Z) \ge 0.05\text{ nats}$'
+        feedback: >-
+          מפני ש-$D_{\mathrm{KL}}(q_\phi(z)\,\|\,p(z)) \ge 0$, מתקיים $I_q(X; Z) = \mathbb{E}[D_{\mathrm{KL}}] - D_{\mathrm{KL}}(q(z)\,\|\,p(z)) \le 0.05$ nats.
+      - text: '$I_q(X; Z) = \infty$'
+        feedback: >-
+          המידע ההדדי חסום ממש מלמעלה בקצב ה-KL הממוצע ($0.05$ nats).
+        misconception: MC-kl-zero-is-ideal
+      - text: '$I_q(X; Z)$ אינו קשור כלל ל-$D_{\mathrm{KL}}$.'
+        feedback: >-
+          פירוק קצב-עיוות מוכיח $I_q(X; Z) \le \mathbb{E}[D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p(z))]$ זהותית!
+
+  # ── OBJ-16.1-5: Variational Lossy Autoencoder (VLAE) וקידוד bits-back ─────
+  - id: Q-16.1-vlae-field
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-16.1-5]
+    prompt: >-
+      כיצד **המקודד האוטומטי הווריאציוני מאבד-המידע (VLAE)** של צ׳ן ועמיתיו (2016) מונע קריסת פוסטריור *מבלי* לוותר על יצירת תמונות חדות?
+    choices:
+      - text: >-
+          על ידי הגבלה מכוונת של שדה הקליטה של המפענח האוטורגרסיבי לשכונה מקומית קטנה, כך שהמפענח מטפל במרקם מקומי חד בעוד מבנה גלובלי חייב להיות מקודד בתוך $z$.
+        correct: true
+        feedback: >-
+          נכון. VLAE הופך דחיסה מאבדת-מידע לגבול ארכיטקטוני מכוון: מרקם מקומי במפענח, סמנטיקה גלובלית ב-$z$!
+      - text: >-
+          על ידי הרחבת שדה הקליטה של המפענח האוטורגרסיבי לתמונה כולה.
+        feedback: >-
+          שדה קליטה של התמונה כולה מאפשר למפענח למדל מבנה גלובלי ללא $z$ וגורם לקריסת פוסטריור!
+        misconception: MC-strong-decoder-uses-latent
+      - text: >-
+          על ידי הצבת $\beta = 0$ כך שאיבר ה-KL נעלם לחלוטין.
+        feedback: >-
+          הצבת $\beta = 0$ הורסת דגימה גנרטיבית (חורי AE דטרמיניסטי); VLAE שומר על ה-ELBO המדויק ב-$\beta = 1$!
+        misconception: MC-ae-generates-smoothly
+      - text: >-
+          על ידי הסרת רשת המקודד $q_\phi(z \mid x)$ לגמרי.
+        feedback: >-
+          VLAE שומר על $q_\phi(z \mid x)$ דווקא כדי לחלץ קוד גלובלי מאבד-מידע נקי $z$.
+
+  - id: Q-16.1-bits-back
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-16.1-5]
+    prompt: >-
+      תחת פירוש **קידוד bits-back** של צ׳ן ועמיתיו עבור $-\mathcal{L}_{\mathrm{ELBO}} = D + R$, מה מודדים העיוות $D = -\mathbb{E}_q[\log p_\theta(x\mid z)]$ והקצב $R = D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p(z))$?
+    choices:
+      - text: >-
+          $R$ מודד את אורך הקוד נטו (ב-nats/ביטים) המאוחסן בקוד החבוי $z$, ו-$D$ מודד את הביטים השיוריים שהמפענח משקיע לשחזור $x$ בהינתן $z$; יחד $D + R$ הוא אורך התיאור הכולל ללא-אובדן של $x$.
+        correct: true
+        feedback: >-
+          נכון. מזעור $-\mathcal{L}_{\mathrm{ELBO}} = D + R$ ממזער את אורך התיאור הכולל ודוחף באופן טבעי מרקם מקומי צפוי החוצה מ-$z$ (מקטין $R$) אל מפענח AR מקומי!
+      - text: >-
+          $R$ מודד צריכת זיכרון GPU ו-$D$ מודד תקורת בועת צינור.
+        feedback: >-
+          קצב $R$ ועיוות $D$ הם אורכי קידוד מתורת המידע ב-nats/ביטים, לא מדדי חומרה.
+      - text: >-
+          קידוד bits-back מיטבי כופה תמיד $R = 0$ כך ש-$z$ ריק.
+        feedback: >-
+          $R = 0$ קורה רק אם המפענח לבדו דוחס את $x$ אופטימלית (קריסת פוסטריור); עם מפענח מקומי, $R$ חיובי מקטין ממש את $D + R$!
+        misconception: MC-kl-zero-is-ideal
+      - text: >-
+          קידוד bits-back הופך את $-\mathcal{L}_{\mathrm{ELBO}}$ לקטן ממש מאנטרופיית שאנון האמיתית $H(p_{\mathrm{data}})$.
+        feedback: >-
+          ממשפט קידוד המקור של שאנון (ומ-$\mathcal{L}_{\mathrm{ELBO}} \le \log p_\theta(x)$), התוחלת של $-\mathcal{L}_{\mathrm{ELBO}}$ תמיד $\ge H(p_{\mathrm{data}})$!
+        misconception: MC-elbo-equals-exact-log-likelihood
+
+  - id: Q-16.1-vlae-control
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-16.1-5]
+    prompt: >-
+      במסגרת ה-VLAE של צ׳ן ועמיתיו, מדוע הקוד החבוי $z$ נקרא ייצוג **"מאבד-מידע" (lossy)** אף ש-$-\mathcal{L}_{\mathrm{ELBO}}$ הוא חסם קידוד *ללא אובדן* לתמונה המלאה $x$?
+    choices:
+      - text: >-
+          מפני שהמקודד *משליך* במכוון פרטי פיקסל מקומיים עדינים שהמפענח האוטורגרסיבי המקומי יודע לשחזר בעצמו, ושומר ב-$z$ רק מבנה גלובלי ברמה גבוהה.
+        correct: true
+        feedback: >-
+          נכון. באמצעות שליטה בשדה הקליטה של המפענח, המתכנן בוחר במפורש איזה מידע נמוך-רמה מותר ל-$z$ "לאבד" תוך שימור סמנטיקה גלובלית!
+      - text: >-
+          מפני שהמפענח נאלץ לפלוט ממוצעים מטושטשים של כל פיקסל.
+        feedback: >-
+          טשטוש מאפיין VAE מפורק רגיל; המפענח האוטורגרסיבי המקומי של VLAE מסנתז מרקם חד ונקי!
+      - text: >-
+          מפני ש-VLAE מוחק באקראי $50\%$ מהמשקולות בהסקה.
+        feedback: >-
+          "מאבד-מידע" מתייחס לדחיסה מאבדת-מידע של $x$ אל $z$ (השלכת מרקם מקומי), לא למחיקת משקולות!
+      - text: >-
+          מפני ש-VLAE מתאמן עם $\beta = 0$ ומאבד את הפריור $p(z)$.
+        feedback: >-
+          VLAE ממקסם את ה-ELBO המדויק ($\beta = 1$) תוך עיצוב ההטיה האינדוקטיבית של המפענח.

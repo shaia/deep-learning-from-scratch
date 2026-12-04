@@ -156,7 +156,7 @@ const en = {
   home: {
     kicker: 'Deep learning · C, Python & live figures · English and Hebrew',
     sub: 'A coded, animated history of deep learning — rebuilt from first principles, from the 1957 perceptron through backprop, CNNs, ResNets, RNNs, LSTMs, attention, and Transformers.',
-    note: 'Every idea is proved, implemented bit-for-bit in plain C and NumPy, and explored in interactive spreads. Modules 00–07 are live on the bilingual platform; Modules 08–16 follow in order.',
+    note: 'Every idea is proved, backed by clean testable code, and explored in interactive spreads. All 17 modules (00–16) are live in English and Hebrew — from the 1957 Perceptron through Transformers, Scaling Laws, GPipe, and Variational Lossy Autoencoders.',
     open: 'Open the book',
     practice: 'Practice',
     test: 'Module test',
@@ -292,7 +292,7 @@ const he: Strings = {
   home: {
     kicker: 'למידה עמוקה · C, פייתון ואיורים חיים · עברית ואנגלית',
     sub: 'היסטוריה מקודדת ומונפשת של למידה עמוקה — נבנית מחדש מעקרונות יסוד, מהפרצפטרון של 1957 ועד פיעפוע לאחור, רשתות קונבולוציה, ResNet, RNN, LSTM, קשב וטרנספורמרים.',
-    note: 'כל רעיון מוכח, ממומש ביט-אחר-ביט ב-C וב-NumPy, ונחקר בכפולות אינטראקטיביות. מודולים 00–07 חיים בפלטפורמה הדו-לשונית; מודולים 08–16 מצטרפים לפי הסדר.',
+    note: 'כל רעיון מוכח, מגובה בקוד נקי ונבדק, ונחקר בכפולות אינטראקטיביות. כל 17 המודולים (00–16) חיים בעברית ובאנגלית — מהפרצפטרון של 1957 ועד טרנספורמרים, חוקי קנה מידה, GPipe ומקודדים אוטומטיים וריאציוניים מאבדי-מידע.',
     open: 'פתחו את הספר',
     practice: 'תרגול',
     test: 'מבחן מודול',

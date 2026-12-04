@@ -1,0 +1,257 @@
+# שאלות סיכום ומבחן למודול 16 (25 נקודות לכל שאלה, ≥ 13 נקודות פתוחות, סעיף אחרון פתוח עם בדיקת גבולות).
+# מזהים ומבנה תואמים במדויק ל-src/content/questions/en/ch16/bagrut.yaml.
+lang: he
+chapter: 16
+questions:
+  # ── שאלה 1: גזירת ELBO וחישוב סטיית KL גאוסית (25 נקודות) ────────────────
+  - id: Q-16-bagrut-1
+    type: bagrut
+    title: 'גזירת ה-ELBO וחישוב סטיית KL גאוסית אלכסונית'
+    prompt: >-
+      מקודד אוטומטי וריאציוני דו-ממדי משתמש בפריור נורמלי תקני $p(z) = \mathcal{N}(0, I_2)$ ובמקודד גאוסי אלכסוני $q_\phi(z \mid x) = \mathcal{N}(\mu, \mathrm{diag}(\sigma^2))$. עבור קלט $x$ מסוים המקודד פולט $\mu = [1.0, 0.0]$ ושונויות $\sigma^2 = [1.0, e^2]$ (כך ש-$\log \sigma^2 = [0.0, 2.0]$, נתון $e^2 \approx 7.3891$), בעוד תוחלת שחזור המפענח היא $\mathbb{E}_{q_\phi}[\log p_\theta(x \mid z)] = -40.0\text{ nats}$.
+    parts:
+      - label: א
+        type: numeric
+        points: 6
+        objectives: [OBJ-16.1-2]
+        prompt: >-
+          חשבו את סטיית ה-KL המדויקת $D_{\mathrm{KL}}\!\big(q_\phi(z \mid x) \,\|\, \mathcal{N}(0, I_2)\big)$ ב-nats (בדיוק של שתי ספרות אחרי הנקודה).
+        answer: 2.69
+        unit: 'nats'
+        tolerance: 0.02
+        correctFeedback: >-
+          מדויק: $j=1$ נותן $-\frac{1}{2}(1+0-1-1) = 0.50$; $j=2$ נותן $-\frac{1}{2}(1+2-0-7.3891) = 2.1945$; סך הכל $= 2.6945 \approx 2.69$ nats!
+        wrongFeedback: >-
+          השתמשו ב-$D_{\mathrm{KL}} = -\frac{1}{2}\sum_{j=1}^2 (1 + \log\sigma_j^2 - \mu_j^2 - \sigma_j^2)$ עם $\sigma_2^2 = e^2 \approx 7.3891$.
+      - label: ב
+        type: numeric
+        points: 6
+        objectives: [OBJ-16.1-2]
+        prompt: >-
+          חשבו את $\mathcal{L}_{\mathrm{ELBO}}(x) = \mathbb{E}_{q_\phi}[\log p_\theta(x \mid z)] - D_{\mathrm{KL}}(q_\phi(z \mid x) \,\|\, p(z))$ ב-nats (בדיוק של שתי ספרות אחרי הנקודה).
+        answer: -42.69
+        unit: 'nats'
+        tolerance: 0.02
+        correctFeedback: >-
+          מדויק: $-40.0 - 2.6945 \approx -42.69$ nats (מבטיח ש-$\log p_\theta(x) \ge -42.69$ nats!).
+        wrongFeedback: >-
+          חסרו $D_{\mathrm{KL}} \approx 2.69$ מתוך $\mathbb{E}_q[\log p(x \mid z)] = -40.0$.
+      - label: ג
+        type: open
+        points: 13
+        objectives: [OBJ-16.1-1, OBJ-16.1-2]
+        prompt: >-
+          גזרו מאפס את הזהות המדויקת $\log p_\theta(x) = \mathcal{L}_{\mathrm{ELBO}}(x) + D_{\mathrm{KL}}\!\big(q_\phi(z \mid x) \,\|\, p_\theta(z \mid x)\big)$, הוכיחו ש-$D_{\mathrm{KL}}\!\big(\mathcal{N}(\mu, \sigma^2) \,\|\, \mathcal{N}(0, 1)\big)$ משיג את המינימום הגלובלי $0$ באופן יחיד ב-$\mu = 0, \sigma = 1$, והעריכו את הגבולות $\sigma \to 0^+$ (מקודד אוטומטי דטרמיניסטי) ו-$q_\phi(z \mid x) \to p_\theta(z \mid x)$ (פוסטריור מדויק).
+        solution:
+          - kind: manipulation
+            text: >-
+              מתחילים מ-$\log p_\theta(x) = \mathbb{E}_{q_\phi(z\mid x)}[\log p_\theta(x)] = \mathbb{E}_{q_\phi}\!\left[\log \frac{p_\theta(x, z)}{p_\theta(z\mid x)} \cdot \frac{q_\phi(z\mid x)}{q_\phi(z\mid x)}\right] = \mathbb{E}_{q_\phi}\!\left[\log \frac{p_\theta(x, z)}{q_\phi(z\mid x)}\right] + D_{\mathrm{KL}}\!\big(q_\phi(z\mid x)\,\|\,p_\theta(z\mid x)\big)$. פתיחת $p_\theta(x, z) = p_\theta(x\mid z)p(z)$ מניבה $\mathcal{L}_{\mathrm{ELBO}}(x) = \mathbb{E}_{q_\phi}[\log p_\theta(x\mid z)] - D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p(z))$.
+          - kind: manipulation
+            text: >-
+              גזירת $f(\mu, v) = -\frac{1}{2}(1 + \ln v - \mu^2 - v)$ (כאשר $v = \sigma^2 > 0$): $\partial f/\partial \mu = \mu = 0 \implies \mu = 0$, ו-$\partial f/\partial v = \frac{1}{2}(1 - 1/v) = 0 \implies v = 1$. מאחר ש-$\partial^2 f/\partial \mu^2 = 1 > 0$ ו-$\partial^2 f/\partial v^2 = \frac{1}{2 v^2} > 0$, הנקודה $(\mu=0, \sigma^2=1)$ היא מינימום גלובלי יחיד עם $f(0, 1) = 0$.
+          - kind: limit
+            text: >-
+              בדיקות גבולות: (1) כאשר $\sigma \to 0^+$ (מקודד נקודתי דטרמיניסטי), $-\frac{1}{2}\ln(\sigma^2) \to +\infty$, ולכן $D_{\mathrm{KL}} \to +\infty$ (מה שמסביר מדוע VAE אוסר קודים נקודתיים וממלא חורים במרחב החבוי!); (2) כאשר $q_\phi(z\mid x) \to p_\theta(z\mid x)$, הפער $D_{\mathrm{KL}}(q_\phi\,\|\,p_\theta(z\mid x)) \to 0$ ו-$\mathcal{L}_{\mathrm{ELBO}}(x) = \log p_\theta(x)$ הופך מדויק!
+          - kind: result
+            text: >-
+              $D_{\mathrm{KL}} \approx 2.69$ nats, $\mathcal{L}_{\mathrm{ELBO}} \approx -42.69$ nats; ה-ELBO תמיד $\le \log p_\theta(x)$ עם אפס פער אם ורק אם $q_\phi = p_\theta(z\mid x)$, ו-$D_{\mathrm{KL}} \to \infty$ מונע חורי AE.
+        rubric:
+          - text: >-
+              גוזר בצורה נקייה את $\log p_\theta(x) = \mathcal{L}_{\mathrm{ELBO}} + D_{\mathrm{KL}}(q_\phi\,\|\,p_\theta(z\mid x))$.
+            weight: 2
+          - text: >-
+              מוכיח בעזרת נגזרות ש-$(\mu = 0, \sigma^2 = 1)$ הוא המינימום היחיד של KL גאוסי.
+            weight: 2
+          - text: >-
+              מעריך במדויק את שני הגבולות $\sigma \to 0^+$ ו-$q_\phi \to p_\theta(z\mid x)$.
+
+  # ── שאלה 2: טריק הפרמטריזציה מחדש וגרדיאנט מלא של ELBO (25 נקודות) ───────
+  - id: Q-16-bagrut-2
+    type: bagrut
+    title: 'טריק הפרמטריזציה מחדש וחישוב גרדיאנט מלא של ה-ELBO'
+    prompt: >-
+      נתבונן ב-VAE חד-ממדי עם פלטי מקודד $\mu = 1.0$ ו-$s = \log \sigma^2 = 0.0$ ($\sigma = 1.0$). מגרילים רעש $\varepsilon = 1.0$ מתוך $\mathcal{N}(0, 1)$ ומחשבים $z = \mu + e^{s/2}\varepsilon$. נניח שמינוס לוג-נראות המפענח היא $D(z) = \frac{1}{2}(z - 3.0)^2$, כך שהפסד מינוס ה-ELBO לדגימה יחידה הוא $J(\mu, s) = D(z) + D_{\mathrm{KL}}\!\big(\mathcal{N}(\mu, e^s) \,\|\, \mathcal{N}(0, 1)\big)$.
+    parts:
+      - label: א
+        type: numeric
+        points: 6
+        objectives: [OBJ-16.1-3]
+        prompt: >-
+          חשבו את הגרדיאנט הכולל $\frac{\partial J}{\partial \mu} = \frac{\partial D}{\partial z}\frac{\partial z}{\partial \mu} + \frac{\partial D_{\mathrm{KL}}}{\partial \mu}$ ב-$\mu = 1.0, s = 0.0, \varepsilon = 1.0$.
+        answer: 0.0
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          מדויק: $z = 1 + 1(1) = 2.0$, ולכן $\frac{\partial D}{\partial z} = 2 - 3 = -1.0$, בעוד $\frac{\partial D_{\mathrm{KL}}}{\partial \mu} = \mu = +1.0$; סך הכל $\frac{\partial J}{\partial \mu} = -1.0 + 1.0 = 0.0$ (שיווי משקל מדויק בין משיכת השחזור ל-$3$ ומשיכת הפריור ל-$0$)!
+        wrongFeedback: >-
+          חשבו $z = 2.0$, $\partial D/\partial z = z - 3 = -1$, והוסיפו $\partial D_{\mathrm{KL}}/\partial \mu = \mu = +1$.
+      - label: ב
+        type: numeric
+        points: 6
+        objectives: [OBJ-16.1-3]
+        prompt: >-
+          חשבו את הגרדיאנט הכולל $\frac{\partial J}{\partial s} = \frac{\partial D}{\partial z}\frac{\partial z}{\partial s} + \frac{\partial D_{\mathrm{KL}}}{\partial s}$ לפי לוג-השונות $s = \log \sigma^2$ ב-$\mu = 1.0, s = 0.0, \varepsilon = 1.0$.
+        answer: -0.5
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          מדויק: $\frac{\partial z}{\partial s} = \frac{1}{2}\sigma\varepsilon = 0.5$, ולכן $\frac{\partial D}{\partial s} = (-1.0)(0.5) = -0.5$, ו-$\frac{\partial D_{\mathrm{KL}}}{\partial s} = \frac{1}{2}(e^s - 1) = 0$; סך הכל $= -0.5$!
+        wrongFeedback: >-
+          השתמשו ב-$\frac{\partial z}{\partial s} = \frac{1}{2} e^{s/2} \varepsilon = 0.5$ וב-$\frac{\partial D_{\mathrm{KL}}}{\partial s} = \frac{1}{2}(e^s - 1) = 0$.
+      - label: ג
+        type: open
+        points: 13
+        objectives: [OBJ-16.1-3]
+        prompt: >-
+          הסבירו מדוע פעפוע לאחור רגיל נכשל ללא פרמטריזציה מחדש בדגימת $z \sim \mathcal{N}(\mu_\phi, \sigma_\phi^2)$, גזרו $\frac{\partial z}{\partial \mu} = 1$ ו-$\frac{\partial z}{\partial s} = \frac{1}{2}e^{s/2}\varepsilon$ עבור $z = \mu + e^{s/2}\varepsilon$, ואמתו את שני הגבולות $\varepsilon = 0$ ו-$\sigma \to 0^+$ ($s \to -\infty$).
+        solution:
+          - kind: law
+            text: >-
+              דגימה ישירה $z \sim \mathcal{N}(\mu_\phi, \sigma_\phi^2)$ מטמיעה את $\phi$ בתוך הגרלה הסתברותית סטוכסטית ולא בפעולה דטרמיניסטית, כך שלגרף החישוב אין נגזרת מסלולית $\partial z/\partial \phi$ (ומשאיר רק אומדי score-function בעלי שונות גבוהה).
+          - kind: manipulation
+            text: >-
+              כתיבת $z = \mu + e^{s/2}\varepsilon$ עם $\varepsilon \sim \mathcal{N}(0, 1)$ חסר-פרמטרים מפיקה בדיוק אותה התפלגות $\mathcal{N}(\mu, e^s)$ תוך הפיכת $z$ לפונקציה דטרמיניסטית חלקה של $(\mu, s)$: $\frac{\partial z}{\partial \mu} = 1$ ו-$\frac{\partial z}{\partial s} = \frac{1}{2} e^{s/2} \varepsilon = \frac{1}{2}\sigma\varepsilon$.
+          - kind: limit
+            text: >-
+              בדיקות גבולות: (1) כאשר $\varepsilon = 0$ (דגימת הממוצע $z = \mu$), $\frac{\partial z}{\partial s} = 0$, כך שרק גרדיאנט ה-KL האנליטי $\frac{1}{2}(e^s - 1)$ פועל על השונות; (2) כאשר $s \to -\infty$ ($\sigma \to 0^+$), $z \to \mu$ דטרמיניסטית ו-$\frac{\partial D}{\partial s} \to 0$, ואילו $\frac{\partial D_{\mathrm{KL}}}{\partial s} \to -\frac{1}{2} < 0$ דוחף את $s$ חזרה למעלה כך ש-$\sigma$ לעולם אינו קורס לאפס!
+          - kind: result
+            text: >-
+              $\frac{\partial J}{\partial \mu} = 0.0$, $\frac{\partial J}{\partial s} = -0.5$; פרמטריזציה מחדש פותחת פעפוע לאחור נקי בעל שונות נמוכה ישירות אל פרמטרי המקודד $\phi$.
+        rubric:
+          - text: >-
+              מסביר מדוע דגימה סטוכסטית ישירה שוברת פעפוע לאחור דטרמיניסטי אל $\phi$.
+            weight: 2
+          - text: >-
+              גוזר במדויק $\partial z/\partial \mu = 1$ ו-$\partial z/\partial s = \frac{1}{2}\sigma\varepsilon$.
+            weight: 2
+          - text: >-
+              מעריך את שני הגבולות $\varepsilon = 0$ ו-$s \to -\infty$ (כולל דחיית ה-KL מ-$\sigma = 0$).
+
+  # ── שאלה 3: קריסת פוסטריור, חסם מידע הדדי וביטים לממד (25 נקודות) ────────
+  - id: Q-16-bagrut-3
+    type: bagrut
+    title: 'קריסת פוסטריור, חסם המידע ההדדי וביטים לממד'
+    prompt: >-
+      מודל גנרטיבי מאומן על תמונות MNIST בגודל $28 \times 28$ ($D_{\mathrm{pix}} = 784$ פיקסלים). נניח ש-PixelCNN–VAE אוטורגרסיבי בלתי-מוגבל מתכנס אל עיוות $-\mathbb{E}_q[\log p_\theta(x\mid z)] = 54.40\text{ nats}$ וקצב KL $D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p(z)) = 0.04\text{ nats}$.
+    parts:
+      - label: א
+        type: numeric
+        points: 6
+        objectives: [OBJ-16.1-4]
+        prompt: >-
+          חשבו את סך מינוס ה-ELBO $-\mathcal{L}_{\mathrm{ELBO}}$ ב-nats לתמונה (בדיוק של שתי ספרות אחרי הנקודה).
+        answer: 54.44
+        unit: 'nats'
+        tolerance: 0.01
+        correctFeedback: >-
+          מדויק: $D + R = 54.40 + 0.04 = 54.44$ nats לתמונה.
+        wrongFeedback: >-
+          חברו עיוות ($54.40$) וקצב KL ($0.04$).
+      - label: ב
+        type: numeric
+        points: 6
+        objectives: [OBJ-16.1-5]
+        prompt: >-
+          המירו את $-\mathcal{L}_{\mathrm{ELBO}} = 54.44\text{ nats/image}$ ל**ביטים לממד (bpd)** על פני כל $784$ הפיקסלים (בדיוק של שלוש ספרות אחרי הנקודה; נתון $\ln 2 \approx 0.69315$).
+        answer: 0.1
+        unit: 'bpd'
+        tolerance: 0.01
+        correctFeedback: >-
+          מדויק: $\frac{54.44}{784 \times 0.69315} = \frac{54.44}{543.43} \approx 0.1002\text{ bpd}$!
+        wrongFeedback: >-
+          חלקו $54.44$ ב-$(784 \times \ln 2) \approx 543.43$.
+      - label: ג
+        type: open
+        points: 13
+        objectives: [OBJ-16.1-4]
+        prompt: >-
+          אבחנו האם מודל זה סבל מקריסת פוסטריור למרות ציון הנראות המרשים $0.100\text{ bpd}$. בעזרת הזהות $\mathbb{E}_{x}[D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p(z))] = I_q(X; Z) + D_{\mathrm{KL}}(q_\phi(z)\,\|\,p(z))$, הוכיחו ש-$I_q(X; Z) \le 0.04\text{ nats}$ ($\approx 0.06$ ביטים), הסבירו *מדוע* מפענח אוטורגרסיבי בלתי-מוגבל גורם לקריסה זו, והעריכו את הגבולות $R \to 0$ מול $R \to \infty$ במישור קצב–עיוות.
+        solution:
+          - kind: law
+            text: >-
+              כן — **קריסת פוסטריור** חמורה! אף ש-$0.100\text{ bpd}$ הוא אומדן צפיפות מצוין, $99.9\%$ מהביטים מגיעים מהמפענח האוטורגרסיבי ורק $0.04\text{ nats}$ ($\sim 0.06$ ביטים — אפילו לא ביט בינארי אחד של מחלקת הספרה!) עוברים דרך $z$.
+          - kind: manipulation
+            text: >-
+              מאחר ש-$D_{\mathrm{KL}}(q_\phi(z)\,\|\,p(z)) \ge 0$, הפירוק המדויק $\mathbb{E}_x[D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p(z))] = I_q(X; Z) + D_{\mathrm{KL}}(q_\phi(z)\,\|\,p(z))$ גורר מיד $I_q(X; Z) \le \mathbb{E}_x[D_{\mathrm{KL}}(q_\phi(z\mid x)\,\|\,p(z))] = 0.04\text{ nats}$.
+          - kind: law
+            text: >-
+              מדוע זה קורה: מפענח PixelCNN/טרנספורמר בלתי-מוגבל רואה את כל הפיקסלים הקודמים $x_{<t}$ בתמונה ומסוגל למדל את $p(x)$ לבדו, כך שהצבת $q_\phi(z\mid x) = p(z)$ מאפסת את עונש ה-KL בלי להעלות את העיוות $D$ — אופטימום גלובלי של ה-ELBO שבו $z$ נזנח!
+          - kind: limit
+            text: >-
+              בדיקות גבולות במישור קצב–עיוות $(R, D)$: כאשר $R \to 0$, מתקבל $I_q(X; Z) \to 0$ כך ש-$z$ הוא רעש טהור (קריסת פוסטריור — טוב רק לאמידת צפיפות, חסר ערך ללמידת ייצוגים); כאשר $R \to \infty$ ($\beta \to 0^+$), $z$ משנן כל ביט פיקסל (אפס עיוות באימון, אך חורי AE שוברים דגימה!).
+          - kind: result
+            text: >-
+              $54.44\text{ nats}$ ($0.100\text{ bpd}$), $I_q(X; Z) \le 0.04\text{ nats}$ — קריסת פוסטריור קלאסית הנגרמת ממפענח אוטורגרסיבי בלתי-מוגבל.
+        rubric:
+          - text: >-
+              מאבחן נכון קריסת פוסטריור למרות ציון צפיפות מרשים של $0.100$ bpd.
+            weight: 2
+          - text: >-
+              מוכיח $I_q(X; Z) \le 0.04$ nats מאי-שליליות $D_{\mathrm{KL}}(q_\phi(z)\,\|\,p(z)) \ge 0$.
+            weight: 2
+          - text: >-
+              משווה את שני הקצוות $R \to 0$ (קריסה) ו-$R \to \infty$ (שינון/חורי AE).
+
+  # ── שאלה 4: ארכיטקטורת VLAE וקידוד bits-back של צ׳ן ועמיתיו (25 נקודות) ──
+  - id: Q-16-bagrut-4
+    type: bagrut
+    title: 'Variational Lossy Autoencoder (VLAE), קידוד bits-back ושדה הקליטה'
+    prompt: >-
+      השוו שני מודלים שאומנו על תמונות CIFAR-10 בגודל $32 \times 32 \times 3$ ($D_{\mathrm{pix}} = 3072$ ממדים) תחת ה-ELBO המדויק ב-$\beta = 1$ ($-\mathcal{L}_{\mathrm{ELBO}} = D + R$):
+      - **VAE תקני מפורק:** עיוות $D = 8100\text{ nats}$, קצב KL $R = 900\text{ nats}$.
+      - **VLAE (מפענח PixelCNN מקומי $5 \times 5$):** עיוות $D = 5760\text{ nats}$, קצב KL $R = 520\text{ nats}$.
+    parts:
+      - label: א
+        type: numeric
+        points: 6
+        objectives: [OBJ-16.1-5]
+        prompt: >-
+          חשבו את מינוס ה-ELBO של ה-VAE התקני ב**ביטים לממד (bpd)** (בדיוק של שתי ספרות אחרי הנקודה; השתמשו ב-$\ln 2 \approx 0.69315$).
+        answer: 4.23
+        unit: 'bpd'
+        tolerance: 0.02
+        correctFeedback: >-
+          מדויק: $-\mathcal{L}_{\mathrm{ELBO}} = 8100 + 900 = 9000\text{ nats} \implies \frac{9000}{3072 \times 0.69315} \approx 4.23\text{ bpd}$!
+        wrongFeedback: >-
+          סכמו $D + R = 9000$, וחלקו ב-$3072 \times 0.69315 \approx 2129.4$.
+      - label: ב
+        type: numeric
+        points: 6
+        objectives: [OBJ-16.1-5]
+        prompt: >-
+          חשבו את מינוס ה-ELBO של ה-VLAE ב**ביטים לממד (bpd)** (בדיוק של שתי ספרות אחרי הנקודה).
+        answer: 2.95
+        unit: 'bpd'
+        tolerance: 0.02
+        correctFeedback: >-
+          מדויק: $-\mathcal{L}_{\mathrm{ELBO}} = 5760 + 520 = 6280\text{ nats} \implies \frac{6280}{3072 \times 0.69315} \approx 2.95\text{ bpd}$ (תואם לפריצת הדרך של צ׳ן ועמיתיו ב-CIFAR-10!).
+        wrongFeedback: >-
+          סכמו $D + R = 6280$, וחלקו ב-$3072 \times 0.69315 \approx 2129.4$.
+      - label: ג
+        type: open
+        points: 13
+        objectives: [OBJ-16.1-5]
+        prompt: >-
+          בעזרת נקודת המבט של קידוד bits-back (צ׳ן ועמיתיו, 2016), הסבירו מדוע ל-VLAE יש בו-זמנית קצב KL *נמוך* יותר ($520 < 900$ nats) וגם קוד סמנטי נקי בהרבה וגם תמונות חדות בהרבה ($2.95$ מול $4.23$ bpd) לעומת ה-VAE התקני. לאחר מכן נתחו את שני הגבולות הקיצוניים של שדה הקליטה של מפענח ה-VLAE: גודל $1 \times 1$ (אפס הקשר מרחבי) מול גודל $32 \times 32$ (הקשר תמונה מלאה).
+        solution:
+          - kind: law
+            text: >-
+              בקידוד bits-back, $-\mathcal{L}_{\mathrm{ELBO}} = D + R$ הוא סך אורך התיאור ללא-אובדן של $x$. המפענח המפורק של VAE תקני אינו ממדל אפילו קורלציות בין פיקסלים סמוכים, ולכן מבזבז מאות nats חבויים ($R = 900$) על רעש פיקסלים עדין ועדיין מפיק תמונות מטושטשות ($4.23$ bpd).
+          - kind: law
+            text: >-
+              המפענח האוטורגרסיבי המקומי $5 \times 5$ של VLAE חוזה בקלות קצוות מקומיים, חלקות צבע ומרקם עדין מפיקסלים שכנים, חותך דרמטית את $D$ ($8100 \to 5760$) ומשחרר את $z$ מאחסון רעש מקומי (מוריד $R$ מ-$900 \to 520$ nats שכולם מרוכזים בסמנטיקת עצמים גלובלית!).
+          - kind: limit
+            text: >-
+              גבולות שדה הקליטה: (1) כיווץ שדה הקליטה ל-$1 \times 1$ (אפס הקשר שכנים) משחזר את ה-VAE המפורק התקני (תמונות מטושטשות ו-$z$ רווי רעש); (2) הרחבת שדה הקליטה לתמונה המלאה $32 \times 32$ מכסה גם מבנה גלובלי, מאפשרת למפענח למדל הכל ללא $z$ ומקריסה $R \to 0$ (קריסת פוסטריור!).
+          - kind: result
+            text: >-
+              VLAE מוריד את נראות CIFAR-10 מ-$4.23 \to 2.95$ bpd תוך שימוש בחלון AR מקומי מוגבל להפרדה נקייה בין מרקם מקומי (מפענח) לסמנטיקה גלובלית (קוד חבוי מאבד-מידע $z$).
+        rubric:
+          - text: >-
+              מסביר בבהירות את חלוקת העבודה $D + R$ ב-bits-back בין מרקם מקומי לסמנטיקה גלובלית.
+            weight: 2
+          - text: >-
+              מסביר מדוע $R$ נמוך יותר ($520$ מול $900$) פירושו סמנטיקה *נקייה* יותר ולא קריסה.
+            weight: 2
+          - text: >-
+              מעריך את שני גבולות שדה הקליטה ($1 \times 1 \to$ VAE תקני; $32 \times 32 \to$ קריסת פוסטריור).
