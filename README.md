@@ -28,7 +28,8 @@ The curriculum follows **Ilya Sutskever's reading list** with the 1943–2006 pr
 | 06 RNN | 6.1 | done (`topics/06-rnn`) | **done** |
 | 07 LSTM | 7.1 | done (`topics/07-lstm`) | **done** |
 | 08 RNN Regularization | 8.1 | planned | **done** |
-| 09–16 Seq2Seq → VAE/VLAE | 9.1–16.1 | planned | planned |
+| 09 Seq2Seq | 9.1 | planned | **done** |
+| 10–16 Attention → VAE/VLAE | 10.1–16.1 | planned | planned |
 
 ## Repository layout
 
