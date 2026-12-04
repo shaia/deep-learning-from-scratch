@@ -1,0 +1,95 @@
+# Module 08 misconception register — English and Hebrew side by side.
+- id: MC-dropout-everywhere-in-rnn
+  title:
+    en: Applying standard feedforward dropout to every edge of an RNN, including recurrent links
+    he: החלת Dropout רגיל של רשת הזנה קדימה על כל קשת ב-RNN, כולל חיבורים חוזרים
+  belief:
+    en: Because dropout works well between every layer of a deep MLP or CNN, applying an independent dropout mask to the recurrent hidden-to-hidden edge at every time step will regularise an RNN just as effectively.
+    he: מאחר ש-Dropout עובד היטב בין כל שתי שכבות ב-MLP או ב-CNN עמוק, החלת מסכת Dropout בלתי-תלויה על הקשת החוזרת ממצב למצב בכל צעד זמן תבצע רגולריזציה ל-RNN באותה יעילות.
+  truth:
+    en: >-
+      A fresh mask on the recurrent edge at every step erases each memory coordinate with probability p per step, so survival collapses exponentially as (1 − p)^Δt. Even at p = 0.5, after Δt = 20 steps (0.5)^20 ≈ 10^-6, destroying the long-term memory the LSTM was built to keep.
+    he: >-
+      מסכה חדשה על הקשת החוזרת בכל צעד מוחקת כל קואורדינטת זיכרון בהסתברות ⁦p⁩ בכל צעד, כך שהשרידות קורסת מעריכית כמו ⁦(1 − p)^Δt⁩. אפילו ב-⁦p = 0.5⁩, לאחר ⁦Δt = 20⁩ צעדים ⁦(0.5)^20 ≈ 10^-6⁩, והזיכרון ארוך-הטווח שה-LSTM נבנה לשמר נהרס.
+  remedy:
+    lesson: '8.1'
+    anchor: memory-corruption-law
+    label:
+      en: Why naive recurrent dropout corrupts memory exponentially
+      he: מדוע Dropout חוזר נאיבי משחית זיכרון באופן מעריכי
+
+- id: MC-mask-noise-scales-with-depth-not-time
+  title:
+    en: Thinking Zaremba dropout adds noise proportional to sequence length T
+    he: המחשבה שה-Dropout של זרמבה מוסיף רעש ביחס לאורך הרצף T
+  belief:
+    en: In a stacked LSTM with Zaremba dropout, a token remembered for T = 50 steps passes through 50 dropout masks just like in naive dropout.
+    he: ב-LSTM מוערם עם Dropout של זרמבה, אסימון הנשמר במשך ⁦T = 50⁩ צעדים עובר דרך 50 מסכות Dropout בדיוק כמו ב-Dropout נאיבי.
+  truth:
+    en: >-
+      In Zaremba's recipe, dropout lives strictly on the vertical inter-layer arrows. Any information path from input x_{t0} to output y_{t0 + Δt} crosses exactly L + 1 vertical dropout masks (input → L1 → … → L → output), completely independent of Δt — whereas naive dropout forces it through L + 1 + Δt masks.
+    he: >-
+      בשיטת זרמבה ה-Dropout נמצא אך ורק על החצים האנכיים בין השכבות. כל נתיב מידע מהקלט ⁦x_{t0}⁩ אל הפלט ⁦y_{t0 + Δt}⁩ חוצה בדיוק ⁦L + 1⁩ מסכות אנכיות (קלט ← שכבה 1 ← ... ← שכבה L ← פלט), ללא שום תלות ב-⁦Δt⁩ — לעומת ⁦L + 1 + Δt⁩ מסכות ב-Dropout נאיבי.
+  remedy:
+    lesson: '8.1'
+    anchor: mask-counting
+    label:
+      en: Counting dropout masks along any space-time path
+      he: ספירת מסכות Dropout לאורך כל נתיב מרחב-זמן
+
+- id: MC-variational-resamples-every-step
+  title:
+    en: Confusing variational recurrent dropout with naive per-step recurrent dropout
+    he: בלבול בין Dropout חוזר וריאציוני לבין Dropout חוזר נאיבי בכל צעד
+  belief:
+    en: Gal & Ghahramani's variational dropout drops recurrent units by resampling a fresh random mask at every time step, just with a smaller rate p.
+    he: ה-Dropout הווריאציוני של גל וגהרמני משמיט יחידות חוזרות באמצעות דגימת מסכה אקראית חדשה בכל צעד זמן, רק עם שיעור ⁦p⁩ קטן יותר.
+  truth:
+    en: >-
+      Variational dropout draws ONE binary mask per sequence (per layer) and locks that exact same mask across all t = 1, …, T. Because the same recurrent weights are zeroed at every step, surviving coordinates stay untouched across the entire sequence with constant probability 1 − p instead of decaying as (1 − p)^t.
+    he: >-
+      Dropout וריאציוני דוגם מסכה בינארית אחת לכל רצף (לכל שכבה) ונועל בדיוק את אותה מסכה לאורך כל הצעדים ⁦t = 1, …, T⁩. מאחר שאותם חיבורים מאופסים בכל צעד, קואורדינטות ששורדות נשארות שלמות לאורך כל הרצף בהסתברות קבועה ⁦1 − p⁩ במקום לדעוך כמו ⁦(1 − p)^t⁩.
+  remedy:
+    lesson: '8.1'
+    anchor: variational-locked
+    label:
+      en: Variational recurrent dropout and locked masks
+      he: Dropout חוזר וריאציוני ומסכות נעולות
+
+- id: MC-rnn-dropout-at-eval
+  title:
+    en: Leaving dropout active at test time or forgetting the 1/(1 − p) inverted scale
+    he: השארת Dropout פעיל בזמן הבדיקה או שכחת סקאלת 1/(1 − p) ב-inverted dropout
+  belief:
+    en: To match training conditions, evaluation perplexity should be measured with random dropout masks still active (or without dividing active units by 1 − p during training).
+    he: כדי להתאים לתנאי האימון, יש למדוד perplexity בבדיקה כשהמסכות האקראיות עדיין פעילות (או בלי לחלק יחידות פעילות ב-⁦1 − p⁩ בזמן האימון).
+  truth:
+    en: >-
+      With inverted dropout, active units are multiplied by 1/(1 − p) during training so E[D(x)] = x; at evaluation time dropout is turned off completely (D(x) = x) with zero extra scaling, yielding deterministic predictions and lower validation perplexity. (Only Monte Carlo dropout deliberately samples masks at test time to estimate uncertainty.)
+    he: >-
+      ב-inverted dropout מכפילים יחידות פעילות ב-⁦1/(1 − p)⁩ בזמן האימון כך ש-⁦E[D(x)] = x⁩; בזמן האימות והבדיקה מכבים את ה-Dropout לחלוטין (⁦D(x) = x⁩) בלי שום סקאלה נוספת, ומקבלים תחזיות דטרמיניסטיות ו-perplexity נמוך יותר. (רק ב-Monte Carlo dropout דוגמים בכוונה מסכות בבדיקה כדי להעריך אי-ודאות.)
+  remedy:
+    lesson: '8.1'
+    anchor: inverted-dropout-rnn
+    label:
+      en: Inverted dropout forward, backward, and evaluation mode
+      he: המעבר קדימה, לאחור ומצב ההערכה של inverted dropout
+
+- id: MC-dropout-reduces-param-count
+  title:
+    en: Thinking dropout permanently deletes weights and shrinks model parameter count
+    he: המחשבה ש-Dropout מוחק משקולות לצמיתות ומקטין את מספר הפרמטרים של המודל
+  belief:
+    en: Training a stacked LSTM with Zaremba dropout p = 0.5 cuts its parameter count in half compared to an unregularised LSTM of the same hidden size H.
+    he: אימון LSTM מוערם עם Dropout של זרמבה ב-⁦p = 0.5⁩ חוצה את מספר הפרמטרים שלו לעומת LSTM ללא רגולריזציה באותו גודל נסתר ⁦H⁩.
+  truth:
+    en: >-
+      Dropout zeros activations stochastically per mini-batch during training without removing a single trainable weight. Both networks have identical parameter counts; in fact, Zaremba's Large regularised LSTM uses *more* parameters (H = 1500, 66M weights) than the non-regularised baseline because dropout prevents the larger model from overfitting.
+    he: >-
+      Dropout מאפס אקטיבציות אקראית בכל אצווה בזמן האימון מבלי להסיר אף משקולת מאומנת. לשתי הרשתות יש בדיוק אותו מספר פרמטרים; למעשה, המודל הגדול של זרמבה משתמש ביותר פרמטרים (⁦H = 1500⁩, 66 מיליון משקולות) מקו הבסיס הלא-מרוגלר משום שה-Dropout מונע ממנו התאמת יתר.
+  remedy:
+    lesson: '8.1'
+    anchor: zaremba-equations
+    label:
+      en: Zaremba’s stacked LSTM equations and capacity vs regularisation
+      he: משוואות ה-LSTM המוערם של זרמבה וקיבולת מול רגולריזציה

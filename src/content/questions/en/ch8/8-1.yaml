@@ -1,0 +1,385 @@
+# Module 08 (Lesson 8.1) question bank — English.
+# Ids and answer keys are shared verbatim with src/content/questions/he/ch8/8-1.yaml.
+lang: en
+chapter: 8
+questions:
+  - id: Q-8.1-naive-decay
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-8.1-1]
+    prompt: >-
+      Why does applying fresh, independent dropout masks ($p = 0.5$) to the horizontal recurrent connections $h_{t-1}^{(l)} \to h_t^{(l)}$ at every time step ruin long-range sequence learning?
+    choices:
+      - text: >-
+          Each step independently zeroes every memory coordinate with probability $p$, so survival over $\Delta t$ steps decays exponentially as $(1 - p)^{\Delta t} \to 0$ while signal variance explodes.
+        correct: true
+        feedback: >-
+          Correct. After $\Delta t = 20$ steps at $p = 0.5$, $(0.5)^{20} \approx 10^{-6}$ — almost every stored memory is erased before it can be read.
+      - text: >-
+          Because horizontal recurrent connections have no trainable weights, dropout is undefined on them.
+        feedback: >-
+          Recurrent connections definitely have trainable weights ($W_{hh}$); the problem is compounding independent random masks across time.
+        misconception: MC-dropout-everywhere-in-rnn
+      - text: >-
+          It works identically to feedforward dropout and actually improves long-range memory retention.
+        feedback: >-
+          Feedforward dropout acts across fixed depth $L$, whereas naive recurrent dropout compounds across arbitrary time $\Delta t$, destroying memory as $(1 - p)^{\Delta t}$.
+        misconception: MC-dropout-everywhere-in-rnn
+      - text: >-
+          It permanently deletes half of $W_{hh}$'s parameters on every mini-batch until zero weights remain.
+        feedback: >-
+          Dropout zeroes activations temporarily per forward pass rather than deleting weights from the model.
+        misconception: MC-dropout-reduces-param-count
+
+  - id: Q-8.1-naive-surv-num
+    type: numeric
+    level: basic
+    objectives: [OBJ-8.1-1]
+    prompt: >-
+      Under naive per-step recurrent dropout with drop probability $p = 0.5$, what percentage ($\%$) of memory coordinates survive untouched after $\Delta t = 4$ horizontal time steps?
+    answer: 6.25
+    unit: '%'
+    tolerance: 0.05
+    correctFeedback: >-
+      Exact: $(1 - 0.5)^4 = 0.5^4 = 0.0625 = 6.25\%$.
+    wrongFeedback: >-
+      Compute $(1 - p)^{\Delta t}$ and convert to a percentage.
+    commonWrong:
+      - value: 50
+        feedback: >-
+          $50\%$ is survival after $\Delta t = 1$ step (or under a locked variational mask), not $4$ independent naive steps.
+        misconception: MC-variational-resamples-every-step
+      - value: 100
+        feedback: >-
+          $100\%$ horizontal survival holds under Zaremba non-recurrent dropout, not naive recurrent dropout.
+        misconception: MC-dropout-everywhere-in-rnn
+
+  - id: Q-8.1-naive-var-num
+    type: numeric
+    level: mid
+    objectives: [OBJ-8.1-1]
+    prompt: >-
+      A scalar memory signal passes through $\Delta t = 3$ independent naive inverted-dropout masks with $p = 0.5$ (each factor is $0$ or $2$). What is the variance $\mathrm{Var}\!\left(\prod_{k=1}^{3} \frac{m_k}{1 - p}\right)$ of the resulting multiplier?
+    answer: 7
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Exact: $\mathrm{Var} = (1 - p)^{-\Delta t} - 1 = 2^3 - 1 = 7$.
+    wrongFeedback: >-
+      Use $\mathrm{Var}\!\left(\prod_{k=1}^{\Delta t} \frac{m_k}{1 - p}\right) = \frac{1}{(1 - p)^{\Delta t}} - 1$.
+    commonWrong:
+      - value: 1
+        feedback: >-
+          $1$ is the variance after a single step ($\Delta t = 1$); independent multiplications grow the second moment exponentially as $2^{\Delta t}$.
+      - value: 8
+        feedback: >-
+          $8 = 2^3$ is the second moment $\mathbb{E}[X^2]$; subtract $(\mathbb{E}[X])^2 = 1$ to get $\mathrm{Var}(X) = 7$.
+
+  - id: Q-8.1-zaremba-edges
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-8.1-2]
+    prompt: >-
+      In Zaremba, Sutskever, and Vinyals's (2014) stacked LSTM, which connections receive the dropout operator $\mathbf{D}(\cdot)$?
+    choices:
+      - text: >-
+          Only vertical non-recurrent inputs $h_t^{(l-1)}$ entering each layer $l$ (including $x_t \to h_t^{(1)}$ and $h_t^{(L)} \to y_t$), never horizontal recurrent edges $h_{t-1}^{(l)}$ or $c_{t-1}^{(l)}$.
+        correct: true
+        feedback: >-
+          Correct. Vertical arrows are regularised while the horizontal recurrent memory highway stays $100\%$ clean.
+      - text: >-
+          Both vertical inputs $h_t^{(l-1)}$ and horizontal recurrent states $h_{t-1}^{(l)}, c_{t-1}^{(l)}$ with fresh masks each step.
+        feedback: >-
+          Masking $h_{t-1}^{(l)}$ or $c_{t-1}^{(l)}$ with fresh per-step masks is naive dropout, which destroys long-range memory.
+        misconception: MC-dropout-everywhere-in-rnn
+      - text: >-
+          Only the cell state $c_{t-1}^{(l)}$ along the horizontal Constant Error Carousel, leaving vertical edges untouched.
+        feedback: >-
+          Masking $c_{t-1}^{(l)}$ directly breaks the Constant Error Carousel — the exact opposite of Zaremba's design.
+        misconception: MC-dropout-everywhere-in-rnn
+      - text: >-
+          Only half of the weight matrix rows are stored, permanently halving the parameter count of $T_{2n, 4n}$.
+        feedback: >-
+          Zaremba dropout masks activations transiently during training and does not delete any parameters.
+        misconception: MC-dropout-reduces-param-count
+
+  - id: Q-8.1-zaremba-params
+    type: mc
+    level: mid
+    qualitative: true
+    objectives: [OBJ-8.1-2]
+    prompt: >-
+      Compare two $2$-layer stacked LSTMs with identical hidden width $H = 650$: Model A has no dropout ($p = 0$), and Model B uses Zaremba non-recurrent dropout ($p = 0.5$). How do their trainable parameter counts compare?
+    choices:
+      - text: >-
+          They have the exact same number of trainable parameters; dropout zeroes activations during training without removing weights.
+        correct: true
+        feedback: >-
+          Correct. Dropout is a stochastic regulariser on activations, not a parameter-pruning method.
+      - text: >-
+          Model B has half as many trainable parameters because $p = 0.5$ drops $50\%$ of weights permanently.
+        feedback: >-
+          Masks change every mini-batch and every weight is still updated and used at test time; parameter count is unchanged.
+        misconception: MC-dropout-reduces-param-count
+      - text: >-
+          Model B has twice as many trainable parameters because it stores a separate weight matrix for each dropout mask.
+        feedback: >-
+          All sampled sub-networks share the single set of weights $T_{2n, 4n}$.
+      - text: >-
+          Model B has zero parameters on its horizontal connections because dropout removes recurrent links.
+        feedback: >-
+          Zaremba dropout never even touches horizontal recurrent connections, let alone removes their weights.
+
+  - id: Q-8.1-zaremba-step-num
+    type: numeric
+    level: mid
+    objectives: [OBJ-8.1-2]
+    prompt: >-
+      In a scalar Zaremba LSTM layer ($p = 0.5$), vertical input $h_t^{(l-1)} = 1.5$ is kept ($m = 1$) while horizontal state $h_{t-1}^{(l)} = 0.9$ enters directly. If both weights are $w_x = 1.0, w_h = 1.0$ and bias $b = 0$, what is the resulting gate pre-activation $z = w_x \mathbf{D}(h_t^{(l-1)}) + w_h h_{t-1}^{(l)}$ during training?
+    answer: 3.9
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Exact: $\mathbf{D}(1.5) = \frac{1}{1 - 0.5}(1.5) = 3.0$, while $h_{t-1}^{(l)} = 0.9$ is unscaled, giving $z = 3.0 + 0.9 = 3.9$.
+    wrongFeedback: >-
+      Scale only the vertical input by $1/(1 - p) = 2$; leave the horizontal state $h_{t-1}^{(l)}$ untouched.
+    commonWrong:
+      - value: 4.8
+        feedback: >-
+          You scaled $h_{t-1}^{(l)}$ by $2$ as well! In Zaremba dropout, $\mathbf{D}$ acts only on the vertical input $h_t^{(l-1)}$, never on $h_{t-1}^{(l)}$.
+        misconception: MC-dropout-everywhere-in-rnn
+      - value: 2.4
+        feedback: >-
+          You forgot the inverted-dropout factor $1/(1 - p) = 2$ on the kept vertical input $h_t^{(l-1)}$.
+        misconception: MC-rnn-dropout-at-eval
+
+  - id: Q-8.1-mask-count-num
+    type: numeric
+    level: basic
+    objectives: [OBJ-8.1-3]
+    prompt: >-
+      In a $4$-layer stacked LSTM ($L = 4$) running over a sequence of length $T = 35$ tokens, how many independent dropout masks does a path from input $x_0$ to output $y_{34}$ cross under Zaremba non-recurrent dropout?
+    answer: 5
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Exact: $N_{\mathrm{Zaremba}} = L + 1 = 4 + 1 = 5$ vertical masks, completely independent of $T = 35$.
+    wrongFeedback: >-
+      Under Zaremba dropout, only the $L + 1$ vertical inter-layer edges carry masks.
+    commonWrong:
+      - value: 39
+        feedback: >-
+          $L + T = 39$ is the mask count for *naive* dropout across both vertical and horizontal edges, not Zaremba dropout.
+        misconception: MC-mask-noise-scales-with-depth-not-time
+      - value: 35
+        feedback: >-
+          Under Zaremba dropout, masks sit on the $L + 1$ vertical arrows, not on the $T = 35$ time steps.
+        misconception: MC-mask-noise-scales-with-depth-not-time
+
+  - id: Q-8.1-mask-count-naive-num
+    type: numeric
+    level: mid
+    objectives: [OBJ-8.1-3]
+    prompt: >-
+      In the same $4$-layer stacked LSTM ($L = 4$) over $T = 35$ tokens ($\Delta t = 34$ horizontal steps), how many independent dropout masks does the path from $x_0$ to $y_{34}$ cross under **naive** per-step dropout on all edges?
+    answer: 39
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Exact: $N_{\mathrm{Naive}} = (L + 1) + (T - 1) = L + T = 4 + 35 = 39$ masks.
+    wrongFeedback: >-
+      Add the $L + 1$ vertical masks and the $\Delta t = T - 1$ horizontal recurrent masks: $N_{\mathrm{Naive}} = L + T$.
+    commonWrong:
+      - value: 5
+        feedback: >-
+          $5 = L + 1$ is Zaremba's count; naive dropout adds $T - 1 = 34$ horizontal masks along the way.
+      - value: 40
+        feedback: >-
+          Careful with the fencepost: a sequence of $T = 35$ tokens has $\Delta t = T - 1 = 34$ horizontal transitions, so $(L + 1) + (T - 1) = L + T = 39$.
+
+  - id: Q-8.1-mask-scaling-qual
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-8.1-3]
+    prompt: >-
+      If you double the truncated-BPTT sequence window from $T = 20$ to $T = 40$ in a fixed $L = 2$ stacked LSTM, how does the number of dropout masks crossed by a full-window path ($x_0 \to y_{T-1}$) change under Zaremba dropout vs naive dropout?
+    choices:
+      - text: >-
+          Zaremba stays constant at $L + 1 = 3$ masks, while naive increases by $20$ (from $22$ to $42$ masks).
+        correct: true
+        feedback: >-
+          Correct. $N_{\mathrm{Zaremba}} = L + 1$ is strictly $O(L)$ and invariant to $T$, while $N_{\mathrm{Naive}} = L + T$ grows linearly with $T$.
+      - text: >-
+          Both double from $22$ to $44$ masks because every token adds a dropout mask in both methods.
+        feedback: >-
+          Zaremba puts no masks on horizontal recurrent arrows, so lengthening the window adds zero masks along a path.
+        misconception: MC-mask-noise-scales-with-depth-not-time
+      - text: >-
+          Zaremba doubles from $3$ to $6$ masks while naive stays constant at $22$.
+        feedback: >-
+          That reverses the two methods: Zaremba depends only on $L$, whereas naive grows with $T$.
+        misconception: MC-mask-noise-scales-with-depth-not-time
+      - text: >-
+          Both stay constant at $3$ masks because $L = 2$ did not change.
+        feedback: >-
+          Naive dropout resamples on every horizontal edge, so $20$ extra time steps add $20$ extra masks.
+        misconception: MC-dropout-everywhere-in-rnn
+
+  - id: Q-8.1-variational-vs-naive
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-8.1-4]
+    prompt: >-
+      How does Gal and Ghahramani's (2016) variational recurrent dropout regularise the recurrent matrix $W_{hh}$ without suffering $(1 - p)^{\Delta t}$ exponential memory collapse?
+    choices:
+      - text: >-
+          It samples one binary mask per sequence (per layer) and locks that identical mask across every time step $t = 1, \dots, T$, holding survival flat at $1 - p$.
+        correct: true
+        feedback: >-
+          Correct. Because the mask is never resampled mid-sequence, every unit kept at step $1$ stays intact for all $T$ steps.
+      - text: >-
+          It resamples a fresh random mask at every time step, just with a smaller learning rate.
+        feedback: >-
+          Resampling every step is naive dropout and still decays survival as $(1 - p)^{\Delta t}$ regardless of learning rate.
+        misconception: MC-variational-resamples-every-step
+      - text: >-
+          It applies dropout only to the output layer and never masks $W_{hh}$ at all.
+        feedback: >-
+          The whole point of variational dropout is that it *does* regularise the recurrent weights $W_{hh}$ safely via a time-locked mask.
+      - text: >-
+          It turns dropout on only during validation so training memory stays uncorrupted.
+        feedback: >-
+          Dropout is a training-time regulariser; turning it on only at validation would add noise to evaluation without regularising training.
+        misconception: MC-rnn-dropout-at-eval
+
+  - id: Q-8.1-variational-surv-num
+    type: numeric
+    level: mid
+    objectives: [OBJ-8.1-4]
+    prompt: >-
+      Under Gal and Ghahramani's locked-mask variational dropout with recurrent drop rate $p = 0.3$, what percentage ($\%$) of memory coordinates remain intact after $\Delta t = 50$ recurrent time steps?
+    answer: 70
+    unit: '%'
+    tolerance: 0.1
+    correctFeedback: >-
+      Exact: because the mask is locked at $t = 0$, survival is constant $1 - p = 0.70 = 70\%$ for every $\Delta t \ge 1$.
+    wrongFeedback: >-
+      With a locked mask, a coordinate survives all $50$ steps if and only if it is kept in the single initial draw ($1 - p$).
+    commonWrong:
+      - value: 100
+        feedback: >-
+          $100\%$ horizontal survival is Zaremba (unmasked horizontal edges); variational dropout masks $30\%$ of recurrent units for the sequence.
+      - value: 0
+        feedback: >-
+          $0.7^{50} \approx 1.8 \times 10^{-8} \approx 0\%$ is naive per-step dropout, not locked-mask variational dropout!
+        misconception: MC-variational-resamples-every-step
+
+  - id: Q-8.1-zaremba-vs-var-tradeoff
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-8.1-4]
+    prompt: >-
+      Which statement accurately compares Zaremba non-recurrent dropout against Gal & Ghahramani variational dropout in a $1$-layer ($L = 1$) LSTM language model?
+    choices:
+      - text: >-
+          Zaremba masks only $x_t$ and $h_t^{(1)} \to y_t$ while leaving $W_{hh}$ completely unregularised; variational dropout adds a locked mask on $h_{t-1}^{(1)}$ so $W_{hh}$ is regularised too while keeping memory survival constant at $1 - p$.
+        correct: true
+        feedback: >-
+          Correct. That extra recurrent regularisation is why variational LSTMs improved Penn Treebank test perplexity further (from $78.4$ to $73.4$).
+      - text: >-
+          Zaremba cannot be used when $L = 1$ because $L + 1 = 0$.
+        feedback: >-
+          When $L = 1$, $L + 1 = 2$ vertical edges ($x_t \to h_t^{(1)}$ and $h_t^{(1)} \to y_t$) still receive Zaremba dropout.
+      - text: >-
+          Variational dropout resamples $W_{hh}$ masks at every step, making it strictly worse than Zaremba at long lags.
+        feedback: >-
+          Variational dropout locks one mask across all time steps specifically so long-lag survival stays flat at $1 - p$.
+        misconception: MC-variational-resamples-every-step
+      - text: >-
+          Zaremba dropout cuts parameter count in half while variational dropout keeps all parameters.
+        feedback: >-
+          Neither method changes the model's parameter count.
+        misconception: MC-dropout-reduces-param-count
+
+  - id: Q-8.1-eval-mode
+    type: mc
+    level: basic
+    qualitative: true
+    objectives: [OBJ-8.1-5]
+    prompt: >-
+      Your stacked LSTM is trained with inverted Zaremba dropout ($p = 0.5$, scaling kept vertical activations by $2$). What should the dropout layer do when measuring validation perplexity?
+    choices:
+      - text: >-
+          Turn off completely ($\mathbf{D}(u) = u$, no mask and no rescaling), because training already matched expected activations via $\frac{1}{1 - p}$.
+        correct: true
+        feedback: >-
+          Correct. That is the entire convenience of inverted dropout: inference is a pure identity pass.
+      - text: >-
+          Keep sampling fresh random $p = 0.5$ masks during validation so validation matches training noise.
+        feedback: >-
+          Leaving random dropout on during standard validation degrades predictions and adds evaluation variance.
+        misconception: MC-rnn-dropout-at-eval
+      - text: >-
+          Turn off the random mask, and multiply every activation by $0.5$ at validation time.
+        feedback: >-
+          Multiplying by $1 - p$ at test time is for *non-inverted* dropout; doing it after *inverted* dropout halves every activation incorrectly!
+        misconception: MC-rnn-dropout-at-eval
+      - text: >-
+          Double the dropout rate to $p = 1.0$ to prevent overfitting on the validation set.
+        feedback: >-
+          Setting $p = 1.0$ drops $100\%$ of activations and outputs pure bias noise.
+        misconception: MC-rnn-dropout-at-eval
+
+  - id: Q-8.1-inv-dropout-grad-num
+    type: numeric
+    level: mid
+    objectives: [OBJ-8.1-5]
+    prompt: >-
+      A scalar vertical activation $u = 1.5$ passes through inverted dropout with $p = 0.6$ and is kept ($m = 1$). If the upstream gradient is $\frac{\partial L}{\partial \mathbf{D}(u)} = 0.8$, what is the backward gradient $\frac{\partial L}{\partial u}$?
+    answer: 2.0
+    unit: ''
+    tolerance: 0.01
+    correctFeedback: >-
+      Exact: the inverted scale is $\frac{1}{1 - 0.6} = 2.5$, so $\frac{\partial L}{\partial u} = 2.5 \times 0.8 = 2.0$.
+    wrongFeedback: >-
+      Multiply the upstream gradient by the same inverted scale $\frac{1}{1 - p}$ used in the forward pass.
+    commonWrong:
+      - value: 0.8
+        feedback: >-
+          Remember the chain rule through $\mathbf{D}(u) = \frac{1}{1 - p} u$: the backward pass must also scale kept units by $\frac{1}{1 - p} = 2.5$.
+        misconception: MC-rnn-dropout-at-eval
+      - value: 0.32
+        feedback: >-
+          You multiplied by $(1 - p) = 0.4$ instead of dividing by $(1 - p)$!
+
+  - id: Q-8.1-ppl-diagnose
+    type: mc
+    level: bagrut
+    qualitative: true
+    objectives: [OBJ-8.1-5]
+    prompt: >-
+      An unregularised $2$-layer LSTM ($p = 0$) achieves Train PPL $= 38$ and Validation PPL $= 120$ on Penn Treebank. After adding Zaremba dropout ($p = 0.5$), Train PPL rises to $68$ while Validation PPL drops to $84$. How should you interpret this change?
+    choices:
+      - text: >-
+          Successful regularisation: higher training PPL means the network stopped memorising training sequences, closing the generalisation gap and cutting validation PPL by $36$ points.
+        correct: true
+        feedback: >-
+          Correct. Better generalisation almost always comes with slightly higher training loss and much lower validation loss.
+      - text: >-
+          A bug in the dropout backward pass, because any working regulariser must lower training PPL and validation PPL simultaneously.
+        feedback: >-
+          Regularisation intentionally restricts memorisation of the training set, so training PPL rises while validation PPL falls.
+      - text: >-
+          Severe underfitting, so $p$ should be immediately reset back to $0$.
+        feedback: >-
+          Underfitting would raise *both* training and validation PPL above the baseline; here validation PPL dropped dramatically from $120$ to $84$.
+      - text: >-
+          Evidence that dropout should also be turned on during validation to bring Validation PPL down to $68$.
+        feedback: >-
+          Turning dropout on at validation adds noise and makes validation PPL *worse*, not better.
+        misconception: MC-rnn-dropout-at-eval

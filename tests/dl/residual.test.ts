@@ -299,4 +299,31 @@ describe('Module 05 — ResNet & Batch Normalization (src/dl/residual.ts)', () =
     const r56 = resnetCifarParamCount(9);
     expect(r56.layers).toBe(56);
   });
+
+  it('ToyResNet.clone() isolates all mutable state and continues training identically', () => {
+    const pts = makeSpirals(128, 2);
+    const { X, labels } = packPoints(pts);
+    const { resid } = buildTwins(4, 4, true);
+    for (let s = 0; s < 10; s++) resid.step(X, labels);
+
+    const snap = resid.clone();
+    const snapLogitsBefore = snap.logitsFor(X, labels.length);
+    const origLogitsBefore = resid.logitsFor(X, labels.length);
+    expect(maxAbsDiff(snapLogitsBefore, origLogitsBefore)).toBe(0);
+    expect(snap.loss).toBe(resid.loss);
+    expect(snap.acc).toBe(resid.acc);
+    expect(maxAbsDiff(snap.gradNorms, resid.gradNorms)).toBe(0);
+
+    // Stepping the clone must not mutate the original
+    for (let s = 0; s < 5; s++) snap.step(X, labels);
+    expect(maxAbsDiff(resid.logitsFor(X, labels.length), origLogitsBefore)).toBe(0);
+    expect(snap.loss).not.toBe(resid.loss);
+
+    // Stepping the original the same number of times yields bit-for-bit identical state
+    for (let s = 0; s < 5; s++) resid.step(X, labels);
+    expect(resid.loss).toBe(snap.loss);
+    expect(resid.acc).toBe(snap.acc);
+    expect(maxAbsDiff(resid.gradNorms, snap.gradNorms)).toBe(0);
+    expect(maxAbsDiff(resid.logitsFor(X, labels.length), snap.logitsFor(X, labels.length))).toBe(0);
+  });
 });

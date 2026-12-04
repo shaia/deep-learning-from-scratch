@@ -1,0 +1,335 @@
+# Module 08 review problems (25 points each, ≥ 13 open points, last part open with limit check).
+# Ids and structure match src/content/questions/he/ch8/bagrut.yaml.
+lang: en
+chapter: 8
+questions:
+  - id: Q-8-bagrut-1
+    type: bagrut
+    title: >-
+      Exponential memory corruption and variance explosion under naive RNN dropout
+    prompt: >-
+      A scalar memory cell preserves its initial value $c_0 = 1$ identically across time ($c_t = c_{t-1}$), except that naive per-step inverted dropout with drop rate $p = 0.5$ is applied to the recurrent edge at every time step $k = 1, \dots, \Delta t$. At each step, an independent mask $m_k \sim \mathrm{Bernoulli}(1 - p)$ multiplies the state by $s_k = \frac{m_k}{1 - p}$.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-8.1-1]
+        prompt: >-
+          Compute the probability (in $\%$) that the stored memory survives untouched after $\Delta t = 5$ steps ($m_1 = m_2 = m_3 = m_4 = m_5 = 1$).
+        answer: 3.125
+        unit: '%'
+        tolerance: 0.02
+        correctFeedback: >-
+          Exact: $(1 - 0.5)^5 = 0.5^5 = 0.03125 = 3.125\%$.
+        wrongFeedback: >-
+          Compute $(1 - p)^{\Delta t}$ and express as a percentage.
+        commonWrong:
+          - value: 50
+            feedback: >-
+              $50\%$ is survival for one step or for a locked variational mask, not $5$ independent naive steps.
+            misconception: MC-variational-resamples-every-step
+          - value: 100
+            feedback: >-
+              $100\%$ survival is Zaremba's unmasked recurrent highway, not naive per-step dropout.
+            misconception: MC-dropout-everywhere-in-rnn
+      - label: b
+        type: mc
+        points: 5
+        objectives: [OBJ-8.1-1]
+        prompt: >-
+          After $\Delta t = 10$ naive inverted-dropout steps at $p = 0.5$, what happens to the expectation $\mathbb{E}[c_{10}]$ and variance $\mathrm{Var}(c_{10})$ of the recurrent state?
+        choices:
+          - text: >-
+              $\mathbb{E}[c_{10}] = 1$ stays unbiased, but $\mathrm{Var}(c_{10}) = 2^{10} - 1 = 1023$ explodes exponentially while $99.9\%$ of trials collapse to exact $0$.
+            correct: true
+            feedback: >-
+              Correct: unbiasedness in expectation hides catastrophic exponential variance blow-up and near-certain erasure.
+          - text: >-
+              Both $\mathbb{E}[c_{10}] = 1$ and $\mathrm{Var}(c_{10}) = 1$ remain constant because inverted dropout preserves all moments.
+            feedback: >-
+              Inverted dropout preserves only the first moment (mean); independent products multiply second moments exponentially as $(1 - p)^{-\Delta t}$.
+            misconception: MC-dropout-everywhere-in-rnn
+          - text: >-
+              $\mathbb{E}[c_{10}] = 0.5^{10}$ shrinks toward zero while $\mathrm{Var}(c_{10}) \to 0$.
+            feedback: >-
+              Without the $1/(1-p)$ scale the mean would shrink, but with *inverted* dropout each kept step scales by $2$, keeping $\mathbb{E}[c_{10}] = 1$.
+          - text: >-
+              Neither mean nor variance changes because dropout only acts at evaluation time.
+            feedback: >-
+              Dropout acts during training and is turned off at evaluation time.
+            misconception: MC-rnn-dropout-at-eval
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-8.1-1, OBJ-8.1-2]
+        prompt: >-
+          Derive closed-form expressions for the survival probability $S_{\mathrm{naive}}(\Delta t)$, the mean $\mathbb{E}\!\left[\prod_{k=1}^{\Delta t} s_k\right]$, and the variance $\mathrm{Var}\!\left(\prod_{k=1}^{\Delta t} s_k\right)$ as functions of $p$ and $\Delta t$. Then explain how Zaremba et al. (2014) eliminate this failure mode in a stacked LSTM, and perform limit checks for $p \to 0^+$, $\Delta t = 0$, and $\Delta t \to \infty$ (with $p > 0$).
+        solution:
+          - kind: law
+            text: >-
+              For each independent draw $m_k \sim \mathrm{Bernoulli}(1 - p)$ and $s_k = \frac{m_k}{1 - p}$, the coordinate survives $\Delta t$ steps iff $m_1 = \dots = m_{\Delta t} = 1$, giving $S_{\mathrm{naive}}(\Delta t) = (1 - p)^{\Delta t}$.
+          - kind: manipulation
+            text: >-
+              For a single factor, $\mathbb{E}[s_k] = \frac{1 - p}{1 - p} = 1$ and $\mathbb{E}[s_k^2] = \frac{1 - p}{(1 - p)^2} = \frac{1}{1 - p}$. By independence across $k = 1 \dots \Delta t$, $\mathbb{E}\!\left[\prod_{k=1}^{\Delta t} s_k\right] = \prod_{k=1}^{\Delta t} 1 = 1$ and $\mathbb{E}\!\left[\left(\prod_{k=1}^{\Delta t} s_k\right)^2\right] = \frac{1}{(1 - p)^{\Delta t}}$.
+          - kind: manipulation
+            text: >-
+              Therefore $\mathrm{Var}\!\left(\prod_{k=1}^{\Delta t} s_k\right) = \mathbb{E}[X^2] - (\mathbb{E}[X])^2 = \frac{1}{(1 - p)^{\Delta t}} - 1$. Zaremba et al. eliminate this entirely by placing $\mathbf{D}$ exclusively on vertical non-recurrent inputs $h_t^{(l-1)}$ and never on $h_{t-1}^{(l)}$ or $c_{t-1}^{(l)}$, so $S_{\mathrm{Zaremba}}(\Delta t) = 1$ and horizontal variance is $0$.
+          - kind: limit
+            text: >-
+              Limit check: as $p \to 0^+$, $S_{\mathrm{naive}} \to 1$ and $\mathrm{Var} \to 0$ (no dropout); at $\Delta t = 0$, $S_{\mathrm{naive}} = 1$ and $\mathrm{Var} = 0$ (no recurrent transitions); as $\Delta t \to \infty$ with $p > 0$, $S_{\mathrm{naive}} \to 0$ while $\mathrm{Var} \to +\infty$, confirming catastrophic memory loss.
+          - kind: result
+            text: >-
+              $S_{\mathrm{naive}}(\Delta t) = (1 - p)^{\Delta t}$, mean $= 1$, $\mathrm{Var} = (1 - p)^{-\Delta t} - 1$; Zaremba restricts $\mathbf{D}$ to vertical non-recurrent edges so horizontal memory survival stays $100\%$.
+        rubric:
+          - text: >-
+              Correctly derives $S_{\mathrm{naive}}(\Delta t) = (1 - p)^{\Delta t}$, mean $1$, and variance $(1 - p)^{-\Delta t} - 1$ using independence across time.
+            weight: 2
+          - text: >-
+              Explains Zaremba's vertical-only placement of $\mathbf{D}$ leaving $h_{t-1}^{(l)}, c_{t-1}^{(l)}$ clean.
+            weight: 2
+          - text: >-
+              Completes valid limit checks for $p \to 0^+$, $\Delta t = 0$, and $\Delta t \to \infty$.
+
+  - id: Q-8-bagrut-2
+    type: bagrut
+    title: >-
+      Space-time path counting in a stacked LSTM
+    prompt: >-
+      Consider an $L$-layer stacked LSTM processing a truncated-BPTT window of $T$ time steps ($t = 0, 1, \dots, T - 1$). An information path travels from input token $x_0$ at layer $0$ up through layers $1, \dots, L$ and across time to output $\hat{y}_{T-1}$ at layer $L + 1$.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-8.1-3]
+        prompt: >-
+          For $L = 3$ layers and $T = 20$ steps, how many dropout masks does this path cross under Zaremba non-recurrent dropout?
+        answer: 4
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $N_{\mathrm{Zaremba}} = L + 1 = 3 + 1 = 4$ vertical masks.
+        wrongFeedback: >-
+          Count only the vertical transitions from $x \to h^{(1)} \to \dots \to h^{(L)} \to y$: $L + 1$.
+        commonWrong:
+          - value: 23
+            feedback: >-
+              $L + T = 23$ is the count for naive dropout across horizontal edges too.
+            misconception: MC-mask-noise-scales-with-depth-not-time
+      - label: b
+        type: numeric
+        points: 5
+        objectives: [OBJ-8.1-3]
+        prompt: >-
+          For the same $L = 3, T = 20$, how many dropout masks does the path cross under naive dropout on all edges?
+        answer: 23
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $N_{\mathrm{Naive}} = (L + 1) + (T - 1) = L + T = 3 + 20 = 23$ masks.
+        wrongFeedback: >-
+          Add $L + 1$ vertical masks and $\Delta t = T - 1$ horizontal masks: $L + T$.
+        commonWrong:
+          - value: 24
+            feedback: >-
+              Watch the fencepost: $T = 20$ tokens have $T - 1 = 19$ horizontal steps, so $4 + 19 = 23$.
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-8.1-2, OBJ-8.1-3]
+        prompt: >-
+          Write the full Zaremba et al. (2014) stacked LSTM update equations for layer $l \in \{1, \dots, L\}$ and the output head $\hat{y}_t$. Prove that *every* directed path from $x_{t_0}$ to $\hat{y}_{t_0 + \Delta t}$ (regardless of which layers it uses to travel horizontally) crosses exactly $L + 1$ Zaremba masks versus $L + 1 + \Delta t$ naive masks, and check the limits $\Delta t = 0$ ($T = 1$) and $T \gg L$.
+        solution:
+          - kind: law
+            text: >-
+              Zaremba's layer-$l$ gate equation is $(i_t^{(l)}, f_t^{(l)}, o_t^{(l)}, g_t^{(l)})^{\top} = (\sigma, \sigma, \sigma, \tanh)^{\top} T_{2n, 4n}[\mathbf{D}(h_t^{(l-1)});\, h_{t-1}^{(l)}]$ with $c_t^{(l)} = f_t^{(l)} \odot c_{t-1}^{(l)} + i_t^{(l)} \odot g_t^{(l)}$, $h_t^{(l)} = o_t^{(l)} \odot \tanh(c_t^{(l)})$, and $\hat{y}_t = \mathrm{softmax}(W_y \mathbf{D}(h_t^{(L)}) + b_y)$.
+          - kind: manipulation
+            text: >-
+              In the unrolled $(L+2) \times T$ directed grid, vertical edges increment layer index $l \mapsto l + 1$ by $+1$ while horizontal edges leave $l$ unchanged and increment $t \mapsto t + 1$ by $+1$.
+          - kind: manipulation
+            text: >-
+              Therefore every path from $(0, t_0)$ to $(L + 1, t_0 + \Delta t)$ must contain *exactly* $L + 1$ vertical edges and *exactly* $\Delta t = T - 1$ horizontal edges, regardless of where it climbs. Under Zaremba dropout only vertical edges carry $\mathbf{D}$, giving $N_{\mathrm{Zaremba}} = L + 1$; under naive dropout both carry $\mathbf{D}$, giving $N_{\mathrm{Naive}} = (L + 1) + \Delta t = L + T$.
+          - kind: limit
+            text: >-
+              Limit check: at $\Delta t = 0$ ($T = 1$, a pure feedforward network), $N_{\mathrm{Naive}} = L + 1 = N_{\mathrm{Zaremba}}$; as $T \gg L$, $N_{\mathrm{Naive}} / N_{\mathrm{Zaremba}} = (L + T)/(L + 1) \to \infty$ while $N_{\mathrm{Zaremba}}$ stays bounded by depth $L + 1$.
+          - kind: result
+            text: >-
+              Every path from $x_{t_0}$ to $\hat{y}_{t_0 + \Delta t}$ crosses exactly $L + 1$ masks under Zaremba dropout and $L + 1 + \Delta t = L + T$ masks under naive dropout.
+        rubric:
+          - text: >-
+              Writes Zaremba's stacked LSTM equations accurately with $\mathbf{D}$ strictly on $h_t^{(l-1)}$ and $h_t^{(L)}$.
+            weight: 2
+          - text: >-
+              Proves path-invariance of the vertical edge count ($L + 1$) and horizontal edge count ($\Delta t$).
+            weight: 2
+          - text: >-
+              Checks both limits $\Delta t = 0$ and $T \gg L$.
+
+  - id: Q-8-bagrut-3
+    type: bagrut
+    title: >-
+      Comparing Zaremba non-recurrent dropout and Gal & Ghahramani variational dropout
+    prompt: >-
+      Two teams regularise a $2$-layer stacked LSTM with $H = 1500$ hidden units per layer on Penn Treebank ($T = 35$). Team Z uses Zaremba non-recurrent dropout ($p = 0.65$). Team V uses Gal & Ghahramani variational dropout with vertical rate $p_v = 0.50$ and recurrent rate $p_r = 0.30$.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-8.1-4]
+        prompt: >-
+          Under Team V's variational dropout ($p_r = 0.30$), how many of the $H = 1500$ hidden units in layer $1$ remain active across all $T = 35$ time steps of a sequence in expectation?
+        answer: 1050
+        unit: ''
+        tolerance: 0.01
+        correctFeedback: >-
+          Exact: $(1 - p_r) H = 0.70 \times 1500 = 1050$ active units, locked across the entire sequence.
+        wrongFeedback: >-
+          Compute $(1 - p_r) H$ using the locked recurrent keep probability $1 - p_r$.
+        commonWrong:
+          - value: 450
+            feedback: >-
+              $450 = p_r H$ is the number of *dropped* units; $(1 - p_r)H = 1050$ remain active.
+          - value: 0
+            feedback: >-
+              $0.7^{35} \times 1500 \approx 0.006$ would happen only under naive per-step resampling, not variational locked-mask dropout.
+            misconception: MC-variational-resamples-every-step
+      - label: b
+        type: mc
+        points: 5
+        objectives: [OBJ-8.1-4]
+        prompt: >-
+          Why can Team V's variational LSTM achieve lower test perplexity on Penn Treebank ($73.4$) than Team Z's non-recurrent LSTM ($78.4$) at the same hidden width $H = 1500$?
+        choices:
+          - text: >-
+              Team V regularises the large recurrent matrices $W_{hh}^{(l)}$ via time-locked masks without introducing exponential memory decay, closing remaining overfitting in the recurrent weights.
+            correct: true
+            feedback: >-
+              Correct: locking the mask lets dropout act on $W_{hh}$ safely, regularising parameters that Zaremba leaves completely untouched.
+          - text: >-
+              Team V uses twice as many trainable parameters as Team Z.
+            feedback: >-
+              Both models are $2$-layer $H = 1500$ LSTMs with identical parameter counts.
+            misconception: MC-dropout-reduces-param-count
+          - text: >-
+              Team V resamples a fresh recurrent mask every step to inject stronger noise into $c_t$.
+            feedback: >-
+              Resampling every step destroys memory; variational dropout succeeds precisely because it *locks* one mask per sequence.
+            misconception: MC-variational-resamples-every-step
+          - text: >-
+              Team V keeps dropout turned on at test time when computing single-model perplexity.
+            feedback: >-
+              Standard evaluation turns dropout off (unless explicitly computing a multi-sample Monte Carlo ensemble average).
+            misconception: MC-rnn-dropout-at-eval
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-8.1-4, OBJ-8.1-2]
+        prompt: >-
+          Contrast Zaremba dropout, naive per-step dropout, and Gal & Ghahramani variational dropout across (1) which edges are masked, (2) whether masks are tied across time, (3) memory survival $S(\Delta t)$ for $\Delta t \ge 1$, and (4) whether $W_{hh}$ receives direct dropout regularisation. Include limit checks at $p_r = 0$ and $p_r \to 1^-$.
+        solution:
+          - kind: law
+            text: >-
+              Zaremba masks only vertical non-recurrent edges with fresh per-step masks ($S = 1$, $W_{hh}$ unregularised). Naive masks both vertical and horizontal edges with fresh per-step masks ($S = (1 - p)^{\Delta t}$, $W_{hh}$ masked but memory collapses). Variational masks both vertical and horizontal edges with one locked mask per sequence ($S = 1 - p_r$, $W_{hh}$ safely regularised).
+          - kind: manipulation
+            text: >-
+              In Gal & Ghahramani's variational interpretation, sharing $W_{hh}$ across time corresponds to sharing one approximate posterior draw $\widehat{W}_{hh}$ across the entire unrolled sequence, which mathematically *requires* locking the binary mask $m_h^{(l)}$ across $t = 1 \dots T$.
+          - kind: manipulation
+            text: >-
+              Because the same $(1 - p_r)H$ units remain alive at every step $t$, an uncorrupted recurrent sub-network carries long-term memory across arbitrary lags $\Delta t$ with flat survival $1 - p_r$.
+          - kind: limit
+            text: >-
+              Limit check: setting $p_r = 0$ in variational dropout leaves horizontal connections untouched ($S = 1$), recovering Zaremba-style vertical-only dropout (with time-locked vertical masks); as $p_r \to 1^-$, $(1 - p_r)H \to 0$ and the recurrent pathway shuts down completely, collapsing the LSTM into a memoryless feedforward layer.
+          - kind: result
+            text: >-
+              Zaremba achieves $S = 1$ by leaving $W_{hh}$ unmasked; variational dropout achieves flat $S = 1 - p_r$ while regularising $W_{hh}$ via a sequence-locked mask; naive dropout collapses as $(1 - p)^{\Delta t}$.
+        rubric:
+          - text: >-
+              Accurately contrasts all three regimes on edges masked, time-tying, $S(\Delta t)$, and $W_{hh}$ regularisation.
+            weight: 2
+          - text: >-
+              Explains why weight sharing across time motivates a single locked mask per sequence.
+            weight: 2
+          - text: >-
+              Provides valid limit checks at $p_r = 0$ and $p_r \to 1^-$.
+
+  - id: Q-8-bagrut-4
+    type: bagrut
+    title: >-
+      Inverted dropout gradients, numerical verification, and perplexity diagnosis
+    prompt: >-
+      A vertical activation vector $u = [2.0, -1.0, 3.0, 0.5]$ entering layer $2$ of a stacked LSTM passes through inverted Zaremba dropout with drop rate $p = 0.25$ and binary mask $m = [1, 1, 0, 1]$. The upstream loss gradient is $g_{\mathrm{out}} = \frac{\partial L}{\partial \mathbf{D}(u)} = [0.6, -1.2, 4.5, 0.9]$.
+    parts:
+      - label: a
+        type: numeric
+        points: 5
+        objectives: [OBJ-8.1-5]
+        prompt: >-
+          What is the inverted-dropout scale factor $\frac{1}{1 - p}$ applied to kept coordinates (to three decimal places)?
+        answer: 1.333
+        unit: ''
+        tolerance: 0.005
+        correctFeedback: >-
+          Exact: $\frac{1}{1 - 0.25} = \frac{1}{0.75} = \frac{4}{3} \approx 1.333$.
+        wrongFeedback: >-
+          Evaluate $\frac{1}{1 - p}$ for $p = 0.25$.
+        commonWrong:
+          - value: 0.75
+            feedback: >-
+              $0.75 = 1 - p$ is the keep probability; inverted dropout *divides* by $1 - p$ during training to preserve the expectation.
+            misconception: MC-rnn-dropout-at-eval
+          - value: 4
+            feedback: >-
+              $4 = 1/p$; inverted dropout divides by $1 - p = 0.75$, not by $p = 0.25$.
+      - label: b
+        type: numeric
+        points: 5
+        objectives: [OBJ-8.1-5]
+        prompt: >-
+          Compute the third entry $\left(\frac{\partial L}{\partial u}\right)_3$ of the backward gradient (corresponding to $u_3 = 3.0$ where $m_3 = 0$ and $g_{\mathrm{out}, 3} = 4.5$).
+        answer: 0
+        unit: ''
+        tolerance: 0.001
+        correctFeedback: >-
+          Exact: $m_3 = 0 \implies s_3 = 0 \implies (\partial L / \partial u)_3 = 0 \times 4.5 = 0$.
+        wrongFeedback: >-
+          Multiply $g_{\mathrm{out}, 3}$ by the cached forward scaled mask $s_3 = m_3 / (1 - p)$.
+        commonWrong:
+          - value: 6
+            feedback: >-
+              $6 = \frac{4}{3}(4.5)$ would apply if $m_3 = 1$, but here unit $3$ was dropped ($m_3 = 0$), blocking its gradient completely.
+          - value: 4.5
+            feedback: >-
+              Dropped activations block gradient flow in the backward pass: $s_3 = 0$.
+      - label: c
+        type: open
+        points: 15
+        objectives: [OBJ-8.1-5]
+        prompt: >-
+          Compute the full forward vector $\mathbf{D}(u)$ and full backward vector $\frac{\partial L}{\partial u}$. Then explain (1) why central finite-difference gradient checking fails if the dropout mask is resampled between $L(u + \varepsilon)$ and $L(u - \varepsilon)$, (2) what happens to validation perplexity if a bug leaves inverted dropout active at test time, and (3) perform limit checks at $p = 0$ and $p \to 1^-$.
+        solution:
+          - kind: substitution
+            text: >-
+              With $s = \frac{4}{3}[1, 1, 0, 1] = [\frac{4}{3}, \frac{4}{3}, 0, \frac{4}{3}]$, the forward output is $\mathbf{D}(u) = [\frac{8}{3}, -\frac{4}{3}, 0, \frac{2}{3}] \approx [2.667, -1.333, 0, 0.667]$.
+          - kind: substitution
+            text: >-
+              Multiplying $g_{\mathrm{out}} = [0.6, -1.2, 4.5, 0.9]$ by the exact same cached mask $s$ gives $\frac{\partial L}{\partial u} = [0.8, -1.6, 0, 1.2]$.
+          - kind: law
+            text: >-
+              (1) If a fresh random mask is drawn for $L(u + \varepsilon)$ and $L(u - \varepsilon)$, the numerator $L(u + \varepsilon; m^+) - L(u - \varepsilon; m^-)$ contains $O(1)$ mask-difference noise; dividing by $2\varepsilon \sim 10^{-5}$ blows up the numerical derivative by $O(1/\varepsilon) \sim 10^5$. Freezing $m$ makes $L(u; m)$ smooth so central differences agree to $O(\varepsilon^2)$.
+          - kind: manipulation
+            text: >-
+              (2) Leaving inverted dropout active at evaluation randomly zeroes $p$ of vertical features on every test token and inflates prediction variance, raising validation cross-entropy $H$ and perplexity $\mathrm{PPL} = e^H$ unnecessarily; eval mode must set $\mathbf{D}_{\mathrm{eval}}(u) = u$.
+          - kind: limit
+            text: >-
+              Limit check: at $p = 0$, $s = [1, 1, 1, 1]$ so $\mathbf{D}(u) = u$ and $\partial L / \partial u = g_{\mathrm{out}}$ (training and eval coincide); as $p \to 1^-$, kept units get scaled by $1/(1-p) \to \infty$ with probability $1 - p \to 0$, making gradient variance diverge and causing severe underfitting.
+          - kind: result
+            text: >-
+              $\mathbf{D}(u) = [\frac{8}{3}, -\frac{4}{3}, 0, \frac{2}{3}]$, $\frac{\partial L}{\partial u} = [0.8, -1.6, 0, 1.2]$; finite-difference checks must freeze $m$, and evaluation must disable dropout ($\mathbf{D}_{\mathrm{eval}}(u) = u$).
+        rubric:
+          - text: >-
+              Computes both $\mathbf{D}(u)$ and $\frac{\partial L}{\partial u}$ accurately with the $\frac{4}{3}$ scale and zero at index 3.
+            weight: 2
+          - text: >-
+              Explains both the $O(1/\varepsilon)$ finite-difference failure under unfrozen masks and why eval mode must set $\mathbf{D}_{\mathrm{eval}}(u) = u$.
+            weight: 2
+          - text: >-
+              Provides valid limit checks for $p = 0$ and $p \to 1^-$.

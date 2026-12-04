@@ -1,0 +1,329 @@
+---
+lang: en
+id: '8.1'
+chapter: 8
+order: 1
+title: 'RNN Regularization: dropout on non-recurrent connections only'
+subtitle: 'Why naive per-step dropout erases recurrent memory exponentially, how Zaremba, Sutskever & Vinyals keep the horizontal highway clean while regularising vertical arrows, and how Gal & Ghahramani lock a single mask across time'
+minutes: 65
+objectives:
+  - id: OBJ-8.1-1
+    text: 'Explain why applying naive per-step dropout to recurrent hidden-to-hidden connections corrupts memory exponentially over time as (1 − p)^t.'
+  - id: OBJ-8.1-2
+    text: 'Write Zaremba, Sutskever & Vinyals’s (2014) stacked LSTM dropout equations showing that the dropout operator D acts only on vertical non-recurrent inputs h_t^(l−1) while leaving horizontal recurrent paths h_{t−1}^(l) and c_{t−1}^(l) untouched.'
+  - id: OBJ-8.1-3
+    text: 'Count how many dropout masks an information path crosses in an L-layer stacked RNN over T time steps under naive vs Zaremba dropout (L + T − 1 vs L + 1).'
+  - id: OBJ-8.1-4
+    text: 'Compare Zaremba non-recurrent dropout with Gal & Ghahramani’s variational (locked-mask) recurrent dropout, where one mask is sampled per sequence and reused at every time step.'
+  - id: OBJ-8.1-5
+    text: 'Diagnose train-vs-validation perplexity gaps in deep sequence language models and verify inverted dropout scaling and gradients numerically.'
+prerequisites: ['4.1', '7.1']
+figures: [fig-8-1a]
+---
+
+import RnnDropoutFlow from '~/sims/RnnDropoutFlow.astro';
+
+<Spread
+  fig="fig-8-1a"
+  n="8.1a"
+  caption="Unrolled stacked RNN/LSTM grid comparing three dropout regimes. Top: vertical non-recurrent edges (dashed red when $p > 0$) versus horizontal recurrent highways (solid green in Zaremba, dashed red in Naive, dashed purple locked mask in Variational). Bottom: analytical memory survival curve (bold) and 200-unit Monte Carlo retention (dots) across time lag $\Delta t = 0 \dots T - 1$, with the naive $(1 - p)^{\Delta t}$ collapse shown as a faint reference. Switch regimes or adjust $p$, $L$, and $T$."
+  figure={RnnDropoutFlow}
+  figureProps={{ mode: 'zaremba', p: 0.5, layers: 2, steps: 8, tasks: ['naive-collapse', 'zaremba-highway', 'high-p'] }}
+>
+
+<Hook title="Why did dropout — the hero of AlexNet — ruin recurrent neural networks?">
+
+By **2014**, deep learning had two spectacular weapons that refused to work together. In vision (Module 04), **dropout** let AlexNet train $60$ million parameters without memorising ImageNet by randomly zeroing half the hidden activations on every mini-batch. In sequences (Module 07), stacked **LSTMs** could finally keep memories alive across hundreds of time steps via the Constant Error Carousel.
+
+So practitioners naturally combined them: scale up an LSTM to $2$ layers and $1500$ hidden units per layer, turn on standard dropout ($p = 0.5$) between every matrix multiply, and wait for Penn Treebank perplexity to plummet. Instead, training fell apart. The bigger LSTM either refused to learn long-range dependencies or performed *worse* than an unregularised model.
+
+Wojciech Zaremba, Ilya Sutskever, and Oriol Vinyals (**2014**, *Recurrent Neural Network Regularization*) pinpointed the flaw in a single diagram. When you unroll a <Term id="stacked-lstm">stacked LSTM</Term> through space (layers $l = 1 \dots L$) and time ($t = 1 \dots T$), it has two completely different kinds of arrows:
+
+- **Vertical (non-recurrent) arrows** carry information *up* from input $x_t$ through layer $l - 1$ to layer $l$ and finally to output $y_t$.
+- **Horizontal (<Term id="recurrent-connection">recurrent connections</Term>)** carry memory *forward* in time from $(h_{t-1}^{(l)}, c_{t-1}^{(l)})$ to $(h_t^{(l)}, c_t^{(l)})$.
+
+If you sample a fresh dropout mask on the horizontal arrows at every time step, you punch a fresh random hole in the memory buffer every single step — causing <Term id="memory-corruption">exponential memory corruption</Term>. Zaremba et al.'s fix was disarmingly simple: apply <Term id="non-recurrent-dropout">non-recurrent dropout</Term> **only to the vertical arrows**, leaving the horizontal recurrent highway completely untouched. Two years later, Yarin Gal and Zoubin Ghahramani (**2016**) showed a second, Bayesian way to regularise the horizontal arrows too: <Term id="variational-dropout">variational recurrent dropout</Term>, which samples a <Term id="locked-mask">locked mask</Term> once per sequence and reuses that exact mask at every step.
+
+| Year | Paper | Where dropout acts | Survival over $\Delta t$ steps |
+|---|---|---|---|
+| 2012 / 2014 | Hinton et al. / Srivastava et al. | Feedforward layers (fresh mask per batch) | N/A (depth only) |
+| Naive RNN | Fresh mask on all edges every step | Vertical + horizontal (resampled each $t$) | $(1 - p)^{\Delta t} \to 0$ |
+| 2014 | Zaremba, Sutskever & Vinyals | Vertical non-recurrent edges only | $1$ ($100\%$ horizontal highway) |
+| 2016 | Gal & Ghahramani | Vertical + horizontal with time-locked mask | $1 - p$ (constant in $\Delta t$) |
+
+</Hook>
+
+<Predict
+  id="pred-8-1"
+  prompt="A 2-layer stacked LSTM processes a 16-step sequence with dropout rate p = 0.5. Compare (1) naive dropout on all edges (resampled each step) against (2) Zaremba dropout on vertical non-recurrent edges only. Along a path from input x_0 to output y_15, what fraction of recurrent memory coordinates survive untouched across the 15 horizontal steps, and how many dropout masks does the path cross?"
+  choices={[
+    'Both regimes corrupt memory equally as 0.5^15 ≈ 0.003%, because both use p = 0.5.',
+    'Naive survival collapses as 0.5^15 ≈ 0.003% (crossing 18 masks), whereas Zaremba keeps 100% of the horizontal memory path clean (crossing only L + 1 = 3 vertical masks).',
+    'Zaremba crosses 15 masks while Naive crosses 3 masks, because Zaremba acts on every layer.',
+    'Neither regime drops any coordinates during training; dropout only takes effect at test time.',
+  ]}
+  answer={1}
+>
+
+Test your prediction right now in figure 8.1a: switch between **Zaremba (vertical only)**, **Naive (all edges)**, and **Variational (locked mask)**, then watch both the unrolled arrows and the memory survival curve below.
+
+</Predict>
+
+<Explore title="Trace a memory across time under three dropout regimes">
+
+<Step fig="fig-8-1a" set={{ mode: 'zaremba', p: 0.5, layers: 2, steps: 8 }} id="explore-zaremba">
+
+Start in **Zaremba (vertical only)** mode with $p = 0.5$, $L = 2$ layers, and $T = 8$ time steps. Look at the unrolled diagram: every vertical arrow ($x_t \to h_t^{(1)} \to h_t^{(2)} \to y_t$) is dashed red (masked), while every horizontal recurrent arrow is a solid green highway. In the bottom plot, memory survival stays glued to **$100\%$** across every lag $\Delta t$, and the path from $x_0$ to $y_7$ crosses only **$L + 1 = 3$** dropout masks.
+
+</Step>
+
+<Step fig="fig-8-1a" set={{ mode: 'naive', p: 0.5, layers: 2, steps: 8 }} id="explore-naive">
+
+Now switch to **Naive (all edges)** at the exact same $p = 0.5, L = 2, T = 8$. Suddenly every horizontal arrow turns dashed red too! Watch the survival curve plummet along $(1 - p)^{\Delta t} = 0.5^{\Delta t}$: by $\Delta t = 7$ only **$0.8\%$** of memory coordinates survive uncorrupted, the path crosses **$L + T = 10$** masks instead of $3$, and stylised validation perplexity jumps far worse than unregularised training.
+
+</Step>
+
+<Step fig="fig-8-1a" set={{ mode: 'naive', p: 0.5, layers: 2, steps: 16 }} id="explore-long-t">
+
+Stretch the horizon to $T = 16$ steps (still in Naive mode). Notice that the number of masks crossed grows linearly with time to **$L + T = 18$**, and survival at lag $\Delta t = 15$ collapses to $0.5^{15} \approx 0.003\%$ — visually indistinguishable from **$0.0\%$**. Now toggle back to **Zaremba** at $T = 16$: the mask count snaps immediately back to **$3$** regardless of how long the sequence gets!
+
+</Step>
+
+<Step fig="fig-8-1a" set={{ mode: 'variational', p: 0.5, layers: 2, steps: 16 }} id="explore-variational">
+
+Finally, switch to **Variational (locked mask)** at $p = 0.5, L = 2, T = 16$. The horizontal arrows turn dashed purple — meaning recurrent connections *are* regularised — yet the survival curve does **not** decay exponentially! It drops once at $\Delta t = 1$ to $1 - p = 50\%$ and then stays completely flat all the way to $\Delta t = 15$, because the same locked mask is reused at every time step.
+
+</Step>
+
+</Explore>
+
+<Explain title="The mathematics of non-recurrent, naive, and variational RNN dropout">
+
+<h3 id="memory-corruption-law">1. Why naive recurrent dropout destroys memory</h3>
+
+Consider a single unit of memory stored at time $t = 0$ and carried forward along an otherwise lossless recurrent highway ($f_t = 1$ in an LSTM cell, or an orthogonal copy in an RNN). Under **naive per-step recurrent dropout**, at every step $t = 1, \dots, \Delta t$ we draw a *fresh, independent* binary mask $m_t \sim \mathrm{Bernoulli}(1 - p)$ and multiply the recurrent state by $\frac{m_t}{1 - p}$.
+
+The coordinate survives $\Delta t$ steps without ever being zeroed out if and only if $m_1 = m_2 = \dots = m_{\Delta t} = 1$. By independence across time:
+
+<Formula tex="S_{\mathrm{naive}}(\Delta t) = \prod_{k=1}^{\Delta t} (1 - p) = (1 - p)^{\Delta t}" label="Exponential memory survival under naive per-step recurrent dropout" />
+
+Even though inverted dropout keeps the *mean* equal to the original signal, $\mathbb{E}\!\left[\prod_{k=1}^{\Delta t} \frac{m_k}{1 - p}\right] = 1$, its **variance explodes exponentially**! Because a single factor $\frac{m_k}{1 - p}$ has second moment $\frac{1}{1 - p}$, the second moment of $\Delta t$ independent factors is $(1 - p)^{-\Delta t}$:
+
+$$\mathrm{Var}\!\left(\prod_{k=1}^{\Delta t} \frac{m_k}{1 - p}\right) = \frac{1}{(1 - p)^{\Delta t}} - 1$$
+
+At $p = 0.5$ and $\Delta t = 20$, $99.9999\%$ of realisations are crushed to exact $0$, while the surviving $0.0001\%$ spike to $2^{20} = 1\,048\,576$. Module 07 built the Constant Error Carousel precisely to keep long-range memory noiseless; naive per-step dropout punches random holes straight through the carousel on every tick of the clock.
+
+<Step fig="fig-8-1a" set={{ mode: 'naive', p: 0.35, layers: 2, steps: 14 }} id="explain-naive-var">
+
+Even at a milder rate $p = 0.35$ over $T = 14$ steps ($\Delta t = 13$), naive survival already plunges to $0.65^{13} \approx 0.4\%$, and the signal-to-noise ratio collapses.
+
+</Step>
+
+<h3 id="zaremba-equations">2. Zaremba, Sutskever &amp; Vinyals (2014): stacked LSTM equations</h3>
+
+Zaremba et al. wrote down an $L$-layer stacked LSTM with layer index $l \in \{1, \dots, L\}$ and time step $t \in \{1, \dots, T\}$. Let $h_t^{(0)} = x_t$ be the token embedding entering layer $1$, and let $\mathbf{D}(\cdot)$ denote the <Term id="non-recurrent-dropout">non-recurrent dropout</Term> operator with drop probability $p$. In their equations, $\mathbf{D}$ wraps **only** the vertical input $h_t^{(l-1)}$ from the layer below — never the previous hidden state $h_{t-1}^{(l)}$ and never the previous cell state $c_{t-1}^{(l)}$:
+
+<Formula tex="\begin{pmatrix} i_t^{(l)} \\ f_t^{(l)} \\ o_t^{(l)} \\ g_t^{(l)} \end{pmatrix} = \begin{pmatrix} \sigma \\ \sigma \\ \sigma \\ \tanh \end{pmatrix} T_{2n, 4n} \begin{pmatrix} \mathbf{D}\!\big(h_t^{(l-1)}\big) \\ h_{t-1}^{(l)} \end{pmatrix}" label="Zaremba et al. (2014) stacked LSTM gate update" />
+
+<Formula tex="c_t^{(l)} = f_t^{(l)} \odot c_{t-1}^{(l)} + i_t^{(l)} \odot g_t^{(l)}, \qquad h_t^{(l)} = o_t^{(l)} \odot \tanh\!\big(c_t^{(l)}\big)" label="Untouched horizontal cell and hidden recurrence" />
+
+Finally, the output classifier reads $\mathbf{D}\!\big(h_t^{(L)}\big)$ from the top layer:
+
+$$\hat{y}_t = \mathrm{softmax}\!\Big(W_y\,\mathbf{D}\!\big(h_t^{(L)}\big) + b_y\Big)$$
+
+Notice two immediate consequences:
+
+1. **Zero horizontal corruption:** Along any layer $l$'s recurrent loop $c_{t-1}^{(l)} \to c_t^{(l)}$ and $h_{t-1}^{(l)} \to h_t^{(l)}$, no dropout mask is ever applied. The Constant Error Carousel from Module 07 runs at $100\%$ fidelity across arbitrarily many steps.
+2. **Same parameter count, higher usable capacity:** Dropout never removes parameters from $T_{2n, 4n}$ — a $2$-layer $H = 1500$ LSTM still holds the exact same $\sim 66$ million weights. What dropout changes is *generalisation*, allowing much wider models to train without memorising the training corpus.
+
+<Step fig="fig-8-1a" set={{ mode: 'zaremba', p: 0.5, layers: 3, steps: 10 }} id="explain-zaremba-3l">
+
+Set $L = 3$ layers in Zaremba mode. Notice how vertical dropout protects every inter-layer transition ($x \to h_1 \to h_2 \to h_3 \to y$, $L + 1 = 4$ masks) while all three horizontal memory lanes stay solid green.
+
+</Step>
+
+<h3 id="mask-counting">3. Counting masks along any space-time path</h3>
+
+Pick any input event at layer $0$, time $t_0$, and trace its influence forward to an output prediction at layer $L + 1$, time $t_0 + \Delta t$ (so the sequence span is $T = \Delta t + 1$ steps, with $\Delta t = T - 1$ horizontal transitions).
+
+- Every path must climb $L + 1$ vertical edges: $x \to h^{(1)}$, $h^{(1)} \to h^{(2)}$, …, $h^{(L)} \to y$.
+- Every path must also traverse $\Delta t = T - 1$ horizontal recurrent edges.
+
+Counting how many independent dropout operators $\mathbf{D}$ sit along that path reveals the core geometric insight of Zaremba et al. (2014):
+
+<Formula tex="N_{\mathrm{Zaremba}}(L, T) = L + 1, \qquad N_{\mathrm{Naive}}(L, T) = L + T" label="Dropout masks crossed by a path of depth L and length T = Δt + 1" />
+
+Let us verify the edge cases:
+
+- At $T = 1$ ($\Delta t = 0$, a pure feedforward network with no recurrence), $L + T = L + 1$: both formulas coincide!
+- As $T \to \infty$ for fixed depth $L = 2$: $N_{\mathrm{Zaremba}} = 3$ stays strictly **constant**, independent of sequence length, while $N_{\mathrm{Naive}} = 2 + T$ diverges linearly with $T$.
+
+Because noise is bounded by the small vertical depth $L + 1$ rather than the long temporal horizon $T$, the LSTM can store an event at $t_0$ and recall it $100$ tokens later after passing through the exact same $L + 1$ vertical masks as an event from $1$ token ago.
+
+<h3 id="variational-locked">4. Gal &amp; Ghahramani (2016): variational (locked-mask) recurrent dropout</h3>
+
+Zaremba's recipe leaves one blind spot: in a single-layer ($L = 1$) or wide LSTM, the recurrent matrix $W_{hh}$ itself receives **no** direct dropout regularisation — only its vertical input $h_t^{(l-1)}$ is masked. Can we regularise $W_{hh}$ *without* causing exponential memory decay?
+
+Yarin Gal and Zoubin Ghahramani (**2016**, *A Theoretically Grounded Application of Dropout in Recurrent Neural Networks*) answered **yes** by interpreting dropout as approximate variational inference over the weight matrices $W_{xh}, W_{hh}$. Because an RNN shares the *same* weight matrix $W_{hh}$ at every time step $t = 1, \dots, T$, drawing one approximate posterior weight sample means drawing **one binary mask per sequence** and **locking** it across every time step:
+
+<Formula tex="m_x^{(l)},\; m_h^{(l)} \sim \mathrm{Bern}(1 - p),\qquad m_{h,t}^{(l)} = m_h^{(l)}\;\forall t,\qquad \tilde{h}_{t-1}^{(l)} = \frac{m_h^{(l)}}{1 - p} \odot h_{t-1}^{(l)}" label="Variational (locked-mask) recurrent dropout" />
+
+Why does locking the mask rescue memory? Because $m_h^{(l)}$ is *not* resampled at $t = 2, 3, \dots, \Delta t$. If coordinate $j$ survives step $1$ ($m_{h,j}^{(l)} = 1$), then it is guaranteed to survive step $2, 3, \dots, \Delta t$ as well! Its survival probability is therefore:
+
+$$S_{\mathrm{var}}(\Delta t) = 1 - p \qquad (\Delta t \ge 1)$$
+
+The price is simply that a fraction $p$ of hidden units are silenced for the entire sequence (reducing instantaneous effective width by $1 - p$), while the remaining $(1 - p)H$ units form an intact, noiseless recurrent sub-network across all $T$ steps. On Penn Treebank, Gal & Ghahramani pushed single-model validation perplexity down further from Zaremba's $78.4$ to **$73.4$** by regularising the recurrent weights too.
+
+<Step fig="fig-8-1a" set={{ mode: 'variational', p: 0.45, layers: 2, steps: 12 }} id="explain-var-flat">
+
+Look at the flat purple survival plateau in Variational mode ($55\%$ at $p = 0.45$ across all $\Delta t \ge 1$) and compare it with the faint dashed red naive curve crashing toward $0\%$.
+
+</Step>
+
+<h3 id="inverted-dropout-rnn">5. Inverted dropout forward, backward, and evaluation mode</h3>
+
+Whether you use Zaremba's vertical mask (fresh at every $(l, t)$) or Gal & Ghahramani's locked mask (shared across $t$), every individual dropout operator $\mathbf{D}$ is implemented with **inverted dropout** (introduced in Module 04):
+
+<Formula tex="\mathbf{D}_{\mathrm{train}}(u) = \frac{m}{1 - p} \odot u, \qquad \mathbf{D}_{\mathrm{eval}}(u) = u, \qquad m_i \sim \mathrm{Bern}(1 - p)" label="Inverted dropout forward operator" />
+
+Why the $\frac{1}{1 - p}$ scale during training? Taking expectation over the mask gives $\mathbb{E}[\mathbf{D}(u)] = \frac{1 - p}{1 - p} u = u$, so activations have the exact same expected magnitude at training and test time. At evaluation time, we simply set $\mathbf{D}(u) = u$ with **zero** extra rescaling and **zero** randomness.
+
+During backpropagation through time, the cached scaled mask $s = \frac{m}{1 - p}$ is purely a constant elementwise multiplier for that forward pass, so the backward rule is identical:
+
+<Formula tex="\frac{\partial L}{\partial u} = s \odot \frac{\partial L}{\partial \mathbf{D}(u)}, \qquad s_i = \begin{cases} \frac{1}{1 - p} & m_i = 1, \\ 0 & m_i = 0 \end{cases}" label="Inverted dropout backward pass" />
+
+Crucially, to verify an RNN with dropout by **central finite differences** $\frac{L(\theta + \varepsilon) - L(\theta - \varepsilon)}{2\varepsilon}$, you must **freeze the exact same mask $s$** for both the $+\varepsilon$ and $-\varepsilon$ evaluations — otherwise fresh random draws inject $O(1)$ noise and destroy the $O(\varepsilon^2)$ check.
+
+<h3 id="ptb-perplexity">6. Reading Penn Treebank perplexity curves</h3>
+
+In Zaremba et al. (2014), the flagship benchmark was word-level language modelling on the **Penn Treebank (PTB)** corpus ($929\text{k}$ training tokens, $10\text{k}$ vocabulary), measured in **perplexity** $\mathrm{PPL} = e^{H}$ (the effective branching factor per word; lower is better):
+
+| Model (2-layer LSTM) | Hidden $H$ | Dropout $p$ | Val PPL | Test PPL |
+|---|---|---|---|---|
+| Non-regularised LSTM | $200$ | $0.00$ | $120.7$ | $114.5$ |
+| Medium regularised LSTM | $650$ | $0.50$ | $86.2$ | $82.7$ |
+| Large regularised LSTM | $1500$ | $0.65$ | $82.2$ | $78.4$ |
+| Variational LSTM (Gal & Ghahramani 2016) | $1500$ | $0.50 / 0.30$ | $77.3$ | $73.4$ |
+
+Notice the textbook regularisation signature: as $p$ rises from $0$ toward $0.5$–$0.65$, **training perplexity increases** (the model can no longer memorise training n-grams), while **validation perplexity drops sharply** from $120.7$ down to $82.2$ — closing the train–validation generalisation gap. Push $p$ too high (say $p \ge 0.85$), and both training and validation perplexity rise together (underfitting).
+
+<Step fig="fig-8-1a" set={{ mode: 'zaremba', p: 0.0, layers: 2, steps: 8 }} id="explain-overfit">
+
+Drag $p$ down to $0.00$ in Zaremba mode and note the high stylised validation perplexity ($\approx 115$, overfitting); now raise $p$ to $0.50$ and watch validation perplexity drop to its sweet spot ($\approx 82$) while memory survival stays $100\%$.
+
+</Step>
+
+</Explain>
+
+<Example title="Example 1 — Memory survival after 10 and 25 steps under naive vs Zaremba dropout">
+
+A sequence model uses dropout rate $p = 0.4$. Compare the probability that a stored memory coordinate survives untouched across (a) $\Delta t = 10$ steps and (b) $\Delta t = 25$ steps under naive per-step recurrent dropout, Zaremba non-recurrent dropout, and Gal & Ghahramani variational dropout.
+
+(a) At $\Delta t = 10$ with $1 - p = 0.6$:
+- **Naive:** $(1 - p)^{10} = 0.6^{10} \approx 0.00605$ ($0.60\%$).
+- **Zaremba:** $1.0$ ($100\%$ — horizontal edges are unmasked).
+- **Variational:** $1 - p = 0.60$ ($60\%$, locked once at $t = 0$).
+
+(b) At $\Delta t = 25$:
+- **Naive:** $0.6^{25} \approx 2.84 \times 10^{-6}$ ($0.00028\%$, effectively zero).
+- **Zaremba:** still $1.0$ ($100\%$).
+- **Variational:** still $0.60$ ($60\%$).
+
+**Limit check:** Setting $p = 0$ makes $1 - p = 1$, so all three regimes give $100\%$ survival at every lag $\Delta t$; setting $\Delta t = 0$ makes $(1 - p)^0 = 1$ (no recurrent transitions yet, so naive dropout has not touched the state).
+
+</Example>
+
+<Example title="Example 2 — Counting dropout masks along a space-time path">
+
+A $3$-layer stacked LSTM ($L = 3$) processes a sequence of length $T = 35$ tokens (as in Zaremba et al.'s truncated BPTT window). A dependency links input $x_0$ at the start of the window to output $y_{34}$ at the end ($\Delta t = 34$). How many independent dropout masks does that path cross under Zaremba dropout versus naive dropout?
+
+- **Zaremba:** every path crosses only the vertical inter-layer masks ($x \to h^{(1)} \to h^{(2)} \to h^{(3)} \to y$):
+$$N_{\mathrm{Zaremba}} = L + 1 = 3 + 1 = 4$$
+- **Naive:** in addition to the $4$ vertical masks, the path crosses $\Delta t = T - 1 = 34$ fresh horizontal recurrent masks:
+$$N_{\mathrm{Naive}} = L + T = 3 + 35 = 38$$
+
+The naive path suffers almost $10\times$ as many independent noise injections as the Zaremba path — and if we double the window to $T = 70$, $N_{\mathrm{Naive}}$ jumps to $73$ while $N_{\mathrm{Zaremba}}$ remains $4$.
+
+**Limit check:** At $T = 1$ ($\Delta t = 0$, a pure $3$-layer feedforward network), $N_{\mathrm{Naive}} = 3 + 1 = 4 = N_{\mathrm{Zaremba}}$, confirming that the two definitions diverge strictly because of recurrence across time.
+
+</Example>
+
+<Example title="Example 3 — Tracing one Zaremba stacked-LSTM step by hand">
+
+Consider layer $l = 2$ of a scalar ($H = 1, D = 1$) stacked LSTM with Zaremba dropout at $p = 0.5$. At step $t$, the incoming vertical activation from layer $1$ is $h_t^{(1)} = 1.2$, the previous recurrent states at layer $2$ are $h_{t-1}^{(2)} = 0.8$ and $c_{t-1}^{(2)} = 2.0$, and the vertical Bernoulli draw yields $m_t^{(1)} = 0$ (dropped). What inputs enter the four gate affine transforms of layer $2$?
+
+Under inverted dropout with $p = 0.5$:
+- The vertical input is masked: $\mathbf{D}\!\big(h_t^{(1)}\big) = \frac{0}{1 - 0.5} \cdot 1.2 = 0$.
+- The horizontal recurrent inputs are **never masked**: $h_{t-1}^{(2)} = 0.8$ and $c_{t-1}^{(2)} = 2.0$ pass straight into the gates and the cell update unchanged.
+
+Had the Bernoulli draw been $m_t^{(1)} = 1$ (kept), the vertical input would be scaled up to $\mathbf{D}\!\big(h_t^{(1)}\big) = \frac{1}{0.5} \cdot 1.2 = 2.4$, while $h_{t-1}^{(2)} = 0.8$ and $c_{t-1}^{(2)} = 2.0$ would still remain completely unscaled.
+
+**Limit check:** If $m_t^{(1)} = 0$ and the forget gate stays open ($f_t^{(2)} \approx 1$) with input gate closed ($i_t^{(2)} \approx 0$), then $c_t^{(2)} = c_{t-1}^{(2)} = 2.0$ survives the vertical dropout event without losing a single bit of stored memory.
+
+</Example>
+
+<Example title="Example 4 — Inverted dropout forward, backward, and frozen-mask gradient check">
+
+A vertical hidden vector $u = [1.0, -2.0, 0.5, 4.0]$ passes through inverted dropout with $p = 0.5$ and binary draw $m = [1, 0, 1, 0]$. Suppose the upstream gradient arriving from the next layer is $g_{\mathrm{out}} = \frac{\partial L}{\partial \mathbf{D}(u)} = [0.4, 3.0, -1.0, 2.0]$. Compute (a) the forward output $\mathbf{D}(u)$ and (b) the backward gradient $\frac{\partial L}{\partial u}$.
+
+(a) The inverted scale is $\frac{1}{1 - p} = \frac{1}{0.5} = 2$, so the scaled mask is $s = [2, 0, 2, 0]$ and:
+$$\mathbf{D}(u) = s \odot u = [2.0,\; 0.0,\; 1.0,\; 0.0]$$
+
+(b) In backpropagation, the same cached mask $s$ multiplies $g_{\mathrm{out}}$:
+$$\frac{\partial L}{\partial u} = s \odot g_{\mathrm{out}} = [0.8,\; 0.0,\; -2.0,\; 0.0]$$
+
+Dropped coordinates receive **exact zero gradient** (their weights are not updated from that unit on this step), while kept coordinates receive gradients scaled by $\frac{1}{1 - p} = 2$ — matching $\frac{\partial (2 u_i)}{\partial u_i} = 2$.
+
+**Limit check:** At $p \to 0^+$, $m = [1, 1, 1, 1]$ and $\frac{1}{1 - p} \to 1$, so $\mathbf{D}(u) = u$ and $\frac{\partial L}{\partial u} = g_{\mathrm{out}}$ (identity pass). At evaluation time, we also set $s = [1, 1, 1, 1]$ regardless of $p$.
+
+</Example>
+
+<Example title="Example 5 — Variance explosion of naive per-step inverted dropout">
+
+Even though inverted dropout keeps $\mathbb{E}\!\left[\prod_{k=1}^{\Delta t} \frac{m_k}{1 - p}\right] = 1$, compute the variance and standard deviation of that product at $p = 0.5$ for $\Delta t = 1, 4, 10$ steps, and compare against Gal & Ghahramani's locked mask.
+
+For $m_k \sim \mathrm{Bernoulli}(1 - p)$, $\mathbb{E}\!\left[\left(\frac{m_k}{1 - p}\right)^2\right] = \frac{1 - p}{(1 - p)^2} = \frac{1}{1 - p}$. By independence across $\Delta t$ steps:
+$$\mathrm{Var}_{\mathrm{Naive}} = \frac{1}{(1 - p)^{\Delta t}} - 1 = 2^{\Delta t} - 1$$
+
+- $\Delta t = 1$: $\mathrm{Var} = 2^1 - 1 = 1$ ($\mathrm{SD} = 1$).
+- $\Delta t = 4$: $\mathrm{Var} = 2^4 - 1 = 15$ ($\mathrm{SD} \approx 3.87$).
+- $\Delta t = 10$: $\mathrm{Var} = 2^{10} - 1 = 1023$ ($\mathrm{SD} \approx 32.0$).
+
+Under Gal & Ghahramani's **locked mask**, the same Bernoulli draw $m_1$ is applied once to select the sub-network (never compounded by multiplying $1/(1-p)$ repeatedly at every step along the identity cell), so the per-unit variance stays bounded at $\frac{1}{1 - p} - 1 = 1$ for every $\Delta t \ge 1$.
+
+**Limit check:** As $p \to 0^+$, $(1 - p)^{-\Delta t} - 1 \to 0$ (zero variance); as $p \to 1^-$, the variance diverges for every $\Delta t \ge 1$.
+
+</Example>
+
+<Example title="Example 6 — Diagnosing train-vs-validation perplexity and choosing p">
+
+You train three $2$-layer $H = 650$ stacked LSTMs on a word-level corpus with Zaremba dropout rates $p \in \{0.0, 0.5, 0.85\}$ and observe:
+
+- **Run A ($p = 0.0$):** Train PPL $= 36$, Val PPL $= 118$.
+- **Run B ($p = 0.5$):** Train PPL $= 68$, Val PPL $= 84$.
+- **Run C ($p = 0.85$):** Train PPL $= 145$, Val PPL $= 152$.
+
+Diagnose each regime and convert Run B's validation perplexity into cross-entropy loss in nats/word ($H = \ln \mathrm{PPL}$).
+
+- **Run A ($p = 0.0$):** severe **overfitting** — huge $82$-point train–val gap because $650$-wide layers memorise training sequences.
+- **Run B ($p = 0.5$):** well-regularised sweet spot — training PPL rises from $36$ to $68$, yet validation PPL drops by $34$ points to $84$ ($H = \ln 84 \approx 4.43\text{ nats/word}$).
+- **Run C ($p = 0.85$):** **underfitting** — dropping $85\%$ of every vertical connection starves the upper layer of signal, pushing *both* train and validation PPL up together.
+
+**Limit check:** Converting $\mathrm{PPL} = e^H$: a deterministic perfect predictor has $H = 0 \Rightarrow \mathrm{PPL} = e^0 = 1$, while uniform guessing over a $10\,000$-word vocabulary gives $H = \ln(10\,000) \approx 9.21 \Rightarrow \mathrm{PPL} = 10\,000$.
+
+</Example>
+
+<Check ids={['Q-8.1-naive-decay', 'Q-8.1-zaremba-edges', 'Q-8.1-mask-count-num', 'Q-8.1-variational-vs-naive', 'Q-8.1-eval-mode']} />
+
+<Summary title="What you now know about regularising recurrent networks">
+
+- **Naive per-step recurrent dropout breaks memory exponentially:** resampling a fresh mask on horizontal edges makes survival decay as $(1 - p)^{\Delta t}$ and explodes signal variance as $(1 - p)^{-\Delta t} - 1$.
+- **Zaremba et al. (2014) keep the horizontal highway clean:** applying $\mathbf{D}$ strictly to vertical non-recurrent inputs $h_t^{(l-1)}$ and top output $h_t^{(L)}$ bounds the masks crossed by *any* path to $L + 1$, independent of sequence length $T$.
+- **Gal & Ghahramani (2016) lock one mask per sequence:** variational recurrent dropout regularises $W_{hh}$ too while holding survival flat at $1 - p$ across all $\Delta t \ge 1$.
+- **Inverted dropout scales by $\frac{1}{1 - p}$ in training and turns off cleanly at evaluation:** remember to freeze the mask when running finite-difference gradient checks.
+
+<Revisit id="pred-8-1" />
+
+</Summary>
+
+</Spread>

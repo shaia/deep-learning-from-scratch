@@ -448,7 +448,54 @@ export const chapters: Chapter[] = [
       },
     ],
   },
-  planned(8, 'sequences', 'RNN Regularization', 'רגולריזציה ברשתות חוזרות'),
+  {
+    n: 8,
+    part: 'sequences',
+    title: { en: 'RNN Regularization', he: 'רגולריזציה ברשתות חוזרות' },
+    lessons: [
+      {
+        id: '8.1',
+        title: { en: 'RNN Regularization: dropout on non-recurrent connections only', he: 'רגולריזציה ברשתות חוזרות: Dropout על חיבורים לא-חוזרים בלבד' },
+        objectives: [
+          {
+            id: 'OBJ-8.1-1',
+            text: {
+              en: 'Explain why applying naive per-step dropout to recurrent hidden-to-hidden connections corrupts memory exponentially over time as (1 − p)^t.',
+              he: `להסביר מדוע הפעלת ${f('dropout')} נאיבי בכל צעד על חיבורים חוזרים ממצב למצב משחיתה את הזיכרון באופן מעריכי בזמן כמו ${f('(1 − p)^t')}.`,
+            },
+          },
+          {
+            id: 'OBJ-8.1-2',
+            text: {
+              en: 'Write Zaremba, Sutskever & Vinyals’s (2014) stacked LSTM dropout equations showing that the dropout operator D acts only on vertical non-recurrent inputs h_t^(l−1) while leaving horizontal recurrent paths h_{t−1}^(l) and c_{t−1}^(l) untouched.',
+              he: `לכתוב את משוואות ה-${f('dropout')} של זרמבה, סוטסקבר וויניאלס (2014) עבור ${f('LSTM')} מוערם ולהראות שאופרטור ה-${f('D')} פועל רק על קלטים אנכיים לא-חוזרים ${f('h_t^(l−1)')} ומשאיר את המסלולים האופקיים ${f('h_{t−1}^(l)')} ו-${f('c_{t−1}^(l)')} נקיים.`,
+            },
+          },
+          {
+            id: 'OBJ-8.1-3',
+            text: {
+              en: 'Count how many dropout masks an information path crosses in an L-layer stacked RNN over T time steps under naive vs Zaremba dropout (L + T − 1 vs L + 1).',
+              he: `לספור כמה מסכות ${f('dropout')} חוצה נתיב מידע ב-${f('RNN')} מוערם בן ${f('L')} שכבות לאורך ${f('T')} צעדי זמן תחת ${f('dropout')} נאיבי מול זרמבה (${f('L + T − 1')} מול ${f('L + 1')}).`,
+            },
+          },
+          {
+            id: 'OBJ-8.1-4',
+            text: {
+              en: 'Compare Zaremba non-recurrent dropout with Gal & Ghahramani’s variational (locked-mask) recurrent dropout, where one mask is sampled per sequence and reused at every time step.',
+              he: `להשוות בין ה-${f('dropout')} הלא-חוזר של זרמבה לבין ה-${f('dropout')} הווריאציוני (מסכה נעולה) של גל וגהרמני, שבו דוגמים מסכה אחת לכל רצף וממחזרים אותה בכל צעד זמן.`,
+            },
+          },
+          {
+            id: 'OBJ-8.1-5',
+            text: {
+              en: 'Diagnose train-vs-validation perplexity gaps in deep sequence language models and verify inverted dropout scaling and gradients numerically.',
+              he: `לאבחן פערי ${f('perplexity')} בין אימון לאימות במודלי שפה רצפיים עמוקים ולאמת מספרית את סקאלת ה-${f('inverted dropout')} ואת הגרדיאנטים שלה.`,
+            },
+          },
+        ],
+      },
+    ],
+  },
   planned(9, 'sequences', 'Seq2Seq', 'רצף-לרצף (Seq2Seq)'),
   planned(10, 'sequences', 'Attention', 'מנגנון הקשב (Attention)'),
   planned(11, 'sequences', 'Pointer Networks', 'רשתות מצביע (Pointer Networks)'),

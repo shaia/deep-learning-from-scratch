@@ -130,6 +130,21 @@ function clampDepth(d: number): number {
   return Math.max(2, Math.min(16, even));
 }
 
+function clampEpochs(e: number): number {
+  return Math.max(0, Math.min(MAX_STEPS, Math.round(e)));
+}
+
+interface TwinSnapshot {
+  plain: ToyResNet;
+  resid: ToyResNet;
+  initP: Float64Array;
+  initR: Float64Array;
+}
+
+type TrajectoryCache = Map<string, Map<number, TwinSnapshot>>;
+
+const CHECKPOINT_STRIDE = 20;
+
 function buildGrid(): Float64Array {
   const g = new Float64Array(GRID_N * GRID_N * 2);
   for (let r = 0; r < GRID_N; r++) {
@@ -150,18 +165,52 @@ function buildState(
   X: Float64Array,
   labels: Uint8Array,
   fastForward = 0,
+  cache?: TrajectoryCache,
 ): SimState {
   const d = clampDepth(depth);
-  const { plain, resid } = buildTwins(d, seed, batchNorm);
-  plain.computeGrads(X, labels);
-  resid.computeGrads(X, labels);
-  const initP = plain.gradNorms.slice();
-  const initR = resid.gradNorms.slice();
+  const target = clampEpochs(fastForward);
+  const key = `${d}:${batchNorm ? 1 : 0}:${seed}`;
 
-  const target = Math.max(0, Math.min(MAX_STEPS, Math.round(fastForward)));
-  for (let s = 0; s < target; s++) {
-    plain.step(X, labels);
-    resid.step(X, labels);
+  let plain: ToyResNet;
+  let resid: ToyResNet;
+  let initP: Float64Array;
+  let initR: Float64Array;
+
+  let traj = cache?.get(key);
+  if (!traj) {
+    const twins = buildTwins(d, seed, batchNorm);
+    twins.plain.computeGrads(X, labels);
+    twins.resid.computeGrads(X, labels);
+    initP = twins.plain.gradNorms.slice();
+    initR = twins.resid.gradNorms.slice();
+    traj = new Map([[0, { plain: twins.plain, resid: twins.resid, initP, initR }]]);
+    cache?.set(key, traj);
+  }
+
+  const exact = traj.get(target);
+  if (exact) {
+    plain = exact.plain.clone();
+    resid = exact.resid.clone();
+    initP = exact.initP;
+    initR = exact.initR;
+  } else {
+    let bestEpoch = 0;
+    for (const ep of traj.keys()) {
+      if (ep < target && ep > bestEpoch) bestEpoch = ep;
+    }
+    const base = traj.get(bestEpoch)!;
+    plain = base.plain.clone();
+    resid = base.resid.clone();
+    initP = base.initP;
+    initR = base.initR;
+
+    for (let s = bestEpoch + 1; s <= target; s++) {
+      plain.step(X, labels);
+      resid.step(X, labels);
+      if (s % CHECKPOINT_STRIDE === 0 || s === target) {
+        traj.set(s, { plain: plain.clone(), resid: resid.clone(), initP, initR });
+      }
+    }
   }
 
   return {
@@ -210,8 +259,9 @@ export default function ResidualFlow(p: ResidualFlowProps) {
     return { pts, X, labels, gridX };
   }, []);
 
+  const cacheRef = useRef<TrajectoryCache>(new Map());
   const [sim, setSim] = useState<SimState>(() =>
-    buildState(initDepth, initResidual, initBn, seed, data.X, data.labels, initEpochs),
+    buildState(initDepth, initResidual, initBn, seed, data.X, data.labels, initEpochs, cacheRef.current),
   );
   const [playing, setPlaying] = useState(false);
 
@@ -497,11 +547,22 @@ export default function ResidualFlow(p: ResidualFlowProps) {
     () =>
       subscribeSteps(p.id, (st) => {
         setPlaying(false);
-        const depth = typeof st.depth === 'number' ? st.depth : simRef.current.depth;
-        const residual = typeof st.residual === 'boolean' ? st.residual : simRef.current.residual;
-        const batchNorm = typeof st.batchNorm === 'boolean' ? st.batchNorm : simRef.current.batchNorm;
-        const epochs = typeof st.epochs === 'number' ? st.epochs : 0;
-        setSim(buildState(depth, residual, batchNorm, seed, data.X, data.labels, epochs));
+        const cur = simRef.current;
+        const depth = typeof st.depth === 'number' ? clampDepth(st.depth) : cur.depth;
+        const residual = typeof st.residual === 'boolean' ? st.residual : cur.residual;
+        const batchNorm = typeof st.batchNorm === 'boolean' ? st.batchNorm : cur.batchNorm;
+        const epochs = typeof st.epochs === 'number' ? clampEpochs(st.epochs) : 0;
+        if (cur.depth === depth && cur.batchNorm === batchNorm && cur.steps === epochs) {
+          if (cur.residual !== residual) {
+            const next = { ...cur, residual };
+            simRef.current = next;
+            setSim(next);
+          }
+        } else {
+          const next = buildState(depth, residual, batchNorm, seed, data.X, data.labels, epochs, cacheRef.current);
+          simRef.current = next;
+          setSim(next);
+        }
         if (st.play === true && motionAllowed()) {
           lastTickRef.current = 0;
           setPlaying(true);
@@ -512,7 +573,7 @@ export default function ResidualFlow(p: ResidualFlowProps) {
 
   const rebuild = (nextDepth: number, nextRes: boolean, nextBn: boolean, epochs = 0) => {
     setPlaying(false);
-    setSim(buildState(nextDepth, nextRes, nextBn, seed, data.X, data.labels, epochs));
+    setSim(buildState(nextDepth, nextRes, nextBn, seed, data.X, data.labels, epochs, cacheRef.current));
   };
 
   const reset = () => rebuild(initDepth, initResidual, initBn, initEpochs);

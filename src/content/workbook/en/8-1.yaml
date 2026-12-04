@@ -1,0 +1,274 @@
+# Lesson 8.1 workbook — English (10 practice problems + 2 sourced challenge problems).
+# Structure and solution step kinds match src/content/workbook/he/8-1.yaml.
+lang: en
+lesson: '8.1'
+practice:
+  - id: W-8.1-01
+    level: basic
+    qualitative: true
+    objectives: [OBJ-8.1-1]
+    prompt: >-
+      Explain why applying standard feedforward dropout ($p = 0.5$, resampled at every step) to an LSTM's horizontal recurrent connections destroys the Constant Error Carousel that Module 07 built.
+    answer: >-
+      Resampling a fresh mask on the horizontal recurrent edge at every time step zeroes each memory coordinate with probability $p$ per step, causing survival to decay exponentially as $(1 - p)^{\Delta t} \to 0$ and exploding signal variance as $(1 - p)^{-\Delta t} - 1$.
+    solution:
+      - kind: law
+        text: >-
+          Module 07's Constant Error Carousel preserves long-term information by carrying $c_{t-1}$ into $c_t$ cleanly across many steps.
+      - kind: reasoning
+        text: >-
+          Applying an independent Bernoulli($1 - p$) mask along the horizontal edge at every step means a stored coordinate survives $\Delta t$ steps untouched only if it escapes erasure on all $\Delta t$ draws: $S_{\mathrm{naive}}(\Delta t) = (1 - p)^{\Delta t}$.
+      - kind: reasoning
+        text: >-
+          At $p = 0.5$ and $\Delta t = 20$, survival is $(0.5)^{20} \approx 10^{-6}$, while inverted-dropout scaling compounds variance to $2^{20} - 1 > 10^6$.
+      - kind: result
+        text: >-
+          Naive per-step recurrent dropout corrupts stored memory exponentially over time and destroys long-range sequence learning.
+
+  - id: W-8.1-02
+    level: basic
+    objectives: [OBJ-8.1-1]
+    prompt: >-
+      Under naive per-step recurrent dropout with $p = 0.2$, compute the memory survival probability $(1 - p)^{\Delta t}$ after $\Delta t = 10$ steps and after $\Delta t = 30$ steps (to four decimal places).
+    answer: >-
+      $S(10) = 0.8^{10} \approx 0.1074$ ($10.74\%$) and $S(30) = 0.8^{30} \approx 0.0012$ ($0.12\%$).
+    solution:
+      - kind: formula
+        text: >-
+          $S_{\mathrm{naive}}(\Delta t) = (1 - p)^{\Delta t}$ with $1 - p = 0.8$.
+      - kind: substitution
+        text: >-
+          At $\Delta t = 10$: $0.8^{10} \approx 0.107374 \approx 0.1074$.
+      - kind: substitution
+        text: >-
+          At $\Delta t = 30$: $0.8^{30} = (0.8^{10})^3 \approx 0.001238 \approx 0.0012$.
+      - kind: result
+        text: >-
+          Even at a mild rate $p = 0.2$, naive survival drops to $10.74\%$ after $10$ steps and $0.12\%$ after $30$ steps.
+
+  - id: W-8.1-03
+    level: basic
+    objectives: [OBJ-8.1-3]
+    prompt: >-
+      A $2$-layer stacked LSTM ($L = 2$) processes a truncated-BPTT window of $T = 35$ tokens. Compute the exact number of independent dropout masks crossed by a path from $x_0$ to $\hat{y}_{34}$ under (a) Zaremba non-recurrent dropout and (b) naive per-step dropout on all edges.
+    answer: >-
+      $N_{\mathrm{Zaremba}} = 3$ masks versus $N_{\mathrm{Naive}} = 37$ masks.
+    solution:
+      - kind: formula
+        text: >-
+          $N_{\mathrm{Zaremba}}(L, T) = L + 1$ and $N_{\mathrm{Naive}}(L, T) = L + T$.
+      - kind: substitution
+        text: >-
+          (a) $N_{\mathrm{Zaremba}} = 2 + 1 = 3$ vertical masks ($x \to h^{(1)} \to h^{(2)} \to y$).
+      - kind: substitution
+        text: >-
+          (b) $N_{\mathrm{Naive}} = 2 + 35 = 37$ masks ($3$ vertical plus $34$ horizontal).
+      - kind: result
+        text: >-
+          Zaremba crosses $3$ masks (independent of $T$) whereas naive dropout crosses $37$ masks.
+
+  - id: W-8.1-04
+    level: basic
+    qualitative: true
+    objectives: [OBJ-8.1-2]
+    prompt: >-
+      A student claims: "Applying Zaremba dropout at $p = 0.5$ to a $2$-layer $H = 1500$ LSTM cuts its parameter count from $66\text{M}$ to $33\text{M}$, which is why it stops overfitting." Explain what is wrong with this reasoning.
+    answer: >-
+      Dropout does not remove any parameters — the network still has all $66\text{M}$ trainable weights. It prevents overfitting by stochastically zeroing vertical activations per mini-batch, preventing co-adaptation and training an implicit ensemble of sub-networks.
+    solution:
+      - kind: reasoning
+        text: >-
+          Every weight in $T_{2n, 4n}$ remains stored in memory, gets updated whenever its connected unit is active, and participates at full capacity during evaluation ($\mathbf{D}_{\mathrm{eval}}(u) = u$).
+      - kind: reasoning
+        text: >-
+          Overfitting drops because no hidden unit can rely on any specific partner being present in the layer below, suppressing co-adaptation while keeping the full representational capacity of $66\text{M}$ weights.
+      - kind: result
+        text: >-
+          Zaremba dropout keeps all $66\text{M}$ parameters intact; it regularises via stochastic activation masking, not weight deletion.
+
+  - id: W-8.1-05
+    level: mid
+    objectives: [OBJ-8.1-2, OBJ-8.1-5]
+    prompt: >-
+      In a scalar Zaremba LSTM step with $p = 0.5$, the vertical input is $h_t^{(l-1)} = 2.0$ with binary mask draw $m = 1$, and the horizontal state is $h_{t-1}^{(l)} = -1.0, c_{t-1}^{(l)} = 1.5$. Suppose for the forget gate $w_{xf} = 0.5, w_{hf} = -1.0, b_f = 0.0$. Compute the forget-gate pre-activation $z_f$ and activation $f_t = \sigma(z_f)$ during training, and repeat for evaluation mode.
+    answer: >-
+      Training ($m = 1$): $z_f = 3.0$, $f_t = \sigma(3.0) \approx 0.953$. Evaluation: $z_f = 2.0$, $f_t = \sigma(2.0) \approx 0.881$.
+    solution:
+      - kind: formula
+        text: >-
+          $z_f = w_{xf}\,\mathbf{D}(h_t^{(l-1)}) + w_{hf}\,h_{t-1}^{(l)} + b_f$, where $\mathbf{D}_{\mathrm{train}}(u) = \frac{m}{1 - p} u$ and $\mathbf{D}_{\mathrm{eval}}(u) = u$.
+      - kind: substitution
+        text: >-
+          Training ($m = 1, p = 0.5$): $\mathbf{D}(2.0) = 2(2.0) = 4.0$, while $h_{t-1}^{(l)} = -1.0$ is unmasked, so $z_f = 0.5(4.0) + (-1.0)(-1.0) = 2.0 + 1.0 = 3.0 \implies f_t = \sigma(3.0) \approx 0.953$.
+      - kind: substitution
+        text: >-
+          Evaluation: $\mathbf{D}_{\mathrm{eval}}(2.0) = 2.0$, so $z_f = 0.5(2.0) + 1.0 = 2.0 \implies f_t = \sigma(2.0) \approx 0.881$.
+      - kind: result
+        text: >-
+          Training ($m = 1$): $z_f = 3.0, f_t \approx 0.953$; evaluation: $z_f = 2.0, f_t \approx 0.881$.
+
+  - id: W-8.1-06
+    level: mid
+    objectives: [OBJ-8.1-5]
+    prompt: >-
+      A vector $u = [-1.0, 2.5, 0.0, 3.0]$ passes through inverted dropout with $p = 0.4$ and mask $m = [1, 0, 1, 1]$. Upstream gradient is $g_{\mathrm{out}} = [1.2, 5.0, -0.6, 0.3]$. Compute $\mathbf{D}(u)$ and $\frac{\partial L}{\partial u}$.
+    answer: >-
+      $\mathbf{D}(u) = [-\frac{5}{3}, 0, 0, 5] \approx [-1.667, 0, 0, 5.0]$ and $\frac{\partial L}{\partial u} = [2.0, 0, -1.0, 0.5]$.
+    solution:
+      - kind: formula
+        text: >-
+          Inverted scale is $\frac{1}{1 - p} = \frac{1}{0.6} = \frac{5}{3}$, so $s = [\frac{5}{3}, 0, \frac{5}{3}, \frac{5}{3}]$.
+      - kind: substitution
+        text: >-
+          $\mathbf{D}(u) = s \odot u = [-\frac{5}{3}, 0, 0, 5]$.
+      - kind: substitution
+        text: >-
+          $\frac{\partial L}{\partial u} = s \odot g_{\mathrm{out}} = [\frac{5}{3}(1.2), 0, \frac{5}{3}(-0.6), \frac{5}{3}(0.3)] = [2.0, 0, -1.0, 0.5]$.
+      - kind: result
+        text: >-
+          $\mathbf{D}(u) = [-\frac{5}{3}, 0, 0, 5]$ and $\frac{\partial L}{\partial u} = [2.0, 0, -1.0, 0.5]$.
+
+  - id: W-8.1-07
+    level: mid
+    qualitative: true
+    objectives: [OBJ-8.1-4]
+    prompt: >-
+      Compare how memory retention behaves at $\Delta t = 1, 10, 100$ under (i) Zaremba dropout, (ii) Gal & Ghahramani variational dropout, and (iii) naive per-step dropout, all with $p = 0.5$.
+    answer: >-
+      Zaremba stays at $100\%$ for all $\Delta t$; variational drops once to $50\%$ at $\Delta t = 1$ and stays flat at $50\%$ at $\Delta t = 10$ and $100$; naive collapses from $50\%$ at $\Delta t = 1$ to $0.098\%$ at $\Delta t = 10$ and $7.9 \times 10^{-29}\%$ at $\Delta t = 100$.
+    solution:
+      - kind: formula
+        text: >-
+          $S_{\mathrm{Zaremba}}(\Delta t) = 1$, $S_{\mathrm{var}}(\Delta t) = 1 - p = 0.5$ ($\Delta t \ge 1$), and $S_{\mathrm{naive}}(\Delta t) = 0.5^{\Delta t}$.
+      - kind: substitution
+        text: >-
+          At $\Delta t = 1$: $(100\%, 50\%, 50\%)$. At $\Delta t = 10$: $(100\%, 50\%, 0.098\%)$. At $\Delta t = 100$: $(100\%, 50\%, 2^{-100} \approx 7.9 \times 10^{-31})$.
+      - kind: result
+        text: >-
+          Zaremba and variational both avoid exponential decay over time (flat at $100\%$ and $50\%$); only naive dropout collapses exponentially.
+
+  - id: W-8.1-08
+    level: mid
+    objectives: [OBJ-8.1-5]
+    prompt: >-
+      On Penn Treebank, Zaremba et al.'s non-regularised LSTM achieves test perplexity $114.5$, their Large regularised LSTM achieves $78.4$, and Gal & Ghahramani's Variational LSTM achieves $73.4$. Compute the cross-entropy loss $H = \ln \mathrm{PPL}$ (in nats/word, to three decimal places) for each model and the total reduction in bits/word ($\Delta H / \ln 2$) from $114.5$ down to $73.4$.
+    answer: >-
+      $H = 4.741, 4.362, 4.296\text{ nats/word}$; total reduction is $0.445\text{ nats/word} \approx 0.642\text{ bits/word}$.
+    solution:
+      - kind: formula
+        text: >-
+          $H = \ln(\mathrm{PPL})$ in nats/word, and $H_{\mathrm{bits}} = \log_2(\mathrm{PPL}) = H / \ln 2$.
+      - kind: substitution
+        text: >-
+          $\ln(114.5) \approx 4.7406$, $\ln(78.4) \approx 4.3618$, $\ln(73.4) \approx 4.2959\text{ nats/word}$.
+      - kind: substitution
+        text: >-
+          Reduction: $\Delta H = 4.7406 - 4.2959 = 0.4447\text{ nats/word}$, or $\log_2(114.5 / 73.4) \approx 0.6415\text{ bits/word}$.
+      - kind: result
+        text: >-
+          $H \approx 4.741, 4.362, 4.296\text{ nats/word}$; total improvement $\approx 0.642\text{ bits/word}$.
+
+  - id: W-8.1-09
+    level: bagrut
+    objectives: [OBJ-8.1-1, OBJ-8.1-3]
+    prompt: >-
+      Suppose you require that at least $50\%$ of stored memory coordinates survive $\Delta t = 35$ steps untouched under naive per-step recurrent dropout. What is the maximum drop rate $p_{\max}$ you could tolerate, and how does that explain why naive dropout cannot strongly regularise long sequences?
+    answer: >-
+      $p_{\max} = 1 - 0.5^{1/35} \approx 0.0196$ (less than $2\%$), which is far too weak to regularise a large LSTM's vertical or recurrent weights.
+    solution:
+      - kind: law
+        text: >-
+          Require $(1 - p)^{35} \ge 0.5$.
+      - kind: manipulation
+        text: >-
+          Taking $35$-th roots: $1 - p \ge 0.5^{1/35} = e^{-(\ln 2)/35} \approx e^{-0.01980} \approx 0.98039$.
+      - kind: substitution
+        text: >-
+          Therefore $p \le 1 - 0.98039 \approx 0.0196$ ($1.96\%$).
+      - kind: result
+        text: >-
+          $p_{\max} \approx 0.0196$: naive dropout is forced below $2\%$ just to preserve half of a $35$-step memory, leaving almost no regularisation.
+
+  - id: W-8.1-10
+    level: bagrut
+    objectives: [OBJ-8.1-3, OBJ-8.1-5]
+    prompt: >-
+      In a $2$-layer stacked LSTM with Zaremba dropout rate $p$ on all $L + 1 = 3$ vertical arrows ($x \to h^{(1)} \to h^{(2)} \to y$), suppose you want the probability that a single scalar path survives all $3$ vertical masks at one time step to equal $(1 - p)^3 \ge 0.125$. Find the maximum allowed $p$, and compare the expected variance $\frac{1}{(1 - p)^3} - 1$ against a $T = 35$ naive path at that exact same $p$.
+    answer: >-
+      $p_{\max} = 0.50$; at $p = 0.50$, Zaremba path variance is $2^3 - 1 = 7$, whereas naive path variance across $L + T = 37$ masks is $2^{37} - 1 \approx 1.37 \times 10^{11}$.
+    solution:
+      - kind: law
+        text: >-
+          Require $(1 - p)^3 \ge 0.125 = 0.5^3 \implies 1 - p \ge 0.5 \implies p \le 0.5$.
+      - kind: substitution
+        text: >-
+          At $p = 0.5$, $N_{\mathrm{Zaremba}} = 3$ gives $\mathrm{Var}_{\mathrm{Zaremba}} = 2^3 - 1 = 7$.
+      - kind: substitution
+        text: >-
+          At $p = 0.5$ and $T = 35$, $N_{\mathrm{Naive}} = 2 + 35 = 37$ gives $\mathrm{Var}_{\mathrm{Naive}} = 2^{37} - 1 \approx 1.374 \times 10^{11}$.
+      - kind: result
+        text: >-
+          $p_{\max} = 0.5$; Zaremba keeps path variance at $7$, while naive dropout explodes it past $10^{11}$.
+
+challenge:
+  - id: W-8.1-c1
+    stars: 2
+    objectives: [OBJ-8.1-2, OBJ-8.1-3]
+    prompt: >-
+      **Why Zaremba's non-recurrent dropout regularises without breaking memory.** Consider an $L$-layer stacked LSTM unrolled for $T$ time steps with Zaremba dropout rate $p$ on every vertical arrow. (a) Show that for *any* two events separated by $\Delta t$ time steps ($0 \le \Delta t \le T - 1$), every causal path connecting input $x_{t_0}$ to output $\hat{y}_{t_0 + \Delta t}$ traverses exactly $L + 1$ dropout operators regardless of $\Delta t$, while the *number* of distinct space-time paths of length $\Delta t$ through $L$ layers is $\binom{L + \Delta t - 1}{L - 1}$ (stars-and-bars across the $L$ layers where horizontal moves can happen). (b) Explain why having many parallel paths with fixed vertical noise depth $L + 1$ acts like an implicit ensemble over temporal horizons without eroding long-range memory.
+    answer: >-
+      Every causal path must step vertically $L + 1$ times (fixed mask count $L + 1$) and horizontally $\Delta t$ times across $L$ layers, yielding $\binom{L + \Delta t - 1}{L - 1}$ distinct layer-schedules for the horizontal hops, each experiencing constant depth-$L + 1$ regularisation independent of $\Delta t$.
+    solution:
+      - kind: law
+        text: >-
+          Every path from $(l=0, t_0)$ to $(l=L+1, t_0+\Delta t)$ must execute $L + 1$ vertical steps ($0 \to 1 \to \dots \to L+1$) and $\Delta t$ horizontal steps distributed across the $L$ recurrent layers $l \in \{1, \dots, L\}$.
+      - kind: manipulation
+        text: >-
+          Let $k_l \ge 0$ be the number of horizontal steps taken inside layer $l$, with $k_1 + k_2 + \dots + k_L = \Delta t$. By stars-and-bars, the number of non-negative integer tuples $(k_1, \dots, k_L)$ is $\binom{\Delta t + L - 1}{L - 1}$.
+      - kind: reasoning
+        text: >-
+          Crucially, *every single one* of those $\binom{\Delta t + L - 1}{L - 1}$ paths crosses the exact same number $L + 1$ of Zaremba dropout operators, so long-range paths ($\Delta t = 50$) are not penalised relative to short-range paths ($\Delta t = 1$) while fresh vertical masks prevent inter-layer co-adaptation.
+      - kind: limit
+        text: >-
+          Limit check: for $L = 1$, $\binom{\Delta t}{0} = 1$ unique path (all $\Delta t$ horizontal hops occur in layer $1$); for $\Delta t = 0$, $\binom{L - 1}{L - 1} = 1$ pure vertical path.
+      - kind: result
+        text: >-
+          All $\binom{\Delta t + L - 1}{L - 1}$ space-time paths share the constant mask count $L + 1$, giving strong ensemble-like regularisation with zero exponential memory decay.
+    source:
+      name: Zaremba, Sutskever & Vinyals, Recurrent Neural Network Regularization
+      year: 2014
+      problem: Section 3, Regularization of RNNs (Figure 1 path analysis)
+      url: https://arxiv.org/abs/1409.2329
+      verified: '2026-12-04'
+      adapted: true
+
+  - id: W-8.1-c2
+    stars: 2
+    objectives: [OBJ-8.1-4, OBJ-8.1-5]
+    prompt: >-
+      **Bayesian derivation of Gal & Ghahramani's locked-mask variational RNN.** In variational inference for a Bayesian RNN with shared weight matrix $\omega = (W_x, W_h)$ across $t = 1, \dots, T$, we maximise the evidence lower bound $\mathcal{L}_{\mathrm{VI}} = \int q(\omega)\,\log p(y_{1:T} \mid x_{1:T}, \omega)\,d\omega - D_{\mathrm{KL}}(q(\omega)\,\|\,p(\omega))$. (a) Explain why estimating the integral by single-sample Monte Carlo with $\hat{\omega} \sim q(\omega)$ forces the *same* column-dropout mask $m_h$ to be reused at every step $t = 1, \dots, T$ of the unrolled sequence. (b) Show how the $D_{\mathrm{KL}}$ penalty maps directly to $L_2$ weight decay $\lambda \|\Theta\|_2^2$ on the deterministic weight means.
+    answer: >-
+      Because $\omega$ is shared across all time steps inside the likelihood $p(y_{1:T} \mid x_{1:T}, \omega)$, drawing one posterior sample $\hat{\omega} \sim q(\omega)$ draws one column mask $m_h$ held fixed for all $t = 1 \dots T$; meanwhile the KL divergence between the mixture-of-Gaussians variational posterior and a zero-mean isotropic Gaussian prior reduces (up to constants) to an $L_2$ weight-decay penalty on the weight matrices.
+    solution:
+      - kind: law
+        text: >-
+          The RNN likelihood factors across time conditioned on a *single* shared parameter tuple $\omega = (W_x, W_h)$: $\log p(y_{1:T} \mid x_{1:T}, \omega) = \sum_{t=1}^{T} \log p(y_t \mid h_t(\omega))$.
+      - kind: manipulation
+        text: >-
+          Approximating $\mathbb{E}_{q(\omega)}[\log p(y_{1:T} \mid x_{1:T}, \omega)]$ with one Monte Carlo draw $\hat{\omega} \sim q(\omega)$ means every column $j$ of $\widehat{W}_h$ is either kept ($m_{h,j} = 1$) or zeroed ($m_{h,j} = 0$) *once* for the entire sequence — identically equivalent to locking mask $m_h$ across all $t = 1, \dots, T$.
+      - kind: reasoning
+        text: >-
+          Under Gal & Ghahramani's approximating distribution (each column is a mixture of a sharp Gaussian around $W_{\cdot j}$ with weight $1 - p$ and a sharp Gaussian around $0$ with weight $p$) against a standard Gaussian prior $\mathcal{N}(0, \sigma_0^2 I)$, the KL divergence simplifies to $D_{\mathrm{KL}}(q(\omega)\,\|\,p(\omega)) \approx \frac{1 - p}{2\sigma_0^2} \|W\|_F^2 + \text{const}$, which is standard $L_2$ weight decay.
+      - kind: limit
+        text: >-
+          Limit check: as $p \to 0^+$, $q(\omega)$ collapses to a point mass at $W$ (deterministic RNN with $L_2$ weight decay); resampling a fresh $\hat{\omega}_t$ at every step $t$ would correspond to assuming $T$ *independent* weight matrices instead of one shared RNN weight matrix.
+      - kind: result
+        text: >-
+          Weight sharing across time requires a single locked mask per Monte Carlo sample $\hat{\omega} \sim q(\omega)$, and the KL term reduces to $L_2$ weight decay on the shared weights.
+    source:
+      name: Gal & Ghahramani, A Theoretically Grounded Application of Dropout in Recurrent Neural Networks (NeurIPS)
+      year: 2016
+      problem: Section 3, Variational Inference in RNNs
+      url: https://arxiv.org/abs/1512.05287
+      verified: '2026-12-04'
+      adapted: true

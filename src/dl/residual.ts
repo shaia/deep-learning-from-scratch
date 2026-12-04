@@ -96,6 +96,7 @@ export function matmul(
     }
     for (let k = 0; k < nIn; k++) {
       const x = X[i * nIn + k];
+      if (x === 0) continue;
       const wo = k * nOut;
       for (let o = 0; o < nOut; o++) Y[yo + o] += x * W[wo + o];
     }
@@ -107,10 +108,12 @@ export function matmul(
 export function matmulTA(X: Float64Array, D: Float64Array, m: number, nIn: number, nOut: number): Float64Array {
   const dW = new Float64Array(nIn * nOut);
   for (let i = 0; i < m; i++) {
+    const xoff = i * nIn;
+    const doff = i * nOut;
     for (let k = 0; k < nIn; k++) {
-      const x = X[i * nIn + k];
+      const x = X[xoff + k];
+      if (x === 0) continue;
       const wo = k * nOut;
-      const doff = i * nOut;
       for (let o = 0; o < nOut; o++) dW[wo + o] += x * D[doff + o];
     }
   }
@@ -506,6 +509,43 @@ export class ToyResNet {
     return ps;
   }
 
+  /** Deep copy of weights, momentum buffers, BN stats, and metrics (for deterministic trajectory caching). */
+  clone(): ToyResNet {
+    const copy = Object.create(ToyResNet.prototype) as ToyResNet;
+    Object.assign(copy, {
+      residual: this.residual,
+      batchNorm: this.batchNorm,
+      depth: this.depth,
+      width: this.width,
+      lr: this.lr,
+      momentum: this.momentum,
+    });
+    copy.W0 = this.W0.slice();
+    copy.b0 = this.b0.slice();
+    copy.blocks = this.blocks.map((b) => ({
+      C: b.C,
+      W1: b.W1.slice(),
+      g1: b.g1.slice(),
+      be1: b.be1.slice(),
+      W2: b.W2.slice(),
+      g2: b.g2.slice(),
+      be2: b.be2.slice(),
+      stats1: { runningMean: b.stats1.runningMean.slice(), runningVar: b.stats1.runningVar.slice() },
+      stats2: { runningMean: b.stats2.runningMean.slice(), runningVar: b.stats2.runningVar.slice() },
+    }));
+    copy.Wh = this.Wh.slice();
+    copy.bh = this.bh.slice();
+    copy.vel = this.vel.map((v) => v.slice());
+    copy.loss = this.loss;
+    copy.acc = this.acc;
+    copy.gradNorms = this.gradNorms.slice();
+    copy.latestBatchStats = this.latestBatchStats.map((s) => ({
+      s1: { runningMean: s.s1.runningMean.slice(), runningVar: s.s1.runningVar.slice() },
+      s2: { runningMean: s.s2.runningMean.slice(), runningVar: s.s2.runningVar.slice() },
+    }));
+    return copy;
+  }
+
   private forwardInternal(X: Float64Array, m: number, training: boolean, useLatestBatchStats = false) {
     const H0 = matmul(X, this.W0, m, 2, this.width, this.b0);
     let A: Float64Array = reluForward(H0);
@@ -577,7 +617,7 @@ export class ToyResNet {
     }
     let dA: Float64Array = matmulTB(dlog, this.Wh, m, this.width, 2);
 
-    const blockGrads: Float64Array[][] = [];
+    const blockGrads: Float64Array[][] = new Array(this.depth);
     for (let d = this.depth - 1; d >= 0; d--) {
       const b = this.blocks[d];
       const g = residualBlockBackward(dA, b, caches[d], {
@@ -590,7 +630,7 @@ export class ToyResNet {
       for (let j = 0; j < g.dW1.length; j++) nrm += g.dW1[j] * g.dW1[j];
       this.gradNorms[d] = Math.sqrt(nrm);
       dA = g.dX;
-      blockGrads.unshift([g.dW1, g.dg1, g.dbe1, g.dW2, g.dg2, g.dbe2]);
+      blockGrads[d] = [g.dW1, g.dg1, g.dbe1, g.dW2, g.dg2, g.dbe2];
     }
 
     const dH0 = reluBackward(H0, dA);
@@ -600,7 +640,10 @@ export class ToyResNet {
       for (let c = 0; c < this.width; c++) gb0[c] += dH0[i * this.width + c];
     }
 
-    return [gW0, gb0, ...blockGrads.flat(), gWh, gbh];
+    const grads: Float64Array[] = [gW0, gb0];
+    for (let d = 0; d < this.depth; d++) grads.push(...blockGrads[d]);
+    grads.push(gWh, gbh);
+    return grads;
   }
 
   /** One full-batch SGD + momentum update: v = mom * v + g; theta -= lr * v. */
