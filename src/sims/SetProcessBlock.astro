@@ -1,0 +1,6 @@
+---
+import type { SetProcessBlockProps } from './SetProcessBlock';
+import SetProcessBlock from './SetProcessBlock';
+const props = Astro.props as SetProcessBlockProps;
+---
+<SetProcessBlock client:visible {...props} />

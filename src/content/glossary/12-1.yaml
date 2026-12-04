@@ -1,0 +1,70 @@
+# Module 12 (Order Matters: Seq2Seq for Sets) glossary — English and Hebrew side by side.
+- id: permutation-invariance
+  term:
+    en: Permutation invariance
+    he: אדישות לתמורה (Permutation invariance)
+  symbol: '$f(\pi(X)) = f(X)$'
+  definition:
+    en: >-
+      A function $f$ over a collection $X = \{x_1, \dots, x_n\}$ is permutation-invariant if reordering the input elements by *any* permutation $\pi \in S_n$ produces the exact same output $f(\pi(X)) = f(X)$.
+    he: >-
+      פונקציה $f$ על אוסף $X = \{x_1, \dots, x_n\}$ היא אדישה לתמורה אם סידור מחדש של איברי הקלט לפי *כל* תמורה $\pi \in S_n$ מפיק בדיוק את אותו פלט $f(\pi(X)) = f(X)$.
+  lesson: '12.1'
+
+- id: permutation-equivariance
+  term:
+    en: Permutation equivariance
+    he: שוויון לתמורה (Permutation equivariance)
+  symbol: '$f(\pi(X)) = \pi(f(X))$'
+  definition:
+    en: >-
+      A map $f$ returning one output per input element is permutation-equivariant if permuting the inputs by $\pi$ simply permutes the corresponding outputs by the exact same $\pi$ without altering any element's value (e.g. elementwise MLPs, Set2Set attention weights, or Transformer self-attention without positional encodings).
+    he: >-
+      העתקה $f$ המחזירה פלט אחד לכל איבר קלט היא שוות-תמורה אם הפעלת תמורה $\pi$ על הקלטים פשוט מפעילה את אותה תמורה $\pi$ על הפלטים המתאימים מבלי לשנות את ערך האיברים (למשל MLP איבר-איבר, משקלי קשב ב-Set2Set או קשב עצמי בטרנספורמר ללא קידוד מיקום).
+  lesson: '12.1'
+
+- id: read-process-write
+  term:
+    en: Read–Process–Write (Set2Set)
+    he: ארכיטקטורת Read–Process–Write (Set2Set)
+  definition:
+    en: >-
+      Vinyals, Bengio, and Kudlur's (2015) three-block architecture for sets: an order-free elementwise **Read** block embeds each $x_i \mapsto m_i$, a multi-step **Process** block iteratively queries $\{m_1, \dots, m_n\}$ via content-addressable attention for $P$ steps to build a strictly permutation-invariant state $q_P^*$, and a **Write** Pointer Network decodes the output.
+    he: >-
+      הארכיטקטורה התלת-שלבית של ויניאלס, בנג'יו וקודלור (2015) לקבוצות: בלוק **Read** איבר-איבר חסר-סדר משכן כל $x_i \mapsto m_i$, בלוק **Process** רב-צעדי שואל את $\{m_1, \dots, m_n\}$ דרך קשב נגיש-לפי-תוכן במשך $P$ צעדים לבניית מצב אדיש-לתמורה $q_P^*$, ובלוק **Write** (רשת מצביע) מפענח את הפלט.
+  lesson: '12.1'
+
+- id: content-addressable-memory
+  term:
+    en: Content-addressable memory
+    he: זיכרון נגיש-לפי-תוכן
+  symbol: '$r_t = \sum_{i=1}^{n} a_{i,t}\, m_i$'
+  definition:
+    en: >-
+      A memory bank $\{m_1, \dots, m_n\}$ queried purely by similarity to a query vector $q_t$ (rather than by slot index $i$). Because both the scores $e_{i,t} = f(m_i, q_t)$ and the weighted sum $r_t = \sum_i a_{i,t} m_i$ depend only on contents and are commutative, reading from content-addressable memory is strictly permutation-invariant.
+    he: >-
+      בנק זיכרון $\{m_1, \dots, m_n\}$ הנשאל אך ורק לפי דמיון לוקטור שאילתה $q_t$ (ולא לפי אינדקס התא $i$). מאחר שגם הציונים $e_{i,t} = f(m_i, q_t)$ וגם הסכום המשוקלל $r_t = \sum_i a_{i,t} m_i$ תלויים רק בתוכן ומתחלפים בסדר, הקריאה מהזיכרון אדישה לחלוטין לתמורות.
+  lesson: '12.1'
+
+- id: set-encoding
+  term:
+    en: Set encoding (DeepSets vs Set2Set)
+    he: קידוד קבוצות (DeepSets מול Set2Set)
+  symbol: '$\rho\!\left(\sum_{i=1}^n \phi(x_i)\right)$'
+  definition:
+    en: >-
+      Mapping an unordered set $X = \{x_1, \dots, x_n\}$ to a fixed representation invariant to input order — either via single-pass commutative pooling ($\rho(\sum_i \phi(x_i))$, DeepSets) or via $P$ iterative attention-readout steps (Set2Set).
+    he: >-
+      מיפוי קבוצה לא-סדורה $X = \{x_1, \dots, x_n\}$ לייצוג קבוע האדיש לסדר הקלט — באמצעות איגום חילופי במעבר יחיד ($\rho(\sum_i \phi(x_i))$, DeepSets) או באמצעות $P$ צעדי קריאה איטרטיביים עם קשב (Set2Set).
+  lesson: '12.1'
+
+- id: output-order-sensitivity
+  term:
+    en: Output-order sensitivity ("Order Matters")
+    he: רגישות לסדר הפלט ("Order Matters")
+  definition:
+    en: >-
+      Vinyals, Bengio, and Kudlur's (2015) empirical discovery that when an autoregressive decoder generates an unordered target set $\{y_1, \dots, y_m\}$, the *order* in which the target elements are serialised during training and decoding drastically affects accuracy and log-likelihood — even though mathematically all permutations represent the exact same set.
+    he: >-
+      התגלית האמפירית של ויניאלס, בנג'יו וקודלור (2015) שכאשר מפענח אוטורגרסיבי מפיק קבוצת יעד לא-סדורה $\{y_1, \dots, y_m\}$, ה*סדר* שבו איברי היעד נפרשים באימון ובפענוח משפיע דרמטית על הדיוק ועל הלוג-נראות — למרות שמתמטית כל התמורות מייצגות בדיוק את אותה קבוצה.
+  lesson: '12.1'

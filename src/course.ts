@@ -640,7 +640,54 @@ export const chapters: Chapter[] = [
       },
     ],
   },
-  planned(12, 'sequences', 'Order Matters: Seq2Seq for Sets', 'סדר משנה: Seq2Seq לקבוצות'),
+  {
+    n: 12,
+    part: 'sequences',
+    title: { en: 'Order Matters: Seq2Seq for Sets', he: 'סדר משנה: Seq2Seq לקבוצות' },
+    lessons: [
+      {
+        id: '12.1',
+        title: { en: 'Order Matters: permutation-invariant Read–Process–Write and output ordering for sets', he: 'סדר משנה: Read–Process–Write אדיש-לתמורה וסדר פלט לקבוצות' },
+        objectives: [
+          {
+            id: 'OBJ-12.1-1',
+            text: {
+              en: 'Define permutation invariance f(π(X)) = f(X) and permutation equivariance f(π(X)) = π(f(X)), and prove why a standard RNN encoder violates permutation invariance on unordered sets.',
+              he: `להגדיר אדישות לתמורה ${f('f(π(X)) = f(X)')} ושוויון לתמורה ${f('f(π(X)) = π(f(X))')}, ולהוכיח מדוע מקודד ${f('RNN')} רגיל מפר אדישות לתמורה על קבוצות לא-סדורות.`,
+            },
+          },
+          {
+            id: 'OBJ-12.1-2',
+            text: {
+              en: 'Write Vinyals, Bengio & Kudlur’s (2015) Read–Process–Write (Set2Set) equations over content-addressable memory and prove that the Process state q_P* is strictly permutation-invariant for every step count P ≥ 1.',
+              he: `לכתוב את משוואות ${f('Read–Process–Write')} (${f('Set2Set')}) של ויניאלס, בנג'יו וקודלור (2015) על זיכרון נגיש-לפי-תוכן ולהוכיח שמצב העיבוד ${f('q_P*')} אדיש לחלוטין לתמורות לכל ${f('P ≥ 1')}.`,
+            },
+          },
+          {
+            id: 'OBJ-12.1-3',
+            text: {
+              en: 'Explain why running multiple iterative attention Process steps (P > 1) is strictly more expressive than single-pass sum/mean pooling (DeepSets / P = 0) on relational tasks such as sorting.',
+              he: `להסביר מדוע הרצת מספר צעדי עיבוד איטרטיביים עם קשב (${f('P > 1')}) מביעה יותר מאשר איגום סכום/ממוצע במעבר אחד (${f('DeepSets / P = 0')}) במשימות יחסיות כמו מיון.`,
+            },
+          },
+          {
+            id: 'OBJ-12.1-4',
+            text: {
+              en: 'Explain why choosing a canonical output ordering matters dramatically when decoding an unordered target set autoregressively (Vinyals et al.’s “Order Matters” finding).',
+              he: `להסביר מדוע בחירת סדר פלט קנוני משפיעה דרמטית בעת פענוח אוטורגרסיבי של קבוצת יעד לא-סדורה (ממצא “Order Matters” של ויניאלס ועמיתיו).`,
+            },
+          },
+          {
+            id: 'OBJ-12.1-5',
+            text: {
+              en: 'Compare DeepSets, Read–Process–Write (Set2Set), and positional-encoding-free Transformer self-attention on invariance/equivariance guarantees and computational scaling.',
+              he: `להשוות בין ${f('DeepSets')}, ${f('Read–Process–Write (Set2Set)')} ובין קשב עצמי בטרנספורמר ללא קידוד מיקום מבחינת הבטחות אדישות/שוויון לתמורה וסקאלת חישוב.`,
+            },
+          },
+        ],
+      },
+    ],
+  },
   planned(13, 'transformers', 'The Transformer', 'הטרנספורמר'),
   planned(14, 'transformers', 'Scaling Laws', 'חוקי קנה מידה'),
   planned(15, 'transformers', 'GPipe & Pipeline Parallelism', 'GPipe ומקביליות צינור'),
