@@ -346,6 +346,28 @@ void ng_pointer_backward(const double *Q, const double *E,
                          double *dW2, double *dW1, double *dva,
                          int Tq, int Tk, int m, int dq, int dh, int da);
 
+/* Set2Set Process block (Module 12 -- Vinyals, Bengio & Kudlur 2015):
+ * runs P iterative permutation-invariant content-addressable attention reads
+ * over an unordered memory bank M:[n, m, d]:
+ *   for t = 0..P-1:
+ *     (q_t, c_t) = LSTMCell(x = r_{t-1}, h = q_{t-1}, c = c_{t-1})  (r_{-1}=0)
+ *     e_{k,i} = scale * dot(q_t[i], M[k,i])
+ *     A[t,i,:] = softmax(e[:,i])
+ *     r_t[i] = sum_k A[t,i,k] * M[k,i]
+ * Outputs Q:[P,m,d], C:[P,m,d], G:[P,m,4d], A:[P,m,n], R:[P,m,d].
+ * Final invariant state is q* = [Q[P-1]; R[P-1]]. */
+void ng_set2set_forward(const double *M, const double *Wx, const double *Wh,
+                        const double *b, double *G, double *C, double *Q,
+                        double *A, double *R,
+                        int n, int m, int d, int P, double scale);
+void ng_set2set_backward(const double *M, const double *Wx, const double *Wh,
+                         const double *G, const double *C, const double *Q,
+                         const double *A, const double *R,
+                         const double *dQ_out, const double *dR_out,
+                         const double *dc_end,
+                         double *dM, double *dWx, double *dWh, double *db,
+                         int n, int m, int d, int P, double scale);
+
 /* ---------------------------------------------------------------------------
  * Optimizers, over a flat parameter array of length n. State buffers (velocity
  * / running averages / moments) are caller-owned and zero-initialized once.

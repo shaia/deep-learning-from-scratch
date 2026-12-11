@@ -37,7 +37,7 @@ What each module added:
         BahdanauAttention (additive MLP scorer) in attn.py / attn.c
 """
 
-from .attn import BahdanauAttention, DotAttention, PointerHead
+from .attn import BahdanauAttention, DotAttention, PointerHead, Set2Set
 from .augment import center_crop, random_crop_flip, ten_crop
 from .conv import (
     AvgPool2D,
