@@ -294,6 +294,18 @@ void ng_lstm_drop_backward(const double *X, const double *h0, const double *c0,
                            double *dWx, double *dWh, double *db,
                            int T, int m, int n_in, int n_h,
                            int truncate, int cell_only);
+/* Module 09 (Seq2Seq): encoder-side LSTM backward that also accepts an
+ * incoming gradient `dc_end` ([m, n_h], or NULL) on the final cell c<T-1>
+ * (arriving from the decoder's dc0). */
+void ng_lstm_backward_end(const double *X, const double *h0, const double *c0,
+                          const double *G, const double *C, const double *H,
+                          const double *Wx, const double *Wh,
+                          const double *dH, const double *dc_end,
+                          double *dZ, double *dC, double *dX,
+                          double *dh0, double *dc0,
+                          double *dWx, double *dWh, double *db,
+                          int T, int m, int n_in, int n_h,
+                          int truncate, int cell_only);
 
 /* ---------------------------------------------------------------------------
  * Optimizers, over a flat parameter array of length n. State buffers (velocity

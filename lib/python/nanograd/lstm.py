@@ -128,7 +128,7 @@ class LSTM:
         self.TC = np.tanh(C)
         return H
 
-    def backward(self, dH, truncate=0, cell_only=False):
+    def backward(self, dH, truncate=0, cell_only=False, dc_end=None):
         """dH: (T, m, n_h), dL/dh<t> from whatever read each step's state.
         Walks time in reverse; returns dX (T, m, n_in).
 
@@ -145,7 +145,7 @@ class LSTM:
         dZ = np.empty_like(G)
         dC = np.empty_like(C)
         dh_next = np.zeros_like(H[0])                   # nothing flows in from after T
-        dc_next = np.zeros_like(C[0])
+        dc_next = np.zeros_like(C[0]) if dc_end is None else dc_end
         for t in range(T - 1, -1, -1):
             i, f, g, o = G[t, :, :n], G[t, :, n:2 * n], G[t, :, 2 * n:3 * n], G[t, :, 3 * n:]
             c_prev = C[t - 1] if t > 0 else self.c0

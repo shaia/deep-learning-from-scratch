@@ -22,7 +22,7 @@ A module's overall `Status` is **☑** when both tracks are complete and all ver
 | 06 | RNN | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ |
 | 07 | LSTM | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ |
 | 08 | RNN Regularization | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ |
-| 09 | Seq2Seq | ☑ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ◐ |
+| 09 | Seq2Seq | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ |
 | 10 | Attention | ☑ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ◐ |
 | 11 | Pointer Networks | ☑ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ◐ |
 | 12 | Order Matters: Seq2Seq for Sets | ☑ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ◐ |
