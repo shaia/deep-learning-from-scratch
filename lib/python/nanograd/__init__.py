@@ -30,6 +30,9 @@ What each module added:
     08  LockedDropout (Gal & Ghahramani variational sequence dropout) and
         recurrent dropout masks (mh, mc) in LSTM for Zaremba vs naive vs
         variational RNN regularization
+    09  Seq2Seq encoder-decoder support: `dc_end` in LSTM.backward /
+        ng_lstm_backward_end so decoder cell gradients flow back through the
+        thought vector (h_T, c_T) into the encoder
 """
 
 from .augment import center_crop, random_crop_flip, ten_crop

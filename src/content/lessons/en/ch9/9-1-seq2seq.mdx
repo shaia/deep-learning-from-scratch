@@ -93,6 +93,8 @@ Finally, combine all three ingredients from Sutskever et al. (2014): **Reversed 
 
 </Step>
 
+<Lab topic="09-seq2seq" cFile="seq2seq.c" pyFile="seq2seq.py" />
+
 </Explore>
 
 <Explain title="The mathematics of Seq2Seq: factorisation, reversal, exposure bias, and beam search">
@@ -185,6 +187,8 @@ Because every token adds a *negative* log-probability ($\log P \le 0$), raw cumu
 Compare $B = 1$ (greedy) against $B = 2$ and $B = 12$ in figure 9.1a: Sutskever et al. observed that even a tiny beam of **$B = 2$** captured almost all of the gain of $B = 12$ ($30.59$ vs $30.00$ BLEU) at one-sixth the decoding cost!
 
 </Step>
+
+<Video src="media/09-seq2seq.mp4" caption="Manim animation of Module 09: encoder–decoder thought vector $v = (h_T, c_T)$, reversing the source to collapse the $x_0 \to y_0$ lag from $T$ to $1$, measured Forward vs Reversed learning curves and exposure bias, the fixed-vector information bottleneck across lengths $T = 4 \dots 12$, and beam search escaping a greedy trap." />
 
 </Explain>
 

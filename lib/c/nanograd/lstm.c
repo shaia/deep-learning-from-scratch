@@ -103,16 +103,18 @@ void ng_lstm_forward(const double *X, const double *h0, const double *c0,
  * training. cell_only != 0 is Hochreiter & Schmidhuber's 1997 truncated
  * gradient: the h path is cut at every step, and the error travels back in
  * time only along the cell. */
-void ng_lstm_drop_backward(const double *X, const double *h0, const double *c0,
-                           const double *G, const double *C, const double *H,
-                           const double *Wx, const double *Wh,
-                           const double *Mh, const double *Mc,
-                           const double *dH,
-                           double *dZ, double *dC, double *dX,
-                           double *dh0, double *dc0,
-                           double *dWx, double *dWh, double *db,
-                           int T, int m, int n_in, int n_h,
-                           int truncate, int cell_only) {
+/* Internal full LSTM backward supporting optional recurrent masks Mh/Mc AND
+ * optional final-cell incoming gradient dc_end (Module 09 encoder-decoder). */
+static void lstm_backward_impl(const double *X, const double *h0, const double *c0,
+                               const double *G, const double *C, const double *H,
+                               const double *Wx, const double *Wh,
+                               const double *Mh, const double *Mc,
+                               const double *dH, const double *dc_end,
+                               double *dZ, double *dC, double *dX,
+                               double *dh0, double *dc0,
+                               double *dWx, double *dWh, double *db,
+                               int T, int m, int n_in, int n_h,
+                               int truncate, int cell_only) {
     const int n4 = 4 * n_h;
     for (int j = 0; j < n_in * n4; j++) dWx[j] = 0.0;
     for (int j = 0; j < n_h * n4; j++) dWh[j] = 0.0;
@@ -129,8 +131,6 @@ void ng_lstm_drop_backward(const double *X, const double *h0, const double *c0,
         const double *dh_out = dH + (long)t * m * n_h;
         double *dz = dZ + (long)t * m * n4;
         double *dc = dC + (long)t * m * n_h;
-        /* Does step t+1's gradient reach back to step t? Not past the end, and
-         * not across a truncation cut; along h, not at all when cell_only. */
         const int flows = (t + 1 < T) && !(truncate > 0 && (t + 1) % truncate == 0);
         const double *dz_next = dZ + (long)(t + 1) * m * n4;
         const double *dc_next = dC + (long)(t + 1) * m * n_h;
@@ -160,6 +160,8 @@ void ng_lstm_drop_backward(const double *X, const double *h0, const double *c0,
                     double dc_rec = dc_next[i * n_h + j] * g_next[i * n4 + n_h + j];
                     if (mc_next) dc_rec *= mc_next[i * n_h + j];
                     d += dc_rec;                                       /* along the cell  */
+                } else if (t == T - 1 && dc_end) {
+                    d += dc_end[i * n_h + j];                          /* from decoder c0 */
                 }
                 dc[i * n_h + j] = d;
                 double cpv = cp ? cp[i * n_h + j] : 0.0;
@@ -227,13 +229,42 @@ void ng_lstm_drop_backward(const double *X, const double *h0, const double *c0,
             }
 }
 
+void ng_lstm_drop_backward(const double *X, const double *h0, const double *c0,
+                           const double *G, const double *C, const double *H,
+                           const double *Wx, const double *Wh,
+                           const double *Mh, const double *Mc,
+                           const double *dH,
+                           double *dZ, double *dC, double *dX,
+                           double *dh0, double *dc0,
+                           double *dWx, double *dWh, double *db,
+                           int T, int m, int n_in, int n_h,
+                           int truncate, int cell_only) {
+    lstm_backward_impl(X, h0, c0, G, C, H, Wx, Wh, Mh, Mc, dH, NULL,
+                       dZ, dC, dX, dh0, dc0, dWx, dWh, db,
+                       T, m, n_in, n_h, truncate, cell_only);
+}
+
+void ng_lstm_backward_end(const double *X, const double *h0, const double *c0,
+                          const double *G, const double *C, const double *H,
+                          const double *Wx, const double *Wh,
+                          const double *dH, const double *dc_end,
+                          double *dZ, double *dC, double *dX,
+                          double *dh0, double *dc0,
+                          double *dWx, double *dWh, double *db,
+                          int T, int m, int n_in, int n_h,
+                          int truncate, int cell_only) {
+    lstm_backward_impl(X, h0, c0, G, C, H, Wx, Wh, NULL, NULL, dH, dc_end,
+                       dZ, dC, dX, dh0, dc0, dWx, dWh, db,
+                       T, m, n_in, n_h, truncate, cell_only);
+}
+
 void ng_lstm_backward(const double *X, const double *h0, const double *c0,
                       const double *G, const double *C, const double *H,
                       const double *Wx, const double *Wh, const double *dH,
                       double *dZ, double *dC, double *dX, double *dh0, double *dc0,
                       double *dWx, double *dWh, double *db,
                       int T, int m, int n_in, int n_h, int truncate, int cell_only) {
-    ng_lstm_drop_backward(X, h0, c0, G, C, H, Wx, Wh, NULL, NULL, dH,
-                          dZ, dC, dX, dh0, dc0, dWx, dWh, db,
-                          T, m, n_in, n_h, truncate, cell_only);
+    lstm_backward_impl(X, h0, c0, G, C, H, Wx, Wh, NULL, NULL, dH, NULL,
+                       dZ, dC, dX, dh0, dc0, dWx, dWh, db,
+                       T, m, n_in, n_h, truncate, cell_only);
 }
