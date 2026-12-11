@@ -27,7 +27,7 @@ The curriculum follows **Ilya Sutskever's reading list** with the 1943–2006 pr
 | 05 ResNet | 5.1 | done (`topics/05-resnet`) | **done** |
 | 06 RNN | 6.1 | done (`topics/06-rnn`) | **done** |
 | 07 LSTM | 7.1 | done (`topics/07-lstm`) | **done** |
-| 08 RNN Regularization | 8.1 | planned | **done** |
+| 08 RNN Regularization | 8.1 | done (`topics/08-rnn-regularization`) | **done** |
 | 09 Seq2Seq | 9.1 | planned | **done** |
 | 10 Attention | 10.1 | planned | **done** |
 | 11 Pointer Networks | 11.1 | planned | **done** |

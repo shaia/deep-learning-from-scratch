@@ -89,14 +89,23 @@ class LSTM:
                 self.b[k * n:(k + 1) * n] = value
         return self
 
-    def forward(self, X, h0=None, c0=None):
-        """X: (T, m, n_in) -> H: (T, m, n_h). h0, c0: (m, n_h) or None (zeros)."""
+    def forward(self, X, h0=None, c0=None, mh=None, mc=None):
+        """X: (T, m, n_in) -> H: (T, m, n_h). h0, c0: (m, n_h) or None (zeros).
+
+        Optional recurrent dropout masks (Module 08):
+          mh: (T, m, n_h) or (m, n_h) -- scales h<t-1> before the gates at step t.
+          mc: (T, m, n_h) or (m, n_h) -- scales c<t-1> before the cell update at step t.
+        Leave both None for Zaremba (vertical dropout outside the cell); pass a
+        time-locked (m, n_h) mh for Gal & Ghahramani variational dropout; pass
+        fresh per-step (T, m, n_h) mh and mc to reproduce naive recurrent dropout."""
         T, m, _ = X.shape
         n = self.n_h
         zeros = np.zeros((m, n), dtype=X.dtype)
         self.X = X
         self.h0 = zeros if h0 is None else h0
         self.c0 = zeros if c0 is None else c0
+        self.mh = None if mh is None else np.broadcast_to(np.asarray(mh, dtype=X.dtype), (T, m, n))
+        self.mc = None if mc is None else np.broadcast_to(np.asarray(mc, dtype=X.dtype), (T, m, n))
         # As in RNN: the input's share of every step is one matrix product.
         XW = X @ self.Wx + self.b
         G = np.empty((T, m, 4 * n), dtype=XW.dtype)     # the activated gates i, f, g, o
@@ -104,13 +113,15 @@ class LSTM:
         H = np.empty((T, m, n), dtype=XW.dtype)
         h, c = self.h0, self.c0
         for t in range(T):
-            z = XW[t] + h @ self.Wh
+            h_in = h if self.mh is None else h * self.mh[t]
+            c_in = c if self.mc is None else c * self.mc[t]
+            z = XW[t] + h_in @ self.Wh
             gates = G[t]
             gates[:, :2 * n] = _sigmoid(z[:, :2 * n])     # i, f
             gates[:, 2 * n:3 * n] = np.tanh(z[:, 2 * n:3 * n])   # g
             gates[:, 3 * n:] = _sigmoid(z[:, 3 * n:])      # o
             i, f, g, o = gates[:, :n], gates[:, n:2 * n], gates[:, 2 * n:3 * n], gates[:, 3 * n:]
-            c = f * c + i * g                              # keep some, write some
+            c = f * c_in + i * g                           # keep some, write some
             h = o * np.tanh(c)                             # show some
             C[t], H[t] = c, h
         self.G, self.C, self.H = G, C, H
@@ -129,6 +140,7 @@ class LSTM:
         the constant error carousel, alone."""
         n = self.n_h
         G, C, TC, H = self.G, self.C, self.TC, self.H
+        mh, mc = self.mh, self.mc
         T = H.shape[0]
         dZ = np.empty_like(G)
         dC = np.empty_like(C)
@@ -137,12 +149,13 @@ class LSTM:
         for t in range(T - 1, -1, -1):
             i, f, g, o = G[t, :, :n], G[t, :, n:2 * n], G[t, :, 2 * n:3 * n], G[t, :, 3 * n:]
             c_prev = C[t - 1] if t > 0 else self.c0
+            c_prev_eff = c_prev if mc is None else c_prev * mc[t]
             dh = dH[t] + dh_next                        # from the output at t, and from t+1
             dc = dc_next + dh * o * (1.0 - TC[t] * TC[t])   # along the carousel, and via h<t>
             dC[t] = dc
             dz = dZ[t]
             dz[:, :n] = dc * g * (i * (1.0 - i))              # input gate
-            dz[:, n:2 * n] = dc * c_prev * (f * (1.0 - f))    # forget gate
+            dz[:, n:2 * n] = dc * c_prev_eff * (f * (1.0 - f))  # forget gate
             dz[:, 2 * n:3 * n] = dc * i * (1.0 - g * g)       # candidate
             dz[:, 3 * n:] = dh * TC[t] * (o * (1.0 - o))      # output gate
             if truncate and t % truncate == 0:          # the cut: no further into the past
@@ -150,12 +163,21 @@ class LSTM:
                 dc_next = np.zeros_like(dc_next)
             else:
                 dc_next = dc * f                        # one step back along the cell
-                dh_next = np.zeros_like(dh_next) if cell_only else dz @ self.Wh.T
+                if mc is not None:
+                    dc_next = dc_next * mc[t]
+                if cell_only:
+                    dh_next = np.zeros_like(dh_next)
+                else:
+                    dh_next = dz @ self.Wh.T
+                    if mh is not None:
+                        dh_next = dh_next * mh[t]
         self.dh0, self.dc0 = dh_next, dc_next
         self.dZ, self.dC = dZ, dC
         # The shared weights: every step's share, summed (one product over T*m rows).
         n_in = self.Wx.shape[0]
         H_prev = np.concatenate([self.h0[None], H[:-1]])
+        if mh is not None:
+            H_prev = H_prev * mh
         Z2 = dZ.reshape(-1, 4 * n)
         self.dWx = self.X.reshape(-1, n_in).T @ Z2
         self.dWh = H_prev.reshape(-1, n).T @ Z2

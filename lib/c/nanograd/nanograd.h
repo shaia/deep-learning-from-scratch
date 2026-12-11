@@ -151,6 +151,14 @@ void ng_dropout_forward(const double *X, double *Y, double *mask, int n,
                         double p, NgRng *r);
 void ng_dropout_backward(const double *mask, const double *dY, double *dX,
                          int n);
+/* Locked-mask (variational) sequence dropout (Module 08, Gal & Ghahramani
+ * 2016): X:[T,m,n] -> Y:[T,m,n], mask:[m,n]. Draws ONE inverted-dropout mask
+ * of length m*n from `r` (p == 0: identity, draws nothing) and applies that
+ * exact mask at every step t = 0..T-1. */
+void ng_locked_dropout_forward(const double *X, double *Y, double *mask,
+                               int T, int m, int n, double p, NgRng *r);
+void ng_locked_dropout_backward(const double *mask, const double *dY,
+                                double *dX, int T, int m, int n);
 void ng_lrn_forward(const double *X, double *Y, double *S,
                     int n, int C, int H, int W,
                     int size, double alpha, double beta, double k);
@@ -264,6 +272,28 @@ void ng_lstm_backward(const double *X, const double *h0, const double *c0,
                       double *dZ, double *dC, double *dX, double *dh0, double *dc0,
                       double *dWx, double *dWh, double *db,
                       int T, int m, int n_in, int n_h, int truncate, int cell_only);
+
+/* LSTM with optional recurrent masks (Module 08, RNN Regularization):
+ *   Mh:[T,m,n_h] (or NULL) scales h<t-1> before the gates at step t.
+ *   Mc:[T,m,n_h] (or NULL) scales c<t-1> before the cell update at step t.
+ * Mh=NULL, Mc=NULL is Zaremba et al. (2014) (vertical dropout lives outside
+ * the cell); time-locked Mh + Mc=NULL is Gal & Ghahramani (2016) variational
+ * dropout; fresh per-step Mh + Mc reproduces naive recurrent dropout. */
+void ng_lstm_drop_forward(const double *X, const double *h0, const double *c0,
+                          const double *Wx, const double *Wh, const double *b,
+                          const double *Mh, const double *Mc,
+                          double *G, double *C, double *H,
+                          int T, int m, int n_in, int n_h);
+void ng_lstm_drop_backward(const double *X, const double *h0, const double *c0,
+                           const double *G, const double *C, const double *H,
+                           const double *Wx, const double *Wh,
+                           const double *Mh, const double *Mc,
+                           const double *dH,
+                           double *dZ, double *dC, double *dX,
+                           double *dh0, double *dc0,
+                           double *dWx, double *dWh, double *db,
+                           int T, int m, int n_in, int n_h,
+                           int truncate, int cell_only);
 
 /* ---------------------------------------------------------------------------
  * Optimizers, over a flat parameter array of length n. State buffers (velocity

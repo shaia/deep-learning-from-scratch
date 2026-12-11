@@ -95,6 +95,8 @@ Finally, switch to **Variational (locked mask)** at $p = 0.5, L = 2, T = 16$. Th
 
 </Step>
 
+<Lab topic="08-rnn-regularization" cFile="rnn_reg.c" pyFile="rnn_reg.py" />
+
 </Explore>
 
 <Explain title="The mathematics of non-recurrent, naive, and variational RNN dropout">
@@ -212,6 +214,8 @@ Notice the textbook regularisation signature: as $p$ rises from $0$ toward $0.5$
 Drag $p$ down to $0.00$ in Zaremba mode and note the high stylised validation perplexity ($\approx 115$, overfitting); now raise $p$ to $0.50$ and watch validation perplexity drop to its sweet spot ($\approx 82$) while memory survival stays $100\%$.
 
 </Step>
+
+<Video src="media/08-rnn-regularization.mp4" caption="Manim animation of Module 08: unrolling vertical vs horizontal arrows in a 2-layer stacked LSTM, naive per-step memory collapse, Zaremba non-recurrent dropout vs Gal & Ghahramani locked-mask dropout, measured survival curves, 4-twin perplexity and closing-tag recall, and the dropout-rate U-curve." />
 
 </Explain>
 

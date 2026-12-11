@@ -21,7 +21,7 @@ A module's overall `Status` is **☑** when both tracks are complete and all ver
 | 05 | ResNet | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ |
 | 06 | RNN | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ |
 | 07 | LSTM | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ |
-| 08 | RNN Regularization | ☑ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ◐ |
+| 08 | RNN Regularization | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ |
 | 09 | Seq2Seq | ☑ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ◐ |
 | 10 | Attention | ☑ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ◐ |
 | 11 | Pointer Networks | ☑ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ◐ |
