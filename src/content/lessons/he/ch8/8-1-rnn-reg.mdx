@@ -95,6 +95,8 @@ import RnnDropoutFlow from '~/sims/RnnDropoutFlow.astro';
 
 </Step>
 
+<Lab topic="08-rnn-regularization" cFile="rnn_reg.c" pyFile="rnn_reg.py" />
+
 </Explore>
 
 <Explain title="המתמטיקה של Dropout לא-חוזר, נאיבי ווריאציוני ב-RNN">
@@ -212,6 +214,8 @@ $$S_{\mathrm{var}}(\Delta t) = 1 - p \qquad (\Delta t \ge 1)$$
 גררו את $p$ אל $0.00$ במצב זרמבה ושימו לב ל-Val PPL הגבוה ($\approx 115$, התאמת יתר); כעת העלו את $p$ אל $0.50$ וראו כיצד Val PPL יורד לנקודה המיטבית ($\approx 82$) בעוד שרידות הזיכרון נשארת $100\%$.
 
 </Step>
+
+<Video src="media/08-rnn-regularization.mp4" caption="אנימציית Manim של מודול 08: פרישת חצים אנכיים מול אופקיים ב-LSTM דו-שכבתי, קריסת הזיכרון ב-Dropout נאיבי בכל צעד, Dropout לא-חוזר של זרמבה מול מסכה נעולה של גל וגהרמני, עקומות שרידות מדודות, תוצאות ארבעת התאומים ועקומת ה-U של שיעור ה-Dropout." />
 
 </Explain>
 

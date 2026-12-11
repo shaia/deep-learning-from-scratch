@@ -136,6 +136,43 @@ void ng_dropout_backward(const double *mask, const double *dY, double *dX,
     for (int j = 0; j < n; j++) dX[j] = dY[j] * mask[j];
 }
 
+/* ---- Locked-mask (variational) sequence dropout (Module 08) ------------- */
+/* Gal & Ghahramani (2016): draw ONE inverted-dropout mask of length m*n per
+ * sequence and reuse it at every time step t = 0..T-1. p == 0 is the identity
+ * and draws nothing, matching LockedDropout in lib/python/nanograd. */
+void ng_locked_dropout_forward(const double *X, double *Y, double *mask,
+                               int T, int m, int n, double p, NgRng *r) {
+    const int mn = m * n;
+    if (p == 0.0) {
+        for (int j = 0; j < mn; j++) mask[j] = 1.0;
+        for (int t = 0; t < T; t++) {
+            const double *x = X + (long)t * mn;
+            double *y = Y + (long)t * mn;
+            for (int j = 0; j < mn; j++) y[j] = x[j];
+        }
+        return;
+    }
+    const double keep = 1.0 - p;
+    const double scale = 1.0 / keep;
+    for (int j = 0; j < mn; j++)
+        mask[j] = (ng_rng_uniform(r) < keep) ? scale : 0.0;
+    for (int t = 0; t < T; t++) {
+        const double *x = X + (long)t * mn;
+        double *y = Y + (long)t * mn;
+        for (int j = 0; j < mn; j++) y[j] = x[j] * mask[j];
+    }
+}
+
+void ng_locked_dropout_backward(const double *mask, const double *dY,
+                                double *dX, int T, int m, int n) {
+    const int mn = m * n;
+    for (int t = 0; t < T; t++) {
+        const double *dy = dY + (long)t * mn;
+        double *dx = dX + (long)t * mn;
+        for (int j = 0; j < mn; j++) dx[j] = dy[j] * mask[j];
+    }
+}
+
 /* ---- Residual connection (Module 05) ------------------------------------ */
 /* Y = A + B, elementwise. A residual block's forward adds its body's output
  * to its shortcut; its backward adds the two gradients that reach the forked

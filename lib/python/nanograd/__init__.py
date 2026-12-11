@@ -27,6 +27,9 @@ What each module added:
         truncated BPTT), clip_grad_norm
     07  LSTM (gates, the cell, BPTT along both paths, Hochreiter &
         Schmidhuber's cell-only truncation, gate_bias)
+    08  LockedDropout (Gal & Ghahramani variational sequence dropout) and
+        recurrent dropout masks (mh, mc) in LSTM for Zaremba vs naive vs
+        variational RNN regularization
 """
 
 from .augment import center_crop, random_crop_flip, ten_crop
@@ -51,6 +54,7 @@ from .init import (
 from .layers import (
     Dropout,
     Linear,
+    LockedDropout,
     ReLU,
     Sigmoid,
     SoftmaxCrossEntropy,
@@ -67,6 +71,7 @@ from .rnn import RNN
 __all__ = [
     "Rng",
     "Linear", "Sigmoid", "Tanh", "ReLU", "SoftmaxCrossEntropy", "Dropout",
+    "LockedDropout",
     "Conv2D", "MaxPool2D", "AvgPool2D", "Flatten", "im2col", "col2im",
     "conv_out_size",
     "LocalResponseNorm",

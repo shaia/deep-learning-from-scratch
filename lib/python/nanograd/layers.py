@@ -166,6 +166,37 @@ class Dropout:
 
 
 # ---------------------------------------------------------------------------
+# Locked-mask (variational) sequence dropout (Module 08, Gal & Ghahramani 2016).
+# For time-major sequences X of shape (T, m, n): samples ONE inverted-dropout
+# mask of shape (m, n) per sequence and reuses that exact mask at every time
+# step t = 0..T-1. Matches ng_locked_dropout_forward / backward in C.
+# ---------------------------------------------------------------------------
+class LockedDropout:
+    def __init__(self, p: float = 0.5, rng=None, seed: int = 0):
+        assert 0.0 <= p < 1.0, "drop probability must be in [0, 1)"
+        self.p = p
+        self.rng = rng if rng is not None else np.random.default_rng(seed)
+        self.training = True
+        self.mask = None
+
+    def forward(self, X):
+        if not self.training or self.p == 0.0:
+            self.mask = None
+            return X
+        keep = 1.0 - self.p
+        # One mask per (batch, unit), broadcast along axis 0 (time).
+        m = (self.rng.random(X.shape[1:]) < keep).astype(X.dtype) / keep
+        self.mask = m[None, ...]
+        return X * self.mask
+
+    def backward(self, dY):
+        return dY if self.mask is None else dY * self.mask
+
+    def params(self): return []
+    def grads(self): return []
+
+
+# ---------------------------------------------------------------------------
 # Softmax + cross-entropy, fused. As in Module 01, fusing them makes the
 # backward collapse to the clean (P - Y)/m -- the reason this pairing is
 # universal. This is a *loss* layer: forward takes the labels too.

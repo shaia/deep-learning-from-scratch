@@ -24,20 +24,25 @@ static double sigmoid(double z) {
     return ez / (1.0 + ez);
 }
 
-/* Forward over all T steps. h0 and c0 (m x n_h) are the state and cell before
- * step 0; NULL means zeros, and their terms are then skipped rather than
- * added. For each gate pre-activation: start from the bias, add the input
- * terms (k ascending), then the recurrent terms (j ascending), then squash --
- * tanh for the candidate block, the sigmoid for the three gates. G keeps the
- * activated gates, C the cells; backward needs both. */
-void ng_lstm_forward(const double *X, const double *h0, const double *c0,
-                     const double *Wx, const double *Wh, const double *b,
-                     double *G, double *C, double *H, int T, int m, int n_in, int n_h) {
+/* Forward over all T steps, with optional recurrent masks Mh (on h<t-1>) and
+ * Mc (on c<t-1>). h0 and c0 (m x n_h) are the state and cell before step 0;
+ * NULL means zeros, and their terms are then skipped rather than added. For
+ * each gate pre-activation: start from the bias, add the input terms (k
+ * ascending), then the recurrent terms (j ascending), then squash -- tanh for
+ * the candidate block, the sigmoid for the three gates. G keeps the activated
+ * gates, C the cells; backward needs both. */
+void ng_lstm_drop_forward(const double *X, const double *h0, const double *c0,
+                          const double *Wx, const double *Wh, const double *b,
+                          const double *Mh, const double *Mc,
+                          double *G, double *C, double *H,
+                          int T, int m, int n_in, int n_h) {
     const int n4 = 4 * n_h;
     for (int t = 0; t < T; t++) {
         const double *x = X + (long)t * m * n_in;
         const double *hp = t > 0 ? H + (long)(t - 1) * m * n_h : h0;   /* h<t-1> */
         const double *cp = t > 0 ? C + (long)(t - 1) * m * n_h : c0;   /* c<t-1> */
+        const double *mh = Mh ? Mh + (long)t * m * n_h : NULL;
+        const double *mc = Mc ? Mc + (long)t * m * n_h : NULL;
         double *g = G + (long)t * m * n4;
         double *c = C + (long)t * m * n_h;
         double *h = H + (long)t * m * n_h;
@@ -47,8 +52,11 @@ void ng_lstm_forward(const double *X, const double *h0, const double *c0,
                 for (int k = 0; k < n_in; k++)
                     s += x[i * n_in + k] * Wx[k * n4 + o];           /* what came in    */
                 if (hp)
-                    for (int j = 0; j < n_h; j++)
-                        s += hp[i * n_h + j] * Wh[j * n4 + o];       /* what it showed  */
+                    for (int j = 0; j < n_h; j++) {
+                        double hv = hp[i * n_h + j];
+                        if (mh) hv *= mh[i * n_h + j];
+                        s += hv * Wh[j * n4 + o];                    /* what it showed  */
+                    }
                 const int candidate = o >= 2 * n_h && o < 3 * n_h;
                 g[i * n4 + o] = candidate ? tanh(s) : sigmoid(s);
             }
@@ -57,39 +65,54 @@ void ng_lstm_forward(const double *X, const double *h0, const double *c0,
                 const double *gr = g + i * n4;
                 const double gi = gr[j], gf = gr[n_h + j], gg = gr[2 * n_h + j], go = gr[3 * n_h + j];
                 const double write = gi * gg;
-                /* keep some of the old cell, write some of the new */
-                const double cv = cp ? gf * cp[i * n_h + j] + write : write;
+                /* keep some of the old cell (optionally masked), write some of the new */
+                double cv = write;
+                if (cp) {
+                    double prev_c = cp[i * n_h + j];
+                    if (mc) prev_c *= mc[i * n_h + j];
+                    cv = gf * prev_c + write;
+                }
                 c[i * n_h + j] = cv;
                 h[i * n_h + j] = go * tanh(cv);                      /* show some of it */
             }
     }
 }
 
-/* Backpropagation through time, after ng_lstm_forward. dH (T x m x n_h) is
- * dL/dh<t> from whatever read each step's state. Walking t from T-1 down to 0,
- * per element:
+void ng_lstm_forward(const double *X, const double *h0, const double *c0,
+                     const double *Wx, const double *Wh, const double *b,
+                     double *G, double *C, double *H, int T, int m, int n_in, int n_h) {
+    ng_lstm_drop_forward(X, h0, c0, Wx, Wh, b, NULL, NULL, G, C, H, T, m, n_in, n_h);
+}
+
+/* Backpropagation through time, after ng_lstm_drop_forward. dH (T x m x n_h)
+ * is dL/dh<t> from whatever read each step's state. Walking t from T-1 down to
+ * 0, per element:
  *
- *   dh<t> = dH<t> + dz<t+1> Wh^T                       (o ascending; the h path)
- *   dc<t> = dh<t> o (1 - tanh(c<t>)^2) + dc<t+1> f<t+1>    (the carousel)
- *   dz_i = dc g i(1-i)   dz_f = dc c<t-1> f(1-f)   dz_g = dc i (1-g^2)
- *   dz_o = dh tanh(c<t>) o(1-o)
+ *   dh<t> = dH<t> + (dz<t+1> Wh^T) * Mh<t+1>              (o ascending; the h path)
+ *   dc<t> = dh<t> o (1 - tanh(c<t>)^2) + dc<t+1> f<t+1> * Mc<t+1>  (the carousel)
+ *   dz_i = dc g i(1-i)   dz_f = dc (c<t-1> * Mc<t>) f(1-f)
+ *   dz_g = dc i (1-g^2)  dz_o = dh tanh(c<t>) o(1-o)
  *
  * dZ and dC keep the gate and cell gradients of every step. Each step adds its
  * share to the shared weights' gradients, which are zeroed first: dWx +=
- * x<t>^T dz<t>, dWh += h<t-1>^T dz<t>, db += sum_i dz<t>. dX (dX<t> = dz<t>
- * Wx^T), dh0 (= dz<0> Wh^T) and dc0 (= dc<0> f<0>) may be NULL.
+ * x<t>^T dz<t>, dWh += (h<t-1> * Mh<t>)^T dz<t>, db += sum_i dz<t>. dX, dh0
+ * and dc0 may be NULL.
  *
  * truncate = k > 0 cuts BOTH paths into the past every k steps (no gradient
  * from step t back to step t-1, or to h0/c0, when t % k == 0): chunked
  * training. cell_only != 0 is Hochreiter & Schmidhuber's 1997 truncated
  * gradient: the h path is cut at every step, and the error travels back in
  * time only along the cell. */
-void ng_lstm_backward(const double *X, const double *h0, const double *c0,
-                      const double *G, const double *C, const double *H,
-                      const double *Wx, const double *Wh, const double *dH,
-                      double *dZ, double *dC, double *dX, double *dh0, double *dc0,
-                      double *dWx, double *dWh, double *db,
-                      int T, int m, int n_in, int n_h, int truncate, int cell_only) {
+void ng_lstm_drop_backward(const double *X, const double *h0, const double *c0,
+                           const double *G, const double *C, const double *H,
+                           const double *Wx, const double *Wh,
+                           const double *Mh, const double *Mc,
+                           const double *dH,
+                           double *dZ, double *dC, double *dX,
+                           double *dh0, double *dc0,
+                           double *dWx, double *dWh, double *db,
+                           int T, int m, int n_in, int n_h,
+                           int truncate, int cell_only) {
     const int n4 = 4 * n_h;
     for (int j = 0; j < n_in * n4; j++) dWx[j] = 0.0;
     for (int j = 0; j < n_h * n4; j++) dWh[j] = 0.0;
@@ -99,6 +122,8 @@ void ng_lstm_backward(const double *X, const double *h0, const double *c0,
         const double *x = X + (long)t * m * n_in;
         const double *hp = t > 0 ? H + (long)(t - 1) * m * n_h : h0;
         const double *cp = t > 0 ? C + (long)(t - 1) * m * n_h : c0;
+        const double *mh = Mh ? Mh + (long)t * m * n_h : NULL;
+        const double *mc = Mc ? Mc + (long)t * m * n_h : NULL;
         const double *g = G + (long)t * m * n4;
         const double *c = C + (long)t * m * n_h;
         const double *dh_out = dH + (long)t * m * n_h;
@@ -110,21 +135,35 @@ void ng_lstm_backward(const double *X, const double *h0, const double *c0,
         const double *dz_next = dZ + (long)(t + 1) * m * n4;
         const double *dc_next = dC + (long)(t + 1) * m * n_h;
         const double *g_next = G + (long)(t + 1) * m * n4;
+        const double *mh_next = (Mh && t + 1 < T) ? Mh + (long)(t + 1) * m * n_h : NULL;
+        const double *mc_next = (Mc && t + 1 < T) ? Mc + (long)(t + 1) * m * n_h : NULL;
 
         for (int i = 0; i < m; i++)
             for (int j = 0; j < n_h; j++) {
                 double dh = dh_out[i * n_h + j];
-                if (flows && !cell_only)
-                    for (int o = 0; o < n4; o++)
-                        dh += dz_next[i * n4 + o] * Wh[j * n4 + o];
+                if (flows && !cell_only) {
+                    if (mh_next) {
+                        double dh_rec = 0.0;
+                        for (int o = 0; o < n4; o++)
+                            dh_rec += dz_next[i * n4 + o] * Wh[j * n4 + o];
+                        dh += dh_rec * mh_next[i * n_h + j];
+                    } else {
+                        for (int o = 0; o < n4; o++)
+                            dh += dz_next[i * n4 + o] * Wh[j * n4 + o];
+                    }
+                }
                 const double *gr = g + i * n4;
                 const double gi = gr[j], gf = gr[n_h + j], gg = gr[2 * n_h + j], go = gr[3 * n_h + j];
                 const double tc = tanh(c[i * n_h + j]);
                 double d = dh * go * (1.0 - tc * tc);                  /* via h<t>        */
-                if (flows)
-                    d += dc_next[i * n_h + j] * g_next[i * n4 + n_h + j];  /* along the cell */
+                if (flows) {
+                    double dc_rec = dc_next[i * n_h + j] * g_next[i * n4 + n_h + j];
+                    if (mc_next) dc_rec *= mc_next[i * n_h + j];
+                    d += dc_rec;                                       /* along the cell  */
+                }
                 dc[i * n_h + j] = d;
-                const double cpv = cp ? cp[i * n_h + j] : 0.0;
+                double cpv = cp ? cp[i * n_h + j] : 0.0;
+                if (cp && mc) cpv *= mc[i * n_h + j];
                 dz[i * n4 + j]           = d * gg * (gi * (1.0 - gi));   /* input gate  */
                 dz[i * n4 + n_h + j]     = d * cpv * (gf * (1.0 - gf));  /* forget gate */
                 dz[i * n4 + 2 * n_h + j] = d * gi * (1.0 - gg * gg);     /* candidate   */
@@ -143,8 +182,11 @@ void ng_lstm_backward(const double *X, const double *h0, const double *c0,
             for (int j = 0; j < n_h; j++)
                 for (int o = 0; o < n4; o++) {
                     double s = dWh[j * n4 + o];
-                    for (int i = 0; i < m; i++)
-                        s += hp[i * n_h + j] * dz[i * n4 + o];
+                    for (int i = 0; i < m; i++) {
+                        double hv = hp[i * n_h + j];
+                        if (mh) hv *= mh[i * n_h + j];
+                        s += hv * dz[i * n4 + o];
+                    }
                     dWh[j * n4 + o] = s;
                 }
         for (int o = 0; o < n4; o++) {
@@ -169,13 +211,29 @@ void ng_lstm_backward(const double *X, const double *h0, const double *c0,
         for (int i = 0; i < m; i++)
             for (int j = 0; j < n_h; j++) {
                 double s = 0.0;
-                if (!(truncate > 0) && !cell_only)
+                if (!(truncate > 0) && !cell_only) {
                     for (int o = 0; o < n4; o++)
                         s += dZ[i * n4 + o] * Wh[j * n4 + o];
+                    if (Mh) s *= Mh[i * n_h + j];
+                }
                 dh0[i * n_h + j] = s;
             }
     if (dc0)
         for (int i = 0; i < m; i++)
-            for (int j = 0; j < n_h; j++)
-                dc0[i * n_h + j] = truncate > 0 ? 0.0 : dC[i * n_h + j] * G[i * n4 + n_h + j];
+            for (int j = 0; j < n_h; j++) {
+                double v = truncate > 0 ? 0.0 : dC[i * n_h + j] * G[i * n4 + n_h + j];
+                if (Mc) v *= Mc[i * n_h + j];
+                dc0[i * n_h + j] = v;
+            }
+}
+
+void ng_lstm_backward(const double *X, const double *h0, const double *c0,
+                      const double *G, const double *C, const double *H,
+                      const double *Wx, const double *Wh, const double *dH,
+                      double *dZ, double *dC, double *dX, double *dh0, double *dc0,
+                      double *dWx, double *dWh, double *db,
+                      int T, int m, int n_in, int n_h, int truncate, int cell_only) {
+    ng_lstm_drop_backward(X, h0, c0, G, C, H, Wx, Wh, NULL, NULL, dH,
+                          dZ, dC, dX, dh0, dc0, dWx, dWh, db,
+                          T, m, n_in, n_h, truncate, cell_only);
 }
