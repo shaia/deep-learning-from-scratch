@@ -8,25 +8,40 @@ import { expect, test, type Page } from '@playwright/test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { hydrated, overflow } from './helpers';
 
-const PAGES = [
-  'practice/ch0/', 'test/ch0/', 'summary/ch0/', 'workbook/0-1/',
-  'practice/ch1/', 'test/ch1/', 'summary/ch1/', 'workbook/1-1/',
-  'practice/ch2/', 'test/ch2/', 'summary/ch2/', 'workbook/2-1/',
-  'practice/ch3/', 'test/ch3/', 'summary/ch3/', 'workbook/3-1/',
-  'practice/ch4/', 'test/ch4/', 'summary/ch4/', 'workbook/4-1/',
-  'practice/ch5/', 'test/ch5/', 'summary/ch5/', 'workbook/5-1/',
-  'practice/ch6/', 'test/ch6/', 'summary/ch6/', 'workbook/6-1/',
-  'practice/ch7/', 'test/ch7/', 'summary/ch7/', 'workbook/7-1/',
-  'practice/ch8/', 'test/ch8/', 'summary/ch8/', 'workbook/8-1/',
-  'practice/ch9/', 'test/ch9/', 'summary/ch9/', 'workbook/9-1/',
-  'practice/ch10/', 'test/ch10/', 'summary/ch10/', 'workbook/10-1/',
-  'practice/ch11/', 'test/ch11/', 'summary/ch11/', 'workbook/11-1/',
-  'practice/ch12/', 'test/ch12/', 'summary/ch12/', 'workbook/12-1/',
-  'practice/ch13/', 'test/ch13/', 'summary/ch13/', 'workbook/13-1/',
-  'practice/ch14/', 'test/ch14/', 'summary/ch14/', 'workbook/14-1/',
-  'practice/ch15/', 'test/ch15/', 'summary/ch15/', 'workbook/15-1/',
-  'practice/ch16/', 'test/ch16/', 'summary/ch16/', 'workbook/16-1/',
-  'me/', 'formulas/', 'glossary/', 'search/',
+const PAGE_BATCHES: ReadonlyArray<{ label: string; pages: readonly string[] }> = [
+  {
+    label: 'ch0–ch5',
+    pages: [
+      'practice/ch0/', 'test/ch0/', 'summary/ch0/', 'workbook/0-1/',
+      'practice/ch1/', 'test/ch1/', 'summary/ch1/', 'workbook/1-1/',
+      'practice/ch2/', 'test/ch2/', 'summary/ch2/', 'workbook/2-1/',
+      'practice/ch3/', 'test/ch3/', 'summary/ch3/', 'workbook/3-1/',
+      'practice/ch4/', 'test/ch4/', 'summary/ch4/', 'workbook/4-1/',
+      'practice/ch5/', 'test/ch5/', 'summary/ch5/', 'workbook/5-1/',
+    ],
+  },
+  {
+    label: 'ch6–ch11',
+    pages: [
+      'practice/ch6/', 'test/ch6/', 'summary/ch6/', 'workbook/6-1/',
+      'practice/ch7/', 'test/ch7/', 'summary/ch7/', 'workbook/7-1/',
+      'practice/ch8/', 'test/ch8/', 'summary/ch8/', 'workbook/8-1/',
+      'practice/ch9/', 'test/ch9/', 'summary/ch9/', 'workbook/9-1/',
+      'practice/ch10/', 'test/ch10/', 'summary/ch10/', 'workbook/10-1/',
+      'practice/ch11/', 'test/ch11/', 'summary/ch11/', 'workbook/11-1/',
+    ],
+  },
+  {
+    label: 'ch12–ch16 & global',
+    pages: [
+      'practice/ch12/', 'test/ch12/', 'summary/ch12/', 'workbook/12-1/',
+      'practice/ch13/', 'test/ch13/', 'summary/ch13/', 'workbook/13-1/',
+      'practice/ch14/', 'test/ch14/', 'summary/ch14/', 'workbook/14-1/',
+      'practice/ch15/', 'test/ch15/', 'summary/ch15/', 'workbook/15-1/',
+      'practice/ch16/', 'test/ch16/', 'summary/ch16/', 'workbook/16-1/',
+      'me/', 'formulas/', 'glossary/', 'search/',
+    ],
+  },
 ];
 
 const occurrences = (dir: string, re: RegExp): number =>
@@ -44,16 +59,19 @@ const errorsOf = (page: Page) => {
 };
 
 for (const lang of ['en', 'he'] as const) {
-  test(`every platform page renders in ${lang}, fits the screen and links to its translation`, async ({ page }) => {
-    const errors = errorsOf(page);
-    for (const p of PAGES) {
-      await page.goto(`/${lang}/${p}`);
-      await expect(page.locator('html')).toHaveAttribute('lang', lang);
-      await expect(page.locator('.lang-switch')).toHaveAttribute('href', `/${lang === 'en' ? 'he' : 'en'}/${p}`);
-      expect(await overflow(page), p).toBe(0);
-    }
-    expect(errors).toEqual([]);
-  });
+  for (const { label, pages } of PAGE_BATCHES) {
+    test(`platform pages (${label}) render in ${lang}, fit the screen and link to their translation`, async ({ page }) => {
+      test.slow();
+      const errors = errorsOf(page);
+      for (const p of pages) {
+        await page.goto(`/${lang}/${p}`);
+        await expect(page.locator('html')).toHaveAttribute('lang', lang);
+        await expect(page.locator('.lang-switch')).toHaveAttribute('href', `/${lang === 'en' ? 'he' : 'en'}/${p}`);
+        expect(await overflow(page), p).toBe(0);
+      }
+      expect(errors).toEqual([]);
+    });
+  }
 
   test(`the module test runs and reports, in ${lang}`, async ({ page }) => {
     await page.goto(`/${lang}/test/ch0/?seed=7`);
