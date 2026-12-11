@@ -11,6 +11,7 @@
 #include "nanograd.h"
 
 #include <math.h>
+#include <stdlib.h>
 
 /* ---- Luong / Scaled Dot-Product Attention (dq == dh == d) --------------- */
 void ng_dot_attn_forward(const double *Q, const double *H,
@@ -268,4 +269,156 @@ void ng_pointer_backward(const double *Q, const double *E,
             }
         }
     }
+}
+
+/* ---- Set2Set Process Block (Module 12 -- Vinyals, Bengio & Kudlur 2015) -- */
+static double s2s_sig(double z) {
+    if (z >= 0.0) return 1.0 / (1.0 + exp(-z));
+    double e = exp(z);
+    return e / (1.0 + e);
+}
+
+void ng_set2set_forward(const double *M, const double *Wx, const double *Wh,
+                        const double *b, double *G, double *C, double *Q,
+                        double *A, double *R,
+                        int n, int m, int d, int P, double scale) {
+    int d4 = 4 * d;
+    for (int t = 0; t < P; t++) {
+        const double *r_prev = (t > 0) ? (R + (long)(t - 1) * m * d) : NULL;
+        const double *q_prev = (t > 0) ? (Q + (long)(t - 1) * m * d) : NULL;
+        const double *c_prev = (t > 0) ? (C + (long)(t - 1) * m * d) : NULL;
+        double *gt = G + (long)t * m * d4;
+        double *ct = C + (long)t * m * d;
+        double *qt = Q + (long)t * m * d;
+        double *at = A + (long)t * m * n;
+        double *rt = R + (long)t * m * d;
+
+        /* 1. Process LSTM cell: (q_t, c_t) = LSTMCell(r_{t-1}, q_{t-1}, c_{t-1}) */
+        for (int i = 0; i < m; i++) {
+            double *gi = gt + i * d4;
+            double *ci = ct + i * d;
+            double *qi = qt + i * d;
+            const double *rp = r_prev ? (r_prev + i * d) : NULL;
+            const double *qp = q_prev ? (q_prev + i * d) : NULL;
+            const double *cp = c_prev ? (c_prev + i * d) : NULL;
+            for (int j = 0; j < d4; j++) {
+                double z = b[j];
+                if (rp) for (int k = 0; k < d; k++) z += rp[k] * Wx[k * d4 + j];
+                if (qp) for (int k = 0; k < d; k++) z += qp[k] * Wh[k * d4 + j];
+                gi[j] = (j >= 2 * d && j < 3 * d) ? tanh(z) : s2s_sig(z);
+            }
+            for (int j = 0; j < d; j++) {
+                double ig = gi[j], fg = gi[d + j], gg = gi[2 * d + j], og = gi[3 * d + j];
+                double cval = cp ? (fg * cp[j] + ig * gg) : (ig * gg);
+                ci[j] = cval;
+                qi[j] = og * tanh(cval);
+            }
+        }
+
+        /* 2. Commutative content-addressable attention over M:[n, m, d] */
+        ng_dot_attn_forward(qt, M, at, rt, 1, n, m, d, scale);
+    }
+}
+
+void ng_set2set_backward(const double *M, const double *Wx, const double *Wh,
+                         const double *G, const double *C, const double *Q,
+                         const double *A, const double *R,
+                         const double *dQ_out, const double *dR_out,
+                         const double *dc_end,
+                         double *dM, double *dWx, double *dWh, double *db,
+                         int n, int m, int d, int P, double scale) {
+    int d4 = 4 * d;
+    for (int j = 0; j < n * m * d; j++) dM[j] = 0.0;
+    for (int j = 0; j < d * d4;    j++) { dWx[j] = 0.0; dWh[j] = 0.0; }
+    for (int j = 0; j < d4;        j++) db[j] = 0.0;
+
+    /* Scratch for one step's running gradients (stack-free via small dynamic allocs
+     * only if needed? No: caller-style static-free loop with minimal heap scratch). */
+    double *dr_next = (double *)calloc((size_t)m * d,  sizeof(double));
+    double *dq_next = (double *)calloc((size_t)m * d,  sizeof(double));
+    double *dc_next = (double *)calloc((size_t)m * d,  sizeof(double));
+    double *dr_cur  = (double *)calloc((size_t)m * d,  sizeof(double));
+    double *dq_cur  = (double *)calloc((size_t)m * d,  sizeof(double));
+    double *dq_att  = (double *)calloc((size_t)m * d,  sizeof(double));
+    double *dm_step = (double *)calloc((size_t)n * m * d, sizeof(double));
+    double *dz      = (double *)calloc((size_t)m * d4, sizeof(double));
+
+    if (dc_end) {
+        for (int j = 0; j < m * d; j++) dc_next[j] = dc_end[j];
+    }
+
+    for (int t = P - 1; t >= 0; t--) {
+        const double *gt = G + (long)t * m * d4;
+        const double *ct = C + (long)t * m * d;
+        const double *qt = Q + (long)t * m * d;
+        const double *at = A + (long)t * m * n;
+        const double *r_prev = (t > 0) ? (R + (long)(t - 1) * m * d) : NULL;
+        const double *q_prev = (t > 0) ? (Q + (long)(t - 1) * m * d) : NULL;
+        const double *c_prev = (t > 0) ? (C + (long)(t - 1) * m * d) : NULL;
+
+        /* Total dR_t = dR_out[t] + dr_next (from step t+1 LSTM input) */
+        for (int j = 0; j < m * d; j++)
+            dr_cur[j] = (dR_out ? dR_out[(long)t * m * d + j] : 0.0) + dr_next[j];
+
+        /* Backprop through content-addressable dot attention at step t */
+        ng_dot_attn_backward(qt, M, at, dr_cur, dq_att, dm_step, 1, n, m, d, scale);
+        for (int j = 0; j < n * m * d; j++) dM[j] += dm_step[j];
+
+        /* Total dQ_t = dQ_out[t] + dq_att + dq_next (from step t+1 LSTM hidden) */
+        for (int j = 0; j < m * d; j++)
+            dq_cur[j] = (dQ_out ? dQ_out[(long)t * m * d + j] : 0.0) + dq_att[j] + dq_next[j];
+
+        /* Backprop through LSTM cell at step t */
+        for (int i = 0; i < m; i++) {
+            const double *gi = gt + i * d4;
+            const double *ci = ct + i * d;
+            const double *cp = c_prev ? (c_prev + i * d) : NULL;
+            const double *dqi = dq_cur + i * d;
+            double *dzi = dz + i * d4;
+            for (int j = 0; j < d; j++) {
+                double ig = gi[j], fg = gi[d + j], gg = gi[2 * d + j], og = gi[3 * d + j];
+                double tc = tanh(ci[j]);
+                double dc = dqi[j] * og * (1.0 - tc * tc) + dc_next[i * d + j];
+                double cpj = cp ? cp[j] : 0.0;
+                dzi[j]         = dc * gg  * (ig * (1.0 - ig));
+                dzi[d + j]     = dc * cpj * (fg * (1.0 - fg));
+                dzi[2 * d + j] = dc * ig  * (1.0 - gg * gg);
+                dzi[3 * d + j] = dqi[j] * tc * (og * (1.0 - og));
+                dc_next[i * d + j] = dc * fg;
+            }
+        }
+
+        /* Parameter gradients (outer i, inner k, j -- matching ng_lstm_backward) */
+        for (int i = 0; i < m; i++) {
+            const double *dzi = dz + i * d4;
+            if (r_prev) {
+                const double *rp = r_prev + i * d;
+                for (int k = 0; k < d; k++)
+                    for (int j = 0; j < d4; j++) dWx[k * d4 + j] += rp[k] * dzi[j];
+            }
+            if (q_prev) {
+                const double *qp = q_prev + i * d;
+                for (int k = 0; k < d; k++)
+                    for (int j = 0; j < d4; j++) dWh[k * d4 + j] += qp[k] * dzi[j];
+            }
+            for (int j = 0; j < d4; j++) db[j] += dzi[j];
+        }
+
+        /* Propagate dr_next (to R[t-1]) and dq_next (to Q[t-1]) */
+        for (int i = 0; i < m; i++) {
+            const double *dzi = dz + i * d4;
+            for (int k = 0; k < d; k++) {
+                double sr = 0.0, sq = 0.0;
+                for (int j = 0; j < d4; j++) {
+                    sr += dzi[j] * Wx[k * d4 + j];
+                    sq += dzi[j] * Wh[k * d4 + j];
+                }
+                dr_next[i * d + k] = sr;
+                dq_next[i * d + k] = sq;
+            }
+        }
+    }
+
+    free(dr_next); free(dq_next); free(dc_next);
+    free(dr_cur); free(dq_cur); free(dq_att); free(dm_step); free(dz);
 }

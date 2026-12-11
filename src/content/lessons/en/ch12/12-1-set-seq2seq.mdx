@@ -93,6 +93,8 @@ Raise **Process steps $P$** to $6$. Notice two things simultaneously: (1) the en
 
 </Step>
 
+<Lab topic="12-order-matters" cFile="set2seq.c" pyFile="set2seq.py" />
+
 </Explore>
 
 <Explain title="The mathematics of set invariance, Read–Process–Write, and why output order matters">
@@ -175,6 +177,8 @@ Pause and admire where Modules 10, 11, and 12 have quietly taken us:
 - **Module 12 (Set2Set):** discarded the sequential RNN encoder completely and encoded a set purely through **content-addressable attention** over $\{m_1, \dots, m_n\}$!
 
 Only one step remains to reach the **Transformer** (Module 13): instead of one single query $q_t$ attending to $\{m_1, \dots, m_n\}$ ($O(P n H)$), let **every element $m_i$ attend to every other element $m_j$ in parallel** (**self-attention**, $O(n^2 H)$)! Notice that self-attention *without* positional encodings is **strictly permutation-equivariant** — it is literally a parallel all-pairs set processor! Add explicit **positional encodings** when order *does* matter (like English text, where *"Dog bites man"* $\ne$ *"Man bites dog"*), and you have **Attention Is All You Need**.
+
+<Video src="media/12-order-matters.mp4" caption="Manim animation of Module 12: sequential RNN permutation drift ($0.59$) vs Set2Set exact $0.0000$ invariance, the Read–Process–Write commutative attention proof, multi-step Process expressivity ($P = 0, 1, 2, 4$) with a real $P = 4$ attention heatmap, and canonical vs random output ordering hitting the $\ln(4!)/4$ entropy floor." />
 
 </Explain>
 
