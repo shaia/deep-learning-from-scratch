@@ -308,6 +308,30 @@ void ng_lstm_backward_end(const double *X, const double *h0, const double *c0,
                           int truncate, int cell_only);
 
 /* ---------------------------------------------------------------------------
+ * Soft attention (Module 10 -- Bahdanau 2014 & Luong 2015).
+ *
+ * Q:[Tq, m, dq] (decoder queries), H:[Tk, m, dh] (encoder annotations)
+ *   -> A:[Tq, m, Tk] (softmax alignment weights)
+ *   -> Ctx:[Tq, m, dh] (dynamic context vectors, sum_k A[q,i,k] H[k,i])
+ * ------------------------------------------------------------------------- */
+void ng_dot_attn_forward(const double *Q, const double *H,
+                         double *A, double *Ctx,
+                         int Tq, int Tk, int m, int d, double scale);
+void ng_dot_attn_backward(const double *Q, const double *H, const double *A,
+                          const double *dCtx, double *dQ, double *dH,
+                          int Tq, int Tk, int m, int d, double scale);
+void ng_bahdanau_attn_forward(const double *Q, const double *H,
+                              const double *Wa, const double *Ua, const double *va,
+                              double *M, double *A, double *Ctx,
+                              int Tq, int Tk, int m, int dq, int dh, int da);
+void ng_bahdanau_attn_backward(const double *Q, const double *H,
+                               const double *Wa, const double *Ua, const double *va,
+                               const double *M, const double *A, const double *dCtx,
+                               double *dQ, double *dH,
+                               double *dWa, double *dUa, double *dva,
+                               int Tq, int Tk, int m, int dq, int dh, int da);
+
+/* ---------------------------------------------------------------------------
  * Optimizers, over a flat parameter array of length n. State buffers (velocity
  * / running averages / moments) are caller-owned and zero-initialized once.
  * L2 weight decay adds weight_decay*theta to the gradient.

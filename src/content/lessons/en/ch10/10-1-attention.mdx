@@ -92,6 +92,8 @@ Now raise **Temperature $\tau$** to $4.5$ and switch to **Luong (dot)**. Every w
 
 </Step>
 
+<Lab topic="10-attention" cFile="attention.c" pyFile="attention.py" />
+
 </Explore>
 
 <Explain title="The mathematics of soft attention, scorers, bidirectional annotations, and gradients">
@@ -163,6 +165,8 @@ Finally, a crucial scientific caution: while alignment heatmaps like figure 10.1
 At $\tau = 0.3$ on step $i = 6$ (`économique`), soft attention behaves almost like a hard pointer onto `Economic` — foreshadowing **Pointer Networks** (Module 11), where $\alpha_{ij}$ itself becomes the output distribution!
 
 </Step>
+
+<Video src="media/10-attention.mp4" caption="Manim animation of Module 10: breaking the static thought-vector bottleneck by keeping all $T$ encoder states open, the three differentiable soft-attention steps ($e_{ij} \to \alpha_{ij} \to c_i$), the real learned $10 \times 10$ Bahdanau alignment heatmap with its $4 \times 4$ anti-diagonal reversal block, and plain Seq2Seq vs Luong & Bahdanau across sequence lengths $T = 6 \dots 16$." />
 
 </Explain>
 

@@ -10,6 +10,7 @@ add_library(nanograd STATIC
   augment.c
   rnn.c
   lstm.c
+  attn.c
 )
 
 # Public header dir, so `#include "nanograd.h"` works for anything that links us.

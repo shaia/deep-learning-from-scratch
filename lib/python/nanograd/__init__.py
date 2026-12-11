@@ -33,8 +33,11 @@ What each module added:
     09  Seq2Seq encoder-decoder support: `dc_end` in LSTM.backward /
         ng_lstm_backward_end so decoder cell gradients flow back through the
         thought vector (h_T, c_T) into the encoder
+    10  Soft Attention: DotAttention (Luong / scaled dot-product) and
+        BahdanauAttention (additive MLP scorer) in attn.py / attn.c
 """
 
+from .attn import BahdanauAttention, DotAttention
 from .augment import center_crop, random_crop_flip, ten_crop
 from .conv import (
     AvgPool2D,
@@ -79,7 +82,7 @@ __all__ = [
     "conv_out_size",
     "LocalResponseNorm",
     "BatchNorm", "Residual", "ZeroPadShortcut", "GlobalAvgPool2D",
-    "RNN", "LSTM",
+    "RNN", "LSTM", "DotAttention", "BahdanauAttention",
     "random_crop_flip", "center_crop", "ten_crop",
     "Sequential", "mlp",
     "SGD", "RMSProp", "Adam", "clip_grad_norm",
