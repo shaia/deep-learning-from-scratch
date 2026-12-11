@@ -24,7 +24,7 @@ A module's overall `Status` is **☑** when both tracks are complete and all ver
 | 08 | RNN Regularization | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ |
 | 09 | Seq2Seq | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ |
 | 10 | Attention | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ |
-| 11 | Pointer Networks | ☑ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ◐ |
+| 11 | Pointer Networks | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ |
 | 12 | Order Matters: Seq2Seq for Sets | ☑ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ◐ |
 | 13 | Transformer | ☑ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ◐ |
 | 14 | Scaling Laws | ☑ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ◐ |

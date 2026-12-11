@@ -96,3 +96,41 @@ class BahdanauAttention:
 
     def params(self): return [self.Wa, self.Ua, self.va]
     def grads(self): return [self.dWa, self.dUa, self.dva]
+
+
+class PointerHead:
+    """Vinyals, Fortunato & Jaitly (2015) Pointer Network head:
+    U[q, i, k] = va^T tanh(Q[q, i] W2 + E[k, i] W1) over variable input size Tk."""
+
+    def __init__(self, dq: int, dh: int, da: int):
+        self.W2 = np.zeros((dq, da), dtype=np.float64)
+        self.W1 = np.zeros((dh, da), dtype=np.float64)
+        self.va = np.zeros((da,), dtype=np.float64)
+        self.dW2 = np.zeros_like(self.W2)
+        self.dW1 = np.zeros_like(self.W1)
+        self.dva = np.zeros_like(self.va)
+
+    def forward(self, Q, E):
+        """Q:(Tq, m, dq), E:(Tk, m, dh) -> raw pointer logits U:(Tq, m, Tk)."""
+        self.Q, self.E = Q, E
+        QW = Q @ self.W2                                          # (Tq, m, da)
+        EW = E @ self.W1                                          # (Tk, m, da)
+        self.M = np.tanh(QW[:, None, :, :] + EW[None, :, :, :])   # (Tq, Tk, m, da)
+        return np.einsum("qkia,a->qik", self.M, self.va)
+
+    def backward(self, dU):
+        """Given dU:(Tq, m, Tk), sets dW2/dW1/dva and returns (dQ, dE)."""
+        Q, E, M = self.Q, self.E, self.M
+        dU_t = np.transpose(dU, (0, 2, 1))                        # (Tq, Tk, m)
+        self.dva = np.einsum("qki,qkia->a", dU_t, M)
+        dZ = dU_t[:, :, :, None] * self.va[None, None, None, :] * (1.0 - M * M)
+        dZ_q = dZ.sum(axis=1)                                     # (Tq, m, da)
+        dZ_k = dZ.sum(axis=0)                                     # (Tk, m, da)
+        self.dW2 = Q.reshape(-1, Q.shape[-1]).T @ dZ_q.reshape(-1, dZ_q.shape[-1])
+        self.dW1 = E.reshape(-1, E.shape[-1]).T @ dZ_k.reshape(-1, dZ_k.shape[-1])
+        dQ = dZ_q @ self.W2.T
+        dE = dZ_k @ self.W1.T
+        return dQ, dE
+
+    def params(self): return [self.W2, self.W1, self.va]
+    def grads(self): return [self.dW2, self.dW1, self.dva]

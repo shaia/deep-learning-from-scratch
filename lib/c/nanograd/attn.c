@@ -197,3 +197,75 @@ void ng_bahdanau_attn_backward(const double *Q, const double *H,
         }
     }
 }
+
+/* ---- Pointer Network Head (Module 11): U[q,i,k] = va^T tanh(Q W2 + E W1) */
+void ng_pointer_forward(const double *Q, const double *E,
+                        const double *W2, const double *W1, const double *va,
+                        double *M, double *U,
+                        int Tq, int Tk, int m, int dq, int dh, int da) {
+    for (int q = 0; q < Tq; q++) {
+        const double *qq = Q + (long)q * m * dq;
+        double *uq = U + (long)q * m * Tk;
+        for (int i = 0; i < m; i++) {
+            const double *qi = qq + i * dq;
+            double *ui = uq + i * Tk;
+            for (int k = 0; k < Tk; k++) {
+                const double *ek = E + ((long)k * m + i) * dh;
+                double *mk = M + (((long)q * Tk + k) * m + i) * da;
+                double score = 0.0;
+                for (int a = 0; a < da; a++) {
+                    double s = 0.0;
+                    for (int c = 0; c < dq; c++) s += qi[c] * W2[c * da + a];
+                    for (int c = 0; c < dh; c++) s += ek[c] * W1[c * da + a];
+                    double tv = tanh(s);
+                    mk[a] = tv;
+                    score += tv * va[a];
+                }
+                ui[k] = score;
+            }
+        }
+    }
+}
+
+void ng_pointer_backward(const double *Q, const double *E,
+                         const double *W2, const double *W1, const double *va,
+                         const double *M, const double *dU,
+                         double *dQ, double *dE,
+                         double *dW2, double *dW1, double *dva,
+                         int Tq, int Tk, int m, int dq, int dh, int da) {
+    for (int j = 0; j < Tq * m * dq; j++) dQ[j] = 0.0;
+    for (int j = 0; j < Tk * m * dh; j++) dE[j] = 0.0;
+    for (int j = 0; j < dq * da;     j++) dW2[j] = 0.0;
+    for (int j = 0; j < dh * da;     j++) dW1[j] = 0.0;
+    for (int a = 0; a < da;          a++) dva[a] = 0.0;
+
+    for (int q = 0; q < Tq; q++) {
+        const double *qq = Q + (long)q * m * dq;
+        const double *duq = dU + (long)q * m * Tk;
+        double *dqq = dQ + (long)q * m * dq;
+        for (int i = 0; i < m; i++) {
+            const double *qi = qq + i * dq;
+            const double *dui = duq + i * Tk;
+            double *dqi = dqq + i * dq;
+            for (int k = 0; k < Tk; k++) {
+                const double *ek = E + ((long)k * m + i) * dh;
+                const double *mk = M + (((long)q * Tk + k) * m + i) * da;
+                double *dek = dE + ((long)k * m + i) * dh;
+                double de = dui[k];
+                for (int a = 0; a < da; a++) {
+                    double tv = mk[a];
+                    dva[a] += de * tv;
+                    double dz = de * va[a] * (1.0 - tv * tv);
+                    for (int c = 0; c < dq; c++) {
+                        dW2[c * da + a] += qi[c] * dz;
+                        dqi[c] += dz * W2[c * da + a];
+                    }
+                    for (int c = 0; c < dh; c++) {
+                        dW1[c * da + a] += ek[c] * dz;
+                        dek[c] += dz * W1[c * da + a];
+                    }
+                }
+            }
+        }
+    }
+}

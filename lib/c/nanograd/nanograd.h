@@ -331,6 +331,21 @@ void ng_bahdanau_attn_backward(const double *Q, const double *H,
                                double *dWa, double *dUa, double *dva,
                                int Tq, int Tk, int m, int dq, int dh, int da);
 
+/* Pointer Network head (Module 11 -- Vinyals, Fortunato & Jaitly 2015):
+ * emits raw pointer logits U[q, i, k] = va^T tanh(Q[q, i] W2 + E[k, i] W1)
+ * directly over the variable input index vocabulary {0..Tk-1}.
+ * Caller provides scratch M:[Tq*Tk*m*da] caching tanh(...) for backward. */
+void ng_pointer_forward(const double *Q, const double *E,
+                        const double *W2, const double *W1, const double *va,
+                        double *M, double *U,
+                        int Tq, int Tk, int m, int dq, int dh, int da);
+void ng_pointer_backward(const double *Q, const double *E,
+                         const double *W2, const double *W1, const double *va,
+                         const double *M, const double *dU,
+                         double *dQ, double *dE,
+                         double *dW2, double *dW1, double *dva,
+                         int Tq, int Tk, int m, int dq, int dh, int da);
+
 /* ---------------------------------------------------------------------------
  * Optimizers, over a flat parameter array of length n. State buffers (velocity
  * / running averages / moments) are caller-owned and zero-initialized once.

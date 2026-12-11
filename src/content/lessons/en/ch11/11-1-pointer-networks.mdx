@@ -95,6 +95,8 @@ Switch to **TSP Tour** ($n = 10$, step $6$) and turn **Mask visited ($-\infty$)*
 
 </Step>
 
+<Lab topic="11-pointer-networks" cFile="pointer.c" pyFile="pointer.py" />
+
 </Explore>
 
 <Explain title="The mathematics of Pointer Networks, variable vocabularies, and combinatorial sequences">
@@ -172,6 +174,8 @@ Pointer Networks trained on $n \le 20$ Euclidean TSP tours achieved tour lengths
 At $n = 15$ on Convex Hull, notice how interior points receive near-zero pointer probability while the boundary vertices light up sequentially around the hull.
 
 </Step>
+
+<Video src="media/11-pointer-networks.mp4" caption="Manim animation of Module 11: breaking the fixed-vocabulary wall with `PointerHead` ($0$ parameters depending on $n$), enforcing valid permutations with $-\infty$ visited masking ($93.2\%$ repeat $\to 0.0\%$), a real zero-shot $n = 12$ Euclidean TSP tour decoded by a network trained only on $n \in \{4, 5, 6\}$ alongside a 2D convex hull, and zero-shot tour-length scaling across $n = 5 \dots 16$." />
 
 </Explain>
 
