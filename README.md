@@ -30,7 +30,7 @@ The curriculum follows **Ilya Sutskever's reading list** with the 1943–2006 pr
 | 08 RNN Regularization | 8.1 | done (`topics/08-rnn-regularization`) | **done** |
 | 09 Seq2Seq | 9.1 | done (`topics/09-seq2seq`) | **done** |
 | 10 Attention | 10.1 | done (`topics/10-attention`) | **done** |
-| 11 Pointer Networks | 11.1 | planned | **done** |
+| 11 Pointer Networks | 11.1 | done (`topics/11-pointer-networks`) | **done** |
 | 12 Order Matters: Seq2Seq for Sets | 12.1 | planned | **done** |
 | 13 The Transformer | 13.1 | planned | **done** |
 | 14 Scaling Laws | 14.1 | planned | **done** |
