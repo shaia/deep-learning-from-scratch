@@ -1,32 +1,35 @@
 # Curriculum & Status Tracker
 
 The full module list with per-artifact status. Update a module's row as artifacts land.
-A module is **Done** only when all five checks pass: C runs · Python matches ·
-agreement/gradient test · post builds · animation renders.
+Each module has two tracks:
+- **Living book (`Book`):** bilingual English + Hebrew Astro 7 chapter, interactive TypeScript sims, graded question bank, exam-style review problems, workbook, summary, glossary, misconceptions, and E2E tests.
+- **From-scratch stack (`topics/NN-slug/`):** C11 + NumPy mirrors, executed notebook with framework mirrors, graded assignment notebook, C↔Python agreement & gradient tests, and rendered Manim animation.
+
+A module's overall `Status` is **☑** when both tracks are complete and all verification checks pass.
 
 **Legend:** ☐ not started · ◐ in progress · ☑ done
 
 ## Status
 
-| # | Module | C | Py | NB | Asgn | Test | Anim | Widget | Post | Status |
-|---|--------|:-:|:--:|:--:|:----:|:----:|:----:|:------:|:----:|:------:|
-| 00 | Perceptron | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ |
-| 01 | MLP + Backpropagation | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ |
-| 02 | Making deep nets trainable (init/opt/reg) | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ |
-| 03 | Convolutions / LeNet-5 | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ |
-| 04 | AlexNet | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ |
-| 05 | ResNet | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ |
-| 06 | RNN | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ |
-| 07 | LSTM | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ |
-| 08 | RNN Regularization | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
-| 09 | Seq2Seq | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
-| 10 | Attention | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
-| 11 | Pointer Networks | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
-| 12 | Order Matters: Seq2Seq for Sets | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
-| 13 | Transformer | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
-| 14 | Scaling Laws | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
-| 15 | GPipe | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
-| 16 | VAE → Variational Lossy Autoencoder | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ |
+| # | Module | Book (en+he) | C | Py | NB | Asgn | Test | Anim | Status |
+|---|--------|:------------:|:-:|:--:|:--:|:----:|:----:|:----:|:------:|
+| 00 | Perceptron | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ |
+| 01 | MLP + Backpropagation | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ |
+| 02 | Making deep nets trainable (init/opt/reg) | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ |
+| 03 | Convolutions / LeNet-5 | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ |
+| 04 | AlexNet | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ |
+| 05 | ResNet | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ |
+| 06 | RNN | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ |
+| 07 | LSTM | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ |
+| 08 | RNN Regularization | ☑ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ◐ |
+| 09 | Seq2Seq | ☑ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ◐ |
+| 10 | Attention | ☑ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ◐ |
+| 11 | Pointer Networks | ☑ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ◐ |
+| 12 | Order Matters: Seq2Seq for Sets | ☑ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ◐ |
+| 13 | Transformer | ☑ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ◐ |
+| 14 | Scaling Laws | ☑ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ◐ |
+| 15 | GPipe | ☑ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ◐ |
+| 16 | VAE → Variational Lossy Autoencoder | ☑ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ◐ |
 
 ## Per-module detail
 

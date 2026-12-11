@@ -142,7 +142,7 @@ const workbook = defineCollection({
             name: z.string(),
             year: z.number().int().min(1900),
             problem: z.string(),
-            url: z.string().url(),
+            url: z.url(),
             verified: z.union([z.string().regex(/^\d{4}-\d{2}-\d{2}$/), z.date().transform((d) => d.toISOString().slice(0, 10))]),
             adapted: z.boolean().default(true),
           }),
