@@ -92,6 +92,8 @@ import AttentionMatrix from '~/sims/AttentionMatrix.astro';
 
 </Step>
 
+<Lab topic="10-attention" cFile="attention.c" pyFile="attention.py" />
+
 </Explore>
 
 <Explain title="המתמטיקה של קשב רך, מנקדים, ייצוגים דו-כיווניים וגרדיאנטים">
@@ -163,6 +165,8 @@ $$s_i = f\!\big(s_{i-1},\, y_{i-1},\, c_i\big), \qquad P(y_i \mid y_{<i}, x) = g
 ב-$\tau = 0.3$ בצעד $i = 6$ (`économique`), קשב רך מתנהג כמעט כמו מצביע קשיח אל `Economic` — רמז מוקדם ל**רשתות מצביע (Pointer Networks)** במודול 11, שבהן $\alpha_{ij}$ עצמו הופך להתפלגות הפלט!
 
 </Step>
+
+<Video src="media/10-attention.mp4" caption="אנימציית Manim של מודול 10: שבירת צוואר הבקבוק של הוקטור הסטטי באמצעות שמירת כל $T$ מצבי המקודד, שלושת השלבים הגזירים של קשב רך ($e_{ij} \to \alpha_{ij} \to c_i$), מפת החום האמיתית בגודל $10 \times 10$ של בהדנאו עם בלוק האנטי-אלכסון בגודל $4 \times 4$, והשוואת Seq2Seq פשוט מול לואונג ובהדנאו לאורך אורכי רצף $T = 6 \dots 16$." />
 
 </Explain>
 
