@@ -1,0 +1,5 @@
+add_executable(transformer transformer.c)
+target_link_libraries(transformer PRIVATE nanograd)
+if (NOT WIN32)
+    target_link_libraries(transformer PRIVATE m)
+endif()
