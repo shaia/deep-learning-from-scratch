@@ -23,6 +23,12 @@ for (const lang of ['en', 'he'] as const) {
     await expect(page.locator('html')).toHaveAttribute('dir', lang === 'he' ? 'rtl' : 'ltr');
     expect(await overflow(page)).toBe(0);
 
+    const source = page.locator('figure[data-video="media/13-transformer.mp4"] video source');
+    await expect(source).toHaveAttribute('src', /\/media\/13-transformer\.mp4$/);
+    const video = await page.request.head((await source.getAttribute('src'))!);
+    expect(video.ok()).toBe(true);
+    expect(video.headers()['content-type']).toContain('video/mp4');
+
     // Live figure hydrates and inks pixels onto its canvas
     const fig = page.locator('#fig-13-1a');
     await fig.scrollIntoViewIfNeeded();

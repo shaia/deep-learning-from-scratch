@@ -156,6 +156,10 @@ Two revolutions jump straight off the table:
 1. **Constant $O(1)$ path length:** Any token $x_1$ reaches token $x_n$ in a single hop — eliminating the recurrent gradient decay across $O(n)$ steps (Modules 06–07).
 2. **$O(1)$ sequential training operations:** All $n$ tokens are processed simultaneously as giant dense matrix multiplications (`GEMM`), saturating modern GPU tensor cores. The trade-off is the **$O(n^2 d)$ quadratic bottleneck** when context length $n \gg d$, motivating FlashAttention and sparse/linear attention variants in modern LLMs.
 
+<Video src="media/13-transformer.mp4" caption="Watch two trained heads read abacabad. Pause at row 6 and compare which earlier letter receives the most weight in each head." />
+
+Why does the same **a** predict **b**, **c**, or **d**? In the [Module 13 lab](https://github.com/shaia/deep-learning-from-scratch/tree/main/topics/13-transformer), trace one prediction through the C and NumPy decoders, then test what happens when you change only the future letters.
+
 </Explain>
 
 <Example title="Example 1 — Hand computation of scaled vs unscaled dot-product attention">
