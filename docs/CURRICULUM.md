@@ -27,7 +27,7 @@ A module's overall `Status` is **☑** when both tracks are complete and all ver
 | 11 | Pointer Networks | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ |
 | 12 | Order Matters: Seq2Seq for Sets | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ |
 | 13 | Transformer | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ |
-| 14 | Scaling Laws | ☑ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ◐ |
+| 14 | Scaling Laws | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ | ☑ |
 | 15 | GPipe | ☑ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ◐ |
 | 16 | VAE → Variational Lossy Autoencoder | ☑ | ☐ | ☐ | ☐ | ☐ | ☐ | ☐ | ◐ |
 

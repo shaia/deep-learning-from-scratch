@@ -1,0 +1,5 @@
+add_executable(scaling scaling.c)
+target_link_libraries(scaling PRIVATE nanograd)
+if (NOT WIN32)
+    target_link_libraries(scaling PRIVATE m)
+endif()

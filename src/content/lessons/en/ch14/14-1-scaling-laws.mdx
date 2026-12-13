@@ -152,6 +152,10 @@ Chinchilla optimizes **training FLOPs $C$ only** — assuming you train a model 
 1. **Inference cost scales with $N$:** A $4\times$ smaller model serves billions of user queries at $4\times$ lower latency and GPU memory, rapidly paying back the extra upfront training FLOPs.
 2. **The <Term id="data-bottleneck">data bottleneck</Term>:** High-quality public human text on the entire internet totals only on the order of $10^{13}$–$10^{14}$ tokens. Once $D_{\mathrm{opt}}(C)$ exceeds available clean tokens, repeating data yields diminishing returns (Muennighoff et al. 2023), pushing research toward synthetic data, multimodal tokens, and test-time compute scaling!
 
+<Video src="media/14-scaling-laws.mp4" caption="Four model widths compete at seven training budgets. Watch the winning width change, then see how subtracting the entropy floor reveals a trend on logarithmic axes." />
+
+In the [Module 14 lab](https://github.com/shaia/deep-learning-from-scratch/tree/main/topics/14-scaling-laws), width 2 wins at the smallest budget. Width 16 wins at the largest. Why does the last point rise even as the fitted line falls? Compare the measured losses with the fit, then try the same comparison on a different range of budgets.
+
 </Explain>
 
 <Example title="Example 1 — Computing training FLOPs C = 6 N D for Gopher vs Chinchilla">
