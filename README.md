@@ -33,7 +33,7 @@ The curriculum follows **Ilya Sutskever's reading list** with the 1943–2006 pr
 | 11 Pointer Networks | 11.1 | done (`topics/11-pointer-networks`) | **done** |
 | 12 Order Matters: Seq2Seq for Sets | 12.1 | done (`topics/12-order-matters`) | **done** |
 | 13 The Transformer | 13.1 | done (`topics/13-transformer`) | **done** |
-| 14 Scaling Laws | 14.1 | planned | **done** |
+| 14 Scaling Laws | 14.1 | done (`topics/14-scaling-laws`) | **done** |
 | 15 GPipe & Pipeline Parallelism | 15.1 | planned | **done** |
 | 16 VAE → Variational Lossy Autoencoder | 16.1 | planned | **done** |
 
