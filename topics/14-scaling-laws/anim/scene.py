@@ -33,8 +33,28 @@ def axes(ticks, height):
 
 
 class ScalingStory(Scene):
+    def transition(self):
+        self.play(*[FadeOut(m) for m in self.mobjects], run_time=.6)
+
+    def allocation(self):
+        self.play(FadeIn(label("Before training    /    One budget, two choices", 0, 3, 31)))
+        self.play(FadeIn(label("C = 6 × weights × tokens = 786,432", 0, 2, 24, GREY)))
+        for j, (w, color) in enumerate([(2, COLORS[0]), (16, COLORS[3])]):
+            n = 32*w
+            tokens = DATA["budgets"][0]//(6*n)
+            y = .65 - 1.65*j
+            self.play(FadeIn(label(f"Width {w}", -4.9, y, 23, color)))
+            for start, length, title in [(-3.6, n/128, f"{n} weights"), (1.4, tokens/512, f"{tokens:,} tokens")]:
+                self.play(Create(Line(start*RIGHT+y*UP, (start+length)*RIGHT+y*UP,
+                                      stroke_width=18, color=color)), run_time=.85)
+                self.play(FadeIn(label(title, start+1, y-.47, 19)))
+        self.play(FadeIn(label("Eight times the weights buys one eighth as many examples.", 0, -2.9, 22, GOLD)))
+        self.wait(3)
+        self.transition()
+
     def construct(self):
         self.camera.background_color = "#101A2B"
+        self.allocation()
         widths, losses = DATA["widths"], DATA["losses"]
         floor, budgets = DATA["floor"], DATA["budgets"]
         best = [min(column) for column in zip(*losses)]
@@ -80,4 +100,35 @@ class ScalingStory(Scene):
         self.play(Create(Circle(radius=.17, color=GOLD).move_to(point(6, log_height(best[-1]-floor)))))
         self.play(FadeIn(label("The final loss rose slightly.", 2.3, 1.42, 22, GOLD)),
                   FadeIn(label("A fitted trend can miss individual runs.", 2.3, .86, 19)))
+        self.wait(4)
+        self.transition()
+        self.play(FadeIn(label("03    /    Can five points predict the last two?", 0, 3.4, 30)))
+        self.play(FadeIn(axes([1/32, 1/16, 1/8, 1/4, 1/2, 1], log_height)))
+        logs = [math.log2(v-floor) for v in best]
+        avg = sum(logs[:5])/5
+        slope = sum((i-2)*logs[i] for i in range(5))/10
+        def prediction(i):
+            return 2**(avg+slope*(i-2))
+        for i in range(5):
+            self.play(FadeIn(Dot(point(i, log_height(best[i]-floor)), color=GOLD)), run_time=.45)
+        self.play(Create(Line(point(0, log_height(prediction(0))), point(4, log_height(prediction(4))),
+                              color=COLORS[3])), run_time=1.5)
+        self.play(FadeIn(label(f"Fit on 1× to 16× only     /     slope {slope:.3f}", 0, 2.55, 21, GREY)))
+        for i in (5, 6):
+            # Mark forecasts below the original plot range at their true height on a new page.
+            self.play(FadeIn(Dot(point(i, log_height(best[i]-floor)), color=COLORS[1])))
+        self.play(FadeIn(label("Blue dots are measurements held out of the fit.", 0, -3.28, 21, COLORS[1])))
+        self.wait(3)
+        self.transition()
+        self.play(FadeIn(label("04    /    Audit the forecast at 64×", 0, 3.22, 31)))
+        self.play(FadeIn(label("Excess loss in nats per token", 0, 2.3, 22, GREY)))
+        for j, (value, name, color) in enumerate([(prediction(6), "Forecast", COLORS[3]),
+                                                 (best[6]-floor, "Measured", COLORS[1])]):
+            y = 1.1 - 1.35*j
+            end = -3.2 + value*140
+            self.play(FadeIn(label(name, -4.7, y, 22, color)))
+            self.play(Create(Line(-3.2*RIGHT+y*UP, end*RIGHT+y*UP, color=color, stroke_width=22)))
+            self.play(FadeIn(label(f"{value:.4f}", end+.85, y, 21)))
+        self.play(FadeIn(label(f"The measured gap is {(best[6]-floor)/prediction(6):.1f} times the forecast.", 0, -1.75, 23, GOLD)))
+        self.play(FadeIn(label("Try a different seed before committing to a larger run.", 0, -2.75, 20, GREY)))
         self.wait(4)

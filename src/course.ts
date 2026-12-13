@@ -767,8 +767,8 @@ export const chapters: Chapter[] = [
           {
             id: 'OBJ-14.1-4',
             text: {
-              en: 'Contrast Kaplan et al. (2020) (N ∝ C^0.73, D ∝ C^0.27 — favoring huge undertrained models) against Hoffmann et al. (2022) Chinchilla (N ∝ C^0.5, D ∝ C^0.5, D ≈ 20 N), and explain how learning-rate schedule horizon drove the difference.',
-              he: `להשוות בין קפלן ועמיתיו (2020) (${f('N ∝ C^0.73, D ∝ C^0.27')} — העדפת מודלים ענקיים בתת-אימון) לבין הופמן ועמיתיו (2022) צ׳ינצ׳ילה (${f('N ∝ C^0.5, D ∝ C^0.5, D ≈ 20 N')}), ולהסביר כיצד אופק קצב הלמידה הוביל להבדל.`,
+              en: 'Contrast Kaplan et al. (2020) (N ∝ C^0.73, D ∝ C^0.27 — favoring huge undertrained models) against Hoffmann et al. (2022) Chinchilla (N ∝ C^0.5, D ∝ C^0.5, D ≈ 20 N), and explain how the learning-rate schedule can affect the comparison.',
+              he: `להשוות בין קפלן ועמיתיו (2020) (${f('N ∝ C^0.73, D ∝ C^0.27')} — העדפת מודלים ענקיים בתת-אימון) לבין הופמן ועמיתיו (2022) צ׳ינצ׳ילה (${f('N ∝ C^0.5, D ∝ C^0.5, D ≈ 20 N')}), ולהסביר כיצד אופק דעיכת קצב הלמידה עשוי להשפיע על ההשוואה.`,
             },
           },
           {

@@ -32,8 +32,8 @@ def sample(rng):
     return x, (x + 1 + offset) % V
 
 
-def initialize(width):
-    rng = Rng(14)
+def initialize(width, seed=14):
+    rng = Rng(seed)
     return [(rng.random(shape)*2-1) * .3 for shape in ((V, width), (width, V))]
 
 

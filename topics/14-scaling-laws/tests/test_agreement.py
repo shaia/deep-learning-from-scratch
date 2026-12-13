@@ -12,6 +12,7 @@ import numpy as np
 TOPIC = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(TOPIC / "python"), str(TOPIC / "tests")]
 import scaling as s
+import experiments as exp
 from check_utils import eval_numerical_gradient
 
 
@@ -81,9 +82,40 @@ def test_laws():
         assert costs[1] < min(costs[0], costs[2])
 
 
+def test_experiments():
+    floor, baseline = s.sweep()
+    grids = np.stack([exp.panel(seed) for seed in exp.SEEDS])
+    paired = exp.matched(grids)
+    np.testing.assert_allclose(paired[0], baseline, atol=1e-12, rtol=0)
+    assert paired[0, :, 2].argmin() == 2
+    assert paired.mean(0)[:, 2].argmin() == 3
+    band, interval = exp.bootstrap(grids, floor)
+    assert np.all(band[0] <= band[1])
+    np.testing.assert_allclose(interval, [.766, .805], atol=.001)
+    _, repeated = exp.bootstrap(np.repeat(grids[:1], 3, axis=0), floor, 25)
+    np.testing.assert_allclose(repeated, s.fit_power(s.BUDGETS, baseline.min(0), floor)[1])
+
+    n, d = np.meshgrid(np.geomspace(1e7, 1e11, 9), np.geomspace(1e8, 1e12, 9))
+    params = [1.69, 406.4, 410.7, .34, .28]
+    y = exp.surface(n, d, *params)
+    keep = n <= 1e10
+    recovered = exp.fit_surface(n[keep], d[keep], y[keep])
+    np.testing.assert_allclose(recovered, params, rtol=1e-7)
+    np.testing.assert_allclose(exp.surface(n[~keep], d[~keep], *recovered), y[~keep])
+    with np.testing.assert_raises(ValueError):
+        exp.fit_surface(n, 1e22/n, y)
+    sizes, counts = np.meshgrid(2*s.V*np.array(s.WIDTHS), exp.TOKENS, indexing='ij')
+    estimated = exp.fit_surface(sizes, counts, grids.mean(0))
+    assert 1.17 < estimated[0] < 1.18 < floor
+    np.testing.assert_allclose([exp.schedule(i, 101, 1.) for i in (0, 50, 100)], [1, .55, .1])
+    with np.testing.assert_raises(ValueError):
+        exp.schedule(101, 101)
+
+
 if __name__ == "__main__":
     test_sweep()
     test_laws()
+    test_experiments()
     print("PASS: gradients, budgets, losses, assets, fit and allocation")
     if "--text" in sys.argv:
         runs = np.array(s.text_sweep())
@@ -92,3 +124,12 @@ if __name__ == "__main__":
         losses = runs[:, -1].reshape(3, 3)
         assert (losses[:, -1] < losses[:, 0]).all() and losses[-1, -1] < 2.7
         print("PASS: Tiny Shakespeare validation losses\n", losses)
+        trials = exp.text_budgets()
+        assert trials.shape == (18, 7)
+        target, width, n, d, realized, long, short = trials.T
+        np.testing.assert_array_equal(n, 8*width**2 + 130*width)
+        np.testing.assert_array_equal(realized, 6*n*d)
+        assert (abs(realized-target) <= 6*n*16).all()
+        assert np.isfinite(trials).all() and np.all(trials[:, -2:] < np.log(65))
+        assert long[-6] < short[-6] and long[-1] > short[-1]
+        print("PASS: 36 paired schedule trials")

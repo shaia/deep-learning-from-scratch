@@ -36,6 +36,20 @@ The optional NumPy experiment reuses [Module 13's decoder](../13-transformer/pyt
 
 The wider models cost more at each token count. The true entropy of this text is unknown, so the lab reports raw losses.
 
+## Experiment 3 · Can the line predict two larger runs?
+
+Use the [interactive fit](../../src/sims/ScalingFit.tsx) in either lesson. The circles come from the same [exported losses](anim/assets.json) as the animation. Fit only the first five points. The forecast at 64× is 1.4363 nats and the observation is 1.4685. Their difference is small compared with the total, but the measured excess above entropy is about 3.5 times the forecast excess. Move the assumed floor or switch to signed residuals to diagnose the discrepancy.
+
+The [experimental code](python/experiments.py) crosses four widths with ten token counts for eight seeds. The first seed reproduces the C results at the shared budgets. Repeating whole seed grids in a bootstrap gives a 95% percentile interval of roughly 0.766–0.805 for the exponent of the best mean curve. Comparing that with the five-point fit illustrates the sensitivity to budget selection.
+
+The notebook recovers all five parameters of a synthetic scaling law and holds out larger models for evaluation. On real bigram measurements the fitted floor is 1.174, below the known entropy of 1.423. This failure is a check on the assumed additive form. The fit uses least squares in nats with positive coefficients and exponents bounded from 0.05 to 2.
+
+## Experiment 4 · Compare training schedules
+
+Train six Transformer widths on Tiny Shakespeare at three approximate compute budgets. For each combination, repeat the run with the same initial weights and text windows but double the cosine horizon. The 36 runs round to whole updates, so their actual budgets differ by up to 2.64% from the targets. At 300 million estimated FLOPs, a longer horizon helps width 8 and hurts width 48 slightly. These are paired observations from one seed. The bootstrap interval above applies only to the bigram experiment.
+
+The [assignment](assignment.ipynb) includes eight graded exercises and a research challenge. The final exercise minimizes training plus inference cost under a quality constraint. The integer-ratio search in the walkthrough selects 130 at a budget of $10^{23}$ and a loss limit of 2.006. The next ratio misses the limit by about 0.000013 nats.
+
 ## Allocating a budget
 
 The notebook compares [Kaplan et al.](https://arxiv.org/abs/2001.08361) with [Hoffmann et al.](https://arxiv.org/abs/2203.15556). The separate `optimal` function uses the lesson's parametric fit. At $C=5.76\times10^{23}$ it gives about 32.2 billion parameters and 2.98 trillion tokens. The notebook plots the 20-tokens-per-parameter heuristic separately so you can see how the estimates differ.
@@ -49,6 +63,7 @@ cmake -B build
 cmake --build build --target scaling
 ./build/topics/14-scaling-laws/c/scaling
 python topics/14-scaling-laws/python/scaling.py --text
+python topics/14-scaling-laws/python/experiments.py
 python topics/14-scaling-laws/tests/test_agreement.py --text
 jupyter nbconvert --to notebook --execute --inplace topics/14-scaling-laws/notebook.ipynb
 ```

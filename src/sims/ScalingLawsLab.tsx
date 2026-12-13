@@ -12,6 +12,7 @@ import {
   allocationFromRatio,
   CHINCHILLA_PARAMS,
   formatCount,
+  lifetimeFlops,
   isoFlopCurve,
   optimalAllocation,
   paretoFrontier,
@@ -114,6 +115,7 @@ export default function ScalingLawsLab(props: ScalingLawsLabProps) {
   const [log10C, setLog10C] = useState(initLogC);
   const [tokensPerParam, setTokensPerParam] = useState(initRatio);
   const [subtractFloor, setSubtractFloor] = useState(initSub);
+  const [served, setServed] = useState(0);
 
   const C = Math.pow(10, log10C);
   const frontier = useMemo(() => paretoFrontier(19, 25, 37), []);
@@ -355,6 +357,7 @@ export default function ScalingLawsLab(props: ScalingLawsLabProps) {
         if (typeof p.log10C === 'number') setLog10C(p.log10C);
         if (typeof p.tokensPerParam === 'number') setTokensPerParam(p.tokensPerParam);
         if (typeof p.subtractFloor === 'boolean') setSubtractFloor(p.subtractFloor);
+        setServed(typeof p.served === 'number' ? p.served : 0);
       }),
     [props.id],
   );
@@ -369,6 +372,7 @@ export default function ScalingLawsLab(props: ScalingLawsLabProps) {
     setLog10C(initLogC);
     setTokensPerParam(initRatio);
     setSubtractFloor(initSub);
+    setServed(0);
   };
 
   const taskDefs: TaskDef[] = (props.tasks ?? [])
@@ -409,6 +413,12 @@ export default function ScalingLawsLab(props: ScalingLawsLabProps) {
             <span>{t.readout.gap}</span>
             <strong class="q" data-testid="scale-gap">
               +{deltaL.toFixed(3)}
+            </strong>
+          </div>
+          <div class="stat">
+            <span>{props.lang === 'he' ? 'אימון והסקה' : 'Train + serve (FLOPs)'}</span>
+            <strong dir="ltr" data-testid="scale-total">
+              {lifetimeFlops(current.N, current.D, served * 1e12).toExponential(2)}
             </strong>
           </div>
         </div>
@@ -454,6 +464,11 @@ export default function ScalingLawsLab(props: ScalingLawsLabProps) {
             value={tokensPerParam}
             format={(v) => `${v}×`}
             onChange={setTokensPerParam}
+          />
+          <Slider
+            label={props.lang === 'he' ? 'אסימוני הסקה בטריליונים' : 'Served tokens (trillions)'}
+            min={0} max={20} step={0.25} value={served}
+            format={v => String(v)} onChange={setServed}
           />
         </>
       }
