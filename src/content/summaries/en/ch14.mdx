@@ -6,7 +6,7 @@ title: 'Module 14 in one page: Scaling Laws'
 
 ## The big idea
 
-**Neural scaling laws** (Kaplan et al., 2020; Hoffmann et al., 2022 Chinchilla) show that validation cross-entropy loss falls as a predictable power law across six+ orders of magnitude of model parameters $N$, training tokens $D$, and compute $C \approx 6 N D$. Optimizing $L(N, D)$ under fixed $C$ via Lagrange multipliers revealed that previous giant models were drastically undertrained — balanced Chinchilla scaling ($D \approx 20 N$) achieves lower loss at the exact same training compute and far lower inference cost.
+A **scaling law** estimates how loss changes with parameters $N$ and training tokens $D$. At fixed compute $C\approx6ND$, doubling model size halves the available training tokens. Compare models at equal budgets, then test the trend on measurements that were excluded from fitting.
 
 ## What to remember
 
@@ -16,9 +16,10 @@ title: 'Module 14 in one page: Scaling Laws'
 
 <Formula tex="N_{\mathrm{opt}}(C) \propto C^{a}, \qquad D_{\mathrm{opt}}(C) \propto C^{b}, \qquad a = \frac{\beta}{\alpha + \beta}, \qquad b = \frac{\alpha}{\alpha + \beta}, \qquad \gamma = \frac{\alpha\beta}{\alpha+\beta}" label="Lagrange-multiplier compute-optimal exponents and Pareto frontier slope γ" />
 
-- **Irreducible floor $E > 0$:** Cross-entropy never drops to $0$; plotting $\log(L - E)$ vs $\log C$ reveals the straight power-law line. See <LessonLink id="14.1" anchor="power-law-foundations">power-law foundations</LessonLink>.
+- **Floor.** The fitted frontier is linear in $\log(L-E)$ against $\log C$. The slope depends on the assumed floor. Inspect <LessonLink id="14.1" anchor="regression">residuals and forecasts</LessonLink>.
 - **Marginal-balance condition:** At the isoFLOP minimum, $\alpha A N^{-\alpha} = \beta B D^{-\beta}$ (invest more compute in the slower-improving bottleneck!). See <LessonLink id="14.1" anchor="lagrange-compute-optimal">Lagrange derivation</LessonLink>.
-- **Kaplan vs Chinchilla:** Fixed cosine LR horizon led Kaplan to $N \propto C^{0.73}, D \propto C^{0.27}$; matching cosine decay to each run’s $D$ yielded Chinchilla’s balanced $N \propto C^{0.5}, D \propto C^{0.5}$ ($D \approx 20 N$). See <LessonLink id="14.1" anchor="kaplan-vs-chinchilla">Kaplan vs Chinchilla</LessonLink>.
+- **Allocation.** Kaplan's parameter exponent was 0.73. Chinchilla's balanced rule uses about 0.5. The parametric fit gives 0.452. At $10^{23}$ FLOPs its minimum is near 78 tokens per weight. See <LessonLink id="14.1" anchor="kaplan-vs-chinchilla">allocation and schedule choices</LessonLink>.
+- **Uncertainty.** Sample whole runs to preserve shared checkpoints. Compare the <LessonLink id="14.1" anchor="verify-fit">bootstrap interval</LessonLink> with the change caused by varying the fit window.
 - **Inference-optimal overtraining:** Production models (like LLaMA-3) deliberately train far past $20 N$ tokens ($D \gg 20 N$) so a smaller $N$ slashes serving cost across trillions of inference tokens. See <LessonLink id="14.1" anchor="beyond-training-optimality">beyond training optimality</LessonLink>.
 
 ## Common mistakes

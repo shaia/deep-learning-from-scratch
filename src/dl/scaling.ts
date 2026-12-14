@@ -9,7 +9,7 @@
  */
 
 export interface ScalingParams {
-  /** Irreducible entropy floor of natural text (nats/token). */
+  /** Fitted asymptote for this corpus and tokenizer (nats/token). */
   E: number;
   /** Parameter-scaling prefactor A. */
   A: number;
@@ -183,8 +183,13 @@ export function fitPowerLaw(
   ys: readonly number[],
   E = 0,
 ): { A: number; alpha: number; r2: number } {
+  if (xs.length !== ys.length || xs.length < 2 ||
+      xs.some(x => !Number.isFinite(x) || x <= 0) ||
+      ys.some(y => !Number.isFinite(y - E) || y <= E)) {
+    throw new RangeError('Expected paired positive budgets and positive excess losses');
+  }
   const lx = xs.map((x) => Math.log(x));
-  const ly = ys.map((y) => Math.log(Math.max(1e-12, y - E)));
+  const ly = ys.map((y) => Math.log(y - E));
   const n = lx.length;
   const mx = lx.reduce((a, b) => a + b, 0) / n;
   const my = ly.reduce((a, b) => a + b, 0) / n;
@@ -194,6 +199,7 @@ export function fitPowerLaw(
     num += (lx[i] - mx) * (ly[i] - my);
     den += (lx[i] - mx) * (lx[i] - mx);
   }
+  if (!den || new Set(ly).size < 2) throw new RangeError('Both axes must vary');
   const slope = num / den;
   const intercept = my - slope * mx;
   let ssTot = 0;
@@ -205,6 +211,23 @@ export function fitPowerLaw(
   }
   const r2 = ssTot === 0 ? 1 : 1 - ssRes / ssTot;
   return { A: Math.exp(intercept), alpha: -slope, r2 };
+}
+
+/** Fit a prefix and retain every residual, including the unseen budgets. */
+export function forecast(xs: number[], losses: number[], floor: number, count: number) {
+  if (!Number.isInteger(count) || count < 2 || count > xs.length ||
+      xs.length !== losses.length || xs.some(x => !Number.isFinite(x) || x <= 0)) {
+    throw new RangeError('Invalid forecast window');
+  }
+  const fit = fitPowerLaw(xs.slice(0, count), losses.slice(0, count), floor);
+  const predicted = xs.map(x => floor + fit.A * x ** -fit.alpha);
+  const errors = losses.map((y, i) => y - predicted[i]);
+  return { ...fit, predicted, errors };
+}
+
+/** Dense arithmetic estimate, excluding attention, memory traffic and batching. */
+export function lifetimeFlops(n: number, d: number, served: number) {
+  return computeFlops(n, d) + 2 * n * served;
 }
 
 /** Format large parameter or token counts cleanly (e.g. 70.0B, 1.40T, 450M). */

@@ -5,6 +5,8 @@ import {
   chinchillaLoss,
   computeFlops,
   fitPowerLaw,
+  forecast,
+  lifetimeFlops,
   isoFlopCurve,
   kaplanAllocation,
   optimalAllocation,
@@ -12,6 +14,22 @@ import {
 } from '~/dl/scaling';
 
 describe('Module 14 — Scaling Laws (src/dl/scaling.ts)', () => {
+  it('holds future measurements out of the fit and reports signed errors', () => {
+    const xs = [1, 4, 16, 64];
+    const result = forecast(xs, [5, 3, 2, 1.75], 1, 3);
+    expect(result.alpha).toBeCloseTo(.5);
+    expect(result.errors[3]).toBeCloseTo(.25);
+    expect(forecast(xs, [5, 3, 2, 2.1], 1, 3).predicted).toEqual(result.predicted);
+    expect(() => fitPowerLaw([1, 2], [2, 1], 1)).toThrow();
+    expect(() => fitPowerLaw([1, 1], [3, 2])).toThrow();
+  });
+
+  it('breaks even at 2.25 trillion served tokens and distinguishes the 20x heuristic', () => {
+    expect(lifetimeFlops(70e9, 1.4e12, 2.25e12) / lifetimeFlops(14e9, 10e12, 2.25e12)).toBeCloseTo(1);
+    expect(optimalAllocation(1e23).tokensPerParam).toBeCloseTo(78.2, 1);
+    expect(allocationFromRatio(1e23, 20).loss).toBeCloseTo(2.01191, 5);
+    expect(chinchillaLoss(280e9, 350e9)).toBeCloseTo(1.98265, 5);
+  });
   it('computes C = 6 N D and matches the Lagrange-multiplier optimality condition α A N^(-α) = β B D^(-β)', () => {
     const C = 5.76e23; // Chinchilla compute budget (~70B params * 1.4T tokens * 6)
     const opt = optimalAllocation(C);

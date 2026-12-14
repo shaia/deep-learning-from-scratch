@@ -37,14 +37,29 @@ for (const lang of ['en', 'he'] as const) {
 
     // Walk every scrollytelling step without errors
     const count = await walkSteps(page);
-    expect(count).toBe(3);
+    expect(count).toBe(9);
 
     // Freeze steps, reset figure, and verify initial readouts
     await freezeSteps(page);
+    const fit = page.locator('#fig-14-1b');
+    await fit.scrollIntoViewIfNeeded();
+    await hydrated(fit.locator('svg').first());
+    await fit.locator('.toggle').last().click();
+    const points = fit.getByRole('slider').first();
+    await points.press('End');
+    await expect(fit.getByTestId('fit-gamma')).toHaveText('0.783');
+    await points.press('ArrowLeft');
+    await points.press('ArrowLeft');
+    await expect(fit.getByTestId('fit-error')).toHaveText('0.0323');
+    await fit.locator('.toggle').first().click();
+    await expect(fit.locator('.toggle').first()).toHaveAttribute('aria-pressed', 'true');
     await fig.scrollIntoViewIfNeeded();
     await fig.locator('button.tool[aria-label]').first().click();
     await expect(fig.locator('[data-testid="scale-loss"]')).toBeVisible();
     await expect(fig.locator('[data-testid="scale-params"]')).toBeVisible();
+    await expect(fig.getByTestId('scale-total')).toHaveText('1.00e+23');
+    await fig.getByRole('slider').last().press('End');
+    await expect(fig.getByTestId('scale-total')).toHaveText('1.25e+24');
 
     // Grade a check question and verify progress persistence
     const card = page.locator('[data-qid="Q-14.1-floor-E"]');

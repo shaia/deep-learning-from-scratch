@@ -5,7 +5,7 @@ chapter: 14
 order: 1
 title: 'Scaling Laws: power-law loss, compute-optimal allocation, and Kaplan vs Chinchilla'
 subtitle: 'How Kaplan et al. and Hoffmann et al. (Chinchilla) turned deep learning from guesswork into a predictable science of power laws, C ≈ 6 N D FLOPs, Lagrange-optimal compute allocation, and inference-aware overtraining'
-minutes: 70
+minutes: 105
 objectives:
   - id: OBJ-14.1-1
     text: 'Explain empirical neural scaling laws L(N, D) = E + A N^(−α) + B D^(−β), interpret power-law straight lines on log–log axes, and explain the irreducible entropy floor E.'
@@ -14,30 +14,31 @@ objectives:
   - id: OBJ-14.1-3
     text: 'Use Lagrange multipliers to minimize L(N, D) = E + A N^(−α) + B D^(−β) subject to C = 6 N D, obtaining compute-optimal exponents N_opt ∝ C^a and D_opt ∝ C^b with a = β/(α+β) and b = α/(α+β).'
   - id: OBJ-14.1-4
-    text: 'Contrast Kaplan et al. (2020) (N ∝ C^0.73, D ∝ C^0.27 — favoring huge undertrained models) against Hoffmann et al. (2022) Chinchilla (N ∝ C^0.5, D ∝ C^0.5, D ≈ 20 N), and explain how learning-rate schedule horizon drove the difference.'
+    text: 'Contrast Kaplan et al. (2020) (N ∝ C^0.73, D ∝ C^0.27 — favoring huge undertrained models) against Hoffmann et al. (2022) Chinchilla (N ∝ C^0.5, D ∝ C^0.5, D ≈ 20 N), and explain how the learning-rate schedule can affect the comparison.'
   - id: OBJ-14.1-5
     text: 'Analyze practical trade-offs beyond training-compute optimality: inference-optimal overtraining (D ≫ 20 N), data bottlenecks, and why scaling laws predict smooth cross-entropy loss across orders of magnitude.'
 prerequisites: ['13.1']
-figures: [fig-14-1a]
+figures: [fig-14-1a, fig-14-1b]
 ---
 
 import ScalingLawsLab from '~/sims/ScalingLawsLab.astro';
+import ScalingFit from '~/sims/ScalingFit.astro';
 
 <Spread
   fig="fig-14-1a"
   n="14.1a"
-  caption="Neural scaling laws and isoFLOP valley using Hoffmann et al.’s (2022) Chinchilla fit $L(N, D) = 1.69 + 406.4\, N^{-0.34} + 410.7\, D^{-0.28}$. Left: Pareto frontier across $10^{19}$–$10^{25}$ FLOPs (toggle floor subtraction to see the exact straight log–log power law!). Right: U-shaped isoFLOP valley at fixed compute $C = 6 N D$ contrasting Chinchilla optimal ($D/N \approx 20$), Kaplan oversized ($D/N \approx 2$), and your chosen ratio."
+  caption="The fitted frontier at left minimizes predicted loss at each budget. At right, the circle marks the minimum for this budget and the diamond marks your choice. The square follows a Kaplan-style allocation anchored at Gopher."
   figure={ScalingLawsLab}
   figureProps={{ log10C: 23, tokensPerParam: 20, subtractFloor: false, tasks: ['chinchilla-opt', 'kaplan-over', 'loglog-straight'] }}
 >
 
-<Hook title="You have $10 million of GPU FLOPs — should you train a giant model briefly or a smaller model longer?">
+<Hook title="Would you train a large model briefly or a smaller one for longer?">
 
 Module 13 gave us the Transformer: an architecture so cleanly parallelizable that you can scale its parameters $N$ and training tokens $D$ across thousands of GPUs. Immediately, every AI lab faced a ten-million-dollar engineering question:
 
 > Given a fixed <Term id="compute-budget">compute budget</Term> $C$ (say $C = 5 \times 10^{23}$ FLOPs — weeks on thousands of accelerators), should you build a **280-billion-parameter giant** and train it on **300 billion tokens**, or a **70-billion-parameter model** trained on **1.4 trillion tokens**?
 
-Notice both runs spend the **exact same number of FLOPs** ($6 \times 280\text{B} \times 300\text{B} \approx 6 \times 70\text{B} \times 1.4\text{T}$)! Yet in 2022, DeepMind’s **70B Chinchilla** crushed their own **280B Gopher** on almost every benchmark — while being **$4\times$ smaller and cheaper to serve**! Behind that stunning reversal lies one of the most remarkable empirical discoveries in modern machine learning: **<Term id="scaling-law">neural scaling laws</Term>**.
+The smaller model, Chinchilla, outperformed Gopher on many tasks. But run the arithmetic first. The training estimates are $5.04$ and $5.88$ times $10^{23}$ FLOPs, a difference of about 17%. To isolate the effect of allocation, we need a comparison in which we deliberately hold the budget fixed. A **<Term id="scaling-law">scaling law</Term>** gives us a way to predict that comparison before paying for either run.
 
 </Hook>
 
@@ -61,13 +62,18 @@ Commit to your prediction before sliding $D/N$ across the isoFLOP valley in Figu
 
 <Step fig="fig-14-1a" set={{ log10C: 23, tokensPerParam: 2, subtractFloor: false }} id="step-kaplan-valley">
 
-Move the ratio down to **Kaplan-style ($D/N = 2$)** at $C = 10^{23}$ FLOPs. On the right-hand isoFLOP curve, your black diamond climbs sharply up the right wall — an oversized, undertrained model wasting significant validation loss ($\Delta L > +0.05$ nats) at the *exact same* FLOP budget!
+Set $D/N=2$ at $C=10^{23}$. The model has about 91.3 billion weights and sees 183 billion tokens. Read the loss gap of roughly 0.050 nats. The square represents a separate scaling trajectory anchored to Gopher. A constant ratio of two is just an example of a parameter-heavy choice.
 
 </Step>
 
 <Step fig="fig-14-1a" set={{ log10C: 23, tokensPerParam: 20, subtractFloor: true }} id="step-chinchilla-loglog">
 
-Now snap back to **Chinchilla ($D/N \approx 20$)** and toggle **ON** *Subtract floor $E$*. Your diamond drops right into the bottom of the isoFLOP valley ($\Delta L \approx 0.000$), and on the left-hand log–log plot the curved loss snaps into a **razor-straight power-law line** spanning 6 orders of magnitude of compute!
+Try the **20 tokens per parameter** rule. The predicted loss drops to 2.012 nats. The remaining gap is about 0.007. On the left subtract the fitted floor. Why does the frontier become straight even though the right-hand valley is curved? The left plot changes the budget and always chooses the best allocation. The right plot fixes the budget and changes the allocation.
+
+</Step>
+<Step fig="fig-14-1a" set={{ log10C: 23, tokensPerParam: 78, subtractFloor: true }} id="step-fitted-min">
+
+Now set the ratio to 78. The fitted minimum lies near $N=14.6$ billion and $D=1.14$ trillion. Compare it with the ratio of 20. Which number came from evaluating a particular model and which came from differentiating a fitted equation? A scaling exponent tells us how fast to grow. We also need the coefficient to locate a particular point.
 
 </Step>
 
@@ -77,7 +83,7 @@ Now snap back to **Chinchilla ($D/N \approx 20$)** and toggle **ON** *Subtract f
 
 <h3 id="power-law-foundations">1. Empirical power laws and the irreducible entropy floor E</h3>
 
-In 2020 (Kaplan et al., OpenAI) and 2022 (Hoffmann et al., DeepMind), researchers trained hundreds of autoregressive Transformers spanning more than **six orders of magnitude** in model size $N$, dataset size $D$, and compute $C$. Across every single scale, validation cross-entropy loss obeyed a breathtakingly smooth additive **<Term id="power-law">power law</Term>**:
+[Kaplan et al.](https://arxiv.org/abs/2001.08361) studied how language model loss changes with model size, data and compute. [Hoffmann et al.](https://arxiv.org/abs/2203.15556) compared several ways to estimate the best allocation. We will use their third approach, an additive **<Term id="power-law">power law</Term>** fitted to observed losses.
 
 <Formula tex="L(N, D) = E + \frac{A}{N^{\alpha}} + \frac{B}{D^{\beta}}" label="Chinchilla parametric neural scaling law (Hoffmann et al., 2022)" />
 
@@ -85,11 +91,11 @@ With Hoffmann et al.’s canonical Approach 3 fit on MassiveText:
 $$E = 1.69, \qquad A = 406.4, \qquad B = 410.7, \qquad \alpha = 0.34, \qquad \beta = 0.28$$
 
 Every single term has a crisp physical meaning:
-1. **<Term id="irreducible-entropy">Irreducible entropy floor</Term> $E \approx 1.69\text{ nats/token}$:** Even an infinitely large oracle model trained on infinite text cannot predict whether the next word in a novel is *"red"* or *"blue"*. Therefore $L(N, D) > E$ always — loss *never* goes to $0$!
+1. **<Term id="irreducible-entropy">Entropy floor</Term>**. The fitted asymptote $E=1.69$ estimates residual uncertainty for this corpus and tokenizer. Changing the unit from words to characters changes what a prediction costs. The number 1.69 cannot be transferred unchanged to a character model.
 2. **Capacity-limited excess loss $A N^{-\alpha}$:** Error from having finite model parameters $N$.
 3. **Data-limited excess loss $B D^{-\beta}$:** Error from observing only $D$ finite training tokens.
 
-Take logarithms of the excess loss $L - E$ along a single bottleneck (say fixed huge $D$): $\log(L - E) = \log A - \alpha \log N$ — an **exact straight line** of slope $-\alpha$ on log–log axes!
+Hold $D$ fixed. As $N$ grows the curve levels off near $E+B D^{-\beta}$. Subtract that entire baseline to obtain $\log A-\alpha\log N$ in the idealized equation. Subtracting only $E$ leaves the data term. Its relative contribution grows as the model improves, gradually flattening the log plot.
 
 <h3 id="compute-accounting-6nd">2. Where does C ≈ 6 N D FLOPs come from?</h3>
 
@@ -101,7 +107,7 @@ Summing across all $N$ non-embedding parameters (and neglecting the smaller $O(n
 
 <Formula tex="C \approx (2 N + 4 N)\, D = 6 N D\text{ FLOPs}" label="Standard dense Transformer training compute estimate (2N forward + 4N backward per token)" />
 
-*(Note: if you use activation checkpointing — Module 15 — you recompute the forward pass during backward, turning $6 N D$ into $8 N D$.)*
+Recomputing a full forward pass during backpropagation adds roughly $2ND$. Partial checkpointing adds less. For long contexts the attention scores can dominate, and for sparse embeddings reading a row costs much less than multiplying by a dense matrix. Use a consistent counting convention across all candidates.
 
 <h3 id="lagrange-compute-optimal">3. Lagrange-multiplier derivation of compute-optimal N_opt and D_opt</h3>
 
@@ -127,30 +133,138 @@ With Chinchilla’s $\alpha = 0.34, \beta = 0.28$:
 - $a = \frac{0.28}{0.62} \approx 0.452$, $b = \frac{0.34}{0.62} \approx 0.548$ (and Hoffmann et al.’s Approach 1 & 2 isoFLOP fits found $a \approx 0.50, b \approx 0.50$!).
 - $\gamma = \frac{0.34 \times 0.28}{0.62} \approx 0.154$: a $10\times$ jump in compute shrinks excess loss $L - E$ by $10^{-0.154} \approx 0.70$ (about a $30\%$ reduction!).
 
+**How do we know this is a minimum?** Write $u=\ln N$ and $D=(C/6)e^{-u}$. The objective along one budget becomes $f(u)=E+A e^{-\alpha u}+B(6/C)^\beta e^{\beta u}$. Differentiating twice gives
+
+$$f''(u)=\alpha^2 A e^{-\alpha u}+\beta^2 B(6/C)^\beta e^{\beta u}>0.$$
+
+The curve is strictly convex in log size. Its stationary point is the only minimum. This also explains a practical observation. Near the bottom the first derivative vanishes, so a small relative error in size changes loss only to second order. If hardware favors a multiple of the head count, compare the two feasible neighbors after adjusting their token counts.
+
 <h3 id="kaplan-vs-chinchilla">4. Kaplan (2020) vs Chinchilla (2022): why did two famous papers disagree?</h3>
 
 Look at the historic contrast between the two landmark papers:
 
-| Scaling study | Optimal parameter scaling $N_{\mathrm{opt}}(C)$ | Optimal data scaling $D_{\mathrm{opt}}(C)$ | Prediction at $C \approx 5.7 \times 10^{23}$ FLOPs | Empirical outcome |
+| Study | Parameter growth | Token growth | Illustrative model | Ratio |
 |---|---|---|---|---|
-| **Kaplan et al. (2020)** | $\propto C^{0.73}$ (grow $N$ fast!) | $\propto C^{0.27}$ (grow $D$ slowly) | **Gopher:** $280\text{B}$ params, $300\text{B}$ tokens ($D/N \approx 1.1$) | Severely **undertrained** |
-| **Hoffmann et al. (2022) Chinchilla** | $\propto C^{0.50}$ (balanced!) | $\propto C^{0.50}$ (balanced!) | **Chinchilla:** $70\text{B}$ params, $1.4\text{T}$ tokens (**$D/N \approx 20$**) | Lower loss + **$4\times$ cheaper inference!** |
+| **Kaplan et al. (2020)** | $\propto C^{0.73}$ (grow $N$ fast!) | $\propto C^{0.27}$ (grow $D$ slowly) | **Gopher:** $280\text{B}$ params, $300\text{B}$ tokens ($D/N \approx 1.1$) | $1.07$ |
+| **Hoffmann et al. (2022) Chinchilla** | $\propto C^{0.50}$ (balanced!) | $\propto C^{0.50}$ (balanced!) | **Chinchilla:** $70\text{B}$ params, $1.4\text{T}$ tokens (**$D/N \approx 20$**) | $20$ |
 
-Why did Kaplan et al. miss the balanced **<Term id="chinchilla-ratio">Chinchilla ratio</Term>** ($D \approx 20 N$)? Two subtle experimental differences explained the entire gap:
-1. **Cosine learning-rate horizon:** Kaplan et al. used a single fixed cosine decay horizon for *all* token counts, evaluating intermediate checkpoints whose learning rate had not yet decayed to zero — artificially penalizing longer runs on smaller models! Hoffmann et al. tuned the cosine decay length to match *each* run’s exact token budget $D$, unlocking far lower loss for smaller models trained longer.
-2. **Embedding parameter counting:** Kaplan et al. excluded embedding matrices from $N$ at small model scales, distorting the fitted small-$N$ slope.
+The **<Term id="chinchilla-ratio">Chinchilla ratio</Term>** of 20 describes one influential training run. Equal exponents preserve any starting ratio. For a hundredfold increase in compute, balanced growth multiplies both axes by ten, while the older exponents multiply parameters by about 28.8 and tokens by 3.47. Anchor the two trajectories at the same starting point before comparing them.
+
+A learning-rate schedule introduces another choice. Suppose a cosine schedule decreases from 100% to 10% of its peak. Halfway through the run the rate is still 55%. Evaluating that checkpoint against a model whose schedule has finished compares two optimization states as well as two allocations. Repeat the run with the same initial weights and data order, changing only the horizon. The direction of the effect is an empirical question.
+
 
 <Step fig="fig-14-1a" set={{ log10C: 23.5, tokensPerParam: 100, subtractFloor: false }} id="explain-overtrain">
 
-Click **Inference-overtrained ($D/N = 100$)** in Figure 14.1a. Notice that moving $5\times$ past Chinchilla’s $20N$ ratio raises training loss slightly on the left side of the isoFLOP valley — *yet* shrinks model size $N$ by $\sqrt{5} \approx 2.24\times$, cutting serving memory and inference latency in half!
+Try 100 tokens per parameter. At the same budget as a ratio of 20 the model size falls by $\sqrt{5}$. The predicted loss can improve when you move closer to the minimum. Look at the gap before calling an allocation undertrained or overtrained.
 
 </Step>
 
 <h3 id="beyond-training-optimality">5. Beyond training-compute optimality: inference overtraining & data walls</h3>
 
-Chinchilla optimizes **training FLOPs $C$ only** — assuming you train a model once and never care how much it costs to serve! Modern frontier models (such as LLaMA-3 8B trained on **15 trillion tokens** — $D/N \approx 1\,875$, nearly $100\times$ past Chinchilla!) deliberately **overtrain** smaller models because:
-1. **Inference cost scales with $N$:** A $4\times$ smaller model serves billions of user queries at $4\times$ lower latency and GPU memory, rapidly paying back the extra upfront training FLOPs.
-2. **The <Term id="data-bottleneck">data bottleneck</Term>:** High-quality public human text on the entire internet totals only on the order of $10^{13}$–$10^{14}$ tokens. Once $D_{\mathrm{opt}}(C)$ exceeds available clean tokens, repeating data yields diminishing returns (Muennighoff et al. 2023), pushing research toward synthetic data, multimodal tokens, and test-time compute scaling!
+Let $S$ count tokens served after training. A useful estimate for total work is $C_{\rm life}=6ND+2NS$. For a fixed training budget the first term stays constant. If we also require a particular quality, we must first check which allocations meet it. A cheap model that fails the quality requirement is infeasible.
+
+<Step fig="fig-14-1a" set={{ log10C: 23, tokensPerParam: 20, subtractFloor: false, served: 10 }} id="step-serving">
+
+Set serving volume to ten trillion tokens. Read the combined cost at a ratio of 20, then move the ratio to 200. Total work falls from about $6.77\times10^{23}$ to $2.83\times10^{23}$ FLOPs. Change serving volume back to zero. Both choices cost the same to train. Which would you prefer if the maximum allowed loss were 2.006? Check whether either qualifies, then try 78.
+
+</Step>
+
+**<Term id="data-bottleneck">Data bottleneck</Term>**. If the corpus contains a trillion distinct tokens, a plan for three trillion training tokens may revisit each item three times. The arithmetic counts all three passes. The information content need not triple. Track both unique tokens and total exposures, and reserve entire documents for validation to avoid scoring repeated passages from training.
+
+</Explain>
+
+</Spread>
+
+<Spread
+  fig="fig-14-1b"
+  n="14.1b"
+  caption="Seven measured minima from the bigram experiment. Each horizontal tick doubles the budget. Filled circles determine the line. Open circles test it. A positive residual means the forecast was optimistic."
+  figure={ScalingFit}
+>
+
+<Explain>
+
+<h3 id="measure-scaling">6. Estimate a law from a training log</h3>
+
+You have funding for two more runs. A colleague draws a straight line through five measurements and predicts a loss of 1.436 at the largest budget. Before you approve the runs, ask what went into each dot. In this experiment every dot is the lowest of four losses at one budget. The identity of the winning model can change from one dot to the next.
+
+**Build a problem with a known answer.** Imagine a circular alphabet with 16 symbols. Every symbol appears equally often. Given symbol 5, the next one is 6 with probability 0.70. Each of the other 15 choices has probability 0.02. After symbol 15 the likely next symbol is 0. This is a bigram problem because the model sees just one symbol of context.
+
+An oracle knows that distribution exactly. It still loses $-\ln(0.7)$ on a likely continuation and $-\ln(0.02)$ on a rare one. Weight the two costs by their frequencies. The rare choices together occur 30% of the time.
+
+$$E=-0.7\ln(0.7)-0.3\ln(0.02)=1.423279\ldots$$
+
+For a predictor $q$ and teacher $p$, expand the difference between cross-entropy and entropy for one context.
+
+$$-\sum_j p_j\ln q_j+\sum_j p_j\ln p_j=\sum_j p_j\ln\frac{p_j}{q_j}.$$
+
+The right side is KL divergence. Average over all 16 contexts. The result is exactly the excess loss we want to predict. Since every teacher probability is available, we can sum over all 256 pairs instead of estimating validation loss from a small random sample. Training still uses sampled targets. Repeating the training run can give different answers even with exact evaluation.
+
+**Build the comparison grid.** A table of logits with 16 rows and 16 columns can be factored into matrices of shapes $16\times w$ and $w\times16$. The width $w$ limits the rank of their product. The number of trainable entries is $32w$. At width 16 the factorization even has more entries than the original table. The point is to control capacity in one family while keeping the training code identical.
+
+At the first budget, $C=786{,}432$, the width-two model can train on $C/(6\cdot64)=2048$ tokens. With 64 targets per update that gives 32 updates. Width 16 gets only four updates. If we instead compared both models after 32 updates we would spend eight times as much on the wider one under this accounting rule.
+
+| Width | Parameters | Updates at 1× | Loss at 1× | Loss at 8× |
+|---|---|---|---|---|
+| 2 | 64 | 32 | 2.3092 | 2.2462 |
+| 4 | 128 | 16 | 2.3617 | 1.7558 |
+| 8 | 256 | 8 | 2.4395 | 1.5433 |
+| 16 | 512 | 4 | 2.4237 | 1.5348 |
+
+Read across the first row. Extra training helped a little. Read down the final column. Additional capacity helped at the larger budget. The observed minimum among four widths is an estimate over a discrete set of candidates. A width between 8 and 16 might do better. We have no measurement for it.
+
+<h3 id="regression">7. Derive and test the line</h3>
+
+Write $x_i=\ln C_i$ and $y_i=\ln(L_i-E)$. We want the intercept $b$ and slope $m$ that minimize the sum of squared vertical distances $S=\sum_i(y_i-b-mx_i)^2$. Differentiating with respect to $b$ sets the sum of residuals to zero. Hence $b=\bar y-m\bar x$. Substitute this result before differentiating with respect to $m$.
+
+$$0=-2\sum_i (x_i-\bar x)\big[(y_i-\bar y)-m(x_i-\bar x)\big].$$
+
+<Formula tex="m=\frac{\sum_i(x_i-\bar x)(y_i-\bar y)}{\sum_i(x_i-\bar x)^2},\quad \gamma=-m,\quad K=e^{\bar y-m\bar x}" label="Least squares for the log of excess loss" />
+
+The denominator measures how much the budgets vary. Ten reruns at one budget cannot identify a slope. Replacing FLOPs with millions of FLOPs shifts all $x_i$ by the same constant, so the slope stays put and the intercept changes. This is why a reported prefactor needs units.
+
+The objective matters too. A prediction twice the true gap and one half the true gap have equal squared log error. Squared error in nats penalizes the first mistake more. Decide which error matters before choosing a fit.
+
+
+<Step fig="fig-14-1b" set={{ count: 5, residuals: false }} id="step-holdout">
+
+Use the first five budgets. The shaded region contains the two held-out observations. The line predicts 1.4363 at 64×. The actual loss is 1.4685. Compute both gaps above 1.42328. A small difference in total loss conceals a factor of about 3.5 in excess loss.
+
+</Step>
+
+<Step fig="fig-14-1b" set={{ count: 5, residuals: true }} id="step-residuals">
+
+Switch to residuals. The plot now shows measured loss minus forecast in nats. A point above zero means the model did worse than predicted. The final residual is about 0.0323 nats. These residuals need not sum to zero because the regression minimized log errors.
+
+</Step>
+
+<Step fig="fig-14-1b" set={{ count: 7, residuals: false }} id="step-all-points">
+
+Include all seven budgets. The exponent drops from 1.014 to 0.783. The prediction at 64× improves, but that point now helped determine the line. To test this new fit honestly you need another budget or a separate replication.
+
+</Step>
+
+<Step fig="fig-14-1b" set={{ count: 7, floor: 0, residuals: false }} id="step-floor-error">
+
+Set the assumed floor to zero. The same seven measurements give an exponent of 0.103. Now raise the floor to 1.45 and watch the slope steepen. Press **Known floor** to restore the teacher entropy. A floor at or above the smallest observation makes the log undefined.
+
+</Step>
+
+<h3 id="verify-fit">8. Check uncertainty before scaling up</h3>
+
+**How stable is the winning width?** In the first run, width 8 beats width 16 at four times the initial budget by about 0.002 nats. Rerun the grid eight times with different initial weights and training streams. Average the losses for each width before choosing a winner. Width 16 now scores 1.598 and width 8 scores 1.604. The order reverses. A single measured lead was a poor reason to exclude either width from the next round.
+
+Why average first? Choosing the best width separately in each trial lets you exploit lucky draws after seeing the outcome. In practice you must select a width before you know which random initialization you will get. Even the minimum of estimated means can be optimistic. Use independent trials for the final evaluation of the selected configuration.
+
+**Keep correlated measurements together.** A model at step 128 inherits its weights from step 64. Two widths also share a stream of sampled examples. Treating all checkpoints as independent would break those relationships. In the notebook each bootstrap draw samples eight entire runs with replacement. For each draw we average the grids, select the lowest mean in each column and refit the slope. The middle 95% of 1,000 draws spans roughly 0.766 to 0.805. This interval measures sensitivity to the sampled seeds under one design. It says little about changing architectures, datasets or budgets.
+
+**Estimate the floor when nobody hands it to you.** Start from a rectangular grid of parameter counts and token counts. For each candidate pair of exponents, build a matrix with columns $1$, $N^{-\alpha}$ and $D^{-\beta}$. Solve a three-variable linear least-squares problem for $E,A,B$. Reject nonpositive coefficients, compare residual errors, then refine the exponent grid around the best candidate. This estimates all five parameters with ordinary least squares in nats. It is a classroom version of the fitting problem.
+
+For a diagnostic, generate a grid from known coefficients and hide the largest parameter counts. Recover the coefficients on the smaller models and measure errors on the hidden rows. Repeat with the measured bigram losses. The measured grid gives an estimated floor near 1.174, well below the known entropy of 1.423. This is a useful failure. The model can trade a lower intercept against slower decay to describe a limited range. It can also miss interactions between width and training time. Compare the residuals for small and large models at the same token count.
+
+**Transfer to text.** The lab trains six widths of the character Transformer from Module 13. Each trial uses the same validation windows. At a target of 300 million estimated operations, width 8 sees 32,224 characters while width 48 sees only 2,016. We round to whole updates and record the actual budget. Under a cosine schedule ending with the last update, their losses are about 2.95 and 3.37 respectively. With equal character counts in the earlier experiment, extra width helped. Which question would a team with a fixed compute allowance ask?
+
+For width 8, stretching the schedule to twice the run length gives 2.80 instead of 2.95. Width 48 goes in the other direction, from 3.37 to 3.39. A single pair cannot establish a general preference. Run more seeds, vary the peak learning rate and evaluate a final choice on fresh text. This is how an apparent contradiction becomes a testable next experiment.
 
 <Video src="media/14-scaling-laws.mp4" caption="Four model widths compete at seven training budgets. Watch the winning width change, then see how subtracting the entropy floor reveals a trend on logarithmic axes." />
 
@@ -165,7 +279,7 @@ Verify that DeepMind’s **Gopher** ($N = 280 \times 10^9$ parameters, $D = 300 
 - **Gopher:** $C_{\mathrm{Gopher}} = 6 \times (2.8 \times 10^{11}) \times (3.0 \times 10^{11}) = 5.04 \times 10^{23}\text{ FLOPs}$; ratio $D/N = 300 / 280 \approx 1.07$ tokens/param.
 - **Chinchilla:** $C_{\mathrm{Chinchilla}} = 6 \times (7.0 \times 10^{10}) \times (1.4 \times 10^{12}) = 5.88 \times 10^{23}\text{ FLOPs}$; ratio $D/N = 1400 / 70 = 20.0$ tokens/param!
 
-At virtually the same training compute, Chinchilla used $4\times$ fewer parameters, $4.7\times$ more tokens, beat Gopher across benchmarks, and required $4\times$ less GPU memory at inference.
+To match Chinchilla’s estimated training budget exactly, give Gopher’s 280 billion parameters 350 billion tokens. Example 2 uses this controlled comparison. At equal precision the larger model stores four times as many weights. Actual latency also depends on batching, memory bandwidth and context length.
 
 **Limit check:** Setting $D = 0$ gives $C = 0$ FLOPs (no tokens processed); doubling both $N$ and $D$ multiplies compute $C$ by $2 \times 2 = 4\times$.
 
@@ -179,12 +293,12 @@ Using $L(N, D) = 1.69 + 406.4\, N^{-0.34} + 410.7\, D^{-0.28}$, compare the pred
 
 (b) **Oversized Kaplan-like:** $N = 280\text{B}$, $D = 350\text{B}$ (same $6 N D = 5.88 \times 10^{23}$ FLOPs!).
 
-- (a) **70B on 1.4T:** $N^{-0.34} = (7 \times 10^{10})^{-0.34} \approx 2.04 \times 10^{-4} \implies A N^{-0.34} \approx 0.083$; $D^{-0.28} = (1.4 \times 10^{12})^{-0.28} \approx 4.21 \times 10^{-4} \implies B D^{-0.28} \approx 0.173$. Total $L \approx 1.69 + 0.083 + 0.173 = \mathbf{1.946\text{ nats}}$.
-- (b) **280B on 350B:** $A N^{-0.34} \approx 406.4 \times (2.8 \times 10^{11})^{-0.34} \approx 0.052$; $B D^{-0.28} \approx 410.7 \times (3.5 \times 10^{11})^{-0.28} \approx 0.255$. Total $L \approx 1.69 + 0.052 + 0.255 = \mathbf{1.997\text{ nats}}$ ($+0.051$ nats worse!).
+- (a) **70B on 1.4T:** $L = 1.69 + 0.08349 + 0.16316 \approx 1.93665$.
+- (b) **280B on 350B:** $L = 1.69 + 0.05211 + 0.24054 \approx 1.98265$.
 
-Notice why Model B lost: saving $0.031$ nats of parameter error cost **$0.082$ nats** of extra data error!
+The larger model saves 0.03138 nats on the parameter term but adds 0.07738 on the data term. The net penalty is 0.046 nats.
 
-**Limit check:** As $N \to \infty$ with $D = 350\text{B}$ fixed, $L(\infty, D) = 1.69 + 0.255 = 1.945$ — even an *infinite* model on $350\text{B}$ tokens barely matches finite $70\text{B}$ Chinchilla on $1.4\text{T}$ tokens!
+**Limit check.** Holding $D=350$ billion fixed and letting $N$ grow without bound gives 1.93054 nats. This limit spends unbounded compute. It cannot be selected on the original budget.
 
 </Example>
 
@@ -215,7 +329,7 @@ Cutting excess cross-entropy loss in half requires nearly **$90\times$ more FLOP
 
 </Example>
 
-<Example title="Example 5 — Chinchilla rule-of-thumb sizing for a 10× compute increase">
+<Example title="Example 5 — Chinchilla rule-of-thumb sizing for a 16× compute increase">
 
 A lab currently trains a Chinchilla-optimal $7\text{B}$-parameter model on $140\text{B}$ tokens ($D/N = 20$). Next quarter they get a **$16\times$ larger** training compute budget. Under balanced Chinchilla scaling ($N \propto C^{0.5}, D \propto C^{0.5}$), what are the new optimal $N'$ and $D'$?
 
@@ -238,7 +352,19 @@ Compare total lifecycle FLOPs (training + serving $10^{13}$ generated user token
 - (a) **70B Chinchilla:** Training $= 6(70\text{B})(1.4\text{T}) = 5.88 \times 10^{23}$ FLOPs; Inference $= 2(70\text{B})(10\text{T}) = 1.40 \times 10^{24}$ FLOPs. **Total $= 1.99 \times 10^{24}$ FLOPs.**
 - (b) **14B Overtrained:** Training $= 6(14\text{B})(10\text{T}) = 8.40 \times 10^{23}$ FLOPs ($1.43\times$ pricier to train!); Inference $= 2(14\text{B})(10\text{T}) = 2.80 \times 10^{23}$ FLOPs ($5\times$ cheaper!). **Total $= 1.12 \times 10^{24}$ FLOPs** — saving **$44\%$ total compute**!
 
-**Limit check:** When inference volume $D_{\mathrm{inf}} = 0$ (research run never deployed), Chinchilla’s $D \approx 20 N$ minimizes total cost; as $D_{\mathrm{inf}} \to \infty$, optimal $D_{\mathrm{train}}/N$ shifts far above $20$.
+**Break-even test.** The smaller model costs $2.52\times10^{23}$ extra FLOPs to train and saves $112\times10^9$ per served token. Divide the first number by the second. The smaller model recovers the difference after 2.25 trillion served tokens if both models meet the quality target.
+
+</Example>
+
+<Example title="Example 7 — Choose a model under two constraints">
+
+You can spend $10^{23}$ FLOPs training one model. It must score at most 2.006 nats and will serve ten trillion tokens. Procurement offers three configurations with ratios of 20, 78 and 200. Which plan should you choose? What if procurement can offer any integer ratio between 1 and 250?
+
+**First filter by quality.** For each ratio $r$, solve $N=\sqrt{C/(6r)}$ and $D=rN$. Use unrounded counts when evaluating the loss. The three predictions are 2.01191, 2.00501 and 2.00835. Only the middle choice passes. Its size is about 14.62 billion parameters, which gives total work near $3.92\times10^{23}$ FLOPs.
+
+**Now widen the search.** All plans cost the same to train. Serving gets cheaper with increasing ratio because the parameter count falls. Start at 78 and move toward larger ratios until the loss crosses the limit. The last feasible integer is the cheapest eligible plan. Compare unrounded predictions at the boundary because the display rounds to three decimals. The notebook search reports that boundary.
+
+**Change the decision.** Imagine the fitted losses can be wrong by 0.002 nats in either direction. Even the minimum of the fitted curve leaves less than 0.001 nats of slack. No candidate now has a guaranteed pass. A useful next action is a validation run near the proposed allocation or a change to the budget. Optimizing more decimal places of the original fit cannot settle this uncertainty.
 
 </Example>
 
@@ -246,10 +372,10 @@ Compare total lifecycle FLOPs (training + serving $10^{13}$ generated user token
 
 <Summary title="What you now know about Scaling Laws">
 
-- **Power-law scaling & floor $E$:** $L(N, D) = E + A N^{-\alpha} + B D^{-\beta}$; only the *excess* loss $L - E$ is linear on log–log axes because natural language has irreducible entropy $E > 0$.
+- **Power laws.** The optimal frontier of this additive model has a straight log–log plot after subtraction of $E$. Fit the floor with care and test the prediction on budgets you left out.
 - **Compute accounting:** Dense Transformer training costs $C \approx 6 N D$ FLOPs ($2N$ forward + $4N$ backward per token), while inference costs $\approx 2 N$ FLOPs/token.
 - **Lagrange compute-optimal law:** Minimizing $L(N, D)$ subject to $6 N D = C$ balances $\alpha A N^{-\alpha} = \beta B D^{-\beta}$, yielding $N_{\mathrm{opt}} \propto C^{\beta/(\alpha+\beta)}$, $D_{\mathrm{opt}} \propto C^{\alpha/(\alpha+\beta)}$, and Pareto exponent $\gamma = \frac{\alpha\beta}{\alpha+\beta}$.
-- **Kaplan vs Chinchilla:** Matching the cosine learning-rate decay horizon to each token budget overturned Kaplan’s $N \propto C^{0.73}$ rule in favor of balanced scaling $N \propto C^{0.5}, D \propto C^{0.5}$ ($D \approx 20 N$).
+- **Allocation.** The empirical equal-growth rule and the parametric minimum are distinct estimates. Keep the schedule and parameter-count conventions explicit.
 - **Beyond training optimality:** Serving billions of users justifies heavy overtraining ($D \gg 20 N$), and scaling $N$ to hundreds of billions of parameters soon outgrows a single GPU’s memory — leading directly to **GPipe & Pipeline Parallelism (Module 15)**!
 
 <Revisit id="pred-14-1" />
